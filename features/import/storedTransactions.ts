@@ -3,6 +3,7 @@ import type { CategorySource } from "@/features/categorize/pastCategories";
 import type { TransactionType } from "@/features/categorize/transactionType";
 import type { Money } from "@/lib/money";
 import {
+  LONG_READ,
   readAllRows,
   ReadRowsError,
   type CountOption,
@@ -259,6 +260,8 @@ export async function readConfirmedRows(
         )
         .eq("category_source", "manual") as unknown as RowQuery<ConfirmedRowColumns>,
     ["id"],
+    // Every confirmed row of every date, so it often passes a page.
+    LONG_READ,
   );
   return rows.map((row) => ({
     accountId: row.account_id,

@@ -449,6 +449,24 @@ describe("Review's reads", () => {
     expect(recorder.serialRoundTrips()).toBe(2);
   });
 
+  it("read up to three pages of confirmed rows in one round trip", async () => {
+    const confirmed = Array.from({ length: 2500 }, (_, index) => ({
+      id: uuid(index),
+      account_id: "acct-1",
+      description: "SYNTHETIC SHOP",
+      ppd_id: null,
+      ordering_party_id: null,
+      category_id: "cat-1",
+      category_source: "manual",
+    }));
+    const recorder = recordingClient({ transactions: confirmed });
+
+    await expect(readConfirmedRows(recorder.client)).resolves.toHaveLength(2500);
+    // Was 2: a counted page, then the rest.
+    expect(recorder.serialRoundTrips()).toBe(1);
+    expect(recorder.requests).toHaveLength(3);
+  });
+
   it("ask whether any row is stored with one row at most", async () => {
     const { client, requests } = callRecorder((calls) =>
       calls.some((call) => call.startsWith("in(")) ? [] : [{ id: "row-1" }],

@@ -87,9 +87,10 @@ describe.each<Countries>(["us-and-germany", "us-only"])("round trips, with %s", 
     expect(inbox).not.toBeNull();
     // Before: the settings, then every row with the accounts and categories.
     expect(before).toMatchObject({ rounds: 2, requests: 5 });
-    // After: the settings, open rows, confirmed rows, accounts, formats and
+    // After: the settings, open rows, confirmed rows (three pages, two of them
+    // asked for ahead, so up to 2,999 take one round), accounts, formats and
     // categories, all at once.
-    expect(after).toMatchObject({ rounds: 1, requests: 6 });
+    expect(after).toMatchObject({ rounds: 1, requests: 8 });
     expect(after.rowsRead).toBeLessThan(before.rowsRead);
   });
 
@@ -112,9 +113,9 @@ describe.each<Countries>(["us-and-germany", "us-only"])("round trips, with %s", 
     // The writes go spending rows first, then rows with no type.
     expect(writeRounds).toBe(2);
     // Then one round: the settings, open rows, the accepted rows by ID,
-    // confirmed rows, accounts, formats, categories and rules.
+    // confirmed rows (three pages), accounts, formats, categories and rules.
     expect(offerRounds).toBe(1);
-    expect(summary()).toMatchObject({ rounds: 3, requests: 10 });
+    expect(summary()).toMatchObject({ rounds: 3, requests: 12 });
   });
 
   it("a rule's sort and its undo read in one round each before writing", async () => {
