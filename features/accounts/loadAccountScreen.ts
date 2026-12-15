@@ -10,6 +10,7 @@ import {
 import { addMonths } from "@/features/budget/months";
 import { shownAccounts } from "@/features/settings/shownCountries";
 import {
+  LONG_READ,
   readAllRows,
   type CountOption,
   type RowQuery,
@@ -49,20 +50,25 @@ function readAccountRows(
   accountId: string,
   months: MonthRange | null,
 ): Promise<AccountTransactionRow[]> {
-  return readAllRows((options: CountOption) => {
-    const query = client
-      .from("transactions")
-      .select(ACCOUNT_ROW_COLUMNS, options)
-      .eq("account_id", accountId);
-    return (
-      months === null
-        ? query
-        : query
-            .eq("hidden", false)
-            .gte("posted_on", `${months.from}-01`)
-            .lt("posted_on", `${addMonths(months.to, 1)}-01`)
-    ) as unknown as RowQuery<AccountTransactionRow>;
-  }, ["id"]);
+  return readAllRows(
+    (options: CountOption) => {
+      const query = client
+        .from("transactions")
+        .select(ACCOUNT_ROW_COLUMNS, options)
+        .eq("account_id", accountId);
+      return (
+        months === null
+          ? query
+          : query
+              .eq("hidden", false)
+              .gte("posted_on", `${months.from}-01`)
+              .lt("posted_on", `${addMonths(months.to, 1)}-01`)
+      ) as unknown as RowQuery<AccountTransactionRow>;
+    },
+    ["id"],
+    // Every row the account has often passes a page. A dated period seldom does.
+    months === null ? LONG_READ : {},
+  );
 }
 
 /** The month of the account's first or last row, hidden rows too. */

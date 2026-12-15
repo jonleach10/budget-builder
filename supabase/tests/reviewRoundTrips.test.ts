@@ -31,6 +31,7 @@ vi.mock("@/features/settings/currentCountries", () => ({
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined }));
 
 const THIS_MONTH = "2026-11";
+const OWNER_CATEGORY = "00000000-0000-4000-8000-0000000000a2";
 /** About the owner's real row count. */
 const ROWS = 488;
 
@@ -87,13 +88,41 @@ describe.each<Countries>(["us-and-germany", "us-only"])("round trips, with %s", 
     expect(inbox).not.toBeNull();
     // Before: the settings, then every row with the accounts and categories.
     expect(before).toMatchObject({ rounds: 2, requests: 5 });
-    // After: the settings, open rows, confirmed rows, accounts, formats and
+    // After: the settings, open rows, confirmed rows (three pages, two of them
+    // asked for ahead, so up to 2,999 take one round), accounts, formats and
     // categories, all at once.
-    expect(after).toMatchObject({ rounds: 1, requests: 6 });
+    expect(after).toMatchObject({ rounds: 1, requests: 8 });
     expect(after.rowsRead).toBeLessThan(before.rowsRead);
   });
 
-  it("an accept reads its offer in one round after its writes, where it took two", async () => {
+  it("an accept reads its offer alongside its writes, so it takes no round of its own", async () => {
+    useCountries(countries);
+    const source = await readReviewSource(recorder.client, THIS_MONTH, countries);
+    const group = buildReviewInbox(source).groups.find(({ count }) => count > 1);
+    const ids = (group?.rows ?? []).map(({ id }) => id);
+    expect(ids.length).toBeGreaterThan(1);
+
+    useCountries(countries);
+    const result = await acceptGroupAction(ids, { categoryId: OWNER_CATEGORY });
+    const isWrite = ({ calls }: { calls: string[] }) =>
+      calls.some((call) => call.startsWith("update("));
+    const writes = recorder.requests.filter(isWrite);
+    const writeRounds = Math.max(...writes.map(({ round }) => round));
+
+    expect(result).toMatchObject({ ok: true, saved: ids.length });
+    // The writes go spending rows first, then rows with no type, and give back
+    // the rows they wrote, so nothing is read after them.
+    expect(writeRounds).toBe(2);
+    expect(recorder.rounds()).toBe(2);
+    // Round 1, beside the first write: the settings, open rows, confirmed rows
+    // (three pages), accounts, formats, categories and rules. No read by ID.
+    const reads = recorder.requests.filter((request) => !isWrite(request));
+    expect(reads.every(({ round }) => round === 1)).toBe(true);
+    expect(reads.some(({ calls }) => calls.some((call) => call.startsWith("in(")))).toBe(false);
+    expect(summary()).toMatchObject({ rounds: 2, requests: 11 });
+  });
+
+  it("an accept giving a type also reads nothing after its writes, where it took a round", async () => {
     useCountries(countries);
     const source = await readReviewSource(recorder.client, THIS_MONTH, countries);
     const group = buildReviewInbox(source).groups.find(({ count }) => count > 1);
@@ -111,10 +140,11 @@ describe.each<Countries>(["us-and-germany", "us-only"])("round trips, with %s", 
     expect(result).toMatchObject({ ok: true, saved: ids.length });
     // The writes go spending rows first, then rows with no type.
     expect(writeRounds).toBe(2);
-    // Then one round: the settings, open rows, the accepted rows by ID,
-    // confirmed rows, accounts, formats, categories and rules.
-    expect(offerRounds).toBe(1);
-    expect(summary()).toMatchObject({ rounds: 3, requests: 10 });
+    // Before: then one round of the settings, open rows, the accepted rows by
+    // ID, confirmed rows, accounts, formats, categories and rules (3 rounds).
+    // Now those run beside the first write, and the writes give back the rows.
+    expect(offerRounds).toBe(0);
+    expect(summary()).toMatchObject({ rounds: 2, requests: 11 });
   });
 
   it("a rule's sort and its undo read in one round each before writing", async () => {

@@ -245,13 +245,38 @@ describe("loadAccountScreen's reads", () => {
     ]);
   });
 
-  it("read every row for All Months, its pages at once", async () => {
+  it("read every row for All Months, its first three pages together", async () => {
     const recording = readFrom(screenTables(TEN_TIMES));
 
     await loadAccountScreen("acct-card", { kind: "all" }, SCREEN_TODAY, "us-and-germany");
 
-    // 2,320 rows: a counted page, then the other two together.
-    expect(recording.serialRoundTrips()).toBe(2);
+    const pages = recording.requests.filter(
+      ({ table, columns }) => table === "transactions" && columns !== "posted_on",
+    );
+    // 2,320 rows: three pages in the first round. Was a counted page, then the
+    // other two: 2 round trips.
+    expect(pages.map(({ wave, counted }) => [wave, counted])).toEqual([
+      [1, true],
+      [1, false],
+      [1, false],
+    ]);
+    expect(recording.serialRoundTrips()).toBe(1);
+  });
+
+  it("read a dated period's rows in one page when they fit, with nothing asked for ahead", async () => {
+    const recording = readFrom(screenTables(TEN_TIMES));
+
+    await loadAccountScreen(
+      "acct-card",
+      shortcutPeriod("this-month", SCREEN_TODAY),
+      SCREEN_TODAY,
+      "us-and-germany",
+    );
+
+    const pages = recording.requests.filter(
+      ({ table, columns }) => table === "transactions" && columns !== "posted_on",
+    );
+    expect(pages).toHaveLength(1);
   });
 
   it("read the first account's rows after the accounts when none is asked for", async () => {

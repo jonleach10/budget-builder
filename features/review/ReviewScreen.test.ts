@@ -406,8 +406,17 @@ describe("ReviewScreen", () => {
     ]);
     expect(slots.merchants.props.groups).toBe(loaded.groups);
     expect(slots["no-merchant"].props.rows).toBe(loaded.noMerchant);
-    expect(slots.transfers.props.matches).toBe(loaded.transfers);
-    expect(slots.duplicates.props.rows).toBe(loaded.duplicates);
+    // Transfers and duplicates get slim copies of the same rows (the fields
+    // they show), so the page sends fewer bytes.
+    const ids = (lines: readonly { id: string }[]) => lines.map(({ id }) => id);
+    const matches = slots.transfers.props.matches as typeof loaded.transfers;
+    expect(matches.map(({ key, rows }) => [key, ids(rows)])).toEqual(
+      loaded.transfers.map(({ key, rows }) => [key, ids(rows)]),
+    );
+    expect(matches.length).toBeGreaterThan(0);
+    expect(ids(slots.duplicates.props.rows as typeof loaded.duplicates)).toEqual(
+      ids(loaded.duplicates),
+    );
   });
 
   it("gives each section its own component, so a tab switch starts it from the server's rows", () => {

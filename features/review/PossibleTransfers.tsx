@@ -8,19 +8,18 @@ import { AmountWithOriginal } from "@/features/budget/ScreenParts";
 import type { TransactionType } from "@/features/categorize/transactionType";
 import { TYPE_OPTIONS } from "@/features/rules/rules";
 import { editRowAction } from "@/features/transactions/actions";
-import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
+import type { ShownLine, ShownMatch } from "./shownLines";
 import { useServerAction } from "@/hooks/use-server-action";
 import type { ActionResult } from "@/lib/actionResult";
 import { confirmTransferAction } from "./actions";
 import { withLeaving } from "./optimisticInbox";
-import type { TransferMatch } from "./reviewInbox";
 
 /** Giving a row Transfer would keep it in the match, so it isn't offered here. */
 const TYPES_OUT_OF_A_MATCH = TYPE_OPTIONS.filter(({ value }) => value !== "transfer");
 
 type Report = (result: ActionResult) => void;
 
-function rowName(line: TransactionLine): string {
+function rowName(line: ShownLine): string {
   return `${line.title} from ${line.date}`;
 }
 
@@ -31,7 +30,7 @@ function MatchRow({
   onToggle,
   onType,
 }: {
-  line: TransactionLine;
+  line: ShownLine;
   checked: boolean;
   pending: boolean;
   onToggle: () => void;
@@ -87,7 +86,7 @@ function MatchCard({
   leaving,
   leave,
 }: {
-  match: TransferMatch;
+  match: ShownMatch;
   pending: boolean;
   run: ReturnType<typeof useServerAction>["run"];
   report: Report;
@@ -159,7 +158,7 @@ function MatchCard({
  * Rows that may be one transfer. Nothing here is stored until the owner marks
  * two rows, or gives a row a type, which takes it out of the match.
  */
-export function PossibleTransfers({ matches }: { matches: readonly TransferMatch[] }) {
+export function PossibleTransfers({ matches }: { matches: readonly ShownMatch[] }) {
   const [message, setMessage] = useState<NoticeMessage | null>(null);
   const { pending, run } = useServerAction();
   // Marked rows, and a row given a type, leave the match at once. They come
