@@ -355,6 +355,40 @@ test("ACC-06: the page opens on the account viewed last", async ({ page, context
   await expect(picker(page).locator("option:checked")).toHaveText(CARD);
 });
 
+test("ACC-06: within a minute, the sidebar opens the account shown last, not a kept copy of the one before", async ({
+  page,
+}) => {
+  const accounts = page.getByRole("link", { name: "Accounts" });
+  const viaOverview = async () => {
+    await page.getByRole("link", { name: "Overview" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+    // A hover fetches the page ahead, as a mouse would.
+    await accounts.hover();
+    await accounts.click();
+    await expect(page.getByRole("heading", { level: 1, name: "Accounts" })).toBeVisible();
+  };
+
+  await page.goto("/accounts");
+  await expect(picker(page).locator("option:checked")).toHaveText(CARD);
+  await viaOverview();
+  await expect(page).toHaveURL(/\/accounts\?account=[0-9a-f-]{36}$/);
+  await expect(picker(page).locator("option:checked")).toHaveText(CARD);
+
+  // Card's page is still kept, but the link now names Girokonto.
+  await picker(page).selectOption({ label: GIROKONTO });
+  await expect(page.getByText(`Amounts are in EUR, ${lastThreeMonths()}.`)).toBeVisible();
+  await viaOverview();
+  await expect(picker(page).locator("option:checked")).toHaveText(GIROKONTO);
+  await expect(page.getByText(`Amounts are in EUR, ${lastThreeMonths()}.`)).toBeVisible();
+
+  // And back: Card's kept page is Card's.
+  await picker(page).selectOption({ label: CARD });
+  await expect(page.getByText(`Amounts are in USD, ${lastThreeMonths()}.`)).toBeVisible();
+  await viaOverview();
+  await expect(picker(page).locator("option:checked")).toHaveText(CARD);
+  await expect(page.getByText(`Amounts are in USD, ${lastThreeMonths()}.`)).toBeVisible();
+});
+
 test("ACC-07: the back button returns to the period before", async ({ page }) => {
   await page.goto("/accounts");
   await shortcut(page, "This Month").click();

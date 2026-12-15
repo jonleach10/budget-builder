@@ -401,10 +401,12 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 - **Automated in**: `accounts.spec.ts`.
 
 1. Select Sandbox Girokonto · Ending 3333 in the Account picker.
-2. Go to the Overview, then click Accounts in the sidebar.
+2. Type the Overview's address (`/`), then click Accounts in the sidebar.
 3. In the browser's settings, set the `last-account` cookie to an ID that isn't an account, then go to `/accounts`.
+4. Within a minute, and without reloading: click Overview in the sidebar, then hover over Accounts and click it.
+5. Select Sandbox Girokonto · Ending 3333, then repeat step 4. Select Sandbox Card · Ending 2222, then repeat step 4 again.
 
-**Result**: step 2 opens the Account page at `/accounts` on Sandbox Girokonto. The `last-account` cookie holds only the account's ID, with no name or figures. Step 3 opens the first account, Sandbox Card, as it does with no cookie.
+**Result**: step 2 opens the Account page at `/accounts` on Sandbox Girokonto. The `last-account` cookie holds only the account's ID, with no name or figures. Step 3 opens the first account, Sandbox Card, as it does with no cookie. Step 4 opens Sandbox Card at `/accounts?account=` and its ID: once the tab has shown an account, links to Accounts name it. Step 5 opens Sandbox Girokonto, in EUR, then Sandbox Card, in USD: each time the account shown last, never a kept copy of the one before.
 
 ### ACC-07 Go back to the period before
 
