@@ -170,12 +170,31 @@ describe("moveCategory", () => {
     expect(await moveCategory(fakeStore(), "missing", "up")).toEqual(GONE);
   });
 
-  it("stops at the first failed write", async () => {
+  // The writes go together, so a failure can't stop the others from being sent.
+  it("sends every write at once, and reports a failed one", async () => {
     const store = fakeStore();
-    store.update.mockResolvedValue("failed");
+    let waiting = 0;
+    let mostAtOnce = 0;
+    store.update.mockImplementation(async (id) => {
+      waiting += 1;
+      mostAtOnce = Math.max(mostAtOnce, waiting);
+      await Promise.resolve();
+      waiting -= 1;
+      return id === GROCERIES.id ? "failed" : "done";
+    });
 
     expect(await moveCategory(store, PETS.id, "up")).toEqual(NOT_SAVED);
-    expect(store.update).toHaveBeenCalledTimes(1);
+    expect(store.update).toHaveBeenCalledTimes(2);
+    expect(mostAtOnce).toBe(2);
+  });
+
+  it("names the first failure in list order", async () => {
+    const store = fakeStore();
+    store.update.mockImplementation(async (id) =>
+      id === PETS.id ? "missing" : "failed",
+    );
+
+    expect(await moveCategory(store, PETS.id, "up")).toEqual(GONE);
   });
 });
 
