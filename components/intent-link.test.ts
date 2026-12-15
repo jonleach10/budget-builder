@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 import { IntentLink, prefetchFor } from "./intent-link";
 
 describe("prefetchFor", () => {
-  it("fetches only the loading shell, as every link does, until the owner reaches for the link", () => {
-    expect(prefetchFor(false)).toBeNull();
+  it("fetches nothing until the owner reaches for the link", () => {
+    // Screens have no loading shell, so Next's default (null) would fetch only
+    // the route's shape, a request through the proxy for every link in view.
+    expect(prefetchFor(false)).toBe(false);
   });
 
   it("then fetches the whole page, data included, so the click is instant", () => {

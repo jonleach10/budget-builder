@@ -15,6 +15,11 @@ const nextConfig = {
       // another device can show up to 60 seconds late. Accounts opts out,
       // because it reads the last account from a cookie.
       dynamic: 60,
+      // How long a page fetched ahead (a hover on a sidebar link or a month
+      // arrow) is kept, and how long a visited page can fill such a fetch.
+      // Next's default is 5 minutes; 60 seconds means a page fetched ahead is
+      // never older than a visited one.
+      static: 60,
     },
   },
 };

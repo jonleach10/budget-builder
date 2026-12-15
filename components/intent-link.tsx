@@ -5,12 +5,13 @@ import Link from "next/link";
 
 /**
  * Whether a link fetches its whole page ahead. Until the pointer or focus comes
- * to it, a link fetches only the page's loading shell as it scrolls into view,
- * as every link does. Once it has, the page's data too, so the click is instant
- * however long the server takes.
+ * to it, a link fetches nothing: the app's screens have no loading shell, so
+ * Next's default would fetch only the route's shape, through the proxy's
+ * session check, for every link on screen. Once it has, the whole page, data
+ * included, so the click is instant however long the server takes.
  */
-export function prefetchFor(intent: boolean): true | null {
-  return intent ? true : null;
+export function prefetchFor(intent: boolean): boolean {
+  return intent;
 }
 
 /**
