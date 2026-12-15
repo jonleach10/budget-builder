@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CategorySource } from "@/features/categorize/pastCategories";
 import type { TransactionType } from "@/features/categorize/transactionType";
 import type { Money } from "@/lib/money";
-import { readAllRows, type RowQuery } from "@/lib/readAllRows";
+import { readAllRows, ReadRowsError, type RowQuery } from "@/lib/readAllRows";
 import type { OriginalAmount, Transaction } from "./types";
 
 export const STORED_COLUMNS =
@@ -125,4 +125,151 @@ export async function readStoredTransactions(
 ): Promise<StoredTransaction[]> {
   const rows = await readAllRows(() => storedRowsQuery(client, filter), ["id"]);
   return rows.map(toStoredTransaction);
+}
+
+/** Review never shows a purchase date, balance or rate, so it doesn't read them. */
+const NOT_IN_REVIEW = ["purchased_on", "balance_minor", "original_rate"] as const;
+
+type ReviewRow = Omit<StoredTransactionRow, (typeof NOT_IN_REVIEW)[number]>;
+
+export const REVIEW_COLUMNS = STORED_COLUMNS.split(", ")
+  .filter((column) => !(NOT_IN_REVIEW as readonly string[]).includes(column))
+  .join(", ");
+
+/** A row as Review reads it: the three columns it never shows read as absent. */
+function fromReviewRow(row: ReviewRow): StoredTransaction {
+  return toStoredTransaction({
+    ...row,
+    purchased_on: null,
+    balance_minor: null,
+    original_rate: null,
+  });
+}
+
+/**
+ * Every row the Review inbox can show, as PostgREST filters, with `hidden` false:
+ * in review (no type, or Spending with no category), open to pairing (no type,
+ * or a Transfer with no pair), or a possible duplicate. A stored category always
+ * names a category with a name (a foreign key and `filled_text`), so "no
+ * category" is `category_id is null`, as `needsReview` reads it.
+ */
+export const OPEN_IN_REVIEW =
+  "type.is.null," +
+  "and(type.eq.spending,category_id.is.null)," +
+  "and(type.eq.transfer,transfer_pair_id.is.null)," +
+  "possible_duplicate.eq.true";
+
+/**
+ * The rows the Review inbox can show, on every account, in every month. Rows
+ * that are decided, paired or hidden aren't read. Throws `ReadRowsError` if any
+ * page fails.
+ */
+export async function readReviewRows(
+  client: SupabaseClient,
+): Promise<StoredTransaction[]> {
+  const rows = await readAllRows(
+    () =>
+      client
+        .from("transactions")
+        .select(REVIEW_COLUMNS)
+        .eq("hidden", false)
+        .or(OPEN_IN_REVIEW) as unknown as RowQuery<ReviewRow>,
+    ["id"],
+  );
+  return rows.map(fromReviewRow);
+}
+
+/** IDs per request, so the request's address stays short. */
+const IDS_PER_READ = 100;
+
+/** How Postgres writes a UUID, the only form a stored row's ID comes in. */
+const STORED_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * The stored rows with these IDs, in Review's columns, read in parallel batches.
+ * An ID that isn't in a stored ID's form can't match one, and asking for it
+ * would fail the whole read, so it's left out, as a missing row is. Throws
+ * `ReadRowsError` if any batch fails.
+ */
+export async function readReviewRowsById(
+  client: SupabaseClient,
+  ids: readonly string[],
+): Promise<StoredTransaction[]> {
+  const wanted = [
+    ...new Set(ids.filter((id) => typeof id === "string" && STORED_ID.test(id))),
+  ];
+  const batches: string[][] = [];
+  for (let start = 0; start < wanted.length; start += IDS_PER_READ) {
+    batches.push(wanted.slice(start, start + IDS_PER_READ));
+  }
+  const pages = await Promise.all(
+    batches.map((batch) =>
+      readAllRows(
+        () =>
+          client
+            .from("transactions")
+            .select(REVIEW_COLUMNS)
+            .in("id", batch) as unknown as RowQuery<ReviewRow>,
+        ["id"],
+      ),
+    ),
+  );
+  return pages.flat().map(fromReviewRow);
+}
+
+/** A row whose category the owner confirmed, with what past categories read. */
+export type ConfirmedRow = Pick<
+  Transaction,
+  "accountId" | "description" | "ppdId" | "orderingPartyId"
+> & { categoryId: string | null };
+
+type ConfirmedRowColumns = {
+  account_id: string;
+  description: string;
+  ppd_id: string | null;
+  ordering_party_id: string | null;
+  category_id: string | null;
+};
+
+/**
+ * Every row whose category the owner confirmed (a `manual` source), in every
+ * month, with only the columns past categories read. Throws `ReadRowsError` if
+ * any page fails.
+ */
+export async function readConfirmedRows(
+  client: SupabaseClient,
+): Promise<ConfirmedRow[]> {
+  const rows = await readAllRows(
+    () =>
+      client
+        .from("transactions")
+        .select("account_id, description, ppd_id, ordering_party_id, category_id")
+        .eq("category_source", "manual") as unknown as RowQuery<ConfirmedRowColumns>,
+    ["id"],
+  );
+  return rows.map((row) => ({
+    accountId: row.account_id,
+    description: row.description,
+    ppdId: row.ppd_id ?? undefined,
+    orderingPartyId: row.ordering_party_id ?? undefined,
+    categoryId: row.category_id,
+  }));
+}
+
+/**
+ * Whether any row is stored, on these accounts, or on any account for null.
+ * Throws `ReadRowsError` if the read fails.
+ */
+export async function hasStoredRows(
+  client: SupabaseClient,
+  accountIds: readonly string[] | null,
+): Promise<boolean> {
+  if (accountIds !== null && accountIds.length === 0) return false;
+  const query = client.from("transactions").select("id");
+  const { data, error } = await (accountIds === null
+    ? query
+    : query.in("account_id", [...accountIds])
+  ).limit(1);
+  if (error || data === null) throw new ReadRowsError();
+  return data.length > 0;
 }

@@ -3,7 +3,7 @@ import type { StoredTransaction } from "@/features/import/storedTransactions";
 import type { RuleStore } from "@/features/rules/ruleChanges";
 import type { RuleForm, RuleRow } from "@/features/rules/rules";
 import type { RowChanges, RowEditStore } from "@/features/transactions/rowEdits";
-import type { ReviewSource } from "./reviewInbox";
+import { reviewSourceFromAllRows, type ReviewSource } from "./reviewInbox";
 import {
   mergeUndo,
   saveRuleFromInbox,
@@ -145,28 +145,31 @@ function world(
     },
   };
 
-  const source = (): ReviewSource => ({
-    rows: [...rows.values()],
-    accounts: [
-      { id: "acc-card", name: "Sandbox Card", country: "US" },
-      { id: "acc-de", name: "Sandbox Girokonto", country: "DE" },
-    ],
-    pairingAccounts: [
-      { id: "acc-card", format: "chase-card" },
-      { id: "acc-de", format: "commerzbank" },
-    ],
-    categories: [
-      { id: "cat-shopping", name: "Shopping", position: 0 },
-      { id: "cat-gifts", name: "Gifts", position: 1 },
-    ],
-    thisMonth: "2026-11",
-  });
+  const source = (): ReviewSource =>
+    reviewSourceFromAllRows({
+      rows: [...rows.values()],
+      accounts: [
+        { id: "acc-card", name: "Sandbox Card", country: "US" },
+        { id: "acc-de", name: "Sandbox Girokonto", country: "DE" },
+      ],
+      pairingAccounts: [
+        { id: "acc-card", format: "chase-card" },
+        { id: "acc-de", format: "commerzbank" },
+      ],
+      categories: [
+        { id: "cat-shopping", name: "Shopping", position: 0 },
+        { id: "cat-gifts", name: "Gifts", position: 1 },
+      ],
+      thisMonth: "2026-11",
+    });
 
   return {
     deps: (batchSize = 100) => ({
       rules: ruleStore,
       rows: rowStore,
       loadSource: async () => source(),
+      loadRows: async (ids: readonly string[]) =>
+        [...rows.values()].filter(({ id }) => ids.includes(id)),
       batchSize,
     }),
     row: (id: string) => rows.get(id) as StoredTransaction,

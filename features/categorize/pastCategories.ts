@@ -4,9 +4,12 @@ import { hasText, ignoreCase, withoutRedacted } from "./text";
 
 export type CategorySource = "manual" | "rule" | "history" | "bank-type";
 
-/** A row and the category it holds. Only a `manual` source counts as confirmed. */
+/**
+ * A row and the category it holds. Only a `manual` source counts as confirmed.
+ * Only the parts `merchantKey` reads are needed, so a narrow read will do.
+ */
 export type CategorizedRow = {
-  transaction: Transaction;
+  transaction: Pick<Transaction, "ppdId" | "orderingPartyId" | "description">;
   category?: string | null;
   source?: CategorySource;
 };

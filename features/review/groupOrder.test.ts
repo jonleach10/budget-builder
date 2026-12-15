@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { StoredTransaction } from "@/features/import/storedTransactions";
 import { keepOpenInPlace } from "./groupOrder";
-import { buildReviewInbox, type MerchantGroup } from "./reviewInbox";
+import {
+  buildReviewInbox,
+  reviewSourceFromAllRows,
+  type MerchantGroup,
+} from "./reviewInbox";
 
 let nextId = 0;
 
@@ -32,13 +36,15 @@ function rows(description: string, count: number): StoredTransaction[] {
 
 /** The groups as the inbox builds them, largest first. */
 function groupsOf(stored: readonly StoredTransaction[]): MerchantGroup[] {
-  return buildReviewInbox({
-    rows: stored,
-    accounts: [{ id: "acc-us", name: "Joint Checking", country: "US" }],
-    pairingAccounts: [{ id: "acc-us", format: "chase-bank" }],
-    categories: [],
-    thisMonth: "2026-11",
-  }).groups;
+  return buildReviewInbox(
+    reviewSourceFromAllRows({
+      rows: stored,
+      accounts: [{ id: "acc-us", name: "Joint Checking", country: "US" }],
+      pairingAccounts: [{ id: "acc-us", format: "chase-bank" }],
+      categories: [],
+      thisMonth: "2026-11",
+    }),
+  ).groups;
 }
 
 const names = (groups: readonly MerchantGroup[]) => groups.map(({ name }) => name);

@@ -54,7 +54,11 @@ function storedRow(
   };
 }
 
-/** Reads every stored row in one page, or fails with row text in the error. */
+/**
+ * Reads stored rows in one page, or fails with row text in the error. It keeps
+ * `eq` and `in` filters and ignores the `or` list, which only ever narrows the
+ * rows further: the inbox picks its own rows from whatever it's given.
+ */
 function fakeClient(rows: readonly StoredTransactionRow[], failing = false) {
   const reply = (data: unknown) =>
     failing
@@ -69,12 +73,24 @@ function fakeClient(rows: readonly StoredTransactionRow[], failing = false) {
             Promise.resolve(reply(table === "accounts" ? ACCOUNTS : CATEGORIES)),
         };
       }
+      const filters: ((row: StoredTransactionRow) => boolean)[] = [];
       const builder = {
         select: () => builder,
+        eq(column: keyof StoredTransactionRow, value: unknown) {
+          filters.push((row) => row[column] === value);
+          return builder;
+        },
+        in(column: keyof StoredTransactionRow, values: readonly unknown[]) {
+          filters.push((row) => values.includes(row[column]));
+          return builder;
+        },
+        or: () => builder,
+        limit: () => builder,
         order: () => builder,
         range: () => builder,
         then(onDone: (value: unknown) => unknown) {
-          return Promise.resolve(reply(rows)).then(onDone);
+          const kept = rows.filter((row) => filters.every((keep) => keep(row)));
+          return Promise.resolve(reply(kept)).then(onDone);
         },
       };
       return builder;

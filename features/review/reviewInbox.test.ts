@@ -4,7 +4,11 @@ import { needsReview } from "@/features/categorize/needsReview";
 import type { PairingAccount } from "@/features/categorize/pairTransfers";
 import { merchantKey } from "@/features/categorize/pastCategories";
 import type { StoredTransaction } from "@/features/import/storedTransactions";
-import { buildReviewInbox, type ReviewInbox } from "./reviewInbox";
+import {
+  buildReviewInbox,
+  reviewSourceFromAllRows,
+  type ReviewInbox,
+} from "./reviewInbox";
 
 const ACCOUNTS: AccountRow[] = [
   { id: "acc-us", name: "Joint Checking", country: "US" },
@@ -64,13 +68,15 @@ function confirmed(
 }
 
 function inbox(rows: readonly StoredTransaction[]): ReviewInbox {
-  return buildReviewInbox({
-    rows,
-    accounts: ACCOUNTS,
-    pairingAccounts: PAIRING_ACCOUNTS,
-    categories: CATEGORIES,
-    thisMonth: "2026-11",
-  });
+  return buildReviewInbox(
+    reviewSourceFromAllRows({
+      rows,
+      accounts: ACCOUNTS,
+      pairingAccounts: PAIRING_ACCOUNTS,
+      categories: CATEGORIES,
+      thisMonth: "2026-11",
+    }),
+  );
 }
 
 /** Money leaving checking, in review, for a transfer test. */
