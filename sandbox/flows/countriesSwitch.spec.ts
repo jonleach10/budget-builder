@@ -36,7 +36,9 @@ test("switching to US Only hides Germany everywhere, deletes nothing, and switch
   // Remember the Girokonto, as the last account viewed.
   await page.goto("/accounts");
   await picker(page).selectOption({ label: GIROKONTO });
-  await expect(picker(page).locator("option:checked")).toHaveText(GIROKONTO);
+  // The picker's address names the period too; wait for it, so no later goto is cut short.
+  await expect(page).toHaveURL(/\/accounts\?account=[0-9a-f-]+&from=/);
+  await expect(page.getByText(/Amounts are in EUR/)).toBeVisible();
   const girokonto = new URL(page.url()).searchParams.get("account");
 
   // Cancel changes nothing.
@@ -71,8 +73,9 @@ test("switching to US Only hides Germany everywhere, deletes nothing, and switch
     await switchTo(page, "US and Germany");
   }
 
-  // Nothing was deleted: the account, its rows and the views are all back.
-  await page.goto("/accounts");
+  // Nothing was deleted: the account, its rows and the views are all back. The
+  // last account viewed is now Sandbox Card, so the Girokonto is opened by address.
+  await page.goto(`/accounts?account=${girokonto}`);
   await expect(picker(page).locator("option:checked")).toHaveText(GIROKONTO);
   await expect(page.getByText(/Amounts are in EUR/)).toBeVisible();
   await page.goto("/budget");

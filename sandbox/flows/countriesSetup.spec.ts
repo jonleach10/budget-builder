@@ -38,6 +38,19 @@ test("a new owner chooses US Only once, before any screen", async ({ page }) => 
   await page.setViewportSize({ width: 1280, height: 800 });
 
   await page.getByRole("button", { name: "Continue" }).click();
+
+  // Next comes Add Your Accounts, offering the Chase types alone.
+  await page.waitForURL(({ pathname }) => pathname === "/setup/accounts");
+  await expect(page.getByRole("heading", { name: "Add Your Accounts" })).toBeVisible();
+  await expect(page.getByLabel("Account Type").locator("option")).toHaveText([
+    "Chase Checking",
+    "Chase Savings",
+    "Chase Credit Card",
+  ]);
+  await expect(page.locator("body")).not.toContainText(/Commerzbank|Germany|German/);
+  await picture(page, "cty-01-setup-accounts-laptop");
+
+  await page.getByRole("link", { name: "Skip for Now" }).click();
   await page.waitForURL(({ pathname }) => pathname === "/");
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Budget view" })).toHaveCount(0);

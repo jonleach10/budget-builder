@@ -38,7 +38,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08 |
 | `/login/mfa/setup` | Set Up Authenticator | AUTH-05, AUTH-07, AUTH-08 |
 | `/setup` | Choose Your Countries | CTY-01 |
-| `/setup/accounts` | Add Your Accounts | ACT-02 |
+| `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01 |
 | `/` | Overview | AUTH-01, NAV-01, OVR-01 to OVR-04, EMPTY-01, CTY-02 |
 | `/budget` | Budget | NAV-01, BUD-01 to BUD-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
 | `/accounts` | Accounts | NAV-01, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, ACT-01, ACT-03 to ACT-06, EMPTY-01, CTY-04, CTY-09 |
@@ -628,7 +628,7 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 
 The owner adds each bank account in the app: its type, a name and its last four digits. The type sets the statement format, currency and country, which import matches on, so only the name can change later. There's no way to delete an account.
 
-These flows run as the second user, in this order, because each builds on the accounts the one before added. ACT-06 comes first. The second user chooses US and Germany at the start, if they haven't yet.
+These flows run as the second user, in this order, because each builds on the accounts the one before added. ACT-06 comes first. The seed gives the second user US and Germany, so they skip the setup step; on an older seed they choose US and Germany at the start. CTY-01 walks the setup step itself, as the new owner.
 
 ### ACT-01 Add an account from Accounts
 
@@ -646,10 +646,10 @@ These flows run as the second user, in this order, because each builds on the ac
 
 ### ACT-02 First run: add your accounts
 
-- **Session**: Second user, right after choosing countries.
+- **Session**: Second user, after ACT-06.
 - **Release**: Go-live.
 - **Changes**: adds one account.
-- **Start**: `/setup/accounts`. Choosing countries on `/setup` leads here once that step is wired to it.
+- **Start**: `/setup/accounts`. Choosing countries on `/setup` leads here, as CTY-01 shows.
 - **Automated in**: `addAccount.spec.ts`.
 
 1. Look at the page.
@@ -1265,9 +1265,10 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 1. Log in with the new owner's email, password and code.
 2. Go to `/budget`.
 3. Click US Only, then Continue.
-4. Go to `/setup`.
+4. Open Account Type, then click Skip for Now.
+5. Go to `/setup`.
 
-**Result**: step 1 opens Choose Your Countries at `/setup`, not the Overview, with "Where are your bank accounts? You can change this later in Settings." It offers US Only, "Chase accounts and one budget in USD.", and US and Germany, "Chase and Commerzbank accounts, a budget in USD and one in EUR, and a Combined view in USD.", as glass tiles. Neither is chosen, and Continue is unavailable. Step 2 stays on `/setup`: no screen opens before the choice. In step 3, the chosen tile lights and shows a check, and Continue opens the Overview with no view switcher. Step 4 opens the Overview: the step is asked once. Log Out on the step opens Log In. On a phone, the tiles fill the width and nothing scrolls sideways.
+**Result**: step 1 opens Choose Your Countries at `/setup`, not the Overview, with "Where are your bank accounts? You can change this later in Settings." It offers US Only, "Chase accounts and one budget in USD.", and US and Germany, "Chase and Commerzbank accounts, a budget in USD and one in EUR, and a Combined view in USD.", as glass tiles. Neither is chosen, and Continue is unavailable. Step 2 stays on `/setup`: no screen opens before the choice. In step 3, the chosen tile lights and shows a check, and Continue opens Add Your Accounts, as in ACT-02. In step 4, Account Type offers Chase Checking, Chase Savings and Chase Credit Card alone, nothing on the page names Germany or Commerzbank, and Skip for Now opens the Overview with no view switcher. Step 5 opens the Overview: the step is asked once. Log Out on the step opens Log In. On a phone, the tiles fill the width and nothing scrolls sideways.
 
 ### CTY-02 The Overview with US Only
 
@@ -1371,9 +1372,9 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 3. Click Switch to US Only... again, then Switch to US Only.
 4. Open Accounts, then `/accounts` with the Girokonto's ID in the address, then `/budget?view=germany` and Transactions.
 5. On Settings, click Switch to US and Germany..., then Switch to US and Germany.
-6. Open Accounts and Budget.
+6. Open `/accounts` with the Girokonto's ID in the address, then Budget.
 
-**Result**: step 2's dialog, Switch to US Only, says every screen hides the Germany budget, the Combined view, and Commerzbank accounts with their rows, that nothing is deleted, and that switching back shows them all again. Cancel changes nothing. Step 3 says "Switched to US Only." and Countries shows US Only. In step 4, Accounts opens Sandbox Card, though the cookie remembers the Girokonto, and the picker has no German account; the address with the Girokonto opens Sandbox Card too; Budget shows the US view with no switcher; and Transactions has no German account or row. Step 5's dialog says the Germany budget, the Combined view and any Commerzbank accounts with their rows show again, and that nothing was deleted while they were hidden. In step 6, Accounts opens the remembered Girokonto with its rows in EUR, and Budget has its US, Germany and Combined switcher: nothing was deleted. On a phone, the dialog's buttons fill its width.
+**Result**: step 2's dialog, Switch to US Only, says every screen hides the Germany budget, the Combined view, and Commerzbank accounts with their rows, that nothing is deleted, and that switching back shows them all again. Cancel changes nothing. Step 3 says "Switched to US Only." and Countries shows US Only. In step 4, Accounts opens Sandbox Card, though the cookie remembers the Girokonto, which makes Sandbox Card the account viewed last, and the picker has no German account; the address with the Girokonto opens Sandbox Card too; Budget shows the US view with no switcher; and Transactions has no German account or row. Step 5's dialog says the Germany budget, the Combined view and any Commerzbank accounts with their rows show again, and that nothing was deleted while they were hidden. In step 6, Accounts opens the Girokonto with its rows in EUR, and Budget has its US, Germany and Combined switcher: nothing was deleted. On a phone, the dialog's buttons fill its width.
 
 ## A user with no rows
 

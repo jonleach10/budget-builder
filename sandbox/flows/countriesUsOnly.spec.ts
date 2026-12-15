@@ -66,6 +66,19 @@ test("Accounts offers the Chase accounts alone, and an unknown account falls bac
   await page.goto("/accounts?account=00000000-0000-4000-8000-000000000000");
   await expect(picker.locator("option:checked")).toHaveText(CHASE_ACCOUNTS[0]);
   await picture(page, "cty-04-accounts");
+
+  // Add Account offers the Chase types alone.
+  await page.getByRole("button", { name: "Add Account" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Account Type").locator("option")).toHaveText([
+    "Chase Checking",
+    "Chase Savings",
+    "Chase Credit Card",
+  ]);
+  expect(await dialog.innerText()).not.toMatch(GERMANY);
+  await picture(page, "cty-04-add-account");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
 });
 
 // CTY-05.
