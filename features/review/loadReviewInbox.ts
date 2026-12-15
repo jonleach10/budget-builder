@@ -6,14 +6,18 @@ import {
   readCategories,
   readPairingAccounts,
 } from "@/features/budget/loadScreens";
+import type { AccountRow, CategoryRow } from "@/features/budget/rows";
+import type { PairingAccount } from "@/features/categorize/pairTransfers";
 import {
   hasStoredRows,
   readConfirmedRows,
   readReviewRows,
   readReviewRowsById,
+  type ConfirmedRow,
   type StoredTransaction,
 } from "@/features/import/storedTransactions";
 import type { Countries } from "@/features/settings/countries";
+import { settle, unsettle } from "@/lib/settled";
 import { shownAccounts, withShownAccounts } from "@/features/settings/shownCountries";
 import { buildReviewInbox, type ReviewInbox, type ReviewSource } from "./reviewInbox";
 
@@ -49,17 +53,88 @@ export async function readReviewSource(
   countriesRead: CountriesRead,
   { alsoIds = [], forSorting = false }: ReviewReads = {},
 ): Promise<ReviewSource> {
-  const [countries, open, byId, confirmed, accounts, pairingAccounts, categories] =
+  const [reads, byId] = await Promise.all([
+    startReviewReads(client, countriesRead, forSorting),
+    readReviewRowsById(client, alsoIds),
+  ]);
+  return sourceFrom(client, thisMonth, reads, byId, [], forSorting);
+}
+
+type ReviewReadsDone = {
+  countries: Countries | null;
+  open: StoredTransaction[];
+  confirmed: ConfirmedRow[];
+  accounts: AccountRow[];
+  pairingAccounts: PairingAccount[];
+  categories: CategoryRow[];
+};
+
+/** Every read `readReviewSource` makes but the rows by ID, all at once. */
+async function startReviewReads(
+  client: SupabaseClient,
+  countriesRead: CountriesRead,
+  forSorting: boolean,
+): Promise<ReviewReadsDone> {
+  const [countries, open, confirmed, accounts, pairingAccounts, categories] =
     await Promise.all([
       countriesRead,
       readReviewRows(client),
-      readReviewRowsById(client, alsoIds),
       forSorting ? [] : readConfirmedRows(client),
       readAccounts(client),
       readPairingAccounts(client),
       readCategories(client),
     ]);
+  return { countries, open, confirmed, accounts, pairingAccounts, categories };
+}
 
+/** A written row whose category is now confirmed, as the confirmed read gives it. */
+function asConfirmed(row: StoredTransaction): ConfirmedRow {
+  return {
+    accountId: row.accountId,
+    description: row.description,
+    ppdId: row.ppdId,
+    orderingPartyId: row.orderingPartyId,
+    categoryId: row.categoryId,
+  };
+}
+
+/**
+ * The source for an accept's rule offer, read while the accept writes: every read
+ * but the accepted rows starts now, and `finish` takes the rows the writes gave
+ * back, as they're now stored. The rows read now may show an accepted row before
+ * or after its write; the written copy wins either way. A written row with a
+ * confirmed category joins the confirmed rows, which can then hold it twice if
+ * the confirmed read saw the write. Past categories and rule offers only ask
+ * which categories a merchant has, so a repeat changes nothing.
+ */
+export function readReviewSourceAround(
+  client: SupabaseClient,
+  thisMonth: string,
+  countriesRead: CountriesRead,
+): { finish(written: readonly StoredTransaction[]): Promise<ReviewSource> } {
+  const reads = settle(startReviewReads(client, countriesRead, false));
+  return {
+    finish: async (written) =>
+      sourceFrom(
+        client,
+        thisMonth,
+        unsettle(await reads),
+        written,
+        written.filter(({ categorySource }) => categorySource === "manual").map(asConfirmed),
+        false,
+      ),
+  };
+}
+
+async function sourceFrom(
+  client: SupabaseClient,
+  thisMonth: string,
+  { countries, open, confirmed: read, accounts, pairingAccounts, categories }: ReviewReadsDone,
+  byId: readonly StoredTransaction[],
+  alsoConfirmed: readonly ConfirmedRow[],
+  forSorting: boolean,
+): Promise<ReviewSource> {
+  const confirmed = [...read, ...alsoConfirmed];
   const shown = withShownAccounts(
     { rows: uniqueById([...open, ...byId]), accounts },
     countries,

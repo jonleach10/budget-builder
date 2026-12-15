@@ -140,14 +140,14 @@ export async function readStoredTransactions(
 /** Review never shows a purchase date, balance or rate, so it doesn't read them. */
 const NOT_IN_REVIEW = ["purchased_on", "balance_minor", "original_rate"] as const;
 
-type ReviewRow = Omit<StoredTransactionRow, (typeof NOT_IN_REVIEW)[number]>;
+export type ReviewRow = Omit<StoredTransactionRow, (typeof NOT_IN_REVIEW)[number]>;
 
 export const REVIEW_COLUMNS = STORED_COLUMNS.split(", ")
   .filter((column) => !(NOT_IN_REVIEW as readonly string[]).includes(column))
   .join(", ");
 
 /** A row as Review reads it: the three columns it never shows read as absent. */
-function fromReviewRow(row: ReviewRow): StoredTransaction {
+export function fromReviewRow(row: ReviewRow): StoredTransaction {
   return toStoredTransaction({
     ...row,
     purchased_on: null,

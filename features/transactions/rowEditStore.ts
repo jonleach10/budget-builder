@@ -2,8 +2,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { changedRows } from "@/lib/actionResult";
 import type { RowEditStore, RowState } from "./rowEdits";
 
-/** Stored rows through Supabase. Row-level security limits them to the owner. */
-export function rowEditStore(client: SupabaseClient): RowEditStore {
+/**
+ * Asks the writes to rows in review to give back the rows they changed, in these
+ * columns (`id` among them), and keeps them in `rows`, so a caller needn't read
+ * them again.
+ */
+export type WrittenRowsKept = { columns: string; rows: unknown[] };
+
+/**
+ * Stored rows through Supabase. Row-level security limits them to the owner.
+ * With `kept`, `updateInReview` gives back the rows it changed into it.
+ */
+export function rowEditStore(
+  client: SupabaseClient,
+  kept?: WrittenRowsKept,
+): RowEditStore {
   return {
     async read(id) {
       const { data, error } = await client
@@ -50,11 +63,14 @@ export function rowEditStore(client: SupabaseClient): RowEditStore {
         .eq("hidden", false)
         .is("category_id", null)
         .is("transfer_pair_id", null);
-      return idsOf(
-        await (type === null ? rows.is("type", null) : rows.eq("type", type)).select(
-          "id",
-        ),
-      );
+      const reply = await (
+        type === null ? rows.is("type", null) : rows.eq("type", type)
+      ).select(kept?.columns ?? "id");
+      const written = idsOf(reply as { data: { id: string }[] | null; error: unknown });
+      if (kept !== undefined && written !== "failed") {
+        kept.rows.push(...(reply.data as unknown[]));
+      }
+      return written;
     },
 
     /** The trigger on `category_id` clears `category_source` with it. */

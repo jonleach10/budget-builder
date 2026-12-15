@@ -4,7 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { requireSession, serverClient } from "@/features/auth/requireSession";
 import { currentMonth } from "@/features/budget/months";
-import type { RuleForm } from "@/features/rules/rules";
+import {
+  fromReviewRow,
+  REVIEW_COLUMNS,
+  type ReviewRow,
+} from "@/features/import/storedTransactions";
+import type { RuleForm, RuleRow } from "@/features/rules/rules";
 import { ruleStore } from "@/features/rules/ruleStore";
 import { currentCountries } from "@/features/settings/currentCountries";
 import {
@@ -12,11 +17,19 @@ import {
   type RowEdit,
   type RowsResult,
 } from "@/features/transactions/rowEdits";
-import { rowEditStore } from "@/features/transactions/rowEditStore";
+import {
+  rowEditStore,
+  type WrittenRowsKept,
+} from "@/features/transactions/rowEditStore";
 import type { ActionResult } from "@/lib/actionResult";
+import { settle, unsettle, type Settled } from "@/lib/settled";
 import { confirmTransfer } from "./confirmTransfer";
 import { labelGroup } from "./groupLabel";
-import { readReviewSource, readShownRowsById } from "./loadReviewInbox";
+import {
+  readReviewSource,
+  readReviewSourceAround,
+  readShownRowsById,
+} from "./loadReviewInbox";
 import { inboxRuleOffer, type InboxRuleOffer } from "./ruleFromCorrection";
 import {
   saveRuleFromInbox,
@@ -43,10 +56,14 @@ export async function acceptGroupAction(
 ): Promise<AcceptGroupResult> {
   await requireSession();
   const client = await serverClient();
-  const result = await editRows(rowEditStore(client), ids, edit);
+  // The offer's reads run alongside the writes, and the writes give back the
+  // rows they changed, so the offer costs no round trip after them.
+  const reads = startOfferReads(client);
+  const kept: WrittenRowsKept = { columns: REVIEW_COLUMNS, rows: [] };
+  const result = await editRows(rowEditStore(client, kept), ids, edit);
   const offer =
     result.ok && result.saved === result.total
-      ? await offerAfterAccept(client, ids, edit)
+      ? await offerAfterAccept(reads, kept.rows as ReviewRow[], ids, edit)
       : null;
   // A failed batch can still have saved rows, so every screen refreshes.
   refreshScreens();
@@ -68,23 +85,37 @@ export async function labelGroupAction(
   return result;
 }
 
+type OfferReads = {
+  source: ReturnType<typeof readReviewSourceAround>;
+  rules: Promise<Settled<readonly RuleRow[] | null>>;
+};
+
 /**
- * A failed read only loses the offer, never the accept. Everything the offer
- * needs is read at once: the rows still in review, the confirmed categories,
- * the rows just saved by ID, and the rules.
+ * Starts everything an accept's offer reads but the accepted rows: the rows
+ * still in review, the confirmed categories, and the rules. Held, so a read the
+ * accept never uses can't fail it.
+ */
+function startOfferReads(client: SupabaseClient): OfferReads {
+  return {
+    source: readReviewSourceAround(client, currentMonth(new Date()), currentCountries()),
+    rules: settle(ruleStore(client).list()),
+  };
+}
+
+/**
+ * A failed read only loses the offer, never the accept. The accepted rows are
+ * the ones the writes gave back, as they're now stored. Only a whole save gets
+ * here, so they're every accepted row.
  */
 async function offerAfterAccept(
-  client: SupabaseClient,
+  reads: OfferReads,
+  written: readonly ReviewRow[],
   ids: string[],
   edit: RowEdit,
 ): Promise<InboxRuleOffer | null> {
   try {
-    const [source, rules] = await Promise.all([
-      readReviewSource(client, currentMonth(new Date()), currentCountries(), {
-        alsoIds: ids,
-      }),
-      ruleStore(client).list(),
-    ]);
+    const source = await reads.source.finish(written.map(fromReviewRow));
+    const rules = unsettle(await reads.rules);
     return rules === null ? null : inboxRuleOffer(source, rules, ids, edit);
   } catch {
     return null;
