@@ -12,6 +12,7 @@ import { PossibleTransfers } from "./PossibleTransfers";
 import type { InboxEmpty, ReviewInbox } from "./reviewInbox";
 import { ReviewSections } from "./ReviewSections";
 import type { ReviewSection } from "./sections";
+import { shownLine, shownMatch } from "./shownLines";
 
 const TITLE = "Review Inbox";
 
@@ -86,7 +87,8 @@ function sectionSlots(inbox: ReviewInbox): Record<ReviewSection, ReactNode> {
     "no-merchant": (
       <NoMerchantRows rows={inbox.noMerchant} categories={inbox.categories} />
     ),
-    transfers: <PossibleTransfers matches={inbox.transfers} />,
-    duplicates: <PossibleDuplicates rows={inbox.duplicates} />,
+    // Only the fields these two show, so the page carries about half the bytes.
+    transfers: <PossibleTransfers matches={inbox.transfers.map(shownMatch)} />,
+    duplicates: <PossibleDuplicates rows={inbox.duplicates.map(shownLine)} />,
   };
 }
