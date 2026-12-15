@@ -274,9 +274,12 @@ test("hiding a possible duplicate leaves it out, and Transactions can bring it b
   });
   await page.goto(`/transactions?month=${lastMonth()}`);
   const streamRows = page.getByRole("row").filter({ hasText: "SAMPLE STREAM" });
+  // Counts don't wait, so first wait for the rows the count reads.
+  await expect(streamRows.first()).toBeVisible();
   const shownBefore = await streamRows.count();
 
   await page.goto("/review?section=duplicates");
+  await expect(duplicateRows(page).first()).toBeVisible();
   const before = await duplicateRows(page).count();
   await picture(page, "review-duplicates-laptop");
   const row = duplicateRows(page).filter({ hasText: new RegExp(`^${month} \\d`) }).first();
@@ -295,6 +298,7 @@ test("hiding a possible duplicate leaves it out, and Transactions can bring it b
 
 test("dismissing a possible duplicate keeps the row and clears the flag", async ({ page }) => {
   await page.goto("/review?section=duplicates");
+  await expect(duplicateRows(page).first()).toBeVisible();
   const before = await duplicateRows(page).count();
 
   await duplicateRows(page).first().getByRole("button", { name: "Dismiss" }).click();
