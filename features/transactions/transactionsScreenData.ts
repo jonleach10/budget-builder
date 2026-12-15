@@ -40,8 +40,28 @@ export type TransactionsScreenData = {
   categories: FilterOption[];
 };
 
+/** The parts of a stored row the list shows, so a reader can leave out the rest. */
+export type TransactionsRow = Pick<
+  StoredTransaction,
+  | "id"
+  | "accountId"
+  | "postedOn"
+  | "amount"
+  | "base"
+  | "original"
+  | "description"
+  | "note"
+  | "purpose"
+  | "bankType"
+  | "bankCategory"
+  | "type"
+  | "categoryId"
+  | "hidden"
+  | "transferPairId"
+>;
+
 export type TransactionsSource = {
-  rows: readonly StoredTransaction[];
+  rows: readonly TransactionsRow[];
   accounts: readonly AccountRow[];
   categories: readonly CategoryRow[];
 };
@@ -54,7 +74,7 @@ function toOption({ id, name }: FilterOption): FilterOption {
   return { id, name };
 }
 
-function byNewest(a: StoredTransaction, b: StoredTransaction): number {
+function byNewest(a: TransactionsRow, b: TransactionsRow): number {
   return b.postedOn.localeCompare(a.postedOn) || a.id.localeCompare(b.id);
 }
 
@@ -73,7 +93,7 @@ function amountsOf({
   amount,
   base,
   original,
-}: StoredTransaction): Pick<TransactionLine, "amount" | "original"> {
+}: TransactionsRow): Pick<TransactionLine, "amount" | "original"> {
   if (amount.currency !== base.currency) {
     return { amount: formatMoney(base), original: formatMoney(amount) };
   }
@@ -91,13 +111,13 @@ export function buildTransactionsScreen({
   const accountsById = new Map(accounts.map((row) => [row.id, row]));
   const namesById = new Map(categories.map((row) => [row.id, row.name]));
 
-  function accountOf({ accountId }: StoredTransaction): AccountRow {
+  function accountOf({ accountId }: TransactionsRow): AccountRow {
     const account = accountsById.get(accountId);
     if (account === undefined) throw new BudgetError("unknown-account");
     return account;
   }
 
-  function pairedWith(row: StoredTransaction): TransactionLine["pairedWith"] {
+  function pairedWith(row: TransactionsRow): TransactionLine["pairedWith"] {
     if (row.transferPairId === null) return null;
 
     const other = rows.find(
@@ -109,7 +129,7 @@ export function buildTransactionsScreen({
       : { account: accountOf(other).name, amount: amountsOf(other).amount };
   }
 
-  function toLine(row: StoredTransaction): TransactionLine {
+  function toLine(row: TransactionsRow): TransactionLine {
     const category =
       row.categoryId === null ? null : (namesById.get(row.categoryId) ?? null);
 

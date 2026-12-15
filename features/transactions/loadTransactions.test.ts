@@ -1,6 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
-import type { StoredTransactionRow } from "@/features/import/storedTransactions";
+import {
+  CURRENT,
+  SEED,
+  TEN_TIMES,
+  screenTables,
+} from "@/features/budget/__fixtures__/screenTables";
+import { addMonths } from "@/features/budget/months";
+import {
+  toStoredTransaction,
+  type StoredTransactionRow,
+} from "@/features/import/storedTransactions";
+import type { Countries } from "@/features/settings/countries";
+import { withShownAccounts } from "@/features/settings/shownCountries";
+import { recordingClient } from "@/lib/__fixtures__/recordingClient";
+import { inPositionOrder } from "@/lib/ordering";
 import { loadTransactionsScreen, monthRange } from "./loadTransactions";
+import { buildTransactionsScreen } from "./transactionsScreenData";
 
 const session = vi.hoisted(() => ({ client: null as unknown }));
 
@@ -195,5 +210,50 @@ describe("loadTransactionsScreen", () => {
     session.client = fakeClient([storedRow("row-1")], true);
 
     expect(await loadTransactionsScreen("2026-10", "us-and-germany")).toBeNull();
+  });
+});
+
+describe("loadTransactionsScreen's reads", () => {
+  /** The loader as it was before: every stored column, through toStoredTransaction. */
+  function before(tables: ReturnType<typeof screenTables>, month: string, countries: Countries) {
+    const { from, to } = monthRange(month);
+    return buildTransactionsScreen(
+      withShownAccounts(
+        {
+          rows: (tables.transactions as unknown as StoredTransactionRow[])
+            .filter((row) => row.posted_on >= from && row.posted_on <= to)
+            .sort((a, b) => (a.id < b.id ? -1 : 1))
+            .map(toStoredTransaction),
+          accounts: tables.accounts.map(({ id, name, country }) => ({ id, name, country })),
+          categories: inPositionOrder(tables.categories),
+        },
+        countries,
+      ),
+    );
+  }
+
+  it.each([
+    ["the seed", screenTables(SEED)],
+    ["ten times the seed", screenTables(TEN_TIMES)],
+  ])("give what reading every column gave, for %s", async (_name, tables) => {
+    for (const countries of ["us-only", "us-and-germany"] as const) {
+      for (const month of [CURRENT, addMonths(CURRENT, -1), addMonths(CURRENT, -3), "2020-01"]) {
+        const recording = recordingClient(tables);
+        session.client = recording.client;
+        const screen = await loadTransactionsScreen(month, countries);
+        expect(screen, `${countries} ${month}`).toEqual(before(tables, month, countries));
+        expect(recording.serialRoundTrips()).toBe(1);
+      }
+    }
+  });
+
+  it("leaves out the columns the list doesn't show", async () => {
+    const recording = recordingClient(screenTables(SEED));
+    session.client = recording.client;
+
+    await loadTransactionsScreen(CURRENT, "us-and-germany");
+
+    const [read] = recording.requests.filter(({ table }) => table === "transactions");
+    expect(read.columns).not.toMatch(/fingerprint|balance|suggested|ppd_id|possible_duplicate/);
   });
 });

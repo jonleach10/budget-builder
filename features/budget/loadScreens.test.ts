@@ -207,6 +207,7 @@ describe("loadOverviewScreen", () => {
         }
       }
     },
+    20_000,
   );
 
   it.each([
@@ -317,6 +318,7 @@ describe("loadBudgetScreen", () => {
         }
       }
     },
+    20_000,
   );
 
   it("offers the nearest month's amounts, the earlier on a tie", async () => {

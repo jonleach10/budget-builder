@@ -128,6 +128,8 @@ export function screenTables({ months, emptyMonthsAgo }: ScreenTableOptions) {
         const minor = (n % 9) * 1_111 + 499;
         const amount = type === "income" ? minor : -minor;
         const categorised = type === "spending" && n % 6 !== 0;
+        // A card purchase made in euros, which the bank records the original of.
+        const abroad = accountId === "acct-card" && n % 11 === 4;
         const day = String((index % 27) + 1).padStart(2, "0");
         transactions.push({
           id: idFor(n),
@@ -139,9 +141,9 @@ export function screenTables({ months, emptyMonthsAgo }: ScreenTableOptions) {
           currency: german ? "EUR" : "USD",
           description: `${merchant} ${german ? "SEPA" : "PURCHASE"} ${n % 50}`,
           purpose: german ? `Made-up purpose ${n % 17}` : null,
-          original_amount_minor: null,
-          original_currency: null,
-          original_rate: null,
+          original_amount_minor: abroad ? Math.round(minor * 0.9) : null,
+          original_currency: abroad ? "EUR" : null,
+          original_rate: abroad ? "1.11" : null,
           bank_type: german ? "Lastschrift" : "Sale",
           bank_category: german ? null : "Shopping",
           ppd_id: n % 5 === 0 ? `PPD${n % 4}` : null,
@@ -157,7 +159,7 @@ export function screenTables({ months, emptyMonthsAgo }: ScreenTableOptions) {
           note: n % 7 === 0 ? `Made-up label ${n % 3}` : null,
           hidden: n % 13 === 0,
           possible_duplicate: false,
-          transfer_pair_id: null,
+          transfer_pair_id: n % 20 < 2 ? `pair-${Math.floor(n / 20)}` : null,
         });
       }
     }
