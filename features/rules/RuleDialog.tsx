@@ -54,6 +54,11 @@ type RuleEditorProps = {
   onClose: () => void;
   /** Adds the inbox's offered rule: Gives is read-only, and rows can be sorted. */
   inbox?: InboxRule;
+  /**
+   * Called as Save Rule sends the form, so the list behind can show the rule
+   * at once. The dialog itself stays open until the server answers.
+   */
+  onSaving?: (form: RuleForm) => void;
 };
 
 function OutcomeFields({
@@ -130,7 +135,13 @@ function Gives({ offer }: { offer: InboxRuleOffer }) {
   );
 }
 
-function RuleEditor({ rule, categories, onClose, inbox }: RuleEditorProps) {
+function RuleEditor({
+  rule,
+  categories,
+  onClose,
+  inbox,
+  onSaving,
+}: RuleEditorProps) {
   const [form, setForm] = useState<RuleForm>(
     inbox?.offer.form ?? rule?.form ?? EMPTY_RULE_FORM,
   );
@@ -186,6 +197,7 @@ function RuleEditor({ rule, categories, onClose, inbox }: RuleEditorProps) {
         if (result.ok) onClose();
         else setSaveError(result.message);
       },
+      () => onSaving?.(form),
     );
   }
 
@@ -292,7 +304,13 @@ type RuleDialogProps = Omit<RuleEditorProps, "rule"> & {
   target: RuleItem | "new" | null;
 };
 
-export function RuleDialog({ target, categories, onClose, inbox }: RuleDialogProps) {
+export function RuleDialog({
+  target,
+  categories,
+  onClose,
+  inbox,
+  onSaving,
+}: RuleDialogProps) {
   return (
     <Dialog
       open={target !== null}
@@ -312,6 +330,7 @@ export function RuleDialog({ target, categories, onClose, inbox }: RuleDialogPro
             categories={categories}
             onClose={onClose}
             inbox={inbox}
+            onSaving={onSaving}
           />
         )}
       </DialogContent>

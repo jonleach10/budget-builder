@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { withRuleChange } from "./optimisticRules";
 import { rulesScreen, type RuleRow } from "./rules";
 import { RulesScreen } from "./RulesScreen";
 
@@ -46,6 +47,22 @@ describe("RulesScreen", () => {
     expect(html.indexOf(ID_RULE.value)).toBeLessThan(
       html.indexOf(TEXT_RULE.value),
     );
+  });
+
+  it("shows a rule still being added with every button unavailable", () => {
+    // What the optimistic list holds while Add Rule waits for the server.
+    const data = withRuleChange(rulesScreen([TEXT_RULE], CATEGORIES), {
+      kind: "add",
+      form: { matchOn: "descriptionContains", value: "PAYROLL", type: "income", categoryId: "" },
+    });
+    const html = renderToStaticMarkup(createElement(RulesScreen, { data }));
+
+    for (const label of ["Move PAYROLL up", "Move PAYROLL down", "Delete PAYROLL"]) {
+      expect(html).toMatch(new RegExp(`aria-label="${label}" disabled=""`));
+    }
+    expect(html).toMatch(/aria-label="Move CORNER MARKET down"(?! disabled)/);
+    expect(html).not.toMatch(/aria-label="Delete CORNER MARKET" disabled=""/);
+    expect(html.match(/<button[^>]*disabled=""[^>]*>Edit<\/button>/g)).toHaveLength(2);
   });
 
   it("shows what a rule matches, its value and what it gives", () => {
