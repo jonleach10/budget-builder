@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { recordingClient } from "@/lib/__fixtures__/recordingClient";
 import { ReadRowsError } from "@/lib/readAllRows";
 import { fakeImportClient } from "./__fixtures__/fakeImportClient";
 import { readConfirmedRows } from "./confirmedRows";
@@ -51,6 +52,17 @@ describe("readConfirmedRows", () => {
     const { client } = fakeImportClient({ transactions: rows });
 
     await expect(readConfirmedRows(client)).resolves.toHaveLength(1500);
+  });
+
+  it("reads the pages after the first at once", async () => {
+    const rows = Array.from({ length: 4500 }, (_, index) =>
+      row(String(index).padStart(4, "0")),
+    );
+    const recorder = recordingClient({ transactions: rows });
+
+    await expect(readConfirmedRows(recorder.client)).resolves.toHaveLength(4500);
+    expect(recorder.requests).toHaveLength(5);
+    expect(recorder.serialRoundTrips()).toBe(2);
   });
 
   it("throws ReadRowsError when a read fails", async () => {

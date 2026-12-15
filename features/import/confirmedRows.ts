@@ -33,10 +33,10 @@ export async function readConfirmedRows(
   client: SupabaseClient,
 ): Promise<ConfirmedRow[]> {
   const rows = await readAllRows(
-    () =>
+    (options) =>
       client
         .from("transactions")
-        .select(CONFIRMED_COLUMNS)
+        .select(CONFIRMED_COLUMNS, options)
         .eq("category_source", "manual") as unknown as RowQuery<ConfirmedRowColumns>,
     ["id"],
   );
