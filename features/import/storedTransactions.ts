@@ -4,9 +4,11 @@ import type { TransactionType } from "@/features/categorize/transactionType";
 import type { Money } from "@/lib/money";
 import {
   LONG_READ,
+  PAGE_CONCURRENCY,
   readAllRows,
   ReadRowsError,
   type CountOption,
+  type ReadOptions,
   type RowQuery,
 } from "@/lib/readAllRows";
 import type { OriginalAmount, Transaction } from "./types";
@@ -170,6 +172,13 @@ export const OPEN_IN_REVIEW =
   "possible_duplicate.eq.true";
 
 /**
+ * Every page `readAllRows` asks for at once with the first, so an inbox of up
+ * to 4,999 open rows (years of statements at ten times the seed) takes one
+ * round trip. A short inbox costs empty requests in the same round.
+ */
+const REVIEW_READ: ReadOptions = { firstWave: 1 + PAGE_CONCURRENCY };
+
+/**
  * The rows the Review inbox can show, on every account, in every month. Rows
  * that are decided, paired or hidden aren't read. Throws `ReadRowsError` if any
  * page fails.
@@ -185,6 +194,7 @@ export async function readReviewRows(
         .eq("hidden", false)
         .or(OPEN_IN_REVIEW) as unknown as RowQuery<ReviewRow>,
     ["id"],
+    REVIEW_READ,
   );
   return rows.map(fromReviewRow);
 }

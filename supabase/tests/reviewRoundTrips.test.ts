@@ -55,8 +55,18 @@ function useCountries(countries: Countries) {
   app.countries = () => recorder.simulate("settings", countries);
 }
 
+/**
+ * A page asked for ahead, past the first. The test client ignores a range, so
+ * it answers one with every row, where the server sends none below 1,000 rows.
+ */
+function isLaterPage({ calls }: { calls: string[] }): boolean {
+  return calls.some((call) => call.startsWith("range(") && !call.startsWith("range(0,"));
+}
+
 function summary() {
-  const transactions = recorder.requests.filter(({ table }) => table === "transactions");
+  const transactions = recorder.requests.filter(
+    (request) => request.table === "transactions" && !isLaterPage(request),
+  );
   return {
     rounds: recorder.rounds(),
     requests: recorder.requests.length,
@@ -88,10 +98,11 @@ describe.each<Countries>(["us-and-germany", "us-only"])("round trips, with %s", 
     expect(inbox).not.toBeNull();
     // Before: the settings, then every row with the accounts and categories.
     expect(before).toMatchObject({ rounds: 2, requests: 5 });
-    // After: the settings, open rows, confirmed rows (three pages, two of them
-    // asked for ahead, so up to 2,999 take one round), accounts, formats and
-    // categories, all at once.
-    expect(after).toMatchObject({ rounds: 1, requests: 8 });
+    // After: the settings, open rows (five pages, four of them asked for
+    // ahead, so up to 4,999 take one round), confirmed rows (three pages, two
+    // of them asked for ahead, so up to 2,999 take one round), accounts,
+    // formats and categories, all at once.
+    expect(after).toMatchObject({ rounds: 1, requests: 12 });
     expect(after.rowsRead).toBeLessThan(before.rowsRead);
   });
 
@@ -116,12 +127,13 @@ describe.each<Countries>(["us-and-germany", "us-only"])("round trips, with %s", 
     expect(writes).toHaveLength(1);
     expect(writeRounds).toBe(1);
     expect(recorder.rounds()).toBe(1);
-    // Round 1, beside the write: the settings, open rows, confirmed rows
-    // (three pages), accounts, formats, categories and rules. No read by ID.
+    // Round 1, beside the write: the settings, open rows (five pages),
+    // confirmed rows (three pages), accounts, formats, categories and rules.
+    // No read by ID.
     const reads = recorder.requests.filter((request) => !isWrite(request));
     expect(reads.every(({ round }) => round === 1)).toBe(true);
     expect(reads.some(({ calls }) => calls.some((call) => call.startsWith("in(")))).toBe(false);
-    expect(summary()).toMatchObject({ rounds: 1, requests: 10 });
+    expect(summary()).toMatchObject({ rounds: 1, requests: 14 });
   });
 
   it("an accept giving a type also reads nothing after its writes, where it took a round", async () => {
@@ -145,9 +157,10 @@ describe.each<Countries>(["us-and-germany", "us-only"])("round trips, with %s", 
     expect(writeRounds).toBe(1);
     // Before: then one round of the settings, open rows, the accepted rows by
     // ID, confirmed rows, accounts, formats, categories and rules (3 rounds).
-    // Now those run beside the write, and the write gives back the rows.
+    // Now those run beside the write, and the write gives back the rows. Open
+    // rows are five pages.
     expect(offerRounds).toBe(0);
-    expect(summary()).toMatchObject({ rounds: 1, requests: 10 });
+    expect(summary()).toMatchObject({ rounds: 1, requests: 14 });
   });
 
   it("a rule's sort and its undo read in one round each before writing", async () => {
@@ -165,11 +178,11 @@ describe.each<Countries>(["us-and-germany", "us-only"])("round trips, with %s", 
     useCountries(countries);
     const sorted = await sortByRuleAction(ruleId, false);
     expect(sorted.undo?.fromNoType.length).toBeGreaterThan(0);
-    // Round 1: the rules, the settings, open rows, accounts, formats and
-    // categories; no confirmed rows. Round 2: the write.
+    // Round 1: the rules, the settings, open rows (five pages), accounts,
+    // formats and categories; no confirmed rows. Round 2: the write.
     expect(recorder.requests.filter(({ round }) => round === 1).some(isWrite)).toBe(false);
     expect(recorder.requests.filter(({ round }) => round === 2).every(isWrite)).toBe(true);
-    expect(summary()).toMatchObject({ rounds: 2, requests: 7 });
+    expect(summary()).toMatchObject({ rounds: 2, requests: 11 });
 
     useCountries(countries);
     await undoRuleSortAction(sorted.undo as NonNullable<typeof sorted.undo>);
