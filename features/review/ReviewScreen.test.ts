@@ -9,6 +9,10 @@ import {
   reviewSourceFromAllRows,
   type ReviewInbox,
 } from "./reviewInbox";
+import { MerchantGroups } from "./MerchantGroups";
+import { NoMerchantRows } from "./NoMerchantRows";
+import { PossibleDuplicates } from "./PossibleDuplicates";
+import { PossibleTransfers } from "./PossibleTransfers";
 import { ReviewScreen } from "./ReviewScreen";
 import type { ReviewSection } from "./sections";
 
@@ -404,5 +408,26 @@ describe("ReviewScreen", () => {
     expect(slots["no-merchant"].props.rows).toBe(loaded.noMerchant);
     expect(slots.transfers.props.matches).toBe(loaded.transfers);
     expect(slots.duplicates.props.rows).toBe(loaded.duplicates);
+  });
+
+  it("gives each section its own component, so a tab switch starts it from the server's rows", () => {
+    // Each section keeps the rows it's sending (an accepted group, a decided row,
+    // a marked pair) in its own optimistic state. React keeps state only for an
+    // element of the same type and key, so a section that differs in either
+    // remounts on a switch, as it did when each tab was its own page.
+    const loaded = inbox([...ROWS, ...MATCH_ROWS, ...DUPLICATE_ROWS]);
+    const frame = ReviewScreen({ inbox: loaded, section: "merchants" });
+    const { slots } = (
+      frame.props.children as ReactElement<{
+        slots: Record<ReviewSection, ReactElement>;
+      }>
+    ).props;
+
+    expect(slots.merchants.type).toBe(MerchantGroups);
+    expect(slots["no-merchant"].type).toBe(NoMerchantRows);
+    expect(slots.transfers.type).toBe(PossibleTransfers);
+    expect(slots.duplicates.type).toBe(PossibleDuplicates);
+    const types = Object.values(slots).map(({ type }) => type);
+    expect(new Set(types).size).toBe(types.length);
   });
 });

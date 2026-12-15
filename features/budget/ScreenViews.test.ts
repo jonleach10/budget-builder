@@ -1,6 +1,7 @@
 import { createElement, isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BudgetScreen } from "./BudgetScreen";
 import type { BudgetScreenData } from "./budgetScreenData";
 import type { OverviewScreenData } from "./overviewScreenData";
 import { VIEW_LABELS, VIEWS, viewsFor, type BudgetView } from "./screenParams";
@@ -149,6 +150,24 @@ describe("the views' keys", () => {
       `${MONTH}:germany`,
       `${MONTH}:combined`,
     ]);
+  });
+
+  it("give each Budget view its own screen, so a save shown as sent in one view resets on a switch", () => {
+    // Save Budget's optimistic amounts live in BudgetScreen's state. React keeps
+    // state only for an element of the same type and key, so a view that differs
+    // in either starts from the server's screen, never another view's pending save.
+    const slots = slotsOf(
+      BudgetViews({
+        month: MONTH,
+        view: "us",
+        views: VIEWS,
+        screens: budgetScreens(VIEWS),
+      }),
+    );
+
+    for (const view of VIEWS) expect(slots[view]?.type).toBe(BudgetScreen);
+    const identities = VIEWS.map((view) => slots[view]?.key);
+    expect(new Set(identities).size).toBe(VIEWS.length);
   });
 
   it("share one key on Overview, so a switch keeps the trend's table open, as before", () => {
