@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { OWNER } from "../sandbox/users.ts";
 import { parseAccessLog, parsePgStats, type ApiCall, type RoleStats } from "./apiLog.ts";
 
 /**
@@ -109,16 +110,24 @@ export function apiCallsSince(mark: number): ApiCall[] {
   return parseAccessLog(apiLog().split("\n").slice(mark - 1).join("\n"));
 }
 
+/**
+ * The benchmark signs in as the fake owner, so counts and IDs are the owner's
+ * alone. The seed gives other made-up users rows too, with the same account names.
+ */
+const OWNER_ID = `(select id from auth.users where email = '${OWNER.email}')`;
+
 /** Row counts of the tables a reader cares about, for the result's data section. */
 export function rowCounts(): Record<string, number> {
+  const mine = `where user_id = ${OWNER_ID}`;
   const text = psql(`
-    select 'transactions', count(*) from public.transactions
-    union all select 'accounts', count(*) from public.accounts
-    union all select 'categories', count(*) from public.categories
-    union all select 'rules', count(*) from public.rules
-    union all select 'budget_amounts', count(*) from public.budget_amounts
+    select 'transactions', count(*) from public.transactions ${mine}
+    union all select 'accounts', count(*) from public.accounts ${mine}
+    union all select 'categories', count(*) from public.categories ${mine}
+    union all select 'rules', count(*) from public.rules ${mine}
+    union all select 'budget_amounts', count(*) from public.budget_amounts ${mine}
     union all select 'fx_rates', count(*) from public.fx_rates
-    union all select 'months_with_rows', count(distinct date_trunc('month', posted_on)) from public.transactions;
+    union all select 'months_with_rows', count(distinct date_trunc('month', posted_on)) from public.transactions ${mine}
+    union all select 'all_users_transactions', count(*) from public.transactions;
   `);
   return Object.fromEntries(
     text
@@ -131,7 +140,7 @@ export function rowCounts(): Record<string, number> {
 
 /** The seeded accounts' IDs by name, for the Account page's addresses. */
 export function accountIds(): Record<string, string> {
-  const text = psql("select name, id from public.accounts order by name;");
+  const text = psql(`select name, id from public.accounts where user_id = ${OWNER_ID} order by name;`);
   return Object.fromEntries(
     text
       .trim()
