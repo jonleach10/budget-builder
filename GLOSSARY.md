@@ -180,6 +180,16 @@ A month's budget for one country, in its currency: US in USD for the US accounts
 _Avoid_: DE, USD budget, EUR budget
 _In code_: `Country`, with `US` and `DE`; the budget views `us` and `germany`; and the `country` column of `accounts` and `budget_amounts`.
 
+**Countries**:
+Where the owner banks, chosen once at first log in and switched under Countries in Settings: US Only, or US and Germany. US Only hides every trace of Germany: the Germany budget, the Combined view, the view switcher, Commerzbank accounts and their rows, and Germany in the screens' text. A Commerzbank statement is refused at import. Nothing is deleted, so switching back shows it all again. A Chase row bought abroad still shows its original euro amount.
+_Avoid_: mode, region, US mode
+_In code_: `countries` on `settings`, `Countries`, with the values `us-only` and `us-and-germany`; null until the owner chooses. `currentCountries`, `shownCountries` and `withShownAccounts`.
+
+**US Only**:
+The Countries choice with the US budget alone. See Countries.
+_Avoid_: US mode, single-country
+_In code_: `us-only`.
+
 **Combined view**:
 The read-only view that adds both country budgets together in USD. Germany's budget amounts convert at the first-of-month rate, and each row uses its locked USD amount.
 _Avoid_: total view, combined budget
