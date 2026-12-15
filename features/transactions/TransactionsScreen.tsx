@@ -9,9 +9,9 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Link as ChainLink, List } from "lucide-react";
+import { IntentLink } from "@/components/intent-link";
 import { PageFrame } from "@/components/page-frame";
 import { OutlineButton } from "@/components/ui/action-buttons";
 import { Badge } from "@/components/ui/badge";
@@ -381,7 +381,7 @@ function EmptyMonth({ title, text }: { title: string; text: string }) {
         </span>
       }>
       <Button asChild variant="ghost" className={GHOST_PILL}>
-        <Link href="/import">Go to Import</Link>
+        <IntentLink href="/import">Go to Import</IntentLink>
       </Button>
     </EmptyPanel>
   );

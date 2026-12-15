@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState, type ComponentType } from "react";
-import Link from "next/link";
 import { Laptop, Upload, X } from "lucide-react";
+import { IntentLink } from "@/components/intent-link";
 import { PageFrame } from "@/components/page-frame";
 import { IconButton, OutlineButton } from "@/components/ui/action-buttons";
 import { Button } from "@/components/ui/button";
@@ -203,7 +203,7 @@ export function ImportFinished({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <OutlineButton onClick={onImportMore}>Import More Files</OutlineButton>
         <Button asChild className="h-9">
-          <Link href={REVIEW_PATH}>Go to Review Inbox</Link>
+          <IntentLink href={REVIEW_PATH}>Go to Review Inbox</IntentLink>
         </Button>
       </div>
     </Card>
@@ -229,7 +229,7 @@ function LaptopOnly() {
           asChild
           variant="ghost"
           className="h-11 text-foreground shadow-hairline">
-          <Link href={REVIEW_PATH}>Go to Review Inbox</Link>
+          <IntentLink href={REVIEW_PATH}>Go to Review Inbox</IntentLink>
         </Button>
       </div>
     </div>
@@ -289,7 +289,7 @@ export function ImportScreen({ subtitle }: { subtitle: string }) {
               notice !== null &&
               asksForAccount(notice.text) && (
                 <OutlineButton asChild>
-                  <Link href="/accounts">Go to Accounts</Link>
+                  <IntentLink href="/accounts">Go to Accounts</IntentLink>
                 </OutlineButton>
               )
             }

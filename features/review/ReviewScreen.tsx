@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { Check, Upload } from "lucide-react";
+import { IntentLink } from "@/components/intent-link";
 import { PageFrame } from "@/components/page-frame";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
@@ -29,7 +29,7 @@ function EmptyInbox({ empty }: { empty: InboxEmpty }) {
       }>
       {empty.kind === "nothing-imported" && (
         <Button asChild className="h-11 md:h-9">
-          <Link href="/import">Go to Import</Link>
+          <IntentLink href="/import">Go to Import</IntentLink>
         </Button>
       )}
     </EmptyPanel>

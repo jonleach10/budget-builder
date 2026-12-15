@@ -107,7 +107,9 @@ export function SetupAccountsScreen({
           asChild
           variant="ghost"
           className="h-11 w-full text-foreground shadow-hairline md:h-9">
-          <Link href={HOME_PATH}>
+          {/* Not fetched ahead: the Overview passes the app's setup check, whose
+              answer can change as accounts are added here. */}
+          <Link href={HOME_PATH} prefetch={false}>
             {accounts !== null && accounts.length > 0 ? "Continue" : "Skip for Now"}
           </Link>
         </Button>
