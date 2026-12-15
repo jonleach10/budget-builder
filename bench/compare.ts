@@ -71,6 +71,15 @@ function statOf(row: Row | null, stat: "median" | "p95"): string {
   return row === null ? "–" : formatValue(row.metric, row.summary[stat]);
 }
 
+function latencyOf(result: BenchResult): number {
+  return Number(result.settings.latencyMsEachWay ?? 0);
+}
+
+/** Runs from before --auth existed checked tokens locally, as es256 does. */
+export function authCheckOf(result: BenchResult): string {
+  return String(result.settings.authCheck ?? "es256");
+}
+
 export function renderComparison(before: BenchResult, after: BenchResult): string {
   const comparisons = compareRows(aggregate(before.samples), aggregate(after.samples));
   const header = [
@@ -82,6 +91,16 @@ export function renderComparison(before: BenchResult, after: BenchResult): strin
   ];
   if (before.scale !== after.scale) {
     header.push(`- These runs used different data scales (${before.scale} and ${after.scale}), so they measure volume, not a code change.`);
+  }
+  const [latencyBefore, latencyAfter] = [before, after].map(latencyOf);
+  if (latencyBefore !== latencyAfter) {
+    header.push(`- These runs used different latencies (${latencyBefore} and ${latencyAfter} ms each way), so they measure the network, not a code change.`);
+  }
+  const [authBefore, authAfter] = [before, after].map(authCheckOf);
+  if (authBefore !== authAfter) {
+    header.push(
+      `- These runs checked tokens differently (${authBefore} and ${authAfter}): hs256 calls Auth on every check, as hosted does, and es256 checks locally. They measure that, not a code change.`,
+    );
   }
 
   const lines = [

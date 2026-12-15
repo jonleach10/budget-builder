@@ -97,6 +97,17 @@ describe("renderComparison", () => {
     expect(renderComparison(result("before", []), scaled)).toContain("different data scales");
   });
 
+  it("warns when the two runs used different latencies or token checks", () => {
+    const old = result("before", []);
+    const hosted = { ...result("after", []), settings: { runs: 3, latencyMsEachWay: 20, authCheck: "hs256" } };
+    const markdown = renderComparison(old, hosted);
+
+    expect(markdown).toContain("different latencies (0 and 20 ms each way)");
+    // A result from before --auth existed checked tokens locally.
+    expect(markdown).toContain("checked tokens differently (es256 and hs256)");
+    expect(renderComparison(hosted, hosted)).not.toContain("differently");
+  });
+
   it("escapes a pipe in a name, so it can't split the table", () => {
     const markdown = renderComparison(result("a", pageSamples("x|y", [1])), result("b", pageSamples("x|y", [1])));
     expect(markdown).toContain("x\\|y (cold)");

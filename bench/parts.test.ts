@@ -26,6 +26,19 @@ describe("parseArgs", () => {
     expect(options.sections).toEqual(["pages", "nav", "interactions", "auth", "db"]);
   });
 
+  it("checks tokens as hosted does unless told otherwise", () => {
+    expect(parseArgs(["--label", "x"])).toMatchObject({ auth: "hs256", maxLoad: null, allowBusy: false });
+    expect(parseArgs(["--label", "x", "--auth", "es256"]).auth).toBe("es256");
+    expect(() => parseArgs(["--label", "x", "--auth", "rs256"])).toThrow(/--auth/);
+    expect(() => parseArgs(["--label", "x", "--auth"])).toThrow(/--auth/);
+  });
+
+  it("reads the load limit and its override", () => {
+    expect(parseArgs(["--label", "x", "--max-load", "8", "--allow-busy"])).toMatchObject({ maxLoad: 8, allowBusy: true });
+    expect(() => parseArgs(["--label", "x", "--max-load", "0"])).toThrow(/--max-load/);
+    expect(() => parseArgs(["--label", "x", "--max-load", "lots"])).toThrow(/--max-load/);
+  });
+
   it("adds the shots section when given a folder", () => {
     const options = parseArgs(["--label", "x", "--only", "pages", "--shots", "/tmp/shots"]);
     expect(options.sections).toEqual(["pages", "shots"]);

@@ -1,5 +1,7 @@
 /** The benchmark's command-line options, read without side effects. */
 
+import { AUTH_MODES, type AuthMode } from "./latencyProxy.ts";
+
 export const SECTIONS = [
   "build",
   "pages",
@@ -27,6 +29,15 @@ export type BenchOptions = {
   shotDir: string | null;
   /** Added to each Supabase request and to each response, through bench/latencyProxy.ts. */
   latencyMs: number;
+  /**
+   * hs256, the default, makes every token check call Auth, as the hosted
+   * project does; es256 checks tokens locally, as the sandbox signs them.
+   */
+  auth: AuthMode;
+  /** The highest 1-minute load average to start at, or null for the default (bench/load.ts). */
+  maxLoad: number | null;
+  /** Start even when the machine is busier than maxLoad. */
+  allowBusy: boolean;
   keepServer: boolean;
   outDir: string;
 };
@@ -67,6 +78,9 @@ export function parseArgs(argv: readonly string[]): BenchOptions {
     sections: [...DEFAULT_SECTIONS],
     shotDir: null,
     latencyMs: 0,
+    auth: "hs256",
+    maxLoad: null,
+    allowBusy: false,
     keepServer: false,
     outDir: "bench/results",
   };
@@ -136,6 +150,25 @@ export function parseArgs(argv: readonly string[]): BenchOptions {
         options.latencyMs = latency;
         break;
       }
+      case "--auth": {
+        const auth = takesValue();
+        if (!(AUTH_MODES as readonly (string | undefined)[]).includes(auth)) {
+          throw new Error(`Give --auth one of: ${AUTH_MODES.join(", ")}.`);
+        }
+        options.auth = auth as AuthMode;
+        break;
+      }
+      case "--max-load": {
+        const maxLoad = Number(takesValue());
+        if (!Number.isFinite(maxLoad) || maxLoad <= 0) {
+          throw new Error("Give --max-load a number above 0.");
+        }
+        options.maxLoad = maxLoad;
+        break;
+      }
+      case "--allow-busy":
+        options.allowBusy = true;
+        break;
       case "--keep-server":
         options.keepServer = true;
         break;

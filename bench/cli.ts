@@ -19,6 +19,7 @@ import { parseArgs, stamp, type BenchOptions } from "./args.ts";
 import { parseBuildRoutes } from "./buildOutput.ts";
 import { accountIds, pgStatStatementsAvailable, rowCounts, snapshotRows } from "./db.ts";
 import { proxyUrl } from "./latencyProxy.ts";
+import { loadVerdict } from "./load.ts";
 import type { BenchResult, Sample } from "./result.ts";
 import { monthFrom } from "./routes.ts";
 import { renderSummary } from "./summary.ts";
@@ -134,14 +135,20 @@ function gitInfo(): BenchResult["git"] {
   };
 }
 
-function machine(): BenchResult["machine"] {
+/** The 1-, 5- and 15-minute load averages, such as "3.88 3.71 3.73". */
+function loadText(): string {
+  return loadavg().map((value) => value.toFixed(2)).join(" ");
+}
+
+function machine(loads: Record<string, string>): BenchResult["machine"] {
   const [cpu] = cpus();
   return {
     os: `macOS (Darwin ${release()})`,
     cpu: cpu?.model ?? "unknown",
     cores: cpus().length,
     memoryGb: Math.round(totalmem() / 1024 ** 3),
-    loadAverageAtStart: loadavg().map((value) => value.toFixed(2)).join(" "),
+    ...loads,
+    loadAverageAtEnd: loadText(),
     node: process.version,
     playwright: outputOf("npx", ["playwright", "--version"]).trim(),
     browser: "WebKit (Playwright's Desktop Safari device), headless",
@@ -196,23 +203,41 @@ function readRaw(): Sample[] {
     .map((line) => JSON.parse(line) as Sample);
 }
 
+/** Refuses to start on a busy machine, unless told to, and says so loudly either way. */
+function checkLoad(options: BenchOptions, notes: string[]): void {
+  const verdict = loadVerdict(loadavg()[0], cpus().length, options.maxLoad);
+  if (!verdict.busy) {
+    say(verdict.message);
+    return;
+  }
+  if (!options.allowBusy) throw new Error(`Refused: ${verdict.message}`);
+  const warning = `WARNING: started on a busy machine with --allow-busy. ${verdict.message}`;
+  console.warn(`\n[bench] ${"!".repeat(72)}\n[bench] ${warning}\n[bench] ${"!".repeat(72)}\n`);
+  notes.push(warning);
+}
+
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   assertNoEnvLocal(readdirSync("."));
+  const notes: string[] = [];
+  // Read before anything starts: the build itself loads the machine.
+  const loads: Record<string, string> = { loadAverageAtStart: loadText() };
+  checkLoad(options, notes);
   assertLoopbackPorts(outputOf("docker", ["ps", "--format", "{{.Ports}}"]));
   const { url, publishableKey } = status();
   assertLocalSupabase(url);
 
   const startedAt = new Date();
-  const notes: string[] = [];
   const samples: Sample[] = [];
   let server: ChildProcess | null = null;
   let proxy: ChildProcess | null = null;
 
+  // The hosted-like token check needs the proxy, and the build bakes in its address.
+  const needsProxy = options.latencyMs > 0 || options.auth === "hs256";
   const reuse = productionRunning();
-  if (reuse && (options.sections.includes("build") || options.latencyMs > 0)) {
+  if (reuse && (options.sections.includes("build") || needsProxy)) {
     throw new Error(
-      "Refused: production mode already holds port 3100, and the build and --latency need a fresh build. Stop it, or add --skip build.",
+      "Refused: production mode already holds port 3100, and the build, --latency and --auth hs256 (the default) need a fresh build. Stop it, or add --skip build --auth es256.",
     );
   }
   if (!reuse && portBusy(PORT)) {
@@ -221,20 +246,33 @@ async function main(): Promise<void> {
 
   try {
     let serverUrl = url;
-    if (options.latencyMs > 0) {
+    if (needsProxy) {
       if (portBusy(PROXY_PORT)) throw new Error(`Refused: port ${PROXY_PORT}, for the latency proxy, is in use.`);
       proxy = startDetached(
         process.execPath,
-        ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "bench/latencyProxy.ts", "--port", String(PROXY_PORT), "--delay", String(options.latencyMs)],
+        [
+          "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+          "bench/latencyProxy.ts",
+          "--port", String(PROXY_PORT),
+          "--delay", String(options.latencyMs),
+          "--auth", options.auth,
+        ],
         {},
         PROXY_LOG,
       );
       serverUrl = proxyUrl(PROXY_PORT);
       await waitForServer(serverUrl, 10_000);
-      notes.push(
-        `Latency: every Supabase request from the app went through bench/latencyProxy.ts on ${serverUrl}, which waits ${options.latencyMs} ms before forwarding each request and ${options.latencyMs} ms before returning each response, so each round trip gained ${2 * options.latencyMs} ms. Next writes NEXT_PUBLIC_SUPABASE_URL into the build for the server and the browser alike, so the browser's own Supabase calls (sign-in) went through it too. The seed did not.`,
-      );
+      if (options.latencyMs > 0) {
+        notes.push(
+          `Latency: every Supabase request from the app went through bench/latencyProxy.ts on ${serverUrl}, which waits ${options.latencyMs} ms before forwarding each request and ${options.latencyMs} ms before returning each response, so each round trip gained ${2 * options.latencyMs} ms. Next writes NEXT_PUBLIC_SUPABASE_URL into the build for the server and the browser alike, so the browser's own Supabase calls (sign-in) went through it too. The seed did not.`,
+        );
+      }
     }
+    notes.push(
+      options.auth === "hs256"
+        ? "Token checks as hosted (--auth hs256): the hosted project signs with a legacy HS256 secret, so each getClaims() calls Auth (GET /auth/v1/user). The sandbox signs ES256, so the latency proxy answered the key set request itself with no keys, at once and uncounted, and getClaims() fell back to that same Auth call, through the proxy's delay. Auth from server counts those calls."
+        : "Token checks as the sandbox signs them (--auth es256): getClaims() checked each ES256 token locally against the cached key set, with no Auth call, as the hosted project would only after it moves to asymmetric signing keys (P01). Hosted today pays one Auth round trip per check that this run doesn't.",
+    );
 
     const appEnv = {
       NEXT_PUBLIC_SUPABASE_URL: serverUrl,
@@ -292,7 +330,8 @@ async function main(): Promise<void> {
 
     const browserSections = options.sections.filter((section) => section !== "build");
     if (browserSections.length > 0) {
-      say(`running ${browserSections.join(", ")} in WebKit ...`);
+      loads.loadAverageBeforeBrowser = loadText();
+      say(`running ${browserSections.join(", ")} in WebKit, load average ${loads.loadAverageBeforeBrowser} ...`);
       const browserRun = spawnSync(
         "npx",
         ["playwright", "test", "--config", "bench/playwright.config.ts"],
@@ -321,10 +360,11 @@ async function main(): Promise<void> {
       startedAt: startedAt.toISOString(),
       finishedAt: finishedAt.toISOString(),
       git: gitInfo(),
-      machine: machine(),
+      machine: machine(loads),
       settings: {
         scale: options.scale,
         latencyMsEachWay: options.latencyMs,
+        authCheck: options.auth,
         runs: options.runs,
         navRuns: options.navRuns,
         interactionRuns: options.interactionRuns,
