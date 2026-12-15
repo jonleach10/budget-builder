@@ -107,28 +107,33 @@ async function roundTrips(
 
 const ALL_FILES = [chaseBankFileName, chaseCardFileName, commerzbankFileName];
 
-const HISTORY = [
+/** Read at the start, beside the accounts, because no file decides them. */
+const FIRST_ROUND = [
   "rules",
   "categories",
-  "transactions by posted_on",
   "transactions by category_source",
+  "accounts",
 ];
+
+/** Read once the files give the upload's dates. */
+const NEARBY = "transactions by posted_on";
+const SAVED_RATES = "fx_rates by base, quote, rate_date";
 
 /**
  * Each test gives the requests that wait on each other, one round at a time.
  * The number of rounds is what a user waits through: about 40 ms each from a
- * laptop to a hosted database.
+ * laptop to a hosted database. Before these reads ran side by side, the four
+ * cases took 5, 4, 3 and 4 rounds.
  */
 describe("an import's round trips to the database and the rate service", () => {
   it("with US and Germany and rates to fetch", async () => {
     await expect(roundTrips(ALL_FILES)).resolves.toEqual({
-      rounds: 5,
+      rounds: 4,
       total: 8,
       byRound: [
-        ["accounts"],
-        ["fx_rates by base, quote, rate_date"],
+        FIRST_ROUND,
+        [SAVED_RATES, NEARBY],
         ["rate service"],
-        HISTORY,
         ["import_transactions"],
       ],
     });
@@ -138,14 +143,9 @@ describe("an import's round trips to the database and the rate service", () => {
     await expect(
       roundTrips(ALL_FILES, { fx_rates: everyRateSaved() }),
     ).resolves.toEqual({
-      rounds: 4,
+      rounds: 3,
       total: 7,
-      byRound: [
-        ["accounts"],
-        ["fx_rates by base, quote, rate_date"],
-        HISTORY,
-        ["import_transactions"],
-      ],
+      byRound: [FIRST_ROUND, [SAVED_RATES, NEARBY], ["import_transactions"]],
     });
   });
 
@@ -155,7 +155,7 @@ describe("an import's round trips to the database and the rate service", () => {
     ).resolves.toEqual({
       rounds: 3,
       total: 6,
-      byRound: [["accounts"], HISTORY, ["import_transactions"]],
+      byRound: [FIRST_ROUND, [NEARBY], ["import_transactions"]],
     });
   });
 
@@ -167,12 +167,11 @@ describe("an import's round trips to the database and the rate service", () => {
         "us-only",
       ),
     ).resolves.toEqual({
-      rounds: 4,
+      rounds: 3,
       total: 7,
       byRound: [
-        ["accounts"],
-        HISTORY,
-        ["transactions by category_source from 1000"],
+        FIRST_ROUND,
+        ["transactions by category_source from 1000", NEARBY],
         ["import_transactions"],
       ],
     });

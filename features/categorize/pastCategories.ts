@@ -6,7 +6,7 @@ export type CategorySource = "manual" | "rule" | "history" | "bank-type";
 
 /** A row and the category it holds. Only a `manual` source counts as confirmed. */
 export type CategorizedRow = {
-  transaction: Transaction;
+  transaction: Pick<Transaction, "ppdId" | "orderingPartyId" | "description">;
   category?: string | null;
   source?: CategorySource;
 };
