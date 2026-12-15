@@ -1,6 +1,10 @@
+"use client";
+
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { IntentLink } from "@/components/intent-link";
 import { Button } from "@/components/ui/button";
+import { chooseOnClick } from "@/lib/urlChoice";
 import { cn } from "@/lib/utils";
 import { addMonths, monthName } from "./months";
 import {
@@ -9,6 +13,7 @@ import {
   type BudgetView,
   type ScreenParams,
 } from "./screenParams";
+import { useChooseView } from "./ViewSlots";
 
 function MonthLink({
   href,
@@ -25,14 +30,18 @@ function MonthLink({
       variant="ghost"
       size="icon"
       className="size-11 text-moon-mist md:size-8">
-      <Link href={href} aria-label={label} scroll={false}>
+      <IntentLink href={href} aria-label={label} scroll={false}>
         <Icon strokeWidth={1.5} aria-hidden={true} />
-      </Link>
+      </IntentLink>
     </Button>
   );
 }
 
-/** The month lives in the URL, so these are links, not state. */
+/**
+ * The month lives in the URL, so these are links, not state. Another month needs
+ * its own data, so each arrow fetches its month ahead once the pointer or focus
+ * comes to it.
+ */
 export function MonthControl({
   month,
   hrefFor,
@@ -60,8 +69,8 @@ export function MonthControl({
 }
 
 /**
- * The month and view live in the URL, so these are links, not state. With one
- * view, as with US Only, there's nothing to switch to, so only the month shows.
+ * The month and view live in the URL. With one view, as with US Only, there's
+ * nothing to switch to, so only the month shows.
  */
 export function ScreenControls({
   path,
@@ -86,6 +95,10 @@ export function ScreenControls({
   );
 }
 
+/**
+ * Each view is a link to its address. Inside `ViewSlots`, which holds every view
+ * of the month, a plain click shows the view in place, with no request.
+ */
 function ViewSwitcher({
   path,
   params,
@@ -96,6 +109,7 @@ function ViewSwitcher({
   views: readonly BudgetView[];
 }) {
   const { month, view } = params;
+  const chooseView = useChooseView();
 
   return (
     <nav
@@ -108,6 +122,13 @@ function ViewSwitcher({
             key={option}
             href={screenHref(path, { month, view: option })}
             scroll={false}
+            // Shown in place, so there's no page to fetch ahead.
+            prefetch={chooseView === null ? null : false}
+            onClick={(event) => {
+              if (chooseView !== null) {
+                chooseOnClick(event, () => chooseView(option));
+              }
+            }}
             aria-current={selected ? "page" : undefined}
             className={cn(
               "inline-flex min-h-10 flex-1 items-center justify-center rounded-full px-3.5 text-body-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[30px] md:flex-none",

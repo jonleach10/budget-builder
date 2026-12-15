@@ -27,23 +27,28 @@ export function countryOf(view: BudgetView): Country | null {
 
 export type ScreenParams = { month: string; view: BudgetView };
 
-type RawParams = Readonly<Record<string, string | string[] | undefined>>;
+export type RawParams = Readonly<Record<string, string | string[] | undefined>>;
+
+/** A bad or repeated month falls back to the current month. */
+export function readMonth(raw: RawParams, current: string): string {
+  const { month } = raw;
+  return typeof month === "string" && isMonth(month) ? month : current;
+}
 
 /**
- * A bad or repeated value falls back to the current month or to US, and so does
- * a view the owner's countries don't have, such as Germany with US Only.
+ * A bad or repeated view falls back to US, and so does a view the owner's
+ * countries don't have, such as Germany with US Only.
  */
+export function readView(raw: RawParams, views: readonly BudgetView[]): BudgetView {
+  return views.find((option) => option === raw.view) ?? "us";
+}
+
 export function readScreenParams(
   raw: RawParams,
   current: string,
   views: readonly BudgetView[],
 ): ScreenParams {
-  const { month, view } = raw;
-  const known = views.find((option) => option === view);
-  return {
-    month: typeof month === "string" && isMonth(month) ? month : current,
-    view: known ?? "us",
-  };
+  return { month: readMonth(raw, current), view: readView(raw, views) };
 }
 
 export function screenHref(path: string, params: ScreenParams): string {

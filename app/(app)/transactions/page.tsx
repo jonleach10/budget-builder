@@ -1,6 +1,6 @@
 import { requireSession } from "@/features/auth/requireSession";
 import { currentMonth } from "@/features/budget/months";
-import { readScreenParams, viewsFor } from "@/features/budget/screenParams";
+import { readMonth } from "@/features/budget/screenParams";
 import { currentCountries } from "@/features/settings/currentCountries";
 import { loadTransactionsScreen } from "@/features/transactions/loadTransactions";
 import { TransactionsScreen } from "@/features/transactions/TransactionsScreen";
@@ -12,17 +12,13 @@ type PageProps = {
 export default async function TransactionsPage({ searchParams }: PageProps) {
   await requireSession();
 
-  const countries = await currentCountries();
-  const { month } = readScreenParams(
-    await searchParams,
-    currentMonth(new Date()),
-    viewsFor(countries),
-  );
+  const month = readMonth(await searchParams, currentMonth(new Date()));
 
   return (
     <TransactionsScreen
       month={month}
-      screen={await loadTransactionsScreen(month, countries)}
+      // The countries setting is read alongside the month's rows, not before them.
+      screen={await loadTransactionsScreen(month, currentCountries())}
     />
   );
 }

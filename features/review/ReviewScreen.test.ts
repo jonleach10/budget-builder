@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { AccountRow, CategoryRow } from "@/features/budget/rows";
@@ -384,5 +384,25 @@ describe("ReviewScreen", () => {
     expect(render(null)).toContain(
       "The inbox can&#x27;t be loaded. Reload the page to try again.",
     );
+  });
+
+  it("hands every section, from the one load, to the tabs, so a tab fetches nothing", () => {
+    const loaded = inbox([...ROWS, ...MATCH_ROWS, ...DUPLICATE_ROWS]);
+    const frame = ReviewScreen({ inbox: loaded, section: "merchants" });
+    const sections = frame.props.children as ReactElement<{
+      slots: Record<ReviewSection, ReactElement<Record<string, unknown>>>;
+    }>;
+
+    const { slots } = sections.props;
+    expect(Object.keys(slots)).toEqual([
+      "merchants",
+      "no-merchant",
+      "transfers",
+      "duplicates",
+    ]);
+    expect(slots.merchants.props.groups).toBe(loaded.groups);
+    expect(slots["no-merchant"].props.rows).toBe(loaded.noMerchant);
+    expect(slots.transfers.props.matches).toBe(loaded.transfers);
+    expect(slots.duplicates.props.rows).toBe(loaded.duplicates);
   });
 });

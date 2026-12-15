@@ -1,0 +1,95 @@
+import { describe, expect, it, vi } from "vitest";
+import { choose, chooseOnClick, heldChoice, type HeldChoice } from "./urlChoice";
+
+type View = "us" | "germany" | "combined";
+
+const hrefOf = (view: View) => `/budget?month=2026-12&view=${view}`;
+
+function click(extra: Partial<Parameters<typeof chooseOnClick>[0]> = {}) {
+  return {
+    button: 0,
+    metaKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    altKey: false,
+    defaultPrevented: false,
+    preventDefault: vi.fn(),
+    ...extra,
+  };
+}
+
+describe("heldChoice", () => {
+  it("keeps the screen's choice while the address hasn't changed another way", () => {
+    const held: HeldChoice<View> = { fromUrl: "us", chosen: "germany" };
+
+    expect(heldChoice(held, "us")).toBe(held);
+  });
+
+  it("takes the address's choice after Back, a link or a reload", () => {
+    const held: HeldChoice<View> = { fromUrl: "germany", chosen: "germany" };
+
+    expect(heldChoice(held, "us")).toEqual({ fromUrl: "us", chosen: "us" });
+  });
+
+  it("settles on the pushed choice once the router's address catches up", () => {
+    const pushed: HeldChoice<View> = { fromUrl: "us", chosen: "combined" };
+
+    expect(heldChoice(pushed, "combined")).toEqual({
+      fromUrl: "combined",
+      chosen: "combined",
+    });
+  });
+});
+
+describe("choose", () => {
+  it("shows the choice at once and pushes its address, as the link did", () => {
+    const setHeld = vi.fn();
+    const history = { pushState: vi.fn() };
+
+    choose({ fromUrl: "us", chosen: "us" }, "germany", setHeld, hrefOf, history);
+
+    expect(setHeld).toHaveBeenCalledWith({ fromUrl: "us", chosen: "germany" });
+    expect(history.pushState).toHaveBeenCalledExactlyOnceWith(
+      null,
+      "",
+      "/budget?month=2026-12&view=germany",
+    );
+  });
+
+  it("does nothing for the choice already shown", () => {
+    const setHeld = vi.fn();
+    const history = { pushState: vi.fn() };
+
+    choose({ fromUrl: "us", chosen: "combined" }, "combined", setHeld, hrefOf, history);
+
+    expect(setHeld).not.toHaveBeenCalled();
+    expect(history.pushState).not.toHaveBeenCalled();
+  });
+});
+
+describe("chooseOnClick", () => {
+  it("shows a plain click's choice in place, so the link doesn't navigate", () => {
+    const event = click();
+    const pick = vi.fn();
+
+    expect(chooseOnClick(event, pick)).toBe(true);
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(pick).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["Command", { metaKey: true }],
+    ["Control", { ctrlKey: true }],
+    ["Shift", { shiftKey: true }],
+    ["Option", { altKey: true }],
+    ["the middle button", { button: 1 }],
+    ["a click already handled", { defaultPrevented: true }],
+  ])("leaves a click with %s to the browser", (_name, extra) => {
+    const event = click(extra);
+    const pick = vi.fn();
+
+    expect(chooseOnClick(event, pick)).toBe(false);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(pick).not.toHaveBeenCalled();
+  });
+});

@@ -28,12 +28,9 @@ export default async function AccountsPage({ searchParams }: PageProps) {
     today,
   );
 
-  const countries = await currentCountries();
+  // The countries setting is read alongside the screen's reads, not before them.
+  const countries = currentCountries();
+  const screen = await loadAccountScreen(accountId, period, today, countries);
 
-  return (
-    <AccountScreen
-      screen={await loadAccountScreen(accountId, period, today, countries)}
-      kinds={kindOptions(countries)}
-    />
-  );
+  return <AccountScreen screen={screen} kinds={kindOptions(await countries)} />;
 }

@@ -2,8 +2,8 @@ import type { PGlite } from "@electric-sql/pglite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  loadBudgetScreen,
-  loadOverviewScreen,
+  loadBudgetViews,
+  loadOverviewViews,
 } from "@/features/budget/loadScreens";
 import {
   merchantKey,
@@ -131,12 +131,13 @@ async function learnedFromRows() {
 const OCTOBER = { month: "2026-10", view: "us" } as const;
 
 async function budgetSpent(): Promise<string | undefined> {
-  const screen = await loadBudgetScreen(OCTOBER);
+  const screen = (await loadBudgetViews(OCTOBER.month)).screens[OCTOBER.view];
   return screen?.status === "ready" ? screen.totals.spent : undefined;
 }
 
 async function overviewSpent(): Promise<string | undefined> {
-  const screen = await loadOverviewScreen(OCTOBER, OCTOBER.month);
+  const screen = (await loadOverviewViews(OCTOBER.month, OCTOBER.month))
+    .screens[OCTOBER.view];
   return screen?.status === "ready" ? screen.spent : undefined;
 }
 

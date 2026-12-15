@@ -4,18 +4,19 @@ import {
   orNull,
   readAccounts,
   readCategories,
+  type CountriesRead,
 } from "@/features/budget/loadScreens";
 import { addMonths } from "@/features/budget/months";
 import { addDays } from "@/features/fx/dates";
 import type { StoredTransactionRow } from "@/features/import/storedTransactions";
 import type { TransactionType } from "@/features/categorize/transactionType";
-import type { Countries } from "@/features/settings/countries";
 import { withShownAccounts } from "@/features/settings/shownCountries";
 import {
   readAllRows,
   type CountOption,
   type RowQuery,
 } from "@/lib/readAllRows";
+import { settle, unsettle } from "@/lib/settled";
 import {
   buildTransactionsScreen,
   type TransactionsRow,
@@ -102,20 +103,29 @@ async function readMonthRows(
   return rows.map(toListRow);
 }
 
-/** With US Only, German accounts and their rows are left out of the list and the filters. */
+/**
+ * With US Only, German accounts and their rows are left out of the list and the
+ * filters. The countries setting is read alongside the rows, and a failed
+ * settings read throws, as it did when the page read it first.
+ */
 export async function loadTransactionsScreen(
   month: string,
-  countries: Countries | null,
+  countriesRead: CountriesRead,
 ): Promise<TransactionsScreenData | null> {
   return orNull(async () => {
+    const countries = settle(Promise.resolve(countriesRead));
     const client = await serverClient();
-    const [rows, accounts, categories] = await Promise.all([
-      readMonthRows(client, month),
-      readAccounts(client),
-      readCategories(client),
-    ]);
+    const reads = settle(
+      Promise.all([
+        readMonthRows(client, month),
+        readAccounts(client),
+        readCategories(client),
+      ]),
+    );
+    const shown = unsettle(await countries);
+    const [rows, accounts, categories] = unsettle(await reads);
     return buildTransactionsScreen(
-      withShownAccounts({ rows, accounts, categories }, countries),
+      withShownAccounts({ rows, accounts, categories }, shown),
     );
   });
 }
