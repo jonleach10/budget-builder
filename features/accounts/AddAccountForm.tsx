@@ -9,7 +9,7 @@ import { FieldError } from "@/components/ui/notice";
 import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/utils";
 import { addAccountAction } from "./accountActions";
-import { NAME_LIMIT } from "./accountChanges";
+import { NAME_LIMIT, type NewAccountInput } from "./accountChanges";
 import type { KindOption } from "./accountKinds";
 
 export type AddedAccount = { accountId: string; notice: string };
@@ -18,6 +18,8 @@ type AddAccountFormProps = {
   /** The kinds the owner's countries allow, from kindOptions. */
   kinds: readonly KindOption[];
   onAdded?: (added: AddedAccount) => void;
+  /** As Add Account sends the form, so a list can show it before the reply. */
+  onAdding?: (input: NewAccountInput) => void;
   /** Beside Add Account, such as Cancel in a dialog. */
   secondary?: ReactNode;
   className?: string;
@@ -31,6 +33,7 @@ type AddAccountFormProps = {
 export function AddAccountForm({
   kinds,
   onAdded,
+  onAdding,
   secondary,
   className,
 }: AddAccountFormProps) {
@@ -45,9 +48,10 @@ export function AddAccountForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    const input: NewAccountInput = { kind, name, lastFour };
 
     run(
-      () => addAccountAction({ kind, name, lastFour }),
+      () => addAccountAction(input),
       (result) => {
         if (!result.ok) {
           setError(result.message);
@@ -57,6 +61,7 @@ export function AddAccountForm({
         setLastFour("");
         onAdded?.({ accountId: result.accountId, notice: result.notice });
       },
+      onAdding && (() => onAdding(input)),
     );
   }
 
