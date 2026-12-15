@@ -240,7 +240,7 @@ describe("prepareImport", () => {
   describe("an ECB holiday", () => {
     /** A saved rate for every weekday of a Dec 25 row's range, but the holiday. */
     function savedAroundChristmas(...missing: string[]): RatesByDate {
-      const saved: RatesByDate = {};
+      const saved: Record<string, string> = {};
       for (let date = "2026-11-24"; date <= "2026-12-25"; date = addDays(date, 1)) {
         const day = new Date(`${date}T00:00:00Z`).getUTCDay();
         const weekday = day !== 0 && day !== 6;
