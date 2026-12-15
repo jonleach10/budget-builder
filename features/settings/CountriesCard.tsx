@@ -78,7 +78,8 @@ export function CountriesCard({
           <DialogTitle>{offer.title}</DialogTitle>
           <DialogDescription>{offer.text}</DialogDescription>
           <FieldError message={error} />
-          <DialogFooter>
+          {/* On a phone the buttons stack and fill the width, confirm on top. */}
+          <DialogFooter className="max-md:flex-col-reverse">
             <OutlineButton onClick={close}>Cancel</OutlineButton>
             <Button
               className="h-11 md:h-9"
