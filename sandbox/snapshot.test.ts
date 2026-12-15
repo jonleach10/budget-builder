@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flowArgs } from "./flowArgs.ts";
+import { flowArgs, playwrightTestArgs } from "./flowArgs.ts";
 import { isSeedInput, seedFilesFrom, seedInputs, seedKey } from "./snapshot.ts";
 
 const INPUTS = [
@@ -97,5 +97,24 @@ describe("flowArgs", () => {
   it("refuses a flag it doesn't know, rather than run every flow in the wrong mode", () => {
     expect(() => flowArgs(["--prd"])).toThrow(/--prd/);
     expect(() => flowArgs(["-g", "x"])).toThrow(/-g/);
+  });
+});
+
+describe("playwrightTestArgs", () => {
+  it("names the project alone, since --project takes every name after it", () => {
+    expect(playwrightTestArgs("flows", [])).toEqual([
+      "playwright",
+      "test",
+      "--config",
+      "sandbox/playwright.config.ts",
+      "--project",
+      "flows",
+    ]);
+  });
+
+  it("puts spec files before --project, so Playwright reads them as files", () => {
+    const args = playwrightTestArgs("flows", ["budget.spec.ts", "flows/review"]);
+    expect(args.slice(0, 4)).toEqual(["playwright", "test", "budget.spec.ts", "flows/review"]);
+    expect(args.slice(-2)).toEqual(["--project", "flows"]);
   });
 });

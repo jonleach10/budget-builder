@@ -21,3 +21,11 @@ export function flowArgs(args: readonly (string | undefined)[]): FlowArgs {
     specs: given.filter((arg) => !arg.startsWith("-")),
   };
 }
+
+/**
+ * The `npx` arguments for a Playwright run. File filters go before
+ * `--project`, because `--project` takes every name after it as a project.
+ */
+export function playwrightTestArgs(project: string, filters: readonly string[]): string[] {
+  return ["playwright", "test", ...filters, "--config", "sandbox/playwright.config.ts", "--project", project];
+}

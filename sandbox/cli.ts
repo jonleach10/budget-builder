@@ -1,7 +1,7 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { flowArgs } from "./flowArgs.ts";
+import { flowArgs, playwrightTestArgs } from "./flowArgs.ts";
 import { assertLoopbackPorts, assertNoEnvLocal } from "./guard.ts";
 import {
   assertServerMode,
@@ -137,11 +137,7 @@ function playwright(
   env: Record<string, string> = {},
   filters: readonly string[] = [],
 ): void {
-  run(
-    "npx",
-    ["playwright", "test", "--config", "sandbox/playwright.config.ts", "--project", project, ...filters],
-    env,
-  );
+  run("npx", playwrightTestArgs(project, filters), env);
 }
 
 /** What psql said, from a failed `docker exec`, or the error itself. */
