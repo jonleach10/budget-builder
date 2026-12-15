@@ -2,7 +2,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CategorySource } from "@/features/categorize/pastCategories";
 import type { TransactionType } from "@/features/categorize/transactionType";
 import type { Money } from "@/lib/money";
-import { readAllRows, ReadRowsError, type RowQuery } from "@/lib/readAllRows";
+import {
+  readAllRows,
+  ReadRowsError,
+  type CountOption,
+  type RowQuery,
+} from "@/lib/readAllRows";
 import type { OriginalAmount, Transaction } from "./types";
 
 export const STORED_COLUMNS =
@@ -110,8 +115,9 @@ export type StoredTransactionFilter = {
 function storedRowsQuery(
   client: SupabaseClient,
   { from, to, manualOnly }: StoredTransactionFilter,
+  options: CountOption,
 ): RowQuery<StoredTransactionRow> {
-  let query = client.from("transactions").select(STORED_COLUMNS);
+  let query = client.from("transactions").select(STORED_COLUMNS, options);
   if (from !== undefined) query = query.gte("posted_on", from);
   if (to !== undefined) query = query.lte("posted_on", to);
   if (manualOnly) query = query.eq("category_source", "manual");
@@ -123,7 +129,10 @@ export async function readStoredTransactions(
   client: SupabaseClient,
   filter: StoredTransactionFilter = {},
 ): Promise<StoredTransaction[]> {
-  const rows = await readAllRows(() => storedRowsQuery(client, filter), ["id"]);
+  const rows = await readAllRows(
+    (options) => storedRowsQuery(client, filter, options),
+    ["id"],
+  );
   return rows.map(toStoredTransaction);
 }
 
