@@ -177,10 +177,10 @@ export async function readReviewRows(
   client: SupabaseClient,
 ): Promise<StoredTransaction[]> {
   const rows = await readAllRows(
-    () =>
+    (options) =>
       client
         .from("transactions")
-        .select(REVIEW_COLUMNS)
+        .select(REVIEW_COLUMNS, options)
         .eq("hidden", false)
         .or(OPEN_IN_REVIEW) as unknown as RowQuery<ReviewRow>,
     ["id"],
@@ -242,17 +242,21 @@ type ConfirmedRowColumns = {
 
 /**
  * Every row whose category the owner confirmed (a `manual` source), in every
- * month, with only the columns past categories read. Throws `ReadRowsError` if
- * any page fails.
+ * month, with only the columns past categories read. It doesn't read `id`, so a
+ * row that a save during the read pushes onto the next page can come back
+ * twice, as with a page-by-page read. Throws `ReadRowsError` if any page fails.
  */
 export async function readConfirmedRows(
   client: SupabaseClient,
 ): Promise<ConfirmedRow[]> {
   const rows = await readAllRows(
-    () =>
+    (options) =>
       client
         .from("transactions")
-        .select("account_id, description, ppd_id, ordering_party_id, category_id")
+        .select(
+          "account_id, description, ppd_id, ordering_party_id, category_id",
+          options,
+        )
         .eq("category_source", "manual") as unknown as RowQuery<ConfirmedRowColumns>,
     ["id"],
   );

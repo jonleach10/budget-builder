@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
+import { recordingClient } from "@/lib/__fixtures__/recordingClient";
 import { ReadRowsError } from "@/lib/readAllRows";
 import {
   hasStoredRows,
@@ -359,7 +360,7 @@ describe("Review's reads", () => {
     expect(requests).toEqual([
       [
         "from(transactions)",
-        `select(${JSON.stringify(REVIEW_COLUMNS)})`,
+        `select(${JSON.stringify(REVIEW_COLUMNS)}, {"count":"exact"})`,
         'eq("hidden", false)',
         `or(${JSON.stringify(OPEN_IN_REVIEW)})`,
         'order("id")',
@@ -426,9 +427,26 @@ describe("Review's reads", () => {
       },
     ]);
     expect(requests[0].slice(1, 3)).toEqual([
-      'select("account_id, description, ppd_id, ordering_party_id, category_id")',
+      'select("account_id, description, ppd_id, ordering_party_id, category_id", {"count":"exact"})',
       'eq("category_source", "manual")',
     ]);
+  });
+
+  it("read confirmed rows past the first page at once", async () => {
+    const confirmed = Array.from({ length: 4500 }, (_, index) => ({
+      id: uuid(index),
+      account_id: "acct-1",
+      description: "SYNTHETIC SHOP",
+      ppd_id: null,
+      ordering_party_id: null,
+      category_id: "cat-1",
+      category_source: "manual",
+    }));
+    const recorder = recordingClient({ transactions: confirmed });
+
+    await expect(readConfirmedRows(recorder.client)).resolves.toHaveLength(4500);
+    expect(recorder.requests).toHaveLength(5);
+    expect(recorder.serialRoundTrips()).toBe(2);
   });
 
   it("ask whether any row is stored with one row at most", async () => {
