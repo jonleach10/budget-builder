@@ -109,6 +109,7 @@ function world(
     read: async () => null,
     clearPair: async () => "failed",
     update: async () => "failed",
+    updateAsShown: async () => "failed",
     async updateInReview(ids, kinds, changes) {
       writes += 1;
       options.beforeWrite?.(rows);

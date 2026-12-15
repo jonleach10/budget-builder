@@ -15,6 +15,7 @@ import {
   type RowChanges,
   type RowEdit,
   type RowEditStore,
+  type ShownRow,
 } from "@/features/transactions/rowEdits";
 import { rowEditStore } from "@/features/transactions/rowEditStore";
 import { databaseClient } from "./databaseClient";
@@ -25,6 +26,7 @@ import {
   OWNER,
   passwordOnly,
 } from "./harness";
+import { recordingClient } from "./recordingClient";
 
 const session = vi.hoisted(() => ({
   client: null as unknown as SupabaseClient,
@@ -852,6 +854,183 @@ describe("setting a row to transfer by hand", () => {
       type: "transfer",
       category_id: null,
       transfer_pair_id: null,
+    });
+  });
+});
+
+/** Row states, as stored, each with what the screen shows of it. */
+const STATES: [string, Record<string, string>, ShownRow][] = [
+  ["in review, no type", {}, { type: null, categoryId: null, paired: false }],
+  ["in review, spending", { type: "'spending'" }, { type: "spending", categoryId: null, paired: false }],
+  ["categorized by the owner", categorized("manual"), { type: "spending", categoryId: OWNER.categoryId, paired: false }],
+  ["categorized by a rule", categorized("rule"), { type: "spending", categoryId: OWNER.categoryId, paired: false }],
+  ["income, labelled", { type: "'income'", note: "'Old name'" }, { type: "income", categoryId: null, paired: false }],
+  ["a transfer with no pair", { type: "'transfer'" }, { type: "transfer", categoryId: null, paired: false }],
+  ["hidden", { hidden: "true" }, { type: null, categoryId: null, paired: false }],
+  ["a possible duplicate", { possible_duplicate: "true" }, { type: null, categoryId: null, paired: false }],
+  ["paired", PAIRED, { type: "transfer", categoryId: null, paired: true }],
+];
+
+/** What a screen loaded before the row changed elsewhere could show. */
+const STALE: ShownRow[] = [
+  { type: null, categoryId: null, paired: false },
+  { type: "spending", categoryId: OWNER.categoryId, paired: false },
+  { type: "income", categoryId: null, paired: false },
+  { type: "transfer", categoryId: null, paired: false },
+];
+
+const SAVE_ROW_EDITS: RowEdit[] = [
+  { categoryId: OWNER.categoryId },
+  { categoryId: null },
+  { type: "spending" },
+  { type: "income" },
+  { type: "transfer" },
+  { type: null },
+  { label: "Corner Market" },
+  { hidden: true },
+  { possibleDuplicate: false, label: "" },
+  { type: "spending", categoryId: OWNER.categoryId, label: "Lunch", hidden: false },
+];
+
+/** Every row as stored, but the time it was added. */
+async function everyRow(): Promise<unknown[]> {
+  const { rows } = await db.query<{ row: unknown }>(
+    `select to_jsonb(stored) - 'created_at' as row from public.transactions as stored
+     order by id`,
+  );
+  return rows.map(({ row }) => row);
+}
+
+/** Stores the row in a state, and its partner when it's paired. */
+async function addState(extra: Record<string, string>): Promise<void> {
+  await db.exec(`delete from public.transactions where fingerprint <> 'seeded'`);
+  await addRow(ROW, extra);
+  if (extra === PAIRED) await addRow(OTHER_ROW, PAIRED);
+}
+
+describe("Save Row with the row as the screen showed it", () => {
+  it("writes once, with no read, when the row is as shown", async () => {
+    await addRow(ROW);
+    const recorder = recordingClient(databaseClient(db));
+
+    const result = await editRow(rowEditStore(recorder.client), ROW, { categoryId: OWNER.categoryId }, {
+      type: null,
+      categoryId: null,
+      paired: false,
+    });
+
+    expect(result).toEqual({ ok: true });
+    // Was 2 rounds: a read, then the update.
+    expect(recorder.requests.map(({ calls }) => calls[0].split("(")[0])).toEqual(["update"]);
+    expect(recorder.rounds()).toBe(1);
+    await expect(decisionsOn(ROW)).resolves.toMatchObject({
+      type: "spending",
+      category_id: OWNER.categoryId,
+      category_source: "manual",
+    });
+  });
+
+  it("reads and writes as before when the row changed since the screen loaded", async () => {
+    await addRow(ROW, { type: "'income'" });
+    const recorder = recordingClient(databaseClient(db));
+
+    const result = await editRow(rowEditStore(recorder.client), ROW, { label: "Corner Market" }, {
+      type: null,
+      categoryId: null,
+      paired: false,
+    });
+
+    expect(result).toEqual({ ok: true });
+    // The guarded write finds no row, then the read and the update as before.
+    expect(recorder.requests.map(({ calls }) => calls[0].split("(")[0])).toEqual([
+      "update",
+      "select",
+      "update",
+    ]);
+    await expect(decisionsOn(ROW)).resolves.toMatchObject({ type: "income", note: "Corner Market" });
+  });
+
+  it("reads first, as before, for a paired row", async () => {
+    await addPair();
+    const recorder = recordingClient(databaseClient(db));
+
+    await editRow(rowEditStore(recorder.client), ROW, { type: "income" }, {
+      type: "transfer",
+      categoryId: null,
+      paired: true,
+    });
+
+    expect(recorder.requests.map(({ calls }) => calls[0].split("(")[0])).toEqual([
+      "select",
+      "update",
+      "update",
+    ]);
+  });
+
+  it.each([
+    ["no shown row", undefined],
+    ["a shown row that isn't one", { type: "refund", categoryId: 5, paired: "no" }],
+    ["a category on a type that can't hold one", { type: "income", categoryId: OWNER.categoryId, paired: false }],
+    ["text for a row", "in review"],
+  ])("reads first, as before, with %s", async (_name, shown) => {
+    await addRow(ROW);
+    const recorder = recordingClient(databaseClient(db));
+
+    await editRow(
+      rowEditStore(recorder.client),
+      ROW,
+      { categoryId: OWNER.categoryId },
+      shown as ShownRow,
+    );
+
+    expect(recorder.requests.map(({ calls }) => calls[0].split("(")[0])).toEqual([
+      "select",
+      "update",
+    ]);
+  });
+
+  it.each(SAVE_ROW_EDITS.map((edit) => [edit] as const))(
+    "stores and says what reading first did, for every state and shown row: %j",
+    async (edit) => {
+      for (const [name, extra, asShown] of STATES) {
+        await addState(extra);
+        const before = await save(ROW, edit);
+        const storedBefore = await everyRow();
+
+        for (const shown of [asShown, ...STALE]) {
+          await addState(extra);
+          const after = await editRow(rowEditStore(databaseClient(db)), ROW, edit, shown);
+
+          expect(after, `${name}, shown ${JSON.stringify(shown)}`).toEqual(before);
+          expect(await everyRow(), `${name}, shown ${JSON.stringify(shown)}`).toEqual(
+            storedBefore,
+          );
+        }
+      }
+    },
+    20_000,
+  );
+
+  it("leaves what a failed write left before, when the row is as shown", async () => {
+    await addRow(ROW, categorized("manual"));
+    const real = rowEditStore(databaseClient(db));
+    const failing: RowEditStore = {
+      ...real,
+      update: async () => "failed",
+      updateAsShown: async () => "failed",
+    };
+
+    const result = await editRow(failing, ROW, { type: "income" }, {
+      type: "spending",
+      categoryId: OWNER.categoryId,
+      paired: false,
+    });
+
+    expect(result).toEqual(await editRow(failing, ROW, { type: "income" }));
+    await expect(decisionsOn(ROW)).resolves.toMatchObject({
+      type: "spending",
+      category_id: OWNER.categoryId,
+      category_source: "manual",
     });
   });
 });

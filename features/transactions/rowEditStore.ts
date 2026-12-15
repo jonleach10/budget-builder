@@ -51,6 +51,22 @@ export function rowEditStore(
       return changedRows(data, error);
     },
 
+    async updateAsShown(id, shown, changes) {
+      const row = client.from("transactions").update(changes).eq("id", id);
+      const paired =
+        shown.transfer_pair_id === null
+          ? row.is("transfer_pair_id", null)
+          : row.eq("transfer_pair_id", shown.transfer_pair_id);
+      const typed =
+        shown.type === null ? paired.is("type", null) : paired.eq("type", shown.type);
+      const { data, error } = await (
+        shown.category_id === null
+          ? typed.is("category_id", null)
+          : typed.eq("category_id", shown.category_id)
+      ).select("id");
+      return changedRows(data, error);
+    },
+
     /**
      * A row in review isn't hidden, as in needsReview, and has no category,
      * because a deleted one is set to null. Both kinds at once is one update

@@ -24,6 +24,7 @@ import {
   editFrom,
   pairWarning,
   rowForm,
+  shownRow,
   withFormType,
   type PairWarningText,
   type RowForm,
@@ -231,7 +232,7 @@ export function EditRowForm({
     const edit = editFrom(line, form);
 
     run(
-      () => editRowAction(line.id, edit),
+      () => editRowAction(line.id, edit, shownRow(line)),
       (result) => {
         if (!result.ok) {
           setSaveError(result.message);

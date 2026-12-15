@@ -115,6 +115,9 @@ function memoryStore(start: readonly StoredTransaction[]) {
       );
       return "done";
     },
+    updateAsShown: async () => {
+      throw new Error("not used without a shown row");
+    },
     updateInReview: async () => {
       throw new Error("not used by editRow");
     },

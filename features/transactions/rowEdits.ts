@@ -51,6 +51,11 @@ export type RowEditStore = {
     changes: RowChanges,
   ): Promise<WriteResult>;
   /**
+   * Lands only while the row still holds `row`'s type, category and pair, so
+   * it writes what `update` would after reading `row`.
+   */
+  updateAsShown(id: string, row: RowState, changes: RowChanges): Promise<WriteResult>;
+  /**
    * Lands only on rows that still need review, have no pair and hold one of
    * the given kinds, in one write. Gives the IDs of the rows it changed.
    */
@@ -243,22 +248,58 @@ export function changesFor(row: RowState, edit: RowEdit): RowChanges {
   };
 }
 
+/** What the screen showed of a row when the owner chose an edit. */
+export type ShownRow = {
+  type: TransactionType | null;
+  categoryId: string | null;
+  paired: boolean;
+};
+
+/** The screen's row as a stored state, or null for a paired row or anything else. */
+function unpairedState(shown: unknown): RowState | null {
+  if (typeof shown !== "object" || shown === null) return null;
+  const { type, categoryId, paired } = shown as Record<string, unknown>;
+  const validType = type === null || isTransactionType(type);
+  const validCategory =
+    categoryId === null ||
+    (typeof categoryId === "string" && categoryId !== "" && type === "spending");
+  if (paired !== false || !validType || !validCategory) return null;
+  return { type, category_id: categoryId, transfer_pair_id: null };
+}
+
 /**
  * The one way a stored row's review columns change. Changing a paired row's
  * type clears the pair from both rows first, in one update, so a failure can't
  * leave one row holding half a pair. The owner's choice then lands on a row
  * that's back in review.
+ *
+ * With `shown`, an unpaired row is first written with no read, guarded on the
+ * type, category and pair shown, so it lands only where reading first would
+ * have found that state and written the same. If the row changed since the
+ * screen loaded, that write finds nothing and the edit goes on as without it.
  */
 export async function editRow(
   store: RowEditStore,
   id: string,
   edit: RowEdit,
+  shown?: ShownRow,
 ): Promise<ActionResult> {
   if (typeof edit !== "object" || edit === null) return NOT_SAVED;
   if (Object.keys(edit).some((field) => !EDIT_FIELDS.has(field))) {
     return BANK_DATA;
   }
   if (!isValidEdit(edit)) return NOT_SAVED;
+
+  const asShown = unpairedState(shown);
+  if (asShown !== null) {
+    const changes = changesFor(asShown, edit);
+    if (
+      Object.keys(changes).length > 0 &&
+      (await store.updateAsShown(id, asShown, changes)) === "done"
+    ) {
+      return OK;
+    }
+  }
 
   const row = await store.read(id);
   if (row === null) return NOT_SAVED;

@@ -35,6 +35,45 @@ const GUARDS = [
   'is("transfer_pair_id", null)',
 ];
 
+describe("the write to a row as the screen showed it", () => {
+  it("is guarded on the row's type, category and pair", async () => {
+    const { client, requests } = callRecorder();
+    const store = rowEditStore(client);
+
+    await store.updateAsShown(
+      "a",
+      { type: "spending", category_id: "cat-1", transfer_pair_id: null },
+      { note: "x" },
+    );
+    await store.updateAsShown(
+      "a",
+      { type: null, category_id: null, transfer_pair_id: null },
+      { type: "income" },
+    );
+
+    expect(requests).toEqual([
+      [
+        "from(transactions)",
+        'update({"note":"x"})',
+        'eq("id", "a")',
+        'is("transfer_pair_id", null)',
+        'eq("type", "spending")',
+        'eq("category_id", "cat-1")',
+        'select("id")',
+      ],
+      [
+        "from(transactions)",
+        'update({"type":"income"})',
+        'eq("id", "a")',
+        'is("transfer_pair_id", null)',
+        'is("type", null)',
+        'is("category_id", null)',
+        'select("id")',
+      ],
+    ]);
+  });
+});
+
 describe("the write to rows in review", () => {
   it("takes both kinds in one update, with either type", async () => {
     const { client, requests } = callRecorder();

@@ -19,6 +19,7 @@ function fakeStore(rows: Record<string, FakeRow>, failFrom = Infinity) {
     read: async () => null,
     clearPair: async () => "failed",
     update: async () => "failed",
+    updateAsShown: async () => "failed",
     undoSort: async () => "failed",
     async updateInReview(ids, kinds, changes) {
       if (writes.length >= failFrom) return "failed";
