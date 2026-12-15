@@ -52,7 +52,10 @@ const RATE_LOOKBACK_DAYS = 7;
 
 type ListReply = { data: unknown; error: unknown };
 
-async function readList<Row>(query: PromiseLike<ListReply>): Promise<Row[]> {
+/** Reads a list that fits in one page. Throws `ReadRowsError` if it fails. */
+export async function readList<Row>(
+  query: PromiseLike<ListReply>,
+): Promise<Row[]> {
   const { data, error } = await query;
   if (error || data === null) throw new ReadRowsError();
   return data as Row[];

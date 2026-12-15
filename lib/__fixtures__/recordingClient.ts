@@ -28,6 +28,8 @@ export type RecordingOptions = {
   countless?: boolean;
   /** A table whose reads fail, the way a failed request does. */
   failingTable?: string;
+  /** A filter, such as `account_id=eq.acct-1`, whose reads fail. */
+  failingFilter?: string;
 };
 
 type Order = { column: string; ascending: boolean };
@@ -122,7 +124,11 @@ export function recordingClient(tables: Tables, options: RecordingOptions = {}) 
           columns === "*" ? null : columns.split(",").map((name) => name.trim());
         for (const column of picked ?? []) check(column);
 
-        const failed = unknown.length > 0 || options.failingTable === table;
+        const failed =
+          unknown.length > 0 ||
+          options.failingTable === table ||
+          (options.failingFilter !== undefined &&
+            filters.includes(options.failingFilter));
         const matching = rows
           .filter((row) => tests.every((test) => test(row)))
           .map((row, index) => ({ row, index }))
