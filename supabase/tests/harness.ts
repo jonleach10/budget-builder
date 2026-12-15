@@ -109,8 +109,7 @@ export async function createDatabaseBefore(file: string): Promise<PGlite> {
   return db;
 }
 
-/** Builds a database from the real migration files, with one user and a rival. */
-export async function createTestDatabase(): Promise<PGlite> {
+async function buildTestDatabase(): Promise<PGlite> {
   const db = await PGlite.create();
   await db.exec(SUPABASE_STAND_IN);
 
@@ -121,6 +120,23 @@ export async function createTestDatabase(): Promise<PGlite> {
   await db.exec(seedUser(OWNER));
   await db.exec(seedUser(OTHER));
   return db;
+}
+
+/**
+ * Built once per test worker and never handed out, so no test can change it.
+ * Every database a test gets is a copy of it.
+ */
+let template: Promise<PGlite> | undefined;
+
+/**
+ * Builds a database from the real migration files, with one user and a rival.
+ * Each call gives a new database of its own, copied from one migrated and
+ * seeded template, which costs about a fifth of migrating again.
+ */
+export async function createTestDatabase(): Promise<PGlite> {
+  template ??= buildTestDatabase();
+  // `clone` is typed as the interface, but it makes a PGlite like the template.
+  return (await (await template).clone()) as PGlite;
 }
 
 export type Session =
