@@ -8,6 +8,7 @@ import { IconButton, OutlineButton } from "@/components/ui/action-buttons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Notice, type NoticeMessage } from "@/components/ui/notice";
+import { useAccountsHref } from "@/features/accounts/rememberedAccount";
 import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/utils";
 import { importStatementsAction } from "./actions";
@@ -242,6 +243,7 @@ export function ImportScreen({ subtitle }: { subtitle: string }) {
   const [finished, setFinished] = useState<Finished | null>(null);
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const { pending, run } = useServerAction();
+  const accountsHref = useAccountsHref();
 
   function add(added: readonly File[]) {
     setNotice(null);
@@ -289,7 +291,7 @@ export function ImportScreen({ subtitle }: { subtitle: string }) {
               notice !== null &&
               asksForAccount(notice.text) && (
                 <OutlineButton asChild>
-                  <IntentLink href="/accounts">Go to Accounts</IntentLink>
+                  <IntentLink href={accountsHref}>Go to Accounts</IntentLink>
                 </OutlineButton>
               )
             }

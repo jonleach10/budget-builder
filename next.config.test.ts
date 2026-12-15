@@ -24,13 +24,22 @@ describe("the browser's cache of screens", () => {
     expect(filesUnder("app", (name) => /^loading\.(tsx|ts|jsx|js)$/.test(name))).toEqual([]);
   });
 
-  it("always reads Accounts fresh, since its bare address follows a cookie", () => {
+  it("keeps Accounts like any screen, since no link in the app goes to its bare address", () => {
+    // The bare /accounts follows the last-account cookie, so a kept copy of it
+    // could be an account picked before. Links name the account instead, through
+    // accountsHref, which gives the bare address only before the tab has shown one.
     const page = readFileSync("app/(app)/accounts/page.tsx", "utf8");
-    expect(page).toContain("export const unstable_dynamicStaleTime = 0;");
+    expect(page).not.toContain("unstable_dynamicStaleTime");
+
+    const bare = ["app", "components", "features", "hooks", "lib"]
+      .flatMap((dir) => filesUnder(dir, (name) => name.endsWith(".tsx")))
+      .filter((path) => /["'`]\/accounts["'`]/.test(readFileSync(path, "utf8")));
+    expect(bare).toEqual([]);
   });
 
   it("only Accounts reads a cookie of its own on an app screen", () => {
     // A page that reads a cookie or header can't be cached by address alone.
+    // Accounts reads one only for its bare address, which no link uses (above).
     const readers = filesUnder("app/(app)", (name) => name === "page.tsx").filter(
       (path) => /\b(cookies|headers)\(\)/.test(readFileSync(path, "utf8")),
     );

@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import type { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
 import { NativeSelect } from "@/components/ui/native-select";
-import { lastAccountCookie } from "./accountParams";
 import type { AccountPicker as PickerData } from "./accountScreenData";
+import { rememberedAccount } from "./rememberedAccount";
 
 /** The router's word for fetching a page's data ahead, as well as its shell. */
 const WHOLE_PAGE = "full" as PrefetchKind;
@@ -19,7 +19,8 @@ export function otherAccountHrefs(picker: PickerData): string[] {
 
 /**
  * A native select, as on Transactions. Choosing an account opens its page for the
- * same period. The shown account is remembered, by its ID only, for the next visit.
+ * same period. The shown account is remembered, by its ID only, for the next visit:
+ * in the last-account cookie, and in the tab, where links to Accounts name it.
  * Once the owner reaches for the select, every other account's page is fetched
  * ahead, so the one they choose opens at once.
  */
@@ -28,7 +29,7 @@ export function AccountPicker({ picker }: { picker: PickerData }) {
   const fetchedAhead = useRef<string | null>(null);
 
   useEffect(() => {
-    document.cookie = lastAccountCookie(picker.selected);
+    rememberedAccount.remember(picker.selected);
   }, [picker.selected]);
 
   const open = (id: string) => {

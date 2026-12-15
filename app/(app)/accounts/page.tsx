@@ -10,8 +10,9 @@ import { requireSession } from "@/features/auth/requireSession";
 import { currentCountries } from "@/features/settings/currentCountries";
 
 // The bare /accounts shows the account in a cookie the picker sets, which the
-// browser's cache of screens can't see, so this screen is always read fresh.
-export const unstable_dynamicStaleTime = 0;
+// browser's cache of screens can't see. Links in the app name the account
+// instead (accountsHref), so a kept copy is the account its address names, and
+// this screen is kept for 60 seconds like the rest.
 
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
