@@ -28,7 +28,7 @@ import {
   NoRatePanel,
   RemainingAmount,
 } from "./ScreenParts";
-import type { ScreenParams } from "./screenParams";
+import type { BudgetView, ScreenParams } from "./screenParams";
 import {
   copyButtonText,
   saveButtonText,
@@ -429,9 +429,11 @@ function BudgetCards({
 
 function ReadyBudget({
   params,
+  views,
   screen,
 }: {
   params: ScreenParams;
+  views: readonly BudgetView[];
   screen: ReadyBudgetScreen;
 }) {
   const { month } = params;
@@ -513,7 +515,7 @@ function ReadyBudget({
       subtitle={screen.subtitle}
       action={
         <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row md:flex-wrap md:items-center">
-          <ScreenControls path="/budget" params={params} />
+          <ScreenControls path="/budget" params={params} views={views} />
           {editable && lines.length > 0 && (
             <SaveButton
               type="submit"
@@ -566,20 +568,23 @@ function ReadyBudget({
 
 export function BudgetScreen({
   params,
+  views,
   screen,
 }: {
   params: ScreenParams;
+  /** The views the owner's countries have, which the switcher offers. */
+  views: readonly BudgetView[];
   screen: BudgetScreenData | null;
 }) {
   if (screen?.status === "ready") {
-    return <ReadyBudget params={params} screen={screen} />;
+    return <ReadyBudget params={params} views={views} screen={screen} />;
   }
 
   return (
     <PageFrame
       title="Budget"
       subtitle={screen?.subtitle ?? ""}
-      action={<ScreenControls path="/budget" params={params} />}>
+      action={<ScreenControls path="/budget" params={params} views={views} />}>
       {screen === null ? (
         <Notice
           message={{

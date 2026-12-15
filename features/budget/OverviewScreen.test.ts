@@ -7,6 +7,7 @@ import type {
   OverviewScreenData,
   ReadyOverview,
 } from "./overviewScreenData";
+import { type BudgetView, VIEWS, viewsFor } from "./screenParams";
 import { TrendCard, TrendTable } from "./TrendCard";
 
 vi.mock("@/features/auth/requireSession", () => ({
@@ -51,16 +52,36 @@ function ready(extra: Partial<ReadyOverview> = {}): ReadyOverview {
   };
 }
 
-function render(screen: OverviewScreenData | null) {
+function render(
+  screen: OverviewScreenData | null,
+  views: readonly BudgetView[] = VIEWS,
+) {
   return renderToStaticMarkup(
     createElement(OverviewScreen, {
       params: { month: "2026-10", view: "us" },
+      views,
       screen,
     }),
   );
 }
 
 describe("OverviewScreen", () => {
+  it("offers US, Germany and Combined for US and Germany", () => {
+    const html = render(ready());
+
+    expect(html).toContain('aria-label="Budget view"');
+    expect(html).toContain(">Germany</a>");
+    expect(html).toContain(">Combined</a>");
+  });
+
+  it("has no view switcher for US Only, and keeps the month control", () => {
+    const html = render(ready(), viewsFor("us-only"));
+
+    expect(html).not.toContain('aria-label="Budget view"');
+    expect(html).not.toMatch(/Germany|Combined/);
+    expect(html).toContain('href="/?month=2026-09&amp;view=us"');
+  });
+
   it("shows the month's figures", () => {
     const html = render(ready());
 

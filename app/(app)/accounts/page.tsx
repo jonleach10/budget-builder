@@ -6,6 +6,7 @@ import {
 import { AccountScreen } from "@/features/accounts/AccountScreen";
 import { loadAccountScreen } from "@/features/accounts/loadAccountScreen";
 import { requireSession } from "@/features/auth/requireSession";
+import { currentCountries } from "@/features/settings/currentCountries";
 
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -23,6 +24,13 @@ export default async function AccountsPage({ searchParams }: PageProps) {
   );
 
   return (
-    <AccountScreen screen={await loadAccountScreen(accountId, period, today)} />
+    <AccountScreen
+      screen={await loadAccountScreen(
+        accountId,
+        period,
+        today,
+        await currentCountries(),
+      )}
+    />
   );
 }

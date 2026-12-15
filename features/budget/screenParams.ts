@@ -1,8 +1,17 @@
+import type { Countries } from "@/features/settings/countries";
+import { showsGermany } from "@/features/settings/shownCountries";
 import { isMonth, type Country } from "./budget";
 
 export const VIEWS = ["us", "germany", "combined"] as const;
 
 export type BudgetView = (typeof VIEWS)[number];
+
+const US_ONLY: readonly BudgetView[] = ["us"];
+
+/** US Only has one view, so its screens have no view switcher. */
+export function viewsFor(countries: Countries | null): readonly BudgetView[] {
+  return showsGermany(countries) ? VIEWS : US_ONLY;
+}
 
 export const VIEW_LABELS: Record<BudgetView, string> = {
   us: "US",
@@ -20,19 +29,20 @@ export type ScreenParams = { month: string; view: BudgetView };
 
 type RawParams = Readonly<Record<string, string | string[] | undefined>>;
 
-function isView(text: string): text is BudgetView {
-  return (VIEWS as readonly string[]).includes(text);
-}
-
-/** A bad or repeated value falls back to the current month or to US. */
+/**
+ * A bad or repeated value falls back to the current month or to US, and so does
+ * a view the owner's countries don't have, such as Germany with US Only.
+ */
 export function readScreenParams(
   raw: RawParams,
   current: string,
+  views: readonly BudgetView[],
 ): ScreenParams {
   const { month, view } = raw;
+  const known = views.find((option) => option === view);
   return {
     month: typeof month === "string" && isMonth(month) ? month : current,
-    view: typeof view === "string" && isView(view) ? view : "us",
+    view: known ?? "us",
   };
 }
 

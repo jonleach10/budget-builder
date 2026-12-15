@@ -8,7 +8,7 @@ import type {
   ReadyBudgetScreen,
   TransactionLine,
 } from "./budgetScreenData";
-import type { BudgetView } from "./screenParams";
+import { type BudgetView, VIEWS, viewsFor } from "./screenParams";
 
 vi.mock("@/features/auth/requireSession", () => ({
   requireSession: vi.fn(),
@@ -70,16 +70,37 @@ function ready(extra: Partial<ReadyBudgetScreen> = {}): ReadyBudgetScreen {
   };
 }
 
-function render(screen: BudgetScreenData | null, view: BudgetView = "us") {
+function render(
+  screen: BudgetScreenData | null,
+  view: BudgetView = "us",
+  views: readonly BudgetView[] = VIEWS,
+) {
   return renderToStaticMarkup(
     createElement(BudgetScreen, {
       params: { month: "2026-10", view },
+      views,
       screen,
     }),
   );
 }
 
 describe("BudgetScreen", () => {
+  it("offers US, Germany and Combined for US and Germany", () => {
+    const html = render(ready());
+
+    expect(html).toContain('aria-label="Budget view"');
+    expect(html).toContain('href="/budget?month=2026-10&amp;view=germany"');
+    expect(html).toContain('href="/budget?month=2026-10&amp;view=combined"');
+  });
+
+  it("has no view switcher for US Only, and keeps the month control", () => {
+    const html = render(ready(), "us", viewsFor("us-only"));
+
+    expect(html).not.toContain('aria-label="Budget view"');
+    expect(html).not.toMatch(/Germany|Combined/);
+    expect(html).toContain('aria-label="Previous month"');
+  });
+
   it("uses real tables with a caption, for screen readers", () => {
     const html = render(ready());
 

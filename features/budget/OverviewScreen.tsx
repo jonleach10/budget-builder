@@ -9,7 +9,7 @@ import type {
 } from "./overviewScreenData";
 import { ScreenControls } from "./ScreenControls";
 import { EmptyPanel, InfoNotice, Meter, NoRatePanel, RemainingAmount } from "./ScreenParts";
-import type { ScreenParams } from "./screenParams";
+import type { BudgetView, ScreenParams } from "./screenParams";
 import { TrendCard } from "./TrendCard";
 
 function Figure({ label, value }: { label: string; value: ReactNode }) {
@@ -153,16 +153,19 @@ function OverviewBody({ screen }: { screen: OverviewScreenData | null }) {
 
 export function OverviewScreen({
   params,
+  views,
   screen,
 }: {
   params: ScreenParams;
+  /** The views the owner's countries have, which the switcher offers. */
+  views: readonly BudgetView[];
   screen: OverviewScreenData | null;
 }) {
   return (
     <PageFrame
       title="Overview"
       subtitle={screen?.subtitle ?? ""}
-      action={<ScreenControls path="/" params={params} />}>
+      action={<ScreenControls path="/" params={params} views={views} />}>
       <OverviewBody screen={screen} />
     </PageFrame>
   );
