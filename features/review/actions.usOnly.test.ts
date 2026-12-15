@@ -77,6 +77,7 @@ vi.mock("@/features/transactions/rowEditStore", () => ({
     read: async () => null,
     clearPair: async () => "failed",
     update: async () => "failed",
+    updateAsShown: async () => "failed",
     // Every row it is sent is in review, so it hands back the ones of the
     // kinds it was asked for, and with `kept`, the rows themselves, as an
     // accept asks. A rule's sort asks for each kind apart, an accept for both.
