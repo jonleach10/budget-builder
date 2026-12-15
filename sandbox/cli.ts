@@ -138,7 +138,7 @@ function playwright(project: string, env: Record<string, string> = {}): void {
   );
 }
 
-function seed(weirdRows: readonly string[] = []): void {
+function seed(weirdRows: readonly string[] = [], scale = ""): void {
   run("npx", [...SUPABASE, "db", "reset", "--local"]);
   checkPorts();
 
@@ -148,7 +148,17 @@ function seed(weirdRows: readonly string[] = []): void {
     SANDBOX_PUBLISHABLE_KEY: publishableKey,
     SANDBOX_SECRET_KEY: secretKey,
     SANDBOX_WEIRD_ROWS: weirdRows.join(","),
+    SANDBOX_SCALE: scale,
   });
+}
+
+/** `--scale n` makes about n times the default rows, for the benchmark. */
+function scaleFrom(args: readonly (string | undefined)[]): string {
+  const index = args.indexOf("--scale");
+  if (index === -1) return "";
+  const scale = args[index + 1] ?? "";
+  if (!(Number(scale) >= 1)) throw new Error("Give --scale a number of 1 or more.");
+  return scale;
 }
 
 function isOneOf(names: readonly string[]) {
@@ -272,7 +282,7 @@ const COMMANDS: Record<string, (...args: (string | undefined)[]) => void> = {
   start,
   up,
   down,
-  seed: () => seed(),
+  seed: (...args) => seed([], scaleFrom(args)),
   dev,
   prod,
   shot,
