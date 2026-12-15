@@ -1,0 +1,57 @@
+import { expect, type Locator, type Page } from "@playwright/test";
+
+/** The two widths every flow in flow-list.md runs at. */
+export const DESKTOP = { width: 1280, height: 800 } as const;
+export const PHONE = { width: 390, height: 844 } as const;
+
+export const WIDTHS = [
+  { name: "desktop", viewport: DESKTOP },
+  { name: "phone", viewport: PHONE },
+] as const;
+
+export type Width = (typeof WIDTHS)[number];
+
+/** Desktop pictures keep their names, and phone ones end in "-phone". */
+export function shotName(name: string, width: Width): string {
+  return width.name === "phone" ? `${name}-phone` : name;
+}
+
+export async function expectNoSidewaysScroll(page: Page): Promise<void> {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow, "the page scrolls sideways").toBeLessThanOrEqual(0);
+}
+
+/** On a phone, buttons fill the width of what holds them, inside its padding. */
+export async function expectFillsWidth(element: Locator): Promise<void> {
+  const [width, room] = await element.evaluate((node) => {
+    const parent = node.parentElement;
+    if (parent === null) return [0, 1];
+    const style = getComputedStyle(parent);
+    return [
+      node.getBoundingClientRect().width,
+      parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+    ];
+  });
+  expect(Math.round(width), "fills the width").toBe(Math.round(room));
+}
+
+/**
+ * On a phone the sidebar is a menu, opened at the top left. It closes after a
+ * click on one of its screens.
+ */
+export async function openMenu(page: Page): Promise<Locator> {
+  await page.getByRole("button", { name: "Toggle Sidebar" }).click();
+  const menu = page.getByRole("dialog", { name: "Sidebar" });
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+/** Opens a screen from the phone's menu, as a phone user moves around. */
+export async function openFromMenu(page: Page, screen: string): Promise<void> {
+  const menu = await openMenu(page);
+  await menu.getByRole("link", { name: screen, exact: true }).click();
+  await expect(menu).toBeHidden();
+  await expect(page.getByRole("heading", { level: 1, name: screen })).toBeVisible();
+}

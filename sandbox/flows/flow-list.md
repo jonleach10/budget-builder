@@ -628,7 +628,7 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 
 The owner adds each bank account in the app: its type, a name and its last four digits. The type sets the statement format, currency and country, which import matches on, so only the name can change later. There's no way to delete an account.
 
-These flows run as the second user, in this order, because each builds on the accounts the one before added. ACT-06 comes first. The seed gives the second user US and Germany, so they skip the setup step; on an older seed they choose US and Germany at the start. CTY-01 walks the setup step itself, as the new owner.
+These flows run as the second user, in this order, because each builds on the accounts the one before added. ACT-06 comes first. `addAccount.spec.ts` runs them at a desktop width, then runs ACT-01 to ACT-05 again at a phone width, adding a Chase Credit Card ending 5555 and a Chase Savings account ending 6666 of their own. ACT-06 adds the first account once, so its phone check only looks at the page. The seed gives the second user US and Germany, so they skip the setup step; on an older seed they choose US and Germany at the start. CTY-01 walks the setup step itself, as the new owner.
 
 ### ACT-01 Add an account from Accounts
 
@@ -638,11 +638,11 @@ These flows run as the second user, in this order, because each builds on the ac
 - **Start**: `/accounts`.
 - **Automated in**: `addAccount.spec.ts`.
 
-1. Click Add Account beside the Account picker.
+1. Click Add Account beside the Account picker. On a phone, open Accounts from the menu at the top left first.
 2. Open Account Type.
 3. Select Chase Credit Card, type a name and the last four digits 2222, then click Add Account.
 
-**Result**: step 1 opens the Add Account dialog, which says import matches each statement by its type and last four digits, and that only the name can change later. Step 2 lists Chase Checking, Chase Savings, Chase Credit Card, Commerzbank Girokonto and Commerzbank Savings; in US-only mode, only the Chase types. Under Last Four Digits, a hint says where to find them: for Chase, the four digits after Chase in the file name, such as Chase1234_Activity; for Commerzbank, the end of the IBAN. Step 3 closes the dialog and opens the new account, selected in the picker as "Name · Ending 2222", with "No rows in" its name and Go to Import. Nothing asks for a currency or a country.
+**Result**: step 1 opens the Add Account dialog, which says import matches each statement by its type and last four digits, and that only the name can change later. Step 2 lists Chase Checking, Chase Savings, Chase Credit Card, Commerzbank Girokonto and Commerzbank Savings; in US-only mode, only the Chase types. Under Last Four Digits, a hint says where to find them: for Chase, the four digits after Chase in the file name, such as Chase1234_Activity; for Commerzbank, the end of the IBAN. Step 3 closes the dialog and opens the new account, selected in the picker as "Name · Ending 2222", with "No rows in" its name and Go to Import. Nothing asks for a currency or a country. On a phone, Add Account and Cancel are stacked and fill the dialog's width, and nothing scrolls sideways.
 
 ### ACT-02 First run: add your accounts
 
@@ -656,7 +656,7 @@ These flows run as the second user, in this order, because each builds on the ac
 2. Add a Chase Savings account with the last four digits 4444.
 3. Click Continue.
 
-**Result**: Add Your Accounts lists each account added so far, with its type and last four, such as "Chase Checking · Ending 1111", or says "No accounts added yet." Its link says Skip for Now while there are none, and Continue once there's one. Step 2 says the account was added, lists it and empties the form, keeping the type. Step 3 opens the Overview. An owner who hasn't chosen countries is sent to `/setup` instead.
+**Result**: Add Your Accounts lists each account added so far, with its type and last four, such as "Chase Checking · Ending 1111", or says "No accounts added yet." Its link says Skip for Now while there are none, and Continue once there's one. Step 2 says the account was added, lists it and empties the form, keeping the type. Step 3 opens the Overview. An owner who hasn't chosen countries is sent to `/setup` instead. On a phone, Add Account and Continue fill the card's width, and nothing scrolls sideways.
 
 ### ACT-03 Rename an account
 
@@ -671,7 +671,7 @@ These flows run as the second user, in this order, because each builds on the ac
 3. Type a new name and click Save.
 4. Reload.
 
-**Result**: step 1 opens Rename Account with the current name, and says the type and last four digits stay the same. Step 2 says "Enter an account name." and saves nothing. Step 3 closes the dialog, and the picker shows the new name with the same last four. The reload keeps it. Import still matches the account's statements.
+**Result**: step 1 opens Rename Account with the current name, and says the type and last four digits stay the same. Step 2 says "Enter an account name." and saves nothing. Step 3 closes the dialog, and the picker shows the new name with the same last four. The reload keeps it. Import still matches the account's statements. On a phone, Save and Cancel are stacked and fill the dialog's width.
 
 ### ACT-04 An account that's already added
 
@@ -684,7 +684,7 @@ These flows run as the second user, in this order, because each builds on the ac
 1. Click Add Account, select Chase Savings and type the last four digits 1111, which Chase Checking from ACT-06 has.
 2. Click Add Account, then Cancel.
 
-**Result**: step 1 says there's already a Chase checking or savings account with these last four digits, and to check them. The dialog stays open and nothing is saved, because checking and savings share one statement format. The same last four digits on a Chase Credit Card would be saved. After Cancel, the picker lists the same accounts.
+**Result**: step 1 says there's already a Chase checking or savings account with these last four digits, and to check them. The dialog stays open and nothing is saved, because checking and savings share one statement format. The same last four digits on a Chase Credit Card would be saved. After Cancel, the picker lists the same accounts. On a phone, the same: the phone run tries Chase Checking with 4444, which Chase Savings from ACT-02 has.
 
 ### ACT-05 Import after adding an account
 
@@ -698,7 +698,7 @@ These flows run as the second user, in this order, because each builds on the ac
 2. Remove it, then import the synthetic Chase1111_Activity_20261031.csv.
 3. Open Accounts and select the Chase Checking account ending 1111.
 
-**Result**: step 1 says Budget Builder can't match the file to one account, that nothing was stored, and to add the account on Accounts with its last four digits, with Go to Accounts beside the message. Step 2 shows Import Finished. Step 3 shows the account's Spending by Category, not "No rows in".
+**Result**: step 1 says Budget Builder can't match the file to one account, that nothing was stored, and to add the account on Accounts with its last four digits, with Go to Accounts beside the message. Step 2 shows Import Finished. Step 3 shows the account's Spending by Category, not "No rows in". Import works on a laptop, so on a phone, Import from the menu says "Import Works on a Laptop", with no file picker, as IMP-05 does, and Go to Review Inbox opens the inbox.
 
 ### ACT-06 Add the first account
 
@@ -711,7 +711,7 @@ These flows run as the second user, in this order, because each builds on the ac
 1. Look at the page.
 2. Select Chase Checking, type a name and the last four digits 1111, then click Add Account.
 
-**Result**: step 1 shows Add Your First Account in place of the page, with no Account picker. It says import matches each statement to its account by the last four digits, and has the Add Account form. Step 2 opens the new account, with "No rows in" its name, and the picker, Rename Account and Add Account at the top.
+**Result**: step 1 shows Add Your First Account in place of the page, with no Account picker. It says import matches each statement to its account by the last four digits, and has the Add Account form. Step 2 opens the new account, with "No rows in" its name, and the picker, Rename Account and Add Account at the top. On a phone, the form's Add Account fills its width, and nothing scrolls sideways.
 
 ## Transactions
 
@@ -1268,7 +1268,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 4. Open Account Type, then click Skip for Now.
 5. Go to `/setup`.
 
-**Result**: step 1 opens Choose Your Countries at `/setup`, not the Overview, with "Where are your bank accounts? You can change this later in Settings." It offers US Only, "Chase accounts and one budget in USD.", and US and Germany, "Chase and Commerzbank accounts, a budget in USD and one in EUR, and a Combined view in USD.", as glass tiles. Neither is chosen, and Continue is unavailable. Step 2 stays on `/setup`: no screen opens before the choice. In step 3, the chosen tile lights and shows a check, and Continue opens Add Your Accounts, as in ACT-02. In step 4, Account Type offers Chase Checking, Chase Savings and Chase Credit Card alone, nothing on the page names Germany or Commerzbank, and Skip for Now opens the Overview with no view switcher. Step 5 opens the Overview: the step is asked once. Log Out on the step opens Log In. On a phone, the tiles fill the width and nothing scrolls sideways.
+**Result**: step 1 opens Choose Your Countries at `/setup`, not the Overview, with "Where are your bank accounts? You can change this later in Settings." It offers US Only, "Chase accounts and one budget in USD.", and US and Germany, "Chase and Commerzbank accounts, a budget in USD and one in EUR, and a Combined view in USD.", as glass tiles. Neither is chosen, and Continue is unavailable. Step 2 stays on `/setup`: no screen opens before the choice. In step 3, the chosen tile lights and shows a check, and Continue opens Add Your Accounts, as in ACT-02. In step 4, Account Type offers Chase Checking, Chase Savings and Chase Credit Card alone, nothing on the page names Germany or Commerzbank, and Skip for Now opens the Overview with no view switcher. Step 5 opens the Overview: the step is asked once. Log Out on the step opens Log In. On a phone, the tiles and Continue fill the width, Add Your Accounts' Add Account and Skip for Now fill the card's width, nothing scrolls sideways, and the Overview's menu at the top left names no country. The step is asked once, so the flow checks each page at both widths as it comes.
 
 ### CTY-02 The Overview with US Only
 
@@ -1281,7 +1281,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 1. Look at the current month.
 2. Go to `/?view=germany`, then `/?view=combined`.
 
-**Result**: the Overview shows the US figures in USD, as OVR-01 does, with the month control and no US, Germany and Combined switcher. Step 2 shows the US view, as an address with no view does. No screen text names Germany, Commerzbank, the Combined view or EUR.
+**Result**: the Overview shows the US figures in USD, as OVR-01 does, with the month control and no US, Germany and Combined switcher. Step 2 shows the US view, as an address with no view does. No screen text names Germany, Commerzbank, the Combined view or EUR. On a phone, the menu at the top left lists the same eight screens and names no country either, and nothing scrolls sideways.
 
 ### CTY-03 Budget with US Only
 
@@ -1294,7 +1294,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 1. Look at the current month.
 2. Go to `/budget?view=germany`, then `/budget?view=combined`.
 
-**Result**: Budget shows the US budget in USD, which can be edited and saved as in BUD-02, with the month control and no view switcher. Step 2 shows the US budget too. There's no panel about a missing EUR rate.
+**Result**: Budget shows the US budget in USD, which can be edited and saved as in BUD-02, with the month control and no view switcher. Step 2 shows the US budget too. There's no panel about a missing EUR rate. On a phone, the same, with the menu as in CTY-02.
 
 ### CTY-04 Accounts with US Only
 
@@ -1307,7 +1307,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 1. Open the Account picker.
 2. Go to `/accounts` with an account that isn't one in the address.
 
-**Result**: step 1 lists Sandbox Card, Sandbox Checking and Sandbox Savings, and no German account. Step 2 opens Sandbox Card, the first by name. A German account in the address, or remembered in the `last-account` cookie, opens Sandbox Card in the same way.
+**Result**: step 1 lists Sandbox Card, Sandbox Checking and Sandbox Savings, and no German account. Step 2 opens Sandbox Card, the first by name. A German account in the address, or remembered in the `last-account` cookie, opens Sandbox Card in the same way. Add Account offers the Chase types alone. On a phone, Accounts opens from the menu at the top left, the dialog's buttons fill its width, and nothing scrolls sideways.
 
 ### CTY-05 Transactions with US Only
 
@@ -1319,7 +1319,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 
 1. Look at the list and open the Account filter.
 
-**Result**: the list holds rows on the three Chase accounts alone, and the Account filter offers All Accounts and those three. The checking account's foreign purchase still shows the euro amount the bank recorded under its USD amount, as TXN-01 does: a Chase card used abroad isn't a German account.
+**Result**: the list holds rows on the three Chase accounts alone, and the Account filter offers All Accounts and those three. The checking account's foreign purchase still shows the euro amount the bank recorded under its USD amount, as TXN-01 does: a Chase card used abroad isn't a German account. On a phone, the rows are cards with the same facts, the euro amount included, and nothing scrolls sideways.
 
 ### CTY-06 The Review Inbox and Rules with US Only
 
@@ -1332,7 +1332,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 1. Click each tab in turn.
 2. Open Rules.
 
-**Result**: every tab and Rules show Chase rows alone, and no screen text names Germany. For an owner who switched to US Only with German rows still in review, those rows don't count in the rows left, and a rule added from the inbox never sorts them.
+**Result**: every tab and Rules show Chase rows alone, and no screen text names Germany. For an owner who switched to US Only with German rows still in review, those rows don't count in the rows left, and a rule added from the inbox never sorts them. On a phone, the same, and nothing scrolls sideways.
 
 ### CTY-07 Import a Commerzbank file with US Only
 
@@ -1345,7 +1345,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 1. Look at the subtitle.
 2. Choose a synthetic Commerzbank CSV and click Import.
 
-**Result**: the subtitle says "Add Chase CSV files. Rows already stored are skipped, and the files aren't kept." Step 2 says the file "is a Commerzbank statement, and German accounts are off. Nothing was stored. To import it, switch to US and Germany under Countries in Settings, then import the file again." Nothing is stored, whether or not the owner has a German account. Chase files import as in IMP-01. A file that isn't a statement asks for a CSV from Chase alone.
+**Result**: the subtitle says "Add Chase CSV files. Rows already stored are skipped, and the files aren't kept." Step 2 says the file "is a Commerzbank statement, and German accounts are off. Nothing was stored. To import it, switch to US and Germany under Countries in Settings, then import the file again." Nothing is stored, whether or not the owner has a German account. Chase files import as in IMP-01. A file that isn't a statement asks for a CSV from Chase alone. On a phone, Import from the menu says "Import Works on a Laptop" with no file picker, as IMP-05 does, and names no bank.
 
 ### CTY-08 Settings with US Only
 
@@ -1357,7 +1357,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 
 1. Look at the subtitle, Countries and Base Currency.
 
-**Result**: the subtitle says "Categories group spending in the US budget." Countries shows US Only, "Chase accounts and one budget in USD.", and a Switch to US and Germany... button, the one place the screen names Germany. Base Currency says "Every budget and amount uses this currency." With US and Germany, Countries shows US and Germany and a Switch to US Only... button, and the subtitle and Base Currency read as in SET-05.
+**Result**: the subtitle says "Categories group spending in the US budget." Countries shows US Only, "Chase accounts and one budget in USD.", and a Switch to US and Germany... button, the one place the screen names Germany. Base Currency says "Every budget and amount uses this currency." With US and Germany, Countries shows US and Germany and a Switch to US Only... button, and the subtitle and Base Currency read as in SET-05. On a phone, Settings opens from the menu at the top left, the switch button fills the Countries card's width, and nothing scrolls sideways.
 
 ### CTY-09 Switch countries in Settings
 
@@ -1374,7 +1374,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 5. On Settings, click Switch to US and Germany..., then Switch to US and Germany.
 6. Open `/accounts` with the Girokonto's ID in the address, then Budget.
 
-**Result**: step 2's dialog, Switch to US Only, says every screen hides the Germany budget, the Combined view, and Commerzbank accounts with their rows, that nothing is deleted, and that switching back shows them all again. Cancel changes nothing. Step 3 says "Switched to US Only." and Countries shows US Only. In step 4, Accounts opens Sandbox Card, though the cookie remembers the Girokonto, which makes Sandbox Card the account viewed last, and the picker has no German account; the address with the Girokonto opens Sandbox Card too; Budget shows the US view with no switcher; and Transactions has no German account or row. Step 5's dialog says the Germany budget, the Combined view and any Commerzbank accounts with their rows show again, and that nothing was deleted while they were hidden. In step 6, Accounts opens the Girokonto with its rows in EUR, and Budget has its US, Germany and Combined switcher: nothing was deleted. On a phone, the dialog's buttons fill its width.
+**Result**: step 2's dialog, Switch to US Only, says every screen hides the Germany budget, the Combined view, and Commerzbank accounts with their rows, that nothing is deleted, and that switching back shows them all again. Cancel changes nothing. Step 3 says "Switched to US Only." and Countries shows US Only. In step 4, Accounts opens Sandbox Card, though the cookie remembers the Girokonto, which makes Sandbox Card the account viewed last, and the picker has no German account; the address with the Girokonto opens Sandbox Card too; Budget shows the US view with no switcher; and Transactions has no German account or row. Step 5's dialog says the Germany budget, the Combined view and any Commerzbank accounts with their rows show again, and that nothing was deleted while they were hidden. In step 6, Accounts opens the Girokonto with its rows in EUR, and Budget has its US, Germany and Combined switcher: nothing was deleted. On a phone, both dialogs stack their buttons to fill the width, Switch on top, step 4 opens Accounts from the menu at the top left, and nothing scrolls sideways. The flow runs at a desktop width, then again at a phone width.
 
 ## A user with no rows
 
