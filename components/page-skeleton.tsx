@@ -3,9 +3,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 /**
- * Placeholders for a screen while its data loads, from a route's loading.tsx.
- * Each keeps the real screen's boxes, so nothing moves when the data arrives.
- * Server components only, so a skeleton adds no JavaScript to the page.
+ * Placeholders for a screen while its data loads. Each keeps the real screen's
+ * boxes, so nothing moves when the data arrives. Server components only, so a
+ * skeleton adds no JavaScript to the page.
+ *
+ * No route mounts these as its loading.tsx now. A Suspense fallback makes React
+ * hold the content back until 300 ms after the fallback first showed (the
+ * client's FALLBACK_THROTTLE_MS, and `$RT+300` in the streaming runtime), and
+ * every screen's data lands well before that, so a skeleton made each click and
+ * each full load slower. The sidebar's pending hint gives the click its
+ * feedback instead. Mount one again only for a screen whose data takes longer
+ * than about 300 ms.
  */
 
 /** One placeholder shape. It pulses, and holds still when reduced motion is set. */

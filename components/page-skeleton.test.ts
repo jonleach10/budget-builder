@@ -1,14 +1,16 @@
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import AccountsLoading from "@/app/(app)/accounts/loading";
-import BudgetLoading from "@/app/(app)/budget/loading";
-import ImportLoading from "@/app/(app)/import/loading";
-import OverviewLoading from "@/app/(app)/loading";
-import ReviewLoading from "@/app/(app)/review/loading";
-import RulesLoading from "@/app/(app)/rules/loading";
-import SettingsLoading from "@/app/(app)/settings/loading";
-import TransactionsLoading from "@/app/(app)/transactions/loading";
+import { AccountSkeleton as AccountsLoading } from "@/features/accounts/AccountSkeleton";
+import {
+  BudgetSkeleton as BudgetLoading,
+  OverviewSkeleton as OverviewLoading,
+} from "@/features/budget/ScreenSkeletons";
+import { ImportSkeleton as ImportLoading } from "@/features/import/ImportSkeleton";
+import { ReviewSkeleton as ReviewLoading } from "@/features/review/ReviewSkeleton";
+import { RulesSkeleton as RulesLoading } from "@/features/rules/RulesSkeleton";
+import { SettingsSkeleton as SettingsLoading } from "@/features/settings/SettingsSkeleton";
+import { TransactionsSkeleton as TransactionsLoading } from "@/features/transactions/TransactionsSkeleton";
 import { PageFrame } from "./page-frame";
 import { PageSkeleton } from "./page-skeleton";
 
