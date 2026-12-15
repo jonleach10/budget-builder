@@ -17,9 +17,9 @@ async function changeCategories(
 ): Promise<ActionResult> {
   await requireSession();
   const result = await change(categoryStore(await serverClient()));
-  revalidatePath("/settings");
-  // The Rules screen shows category names and lists them in the rule form.
-  revalidatePath("/rules");
+  // Category names and order show on Rules, Budget, Transactions, the Review
+  // Inbox and Accounts too, and the browser keeps visited screens for a while.
+  revalidatePath("/", "layout");
   return result;
 }
 
