@@ -1,11 +1,37 @@
-import { useTransition } from "react";
+import { useTransition, type TransitionStartFunction } from "react";
 import { unstable_rethrow } from "next/navigation";
 import type { ActionResult } from "@/lib/actionResult";
 
-const NO_REPLY = {
+export const NO_REPLY = {
   ok: false,
   message: "The server can't be reached. Check your connection and try again.",
 } as const;
+
+/**
+ * Runs a server action in a transition, and always ends with a result the
+ * screen can show. `optimistic` runs first, inside the same transition, so a
+ * `useOptimistic` update it makes shows at once and lasts until the server has
+ * answered and its re-render has arrived. A failure needs no undo: React drops
+ * the optimistic state, and the screen shows what the server sent.
+ */
+export function runServerAction<Result extends ActionResult>(
+  startTransition: TransitionStartFunction,
+  action: () => Promise<Result>,
+  onResult: (result: Result | typeof NO_REPLY) => void,
+  optimistic?: () => void,
+): void {
+  startTransition(async () => {
+    optimistic?.();
+    try {
+      onResult(await action());
+    } catch (error) {
+      // An expired session arrives here as a redirect, which Next has to
+      // handle. Anything else means the action never answered.
+      unstable_rethrow(error);
+      onResult(NO_REPLY);
+    }
+  });
+}
 
 /** Runs a server action and always ends with a result the screen can show. */
 export function useServerAction() {
@@ -14,17 +40,9 @@ export function useServerAction() {
   function run<Result extends ActionResult>(
     action: () => Promise<Result>,
     onResult: (result: Result | typeof NO_REPLY) => void,
+    optimistic?: () => void,
   ) {
-    startTransition(async () => {
-      try {
-        onResult(await action());
-      } catch (error) {
-        // An expired session arrives here as a redirect, which Next has to
-        // handle. Anything else means the action never answered.
-        unstable_rethrow(error);
-        onResult(NO_REPLY);
-      }
-    });
+    runServerAction(startTransition, action, onResult, optimistic);
   }
 
   return { pending, run };

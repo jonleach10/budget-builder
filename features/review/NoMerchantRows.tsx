@@ -1,6 +1,12 @@
 "use client";
 
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useId,
+  useOptimistic,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,6 +16,7 @@ import { editRowAction } from "@/features/transactions/actions";
 import { LABEL_LIMIT } from "@/features/transactions/rowEdits";
 import { useServerAction } from "@/hooks/use-server-action";
 import { DecisionFields, SuggestionLine } from "./MerchantGroups";
+import { leavesReview } from "./optimisticInbox";
 import {
   noMerchantEdit,
   noMerchantForm,
@@ -41,6 +48,10 @@ function NoMerchantCard({
   const [form, setForm] = useState<NoMerchantForm>(() => noMerchantForm(line));
   const [saveError, setSaveError] = useState<string | null>(null);
   const { pending, run } = useServerAction();
+  // A decided row leaves review, so its card goes as the save is sent. It's
+  // hidden, not removed, so a refused save brings it back with the owner's
+  // choices and the error. A label alone keeps the row, so nothing moves.
+  const [leaving, leave] = useOptimistic(false);
   const fieldId = useId();
   const edit = noMerchantEdit(line, form);
   const bankText = line.bankText ?? line.title;
@@ -54,11 +65,13 @@ function NoMerchantCard({
       (result) => {
         if (!result.ok) setSaveError(result.message);
       },
+      () => leave(leavesReview(edit)),
     );
   }
 
   return (
     <section
+      hidden={leaving}
       aria-label={`Row from ${line.date}`}
       className="flex flex-col gap-4 rounded-2xl bg-card p-4 text-body-sm shadow-glass md:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">

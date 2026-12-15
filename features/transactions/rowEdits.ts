@@ -137,7 +137,7 @@ const ONLY_PAIR_REMOVED: ActionResult = {
 };
 
 /** What `clearPair` leaves on a row. */
-const IN_REVIEW = { type: null, category_id: null, transfer_pair_id: null };
+export const IN_REVIEW: RowState = { type: null, category_id: null, transfer_pair_id: null };
 
 const READER_CHARACTERS = new Intl.Segmenter("en", { granularity: "grapheme" });
 
@@ -173,7 +173,17 @@ function isValidEdit({
   );
 }
 
-function typeAfter(row: RowState, edit: RowEdit): TransactionType | null {
+/** Whether `editRow` would try this edit at all, before it reads the row. */
+export function isAcceptedEdit(edit: RowEdit): boolean {
+  return (
+    typeof edit === "object" &&
+    edit !== null &&
+    Object.keys(edit).every((field) => EDIT_FIELDS.has(field)) &&
+    isValidEdit(edit)
+  );
+}
+
+export function typeAfter(row: RowState, edit: RowEdit): TransactionType | null {
   if (typeof edit.categoryId === "string") return "spending";
   return edit.type === undefined ? row.type : edit.type;
 }
@@ -193,7 +203,7 @@ function categoryChanges(
     : {};
 }
 
-function changesFor(row: RowState, edit: RowEdit): RowChanges {
+export function changesFor(row: RowState, edit: RowEdit): RowChanges {
   const type = typeAfter(row, edit);
   return {
     ...(type === row.type ? {} : { type }),

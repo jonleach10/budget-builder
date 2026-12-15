@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useOptimistic, useState, type FormEvent } from "react";
 import { ChevronRight } from "lucide-react";
 import { PageFrame } from "@/components/page-frame";
 import { OutlineButton } from "@/components/ui/action-buttons";
@@ -13,6 +13,7 @@ import type { ActionResult } from "@/lib/actionResult";
 import { cn } from "@/lib/utils";
 import { copyMonthAction, saveBudgetAction } from "./actions";
 import { checkAmount } from "./amountInput";
+import { withSavedAmounts } from "./optimisticBudget";
 import type {
   BudgetLine,
   BudgetScreenData,
@@ -430,13 +431,16 @@ function BudgetCards({
 function ReadyBudget({
   params,
   views,
-  screen,
+  screen: confirmed,
 }: {
   params: ScreenParams;
   views: readonly BudgetView[];
   screen: ReadyBudgetScreen;
 }) {
   const { month } = params;
+  // Saved amounts, remaining and totals show as Save Budget sends them; the
+  // notice still waits for the server, and a refused save puts them back.
+  const [screen, showSaved] = useOptimistic(confirmed, withSavedAmounts);
   const { country, currency, lines, setup } = screen;
 
   // Only what's been typed, so saved amounts always come from the server.
@@ -494,7 +498,11 @@ function ReadyBudget({
     setShowErrors(true);
     setNotice(null);
     setAction("save");
-    run(() => saveBudgetAction(month, country, amounts), report);
+    run(
+      () => saveBudgetAction(month, country, amounts),
+      report,
+      () => showSaved(amounts),
+    );
   }
 
   function handleCopy(from: string) {

@@ -17,9 +17,18 @@ type DeleteRuleDialogProps = {
   /** The rule to delete. The dialog is closed when this is null. */
   ruleId: string | null;
   onClose: () => void;
+  /**
+   * Called as the delete is sent, so the list behind can drop the rule at
+   * once. The dialog itself stays open until the server answers.
+   */
+  onDeleting?: (ruleId: string) => void;
 };
 
-export function DeleteRuleDialog({ ruleId, onClose }: DeleteRuleDialogProps) {
+export function DeleteRuleDialog({
+  ruleId,
+  onClose,
+  onDeleting,
+}: DeleteRuleDialogProps) {
   const [error, setError] = useState<string | null>(null);
   const { pending, run } = useServerAction();
 
@@ -38,6 +47,7 @@ export function DeleteRuleDialog({ ruleId, onClose }: DeleteRuleDialogProps) {
         if (result.ok) close();
         else setError(result.message);
       },
+      () => onDeleting?.(ruleId),
     );
   }
 

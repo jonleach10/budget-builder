@@ -15,9 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { EmptyPanel } from "@/features/budget/ScreenParts";
 import { cn } from "@/lib/utils";
-import { AccountChangeButtons, FirstAccountForm } from "./AccountButtons";
+import { FirstAccountForm, PickerAndButtons } from "./AccountButtons";
 import type { KindOption } from "./accountKinds";
-import { AccountPicker } from "./AccountPicker";
 import { PeriodControl } from "./PeriodControl";
 import { SpendingDonut, Swatch } from "./SpendingDonut";
 import { SpendingTrendCard } from "./SpendingTrendCard";
@@ -620,13 +619,9 @@ function HeaderActions({
   picker: PickerData;
   kinds: readonly KindOption[];
 }) {
-  const shown = picker.options.find(({ id }) => id === picker.selected);
-  const current = shown ? { id: shown.id, name: shown.name } : null;
-
   return (
     <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:items-end">
-      <AccountPicker picker={picker} />
-      <AccountChangeButtons kinds={kinds} current={current} />
+      <PickerAndButtons picker={picker} kinds={kinds} />
     </div>
   );
 }

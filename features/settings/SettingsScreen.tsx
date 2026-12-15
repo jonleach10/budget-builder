@@ -1,6 +1,12 @@
 "use client";
 
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useId,
+  useOptimistic,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { ArrowDown, ArrowUp, Pencil, Trash2 } from "lucide-react";
 import { PageFrame } from "@/components/page-frame";
 import { IconButton, OutlineButton } from "@/components/ui/action-buttons";
@@ -23,6 +29,11 @@ import type { CategoryRow } from "./categories";
 import type { Countries } from "./countries";
 import { CountriesCard } from "./CountriesCard";
 import { baseCurrencyText, settingsSubtitle } from "./countriesText";
+import {
+  withCategoryChange,
+  type CategoryChange,
+  type ShownCategory,
+} from "./optimisticCategories";
 
 /** Fixed, because stored USD amounts are locked at import. */
 const BASE_CURRENCY = "USD";
@@ -41,11 +52,18 @@ type CategoryActions = {
 };
 
 type ListProps = {
-  categories: readonly CategoryRow[];
+  categories: readonly ShownCategory[];
   actions: CategoryActions;
 };
 
-function AddCategoryForm({ className }: { className: string }) {
+function AddCategoryForm({
+  className,
+  onAdding,
+}: {
+  className: string;
+  /** Shows the new category in the list while it's being added. */
+  onAdding: (name: string) => void;
+}) {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const { pending, run } = useServerAction();
@@ -61,6 +79,7 @@ function AddCategoryForm({ className }: { className: string }) {
         if (result.ok) setName("");
         else setError(result.message);
       },
+      () => onAdding(name),
     );
   }
 
@@ -156,26 +175,52 @@ function MoveButtons({
   isLast,
   actions,
 }: {
-  category: CategoryRow;
+  category: ShownCategory;
   isFirst: boolean;
   isLast: boolean;
   actions: CategoryActions;
 }) {
+  const busy = actions.busy || category.pending === true;
   return (
     <>
       <IconButton
         label={`Move ${category.name} up`}
         icon={ArrowUp}
-        disabled={isFirst || actions.busy}
+        disabled={isFirst || busy}
         onClick={() => actions.move(category.id, "up")}
       />
       <IconButton
         label={`Move ${category.name} down`}
         icon={ArrowDown}
-        disabled={isLast || actions.busy}
+        disabled={isLast || busy}
         onClick={() => actions.move(category.id, "down")}
       />
     </>
+  );
+}
+
+/** A category still being added has no stored ID, so it can't be renamed yet. */
+function RenameButton({
+  category,
+  actions,
+  phone,
+}: {
+  category: ShownCategory;
+  actions: CategoryActions;
+  phone: boolean;
+}) {
+  const disabled = category.pending === true;
+  return phone ? (
+    <IconButton
+      label={`Rename ${category.name}`}
+      icon={Pencil}
+      disabled={disabled}
+      onClick={() => actions.startRename(category)}
+    />
+  ) : (
+    <OutlineButton disabled={disabled} onClick={() => actions.startRename(category)}>
+      Rename
+    </OutlineButton>
   );
 }
 
@@ -183,14 +228,14 @@ function DeleteButton({
   category,
   actions,
 }: {
-  category: CategoryRow;
+  category: ShownCategory;
   actions: CategoryActions;
 }) {
   return (
     <IconButton
       label={`Delete ${category.name}`}
       icon={Trash2}
-      disabled={actions.busy}
+      disabled={actions.busy || category.pending === true}
       onClick={() => actions.remove(category.id)}
     />
   );
@@ -246,10 +291,11 @@ function CategoryTable({ categories, actions }: ListProps) {
                           isLast={index === categories.length - 1}
                           actions={actions}
                         />
-                        <OutlineButton
-                          onClick={() => actions.startRename(category)}>
-                          Rename
-                        </OutlineButton>
+                        <RenameButton
+                          category={category}
+                          actions={actions}
+                          phone={false}
+                        />
                         <DeleteButton category={category} actions={actions} />
                       </>
                     )}
@@ -295,11 +341,7 @@ function CategoryCards({ categories, actions }: ListProps) {
                     isLast={index === categories.length - 1}
                     actions={actions}
                   />
-                  <IconButton
-                    label={`Rename ${category.name}`}
-                    icon={Pencil}
-                    onClick={() => actions.startRename(category)}
-                  />
+                  <RenameButton category={category} actions={actions} phone />
                   <DeleteButton category={category} actions={actions} />
                 </div>
               </div>
@@ -372,6 +414,12 @@ export function SettingsScreen({
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [renaming, setRenaming] = useState<Renaming | null>(null);
   const { pending, run } = useServerAction();
+  // A change shows at once and lasts until the server's list arrives. If the
+  // server refuses it, React drops it and the stored list shows again.
+  const [shown, change] = useOptimistic<readonly ShownCategory[], CategoryChange>(
+    categories ?? [],
+    withCategoryChange,
+  );
   const subtitle = settingsSubtitle(countries);
   const switched = (text: string) => setNotice({ tone: "done", text });
 
@@ -401,10 +449,13 @@ export function SettingsScreen({
         (result) => {
           if (!result.ok) setNotice({ tone: "error", text: result.message });
         },
+        () => change({ kind: "move", id, direction }),
       );
     },
     remove(id) {
       setNotice(null);
+      // The row goes at once. The notice waits for the server, which may refuse
+      // a category that's in use, and then the row comes back beside its reason.
       run(
         () => deleteCategoryAction(id),
         (result) => {
@@ -414,6 +465,7 @@ export function SettingsScreen({
               : { tone: "error", text: result.message },
           );
         },
+        () => change({ kind: "delete", id }),
       );
     },
     startRename({ id, name }) {
@@ -430,6 +482,9 @@ export function SettingsScreen({
       if (renaming === null) return;
       const { id, text } = renaming;
 
+      // The field stays open, saving, until the server answers, so closing it
+      // still means the name is stored. The new name is already in the list
+      // behind it, so the old one doesn't show while the screen catches up.
       run(
         () => renameCategoryAction(id, text),
         (result) => {
@@ -440,9 +495,11 @@ export function SettingsScreen({
             );
           }
         },
+        () => change({ kind: "rename", id, name: text }),
       );
     },
   };
+  const add = (name: string) => change({ kind: "add", name });
 
   return (
     <PageFrame title="Settings" subtitle={subtitle}>
@@ -454,19 +511,22 @@ export function SettingsScreen({
         <h2 className="px-6 py-5 text-body font-medium text-ice-highlight">
           Categories
         </h2>
-        <ListOrEmpty categories={categories}>
-          <CategoryTable categories={categories} actions={actions} />
+        <ListOrEmpty categories={shown}>
+          <CategoryTable categories={shown} actions={actions} />
         </ListOrEmpty>
-        <AddCategoryForm className="flex flex-wrap items-end gap-x-3 gap-y-1.5 border-t border-border px-6 py-5" />
+        <AddCategoryForm
+          className="flex flex-wrap items-end gap-x-3 gap-y-1.5 border-t border-border px-6 py-5"
+          onAdding={add}
+        />
       </section>
 
       <section
         aria-label="Categories"
         className="flex flex-col gap-3 md:hidden">
         <h2 className="text-body font-medium text-ice-highlight">Categories</h2>
-        <AddCategoryForm className="flex flex-col gap-3" />
-        <ListOrEmpty categories={categories}>
-          <CategoryCards categories={categories} actions={actions} />
+        <AddCategoryForm className="flex flex-col gap-3" onAdding={add} />
+        <ListOrEmpty categories={shown}>
+          <CategoryCards categories={shown} actions={actions} />
         </ListOrEmpty>
       </section>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useOptimistic, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { OutlineButton } from "@/components/ui/action-buttons";
@@ -21,7 +21,10 @@ import { renameAccountAction } from "./accountActions";
 import { NAME_LIMIT } from "./accountChanges";
 import type { KindOption } from "./accountKinds";
 import { accountHref } from "./accountParams";
+import { AccountPicker } from "./AccountPicker";
+import type { AccountPicker as PickerData } from "./accountScreenData";
 import { AddAccountForm, type AddedAccount } from "./AddAccountForm";
+import { withRenamedAccount, type AccountRename } from "./optimisticAccounts";
 
 const ADD_DESCRIPTION =
   "Import matches each statement to an account by its type and last four digits. Only the name can change later.";
@@ -67,10 +70,12 @@ function RenameAccountDialog({
   account,
   open,
   onOpenChange,
+  onRenaming,
 }: {
   account: { id: string; name: string };
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onRenaming?: (rename: AccountRename) => void;
 }) {
   const [name, setName] = useState(account.name);
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +91,9 @@ function RenameAccountDialog({
         if (result.ok) onOpenChange(false);
         else setError(result.message);
       },
+      // The dialog stays open until the server answers; the picker behind it
+      // shows the new name as it's sent, so nothing stale shows once it closes.
+      onRenaming && (() => onRenaming({ id: account.id, name })),
     );
   }
 
@@ -133,9 +141,11 @@ function RenameAccountDialog({
 export function AccountChangeButtons({
   kinds,
   current,
+  onRenaming,
 }: {
   kinds: readonly KindOption[];
   current: { id: string; name: string } | null;
+  onRenaming?: (rename: AccountRename) => void;
 }) {
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -159,9 +169,33 @@ export function AccountChangeButtons({
           account={current}
           open={renaming}
           onOpenChange={setRenaming}
+          onRenaming={onRenaming}
         />
       )}
     </div>
+  );
+}
+
+/**
+ * The account picker, then Rename Account and Add Account. A rename shows in
+ * the picker as it's sent, and goes back if the server refuses it.
+ */
+export function PickerAndButtons({
+  picker: confirmed,
+  kinds,
+}: {
+  picker: PickerData;
+  kinds: readonly KindOption[];
+}) {
+  const [picker, showRename] = useOptimistic(confirmed, withRenamedAccount);
+  const shown = picker.options.find(({ id }) => id === picker.selected);
+  const current = shown ? { id: shown.id, name: shown.name } : null;
+
+  return (
+    <>
+      <AccountPicker picker={picker} />
+      <AccountChangeButtons kinds={kinds} current={current} onRenaming={showRename} />
+    </>
   );
 }
 

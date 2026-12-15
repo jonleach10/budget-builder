@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useOptimistic, useState } from "react";
 import { OutlineButton } from "@/components/ui/action-buttons";
 import { Notice, type NoticeMessage } from "@/components/ui/notice";
 import { AmountWithOriginal } from "@/features/budget/ScreenParts";
@@ -9,6 +9,7 @@ import type { RowEdit } from "@/features/transactions/rowEdits";
 import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
 import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/utils";
+import { withLeaving } from "./optimisticInbox";
 
 type Decide = (line: TransactionLine, edit: RowEdit) => void;
 
@@ -148,6 +149,13 @@ function DuplicateList({
 export function PossibleDuplicates({ rows }: { rows: readonly TransactionLine[] }) {
   const [message, setMessage] = useState<NoticeMessage | null>(null);
   const { pending, run } = useServerAction();
+  // Dismiss and Hide Row both take the row out of this list. It goes at once,
+  // and comes back if the server refuses the save.
+  const [leaving, leave] = useOptimistic<ReadonlySet<string>, string[]>(
+    new Set(),
+    withLeaving,
+  );
+  const shownRows = rows.filter(({ id }) => !leaving.has(id));
 
   function decide(line: TransactionLine, edit: RowEdit) {
     setMessage(null);
@@ -156,6 +164,7 @@ export function PossibleDuplicates({ rows }: { rows: readonly TransactionLine[] 
       (result) => {
         if (!result.ok) setMessage({ tone: "error", text: result.message });
       },
+      () => leave([line.id]),
     );
   }
 
@@ -168,15 +177,17 @@ export function PossibleDuplicates({ rows }: { rows: readonly TransactionLine[] 
       <Notice message={message} />
       <section
         aria-label="Possible duplicates"
+        // Busy while a save that already shows is still on its way to the server.
+        aria-busy={pending || undefined}
         className="overflow-hidden rounded-2xl bg-card shadow-glass">
-        {rows.length === 0 ? (
+        {shownRows.length === 0 ? (
           <p className="px-6 py-12 text-center text-body-sm text-moon-mist">
             No possible duplicates.
           </p>
         ) : (
           <>
-            <DuplicateTable rows={rows} pending={pending} onDecide={decide} />
-            <DuplicateList rows={rows} pending={pending} onDecide={decide} />
+            <DuplicateTable rows={shownRows} pending={pending} onDecide={decide} />
+            <DuplicateList rows={shownRows} pending={pending} onDecide={decide} />
           </>
         )}
       </section>
