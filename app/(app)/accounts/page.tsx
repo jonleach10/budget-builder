@@ -9,6 +9,10 @@ import { loadAccountScreen } from "@/features/accounts/loadAccountScreen";
 import { requireSession } from "@/features/auth/requireSession";
 import { currentCountries } from "@/features/settings/currentCountries";
 
+// The bare /accounts shows the account in a cookie the picker sets, which the
+// browser's cache of screens can't see, so this screen is always read fresh.
+export const unstable_dynamicStaleTime = 0;
+
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
