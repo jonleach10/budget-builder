@@ -120,13 +120,16 @@ describe("renderSummary", () => {
       result("baseline", [
         ...pageSamples("budget", [900, 1000, 1100]),
         ...pageSamples("overview", [100, 200, 300]),
-        { section: "interaction", name: "budget-save-amount", run: 1, metrics: { settledMs: 450 } },
+        { section: "interaction", name: "budget-save-amount", run: 1, metrics: { shownMs: 12, settledMs: 450 } },
+        { section: "interaction", name: "budget-previous-month", run: 1, metrics: { settledMs: 100 } },
       ]),
     );
 
     expect(markdown).toContain("1. budget: 1,000 ms");
     expect(markdown).toContain("## Page loads, cold");
-    expect(markdown).toContain("| budget-save-amount | 450 ms | 450 ms | 1 |");
+    // A write shows its result, then the server's answer; a month change has only the one time.
+    expect(markdown).toContain("| budget-save-amount | 12 ms | 450 ms | 450 ms | 1 |");
+    expect(markdown).toContain("| budget-previous-month | – | 100 ms | 100 ms | 1 |");
     expect(markdown).toContain("| /budget | dynamic | – | – |");
   });
 

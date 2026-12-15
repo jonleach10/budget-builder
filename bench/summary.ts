@@ -27,7 +27,10 @@ const TIMED: Record<string, readonly Column[]> = {
     { metric: "readyMs", stat: "median", title: "Click to content, median" },
     { metric: "readyMs", stat: "p95", title: "p95" },
   ],
+  // A write that shows its result before the server answers has both: shownMs
+  // for the result on screen, settledMs for the server's answer landing.
   interaction: [
+    { metric: "shownMs", stat: "median", title: "Click to shown, median" },
     { metric: "settledMs", stat: "median", title: "Click to settled, median" },
     { metric: "settledMs", stat: "p95", title: "p95" },
   ],

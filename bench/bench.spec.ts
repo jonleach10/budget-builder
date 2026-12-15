@@ -17,6 +17,13 @@ import { OWNER, readTotpSecret, SETUP_USER } from "../sandbox/users.ts";
 import { callPaths, countCalls, pgMetrics } from "./apiLog.ts";
 import { appErrors, MESSAGE_SELECTOR, readMessages } from "./appError.ts";
 import {
+  clickAndTime,
+  interactionStages,
+  type Condition,
+  type Stage,
+  type StageTimes,
+} from "./clickTimer.ts";
+import {
   apiCallsSince,
   apiLogMark,
   readQueryStats,
@@ -229,12 +236,20 @@ async function coldLoad(
 
 // --- Timed clicks, measured in the page ---
 
-type Condition =
-  | { visible: string; text?: string }
-  | { hidden: string }
-  | { url: string }
-  | { path: string }
-  | { changed: string };
+/** Clicks the element, and returns each stage's milliseconds from the click (bench/clickTimer.ts). */
+async function timeStages(
+  page: Page,
+  target: ElementHandle,
+  stages: Stage[],
+  timeout = ACTION_TIMEOUT,
+): Promise<StageTimes> {
+  const times = await page.evaluate(clickAndTime, [target, stages, timeout] as const);
+  const missed = stages.filter(({ metric }) => !Number.isFinite(times[metric]));
+  if (missed.length > 0) {
+    throw new Error(`Nothing settled within ${timeout} ms: no ${missed.map(({ metric }) => metric).join(" or ")}.`);
+  }
+  return times;
+}
 
 /** Clicks the element, then waits for every condition, and returns the milliseconds between. */
 async function timeClick(
@@ -243,51 +258,8 @@ async function timeClick(
   conditions: Condition[],
   timeout = ACTION_TIMEOUT,
 ): Promise<number> {
-  const elapsed = await page.evaluate(
-    ([element, wanted, limit]) =>
-      new Promise<number>((resolve) => {
-        const shown = (node: Element) => {
-          const box = node.getBoundingClientRect();
-          if (box.width === 0 && box.height === 0) return false;
-          const style = getComputedStyle(node);
-          return style.visibility !== "hidden" && style.display !== "none";
-        };
-        const visibleOf = (css: string) => [...document.querySelectorAll(css)].filter(shown);
-        const before = new Map<string, { node: Element | undefined; text: string | null }>();
-        for (const condition of wanted) {
-          if ("changed" in condition) {
-            const node = visibleOf(condition.changed)[0];
-            before.set(condition.changed, { node, text: node?.textContent ?? null });
-          }
-        }
-        const holds = (condition: (typeof wanted)[number]) => {
-          if ("visible" in condition) {
-            return visibleOf(condition.visible).some(
-              (node) => condition.text === undefined || (node.textContent ?? "").includes(condition.text),
-            );
-          }
-          if ("hidden" in condition) return visibleOf(condition.hidden).length === 0;
-          if ("url" in condition) return location.href.includes(condition.url);
-          if ("path" in condition) return location.pathname === condition.path;
-          const was = before.get(condition.changed);
-          const now = visibleOf(condition.changed)[0];
-          return now !== undefined && (now !== was?.node || now.textContent !== was?.text);
-        };
-
-        const start = performance.now();
-        (element as HTMLElement).click();
-        const tick = () => {
-          const spent = performance.now() - start;
-          if (wanted.every(holds)) resolve(spent);
-          else if (spent > limit) resolve(Number.NaN);
-          else requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      }),
-    [target, conditions, timeout] as const,
-  );
-  if (!Number.isFinite(elapsed)) throw new Error(`Nothing settled within ${timeout} ms.`);
-  return elapsed;
+  const { elapsedMs } = await timeStages(page, target, [{ metric: "elapsedMs", until: conditions }], timeout);
+  return elapsedMs;
 }
 
 async function handleOf(locator: Locator): Promise<ElementHandle> {
@@ -336,6 +308,13 @@ type Interaction = {
   saves: boolean;
   /** Gets the page to the moment before the click, and returns what to click. */
   prepare: (page: Page, run: number) => Promise<ElementHandle>;
+  /**
+   * A write that shows its result before the server answers (useOptimistic):
+   * the result on screen, timed as shownMs. `settled` is then the server's
+   * answer landing, as settledMs, and counts only once this has held.
+   */
+  shown?: Condition[];
+  /** The click's end, as settledMs: for a write, something the app sets only once the server has answered. */
   settled: Condition[];
 };
 
@@ -353,6 +332,8 @@ const INTERACTIONS: Interaction[] = [
       await page.getByLabel("Budget for Groceries").locator("visible=true").fill(`${600 + run}.00`);
       return handleOf(page.locator('button[type="submit"][form]'));
     },
+    // The total budgeted takes the typed amount at once; the notice waits for the server.
+    shown: [{ changed: `${READY.budget} tfoot` }],
     settled: [{ visible: '[role="status"]' }],
   },
   {
@@ -370,6 +351,8 @@ const INTERACTIONS: Interaction[] = [
       await page.waitForTimeout(300);
       return handleOf(dialog.getByRole("button", { name: "Save Row" }));
     },
+    // The row behind the dialog shows Dining at once; the dialog stays open until the server answers.
+    shown: [{ visible: `${READY.transactions} tbody tr`, text: ["SAMPLE TAQUERIA", "Dining"] }],
     settled: [{ hidden: '[role="dialog"]' }],
   },
   {
@@ -386,7 +369,9 @@ const INTERACTIONS: Interaction[] = [
       await page.waitForTimeout(300);
       return handleOf(dialog.getByRole("button", { name: "Save Rule" }));
     },
-    settled: [{ hidden: '[role="dialog"]' }, { visible: "main table tbody tr", text: "SAMPLE DELI" }],
+    // The rule's row shows behind the dialog at once; the dialog closes once the server answers.
+    shown: [{ visible: READY.rules, text: "SAMPLE DELI" }],
+    settled: [{ hidden: '[role="dialog"]' }, { visible: READY.rules, text: "SAMPLE DELI" }],
   },
   {
     name: "review-accept-group",
@@ -402,7 +387,13 @@ const INTERACTIONS: Interaction[] = [
       await page.getByLabel("Category").selectOption({ label: "Dining" });
       return handleOf(page.getByRole("button", { name: /^Accept \d+ Rows?$/ }));
     },
-    settled: [{ visible: '[role="status"]', text: "saved" }],
+    // The group leaves the list at once. The notice waits for the server, and
+    // Merchants stays aria-busy until the server's inbox has arrived.
+    shown: [{ fewer: '[aria-label="Merchants"] > ul > li > button[aria-expanded]' }],
+    settled: [
+      { visible: '[role="status"]', text: "saved" },
+      { hidden: '[aria-label="Merchants"][aria-busy="true"]' },
+    ],
   },
   {
     name: "review-mark-transfer",
@@ -416,6 +407,8 @@ const INTERACTIONS: Interaction[] = [
           .first()
           .getByRole("button", { name: "Mark as Transfer" }),
       ),
+    // The pair's match hides at once; the notice waits for the server.
+    shown: [{ fewer: 'section[aria-label="Same Amount Within 3 Days"]' }],
     settled: [{ visible: '[role="status"]', text: "transfer" }],
   },
   {
@@ -427,7 +420,14 @@ const INTERACTIONS: Interaction[] = [
       await page.getByLabel("New Category").locator("visible=true").fill("Bench Category");
       return handleOf(page.getByRole("button", { name: "Add Category" }).locator("visible=true"));
     },
-    settled: [{ visible: READY.settings, text: "Bench Category" }],
+    // The row shows at once. The button reads "Adding..." from that same commit
+    // (useTransition's pending and useOptimistic update together) until the
+    // server's answer and its re-render land.
+    shown: [{ visible: READY.settings, text: "Bench Category" }],
+    settled: [
+      { visible: READY.settings, text: "Bench Category" },
+      { visible: 'button[type="submit"]', text: "Add Category" },
+    ],
   },
   {
     name: "budget-previous-month",
@@ -606,9 +606,9 @@ test("interactions that save, or change the month, view or period", async ({ bro
         }
         await openReady(page, interaction.path, interaction.ready);
         const target = await interaction.prepare(page, run);
-        const cost = await measureCost(() => timeClick(page, target, interaction.settled));
+        const cost = await measureCost(() => timeStages(page, target, interactionStages(interaction)));
         await assertNoErrorShown(page);
-        record({ section: "interaction", name, run, metrics: { settledMs: cost.result } });
+        record({ section: "interaction", name, run, metrics: cost.result });
         record({ section: "db", name: `action: ${name}`, run, metrics: cost.metrics, detail: cost.detail });
       } catch (error) {
         record({ section: "interaction", name, run, metrics: {}, error: failure(error) });
