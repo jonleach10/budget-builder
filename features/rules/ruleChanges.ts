@@ -115,13 +115,14 @@ export async function moveRule(
   const rule = rows.find((row) => row.id === id);
   if (rule === undefined) return GONE;
 
-  for (const { id: rowId, position } of moveWithin(
-    groupOf(rows, rule),
-    id,
-    direction,
-  )) {
-    const write = await store.update(rowId, { position });
-    if (write !== "done") return outcome(write, NOT_SAVED);
-  }
-  return OK;
+  // Each write sets a whole position, so none depends on another and they go
+  // together. A failure leaves a tie at worst, which ids settle until the next
+  // move numbers the group again. The first failure in list order is the one named.
+  const writes = await Promise.all(
+    moveWithin(groupOf(rows, rule), id, direction).map(({ id: rowId, position }) =>
+      store.update(rowId, { position }),
+    ),
+  );
+  const failed = writes.find((write) => write !== "done");
+  return failed === undefined ? OK : outcome(failed, NOT_SAVED);
 }

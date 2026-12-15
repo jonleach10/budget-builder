@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { vi } from "vitest";
 import type { StoredCounts } from "../prepareImport";
+import type { RoundTripNetwork } from "./roundTrips";
 
 const SERVER_LIMIT = 1000;
 
@@ -14,6 +15,8 @@ export type FakeImportData = Partial<Record<Table, readonly Row[]>> & {
   /** A table whose reads fail, the way a failed request does. */
   failingTable?: Table;
   rpcReply?: Reply;
+  /** Makes every request wait for a round of this network, to count round trips. */
+  network?: RoundTripNetwork;
 };
 
 const STORED: StoredCounts = { new: 0, skipped: 0, possible_duplicates: 0 };
@@ -25,28 +28,44 @@ const STORED: StoredCounts = { new: 0, skipped: 0, possible_duplicates: 0 };
  * error that quotes a row, so a test can show it never reaches the screen.
  */
 export function fakeImportClient(data: FakeImportData = {}) {
+  const { network } = data;
+
+  function afterRoundTrip(label: string, reply: Reply): Promise<Reply> {
+    if (network === undefined) return Promise.resolve(reply);
+    return network.request(label).then(() => reply);
+  }
+
   const rpc = vi.fn(
-    async (): Promise<Reply> => data.rpcReply ?? { data: STORED, error: null },
+    (name: string): Promise<Reply> =>
+      afterRoundTrip(name, data.rpcReply ?? { data: STORED, error: null }),
   );
 
   function from(table: Table) {
     const filters: ((row: Row) => boolean)[] = [];
+    const filteredOn: string[] = [];
     let first = 0;
     let last = Number.MAX_SAFE_INTEGER;
 
-    function keep(test: (row: Row) => boolean) {
+    function keep(column: string, test: (row: Row) => boolean) {
       filters.push(test);
+      if (!filteredOn.includes(column)) filteredOn.push(column);
       return builder;
+    }
+
+    function label(): string {
+      const page = first === 0 ? "" : ` from ${first}`;
+      const on = filteredOn.length === 0 ? "" : ` by ${filteredOn.join(", ")}`;
+      return `${table}${on}${page}`;
     }
 
     const builder = {
       select: () => builder,
       eq: (column: string, value: string) =>
-        keep((row) => row[column] === value),
+        keep(column, (row) => row[column] === value),
       gte: (column: string, value: string) =>
-        keep((row) => String(row[column]) >= value),
+        keep(column, (row) => String(row[column]) >= value),
       lte: (column: string, value: string) =>
-        keep((row) => String(row[column]) <= value),
+        keep(column, (row) => String(row[column]) <= value),
       order: () => builder,
       range(start: number, end: number) {
         first = start;
@@ -67,7 +86,7 @@ export function fakeImportClient(data: FakeImportData = {}) {
                   .slice(first, Math.min(last + 1, first + SERVER_LIMIT)),
                 error: null,
               };
-        return Promise.resolve(reply).then(onDone, onFailed);
+        return afterRoundTrip(label(), reply).then(onDone, onFailed);
       },
     };
     return builder;

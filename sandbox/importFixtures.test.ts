@@ -48,17 +48,28 @@ async function importFixture(db: PGlite, name: WeirdStatement) {
   });
 }
 
-let db: PGlite;
-beforeEach(async () => {
-  db = await createTestDatabase();
-  await db.exec(MORE_ACCOUNTS);
+async function seededDatabase(): Promise<PGlite> {
+  const seededDb = await createTestDatabase();
+  await seededDb.exec(MORE_ACCOUNTS);
   const seed = await importStatements({
     files: filesFor(generateStatements(TODAY)),
-    client: databaseClient(db),
+    client: databaseClient(seededDb),
     fetch: fakeRates,
     today: TODAY,
   });
   expect(seed.ok).toBe(true);
+  return seededDb;
+}
+
+let db: PGlite;
+
+/** Seeded once for the file. Each test gets a copy, the same as seeding again. */
+let seeded: Promise<PGlite> | undefined;
+
+beforeEach(async () => {
+  seeded ??= seededDatabase();
+  // `clone` is typed as the interface, but it makes a PGlite like the original.
+  db = (await (await seeded).clone()) as PGlite;
 });
 
 describe("the seeded statements, uploaded again", () => {

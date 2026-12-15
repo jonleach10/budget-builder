@@ -563,6 +563,36 @@ describe("importStatements when it can't finish", () => {
     });
   });
 
+  // Reads run side by side, but the message is the one the first step to fail gives.
+  it("names a bad file even when a read for classification fails", async () => {
+    const { result, rpc } = run(
+      [csv(chaseCardFileName), csv("statement.csv", "not,a,statement\n1,2,3\n")],
+      { failingTable: "rules" },
+    );
+
+    await expect(result).resolves.toEqual({
+      ok: false,
+      message:
+        "statement.csv isn't a format Budget Builder can read. Nothing was stored. Export a CSV from Chase or Commerzbank.",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("gives the rate message when the stored rows can't be read either", async () => {
+    const fetch = vi.fn(async () => new Response("", { status: 500 }));
+    const { result } = run(
+      [csv(commerzbankFileName)],
+      { failingTable: "transactions" },
+      fetch,
+    );
+
+    await expect(result).resolves.toEqual({
+      ok: false,
+      message:
+        "Exchange rates aren't available right now. Nothing was stored. Try again in a few minutes.",
+    });
+  });
+
   it("never quotes a row in its message", async () => {
     const text = loadFixture(chaseCardFileName).replace("-42.17", "SECRET");
     const { result } = run([csv(chaseCardFileName, text)]);

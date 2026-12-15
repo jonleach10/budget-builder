@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { ReadRowsError } from "@/lib/readAllRows";
+import { fakeImportClient } from "./__fixtures__/fakeImportClient";
+import { readConfirmedRows } from "./confirmedRows";
+
+function row(id: string, overrides: Record<string, unknown> = {}) {
+  return {
+    id,
+    description: `SYNTHETIC SHOP ${id}`,
+    ppd_id: null,
+    ordering_party_id: null,
+    category_id: "category-1",
+    category_source: "manual",
+    ...overrides,
+  };
+}
+
+describe("readConfirmedRows", () => {
+  it("reads only rows whose category the owner confirmed, with the merchant's fields", async () => {
+    const { client } = fakeImportClient({
+      transactions: [
+        row("a", { ppd_id: "PPD-1" }),
+        row("b", { category_source: "rule" }),
+        row("c", { ordering_party_id: "DE00ZZZ00001234567" }),
+        row("d", { category_source: null, category_id: null }),
+      ],
+    });
+
+    await expect(readConfirmedRows(client)).resolves.toEqual([
+      {
+        description: "SYNTHETIC SHOP a",
+        ppdId: "PPD-1",
+        orderingPartyId: undefined,
+        categoryId: "category-1",
+        categorySource: "manual",
+      },
+      {
+        description: "SYNTHETIC SHOP c",
+        ppdId: undefined,
+        orderingPartyId: "DE00ZZZ00001234567",
+        categoryId: "category-1",
+        categorySource: "manual",
+      },
+    ]);
+  });
+
+  it("reads every page", async () => {
+    const rows = Array.from({ length: 1500 }, (_, index) =>
+      row(String(index).padStart(4, "0")),
+    );
+    const { client } = fakeImportClient({ transactions: rows });
+
+    await expect(readConfirmedRows(client)).resolves.toHaveLength(1500);
+  });
+
+  it("throws ReadRowsError when a read fails", async () => {
+    const { client } = fakeImportClient({ failingTable: "transactions" });
+
+    await expect(readConfirmedRows(client)).rejects.toBeInstanceOf(ReadRowsError);
+  });
+});
