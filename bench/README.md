@@ -9,7 +9,7 @@ From a worktree with no `.env.local`, with the sandbox's stack up (`npm run sand
 ```sh
 npm run bench -- --label baseline-main
 npm run bench -- --label baseline-main --scale 10
-npm run bench -- --label baseline-main-lat40 --latency 40
+npm run bench -- --label baseline-main-lat0 --latency 0
 npm run bench:compare -- bench/results/<before>.json bench/results/<after>.json [--out <file>.md]
 ```
 
@@ -41,7 +41,7 @@ A full run at scale 1 takes about 25 minutes. Each run:
 - `--scale <n>`: seed about n times the default rows, over about √n times the months with about √n times the rows each. The default seed is unchanged. The seed imports all its files in one upload, which Next limits to about 1 MB, so scales above about 15 need the seed to import in parts first.
 - `--auth hs256|es256`: how the app's token checks reach Auth. `hs256`, the default, matches hosted: the hosted project signs sessions with a legacy HS256 secret, so every `getClaims()` calls Auth (`GET /auth/v1/user`), one round trip per check. The sandbox signs ES256, so `getClaims()` would check tokens locally with no Auth call. In `hs256` the latency proxy answers Auth's key set request (`/auth/v1/.well-known/jwks.json`) itself, at once, with no keys, and `getClaims()` falls back to the same Auth call that an HS256 token makes, through the proxy's delay. The app, its token check and the stack's Auth settings don't change. `es256` keeps the local check, which is what hosted would do after moving to asymmetric signing keys (P01). Results from before this option checked tokens as `es256`, and `bench:compare` says when two runs differ in it, or in latency.
 - `--max-load <n>` and `--allow-busy`: a run refuses to start when the 1-minute load average is above `<n>`, by default 0.6 of the cores (6 on a 10-core Mac), since a busy machine skews every timing. `--allow-busy` starts anyway, with a warning in the output and in the result's notes. The result records the load average at the start, before the browser run, and at the end.
-- `--latency <ms>`: put `bench/latencyProxy.ts` between the app and the local Supabase. It listens on 127.0.0.1:54330 only and forwards only to the sandbox's API port, and waits `<ms>` on each request and again on each response, so each round trip gains twice `<ms>`. Next writes the Supabase URL into the build for both the server and the browser, so the browser's sign-in calls go through it too. The seed doesn't.
+- `--latency <ms>`: the delay `bench/latencyProxy.ts` adds between the app and the local Supabase, 20 by default, which is hosted Supabase from a laptop (about 40 ms a round trip). `--latency 0` adds none. The proxy listens on 127.0.0.1:54330 only and forwards only to the sandbox's API port, and waits `<ms>` on each request and again on each response, so each round trip gains twice `<ms>`. Next writes the Supabase URL into the build for both the server and the browser, so the browser's sign-in calls go through it too. The seed doesn't.
 - `--only <sections>` and `--skip <sections>`: comma-separated section names from the table. The app is always built, since the server serves that build, but `--skip build` leaves out the timings.
 - `--keep-server`: leave production mode running at the end. `npm run sandbox:down` stops it.
 - `--out <folder>`: where to write results, `bench/results` by default.
@@ -49,7 +49,7 @@ A full run at scale 1 takes about 25 minutes. Each run:
 ## Noise
 
 - Everything shares one Mac: the Next server, WebKit, Playwright, and the Supabase VM (2 CPUs, 4 GB). Close other heavy apps, and compare only runs from the same machine.
-- Local Supabase answers in well under a millisecond, so serial round trips cost far less than they would on hosted. Use `--latency` to see that cost. With the default `--auth hs256`, the proxy runs even at `--latency 0`, so Auth's calls are counted as hosted makes them.
+- Local Supabase answers in well under a millisecond, so serial round trips cost far less than they would on hosted. The default `--latency 20` adds that cost back; results from before this default ran at 0 unless they passed `--latency`, and `bench:compare` says when two runs differ in it. With the default `--auth hs256`, the proxy runs even at `--latency 0`, so Auth's calls are counted as hosted makes them.
 - Next prefetches sidebar links after a page loads. Byte counts stop at load and content ready, so they leave those out.
 - The sign-in before the benchmark already loads `/login`, `/login/mfa` and the Overview once, so their first hits aren't the server's very first.
 - Times are at laptop width only.

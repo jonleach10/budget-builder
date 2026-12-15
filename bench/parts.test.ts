@@ -13,9 +13,13 @@ describe("parseArgs", () => {
   it("needs a label, and has defaults for the rest", () => {
     expect(() => parseArgs([])).toThrow(/--label/);
     const options = parseArgs(["--label", "baseline-main"]);
-    expect(options).toMatchObject({ label: "baseline-main", scale: 1, runs: 7, latencyMs: 0, shotDir: null });
+    expect(options).toMatchObject({ label: "baseline-main", scale: 1, runs: 7, latencyMs: 20, shotDir: null });
     expect(options.sections).not.toContain("shots");
     expect(options.sections).toContain("build");
+  });
+
+  it("still takes --latency 0 for no added delay", () => {
+    expect(parseArgs(["--label", "x", "--latency", "0"]).latencyMs).toBe(0);
   });
 
   it("reads scale, runs, latency and sections", () => {

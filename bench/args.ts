@@ -27,7 +27,11 @@ export type BenchOptions = {
   dbRuns: number;
   sections: BenchSection[];
   shotDir: string | null;
-  /** Added to each Supabase request and to each response, through bench/latencyProxy.ts. */
+  /**
+   * Added to each Supabase request and to each response, through
+   * bench/latencyProxy.ts. 20, the default, is hosted Supabase from a laptop,
+   * about 40 ms a round trip; --latency 0 adds none.
+   */
   latencyMs: number;
   /**
    * hs256, the default, makes every token check call Auth, as the hosted
@@ -77,7 +81,7 @@ export function parseArgs(argv: readonly string[]): BenchOptions {
     dbRuns: 3,
     sections: [...DEFAULT_SECTIONS],
     shotDir: null,
-    latencyMs: 0,
+    latencyMs: 20,
     auth: "hs256",
     maxLoad: null,
     allowBusy: false,
