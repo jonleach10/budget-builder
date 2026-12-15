@@ -7,6 +7,7 @@ import type {
   Hash,
   ParsedStatement,
   StatementAdapter,
+  StatementFormat,
   StatementSource,
 } from "./types";
 
@@ -19,11 +20,20 @@ function normalize(text: string): string {
   return text.replace(/^﻿/, "").replace(/\r\n/g, "\n");
 }
 
+function findAdapter(normalized: string): StatementAdapter | undefined {
+  const [headerRow] = normalized.split("\n");
+  return adapters.find((candidate) => candidate.detect(headerRow));
+}
+
 function selectAdapter(text: string): StatementAdapter {
-  const [headerRow] = text.split("\n");
-  const adapter = adapters.find((candidate) => candidate.detect(headerRow));
+  const adapter = findAdapter(text);
   if (!adapter) throw new StatementError("unknown-format");
   return adapter;
+}
+
+/** The file's format from its header alone, or null if no adapter knows it. */
+export function statementFormat(text: string): StatementFormat | null {
+  return findAdapter(normalize(text))?.id ?? null;
 }
 
 function resolveAccount(

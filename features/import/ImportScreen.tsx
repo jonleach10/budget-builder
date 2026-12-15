@@ -21,9 +21,6 @@ import {
   uploadRefusal,
 } from "./uploadLimit";
 
-const SUBTITLE =
-  "Add Chase and Commerzbank CSV files. Rows already stored are skipped, and the files aren't kept.";
-
 const REVIEW_PATH = "/review";
 
 type Finished = Extract<ImportResult, { ok: true }>;
@@ -238,7 +235,8 @@ function LaptopOnly() {
   );
 }
 
-export function ImportScreen() {
+/** The subtitle names the banks the owner's countries import from. */
+export function ImportScreen({ subtitle }: { subtitle: string }) {
   const [files, setFiles] = useState<File[]>([]);
   const [finished, setFinished] = useState<Finished | null>(null);
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
@@ -283,7 +281,7 @@ export function ImportScreen() {
     <>
       <LaptopOnly />
       <div className="hidden md:block md:mx-auto md:w-full md:max-w-[760px]">
-        <PageFrame title="Import" subtitle={SUBTITLE}>
+        <PageFrame title="Import" subtitle={subtitle}>
           <Notice message={notice} />
           {finished === null ? (
             <ChooseFiles

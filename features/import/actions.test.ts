@@ -2,9 +2,11 @@ import { revalidatePath } from "next/cache";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireSession, serverClient } from "@/features/auth/requireSession";
 import { fakeImportClient } from "./__fixtures__/fakeImportClient";
+import { currentCountries } from "@/features/settings/currentCountries";
 import {
   accounts,
   chaseCardFileName,
+  commerzbankFileName,
   loadFixture,
 } from "./__fixtures__/load";
 import { importStatementsAction } from "./actions";
@@ -16,6 +18,10 @@ vi.mock("@/features/auth/requireSession", () => ({
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+
+vi.mock("@/features/settings/currentCountries", () => ({
+  currentCountries: vi.fn(async () => "us-and-germany"),
+}));
 
 const REDIRECT = new Error("redirected to log in");
 
@@ -88,6 +94,19 @@ describe("importStatementsAction", () => {
 
     // Five of the file's eight rows post after October 4.
     expect(result).toMatchObject({ ok: true, summary: { ignoredPending: 5 } });
+  });
+
+  it("imports with the owner's countries, so US Only refuses a Commerzbank file", async () => {
+    vi.mocked(currentCountries).mockResolvedValueOnce("us-only");
+    const { rpc } = useClient();
+
+    const result = await importStatementsAction(
+      form(new File([loadFixture(commerzbankFileName)], commerzbankFileName)),
+    );
+
+    expect(result).toMatchObject({ ok: false });
+    expect(result.ok || result.message).toContain("German accounts are off");
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("reads only files from the form", async () => {

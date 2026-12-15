@@ -8,7 +8,8 @@ export type StatementErrorCode =
   | "invalid-date"
   | "invalid-amount"
   | "currency-mismatch"
-  | "balance-mismatch";
+  | "balance-mismatch"
+  | "german-accounts-off";
 
 const EXPORT_AGAIN =
   "Export the statement from the bank again, then import the new file.";
@@ -37,6 +38,8 @@ function messageFor(code: StatementErrorCode, line?: number): string {
       return `${where} isn't in the account's currency. Check the account's currency, then import the file again.`;
     case "balance-mismatch":
       return `${where} has a balance that doesn't follow from the row above it. ${EXPORT_AGAIN}`;
+    case "german-accounts-off":
+      return "This is a Commerzbank statement, and German accounts are off. To import it, switch to US and Germany under Countries in Settings, then import the file again.";
   }
 }
 

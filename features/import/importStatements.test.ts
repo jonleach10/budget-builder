@@ -11,6 +11,7 @@ import {
   fakeImportClient,
   type FakeImportData,
 } from "./__fixtures__/fakeImportClient";
+import type { Countries } from "@/features/settings/countries";
 import { importStatements, type StatementFile } from "./importStatements";
 
 const TODAY = "2026-10-31";
@@ -104,10 +105,15 @@ function run(
   data: FakeImportData = {},
   fetch: typeof globalThis.fetch = ratesReply(),
   today = TODAY,
+  countries: Countries = "us-and-germany",
 ) {
   const { client, rpc } = fakeImportClient({ accounts: ACCOUNT_ROWS, ...data });
-  const result = importStatements({ files, client, fetch, today });
+  const result = importStatements({ files, client, fetch, today, countries });
   return { result, rpc };
+}
+
+function runUsOnly(files: readonly StatementFile[]) {
+  return run(files, {}, ratesReply(), TODAY, "us-only");
 }
 
 function sentTo(rpc: ReturnType<typeof fakeImportClient>["rpc"]) {
@@ -366,6 +372,42 @@ describe("importStatements when it can't finish", () => {
         "statement.csv isn't a format Budget Builder can read. Nothing was stored. Export a CSV from Chase or Commerzbank.",
     });
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  describe("with US Only", () => {
+    it("stores Chase files as with US and Germany", async () => {
+      const { result, rpc } = runUsOnly([
+        csv(chaseBankFileName),
+        csv(chaseCardFileName),
+      ]);
+
+      await expect(result).resolves.toMatchObject({ ok: true, fileCount: 2 });
+      expect(rpc).toHaveBeenCalledOnce();
+    });
+
+    // Even when the owner has the account from before, it stays hidden and unchanged.
+    it("refuses a Commerzbank file, says German accounts are off and how to turn them on", async () => {
+      const { result, rpc } = runUsOnly([
+        csv(chaseCardFileName),
+        csv(commerzbankFileName),
+      ]);
+
+      await expect(result).resolves.toEqual({
+        ok: false,
+        message: `${commerzbankFileName} is a Commerzbank statement, and German accounts are off. Nothing was stored. To import it, switch to US and Germany under Countries in Settings, then import the file again.`,
+      });
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("asks for a CSV from Chase alone when a file isn't a statement", async () => {
+      const { result } = runUsOnly([csv("statement.csv", "not,a,statement\n1,2,3\n")]);
+
+      await expect(result).resolves.toEqual({
+        ok: false,
+        message:
+          "statement.csv isn't a format Budget Builder can read. Nothing was stored. Export a CSV from Chase.",
+      });
+    });
   });
 
   it("names the account problem for a file with an unknown account", async () => {

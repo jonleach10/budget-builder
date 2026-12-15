@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession, serverClient } from "@/features/auth/requireSession";
+import { currentCountries } from "@/features/settings/currentCountries";
 import { importStatements, type ImportResult } from "./importStatements";
 import { FILES_FIELD } from "./uploadLimit";
 
@@ -24,6 +25,7 @@ export async function importStatementsAction(
     client: await serverClient(),
     fetch: globalThis.fetch,
     today: new Date().toISOString().slice(0, 10),
+    countries: await currentCountries(),
   });
 
   if (result.ok) revalidatePath("/", "layout");

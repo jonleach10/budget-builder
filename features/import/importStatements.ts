@@ -1,4 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Country } from "@/features/budget/budget";
+import type { Countries } from "@/features/settings/countries";
+import { shownCountries } from "@/features/settings/shownCountries";
 import {
   classifyImport,
   storedRowWindow,
@@ -18,7 +21,7 @@ import {
   readImportRules,
   readSavedRates,
 } from "./importStore";
-import { parseStatement } from "./parseStatement";
+import { parseStatement, statementFormat } from "./parseStatement";
 import {
   prepareImport,
   summarizeImport,
@@ -26,7 +29,12 @@ import {
   type StoredCounts,
 } from "./prepareImport";
 import { readStoredTransactions } from "./storedTransactions";
-import type { Account, ParsedStatement, Transaction } from "./types";
+import type {
+  Account,
+  ParsedStatement,
+  StatementFormat,
+  Transaction,
+} from "./types";
 import { uploadRefusal } from "./uploadLimit";
 
 /** The part of a browser `File` an import reads. */
@@ -39,25 +47,51 @@ export type ImportStatementsInput = {
   fetch: typeof globalThis.fetch;
   /** The current date, as YYYY-MM-DD. */
   today: string;
+  /**
+   * The owner's countries. US Only refuses a German bank's statement. Leaving
+   * them out accepts every bank, as before the setting.
+   */
+  countries?: Countries | null;
+};
+
+const COUNTRY_OF_FORMAT: Record<StatementFormat, Country> = {
+  "chase-bank": "US",
+  "chase-card": "US",
+  commerzbank: "DE",
 };
 
 export type ImportResult =
   | { ok: true; summary: ImportSummary; fileCount: number }
   | { ok: false; message: string };
 
+/**
+ * A German bank's file is refused before its account is looked up, so with US
+ * Only it gets the same message whether or not the owner has that account.
+ */
 async function parseFile(
   file: StatementFile,
   accounts: readonly Account[],
+  countries: Countries | null,
 ): Promise<ParsedStatement> {
   try {
+    const text = await file.text();
+    const format = statementFormat(text);
+    if (
+      format !== null &&
+      !shownCountries(countries).includes(COUNTRY_OF_FORMAT[format])
+    ) {
+      throw new StatementError("german-accounts-off");
+    }
     return await parseStatement({
       fileName: file.name,
-      text: await file.text(),
+      text,
       accounts,
       hash: sha256Hex,
     });
   } catch (error) {
-    if (error instanceof StatementError) throw new FileRefused(file.name, error);
+    if (error instanceof StatementError) {
+      throw new FileRefused(file.name, error, countries);
+    }
     throw error;
   }
 }
@@ -66,9 +100,12 @@ async function parseFile(
 async function parseFiles(
   files: readonly StatementFile[],
   accounts: readonly Account[],
+  countries: Countries | null,
 ): Promise<ParsedStatement[]> {
   const statements: ParsedStatement[] = [];
-  for (const file of files) statements.push(await parseFile(file, accounts));
+  for (const file of files) {
+    statements.push(await parseFile(file, accounts, countries));
+  }
   return statements;
 }
 
@@ -103,9 +140,10 @@ async function storeFiles({
   client,
   fetch,
   today,
+  countries = null,
 }: ImportStatementsInput): Promise<ImportResult> {
   const accounts = await readImportAccounts(client);
-  const statements = await parseFiles(files, accounts);
+  const statements = await parseFiles(files, accounts, countries);
   const { rows, transactions, rates, ignoredPendingCount } = await prepareImport({
     statements,
     readSavedRates: readSavedRates(client),

@@ -1,4 +1,6 @@
 import { FxError } from "@/features/fx/errors";
+import type { Countries } from "@/features/settings/countries";
+import { showsGermany } from "@/features/settings/shownCountries";
 import type { StatementError } from "./errors";
 
 const NOTHING_STORED = "Nothing was stored.";
@@ -11,14 +13,33 @@ export const NO_FILES = "Choose at least one CSV file.";
 export const IMPORT_UNFINISHED =
   "The import didn't finish. Try again. Rows already stored are skipped.";
 
+/** The banks Budget Builder imports from, which with US Only is Chase alone. */
+function banks(countries: Countries | null): string {
+  return showsGermany(countries) ? "Chase or Commerzbank" : "Chase";
+}
+
+/** The Import screen's subtitle. With US Only it names no German bank. */
+export function importSubtitle(countries: Countries | null): string {
+  const files = showsGermany(countries)
+    ? "Add Chase and Commerzbank CSV files."
+    : "Add Chase CSV files.";
+  return `${files} Rows already stored are skipped, and the files aren't kept.`;
+}
+
 function placeIn(fileName: string, line?: number): string {
   return line === undefined ? fileName : `Line ${line} of ${fileName}`;
 }
 
-function fileMessage(fileName: string, { code, line }: StatementError): string {
+function fileMessage(
+  fileName: string,
+  { code, line }: StatementError,
+  countries: Countries | null,
+): string {
   switch (code) {
     case "unknown-format":
-      return `${fileName} isn't a format Budget Builder can read. ${NOTHING_STORED} Export a CSV from Chase or Commerzbank.`;
+      return `${fileName} isn't a format Budget Builder can read. ${NOTHING_STORED} Export a CSV from ${banks(countries)}.`;
+    case "german-accounts-off":
+      return `${fileName} is a Commerzbank statement, and German accounts are off. ${NOTHING_STORED} To import it, switch to US and Germany under Countries in Settings, then import the file again.`;
     case "unknown-account":
       return `Budget Builder can't match ${fileName} to one account. ${NOTHING_STORED} Check the account's last four digits, and that a Chase file has its original file name, then import it again.`;
     case "account-format-mismatch":
@@ -48,8 +69,12 @@ function fileMessage(fileName: string, { code, line }: StatementError): string {
  * and a line number, and no row data.
  */
 export class FileRefused extends Error {
-  constructor(fileName: string, error: StatementError) {
-    super(fileMessage(fileName, error));
+  constructor(
+    fileName: string,
+    error: StatementError,
+    countries: Countries | null,
+  ) {
+    super(fileMessage(fileName, error, countries));
     this.name = "FileRefused";
   }
 }
