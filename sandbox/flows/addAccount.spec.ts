@@ -9,12 +9,21 @@ import {
 } from "@playwright/test";
 import { totpCode } from "../totp.ts";
 import { readTotpSecret, SECOND_USER } from "../users.ts";
+import {
+  DESKTOP,
+  expectFillsWidth,
+  expectNoSidewaysScroll,
+  openFromMenu,
+  PHONE,
+} from "./widths.ts";
 
 /**
  * ACT-01 to ACT-06, as the second user, who starts with no settings, accounts or
  * rows, so adding accounts never changes what the owner's flows count. The tests
  * share one page and one sign-in, because a second sign-in within 30 seconds
  * would reuse the same code, and each builds on the accounts the last one added.
+ * The desktop flows run first, then the same paths on a phone, which add their
+ * own accounts.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -99,7 +108,16 @@ test.afterAll(async () => {
 });
 
 test("ACT-06 an owner with no accounts adds the first from Accounts", async () => {
+  // The first account is added once, so the phone only looks first.
+  await page.setViewportSize(PHONE);
   await page.goto("/accounts");
+  await expect(page.getByRole("heading", { name: "Add Your First Account" })).toBeVisible();
+  await expect(picker()).toHaveCount(0);
+  await expectFillsWidth(addForm().getByRole("button", { name: "Add Account" }));
+  await expectNoSidewaysScroll(page);
+  await picture("act-06-first-account-phone");
+
+  await page.setViewportSize(DESKTOP);
   await expect(page.getByRole("heading", { name: "Add Your First Account" })).toBeVisible();
   await expect(picker()).toHaveCount(0);
   await picture("act-06-first-account");
@@ -210,4 +228,94 @@ test("ACT-05 a statement imports once its account is added", async () => {
   await picker().selectOption({ label: "First Checking · Ending 1111" });
   await expect(page.getByRole("heading", { name: "Spending by Category" })).toBeVisible();
   await expect(page.getByText("No rows in First Checking")).toHaveCount(0);
+});
+
+// The same paths on a phone, with accounts of their own, after the desktop ones.
+
+test("ACT-01 on a phone: Add Account from the menu's Accounts adds a card and opens it", async () => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/");
+  await openFromMenu(page, "Accounts");
+  const dialog = await openAddDialog();
+  await expect(dialog.getByLabel("Account Type").locator("option")).toHaveCount(5);
+  await addForm(dialog).getByLabel("Account Type").selectOption({ label: "Chase Credit Card" });
+  await expectFillsWidth(dialog.getByRole("button", { name: "Add Account" }));
+  await expectFillsWidth(dialog.getByRole("button", { name: "Cancel" }));
+  await picture("act-01-add-account-phone");
+
+  await fillAccount(addForm(dialog), "Chase Credit Card", "Phone Card", "5555");
+
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/accounts\?account=/);
+  await expect(picker().locator("option:checked")).toHaveText("Phone Card · Ending 5555");
+  await expect(picker().locator("option")).toHaveCount(4);
+  await expect(page.getByText("No rows in Phone Card")).toBeVisible();
+  await expectNoSidewaysScroll(page);
+});
+
+test("ACT-03 on a phone: Rename Account changes only the name", async () => {
+  await page.setViewportSize(PHONE);
+  await page.getByRole("button", { name: "Rename Account" }).click();
+  const dialog = page.getByRole("dialog");
+  const name = dialog.getByLabel("Name", { exact: true });
+  await expect(name).toHaveValue("Phone Card");
+  await expectFillsWidth(dialog.getByRole("button", { name: "Save" }));
+  await expectFillsWidth(dialog.getByRole("button", { name: "Cancel" }));
+
+  await name.fill("  ");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Enter an account name.");
+
+  await name.fill("Phone Joint Card");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await expect(picker().locator("option:checked")).toHaveText("Phone Joint Card · Ending 5555");
+});
+
+test("ACT-04 on a phone: an account with the same format and last four is refused", async () => {
+  await page.setViewportSize(PHONE);
+  const dialog = await openAddDialog();
+
+  // Chase Savings from ACT-02 ends in 4444, and checking shares its format.
+  await fillAccount(addForm(dialog), "Chase Checking", "Second Checking", "4444");
+
+  await expect(dialog.getByRole("alert")).toHaveText(DUPLICATE);
+  await picture("act-04-duplicate-phone");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(picker().locator("option")).toHaveCount(4);
+});
+
+test("ACT-02 on a phone: first run lists the accounts so far and adds another", async () => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/setup/accounts");
+  await expect(page.getByRole("heading", { name: "Add Your Accounts" })).toBeVisible();
+  const list = page.getByRole("list", { name: "Your accounts" });
+  await expect(list).toContainText("Phone Joint Card");
+  await expect(list).toContainText("Chase Credit Card · Ending 5555");
+  await expectFillsWidth(addForm().getByRole("button", { name: "Add Account" }));
+  await expectFillsWidth(page.getByRole("link", { name: "Continue" }));
+
+  await fillAccount(addForm(), "Chase Savings", "Phone Savings", "6666");
+
+  await expect(page.getByRole("status")).toContainText("Phone Savings added.");
+  await expect(list).toContainText("Chase Savings · Ending 6666");
+  await expect(addForm().getByLabel("Name", { exact: true })).toHaveValue("");
+  await expectNoSidewaysScroll(page);
+  await picture("act-02-setup-accounts-phone");
+
+  await page.getByRole("link", { name: "Continue" }).click();
+  await page.waitForURL(({ pathname }) => pathname === "/");
+});
+
+test("ACT-05 on a phone: Import says it works on a laptop", async () => {
+  await page.setViewportSize(PHONE);
+  await openFromMenu(page, "Import");
+  await expect(page.getByText("Import Works on a Laptop")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Choose Files" })).toHaveCount(0);
+  await expectNoSidewaysScroll(page);
+
+  await page.getByRole("link", { name: "Go to Review Inbox" }).click();
+  await page.waitForURL(({ pathname }) => pathname === "/review");
 });

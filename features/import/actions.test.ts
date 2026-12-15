@@ -10,6 +10,7 @@ import {
   loadFixture,
 } from "./__fixtures__/load";
 import { importStatementsAction } from "./actions";
+import { IMPORT_UNFINISHED } from "./importMessages";
 import { FILES_FIELD } from "./uploadLimit";
 
 vi.mock("@/features/auth/requireSession", () => ({
@@ -107,6 +108,20 @@ describe("importStatementsAction", () => {
     expect(result).toMatchObject({ ok: false });
     expect(result.ok || result.message).toContain("German accounts are off");
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("answers with a failed result, not an error, when the settings read fails", async () => {
+    // readCountries throws when the settings read errors.
+    vi.mocked(currentCountries).mockRejectedValueOnce(
+      new Error("Couldn't read settings."),
+    );
+    const { rpc } = useClient();
+
+    const result = await importStatementsAction(form(cardFile()));
+
+    expect(result).toEqual({ ok: false, message: IMPORT_UNFINISHED });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("reads only files from the form", async () => {

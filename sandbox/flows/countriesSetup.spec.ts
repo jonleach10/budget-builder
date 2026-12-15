@@ -3,6 +3,13 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { signInThroughPages } from "../signIn.ts";
 import { NEW_OWNER } from "../users.ts";
+import {
+  DESKTOP,
+  expectFillsWidth,
+  expectNoSidewaysScroll,
+  openMenu,
+  PHONE,
+} from "./widths.ts";
 
 // Starts signed out, not with the owner's saved session.
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -16,8 +23,12 @@ async function picture(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: join(folder, `${name}.png`), animations: "disabled" });
 }
 
-// CTY-01. One sign-in, because a second within 30 seconds would reuse the same code.
-test("a new owner chooses US Only once, before any screen", async ({ page }) => {
+// CTY-01. One sign-in, because a second within 30 seconds would reuse the same code,
+// and the step is asked once, so each screen is checked at both widths as it comes.
+test("a new owner chooses US Only once, before any screen", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
   await signInThroughPages(page, NEW_OWNER);
 
   await expect(page).toHaveURL(/\/setup$/);
@@ -30,30 +41,56 @@ test("a new owner chooses US Only once, before any screen", async ({ page }) => 
   await page.goto("/budget");
   await expect(page).toHaveURL(/\/setup$/);
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  // On a phone, the tiles and Continue fill the width.
+  await page.setViewportSize(PHONE);
   await page.getByText("US Only", { exact: true }).click();
   await expect(page.getByRole("radio", { name: /^US Only/ })).toBeChecked();
-  await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
+  const continueButton = page.getByRole("button", { name: "Continue" });
+  await expect(continueButton).toBeEnabled();
+  await expectFillsWidth(page.locator("label").filter({ has: page.getByRole("radio") }).first());
+  await expectFillsWidth(continueButton);
+  await expectNoSidewaysScroll(page);
   await picture(page, "cty-01-setup-chosen-phone");
-  await page.setViewportSize({ width: 1280, height: 800 });
 
-  await page.getByRole("button", { name: "Continue" }).click();
+  await continueButton.click();
 
-  // Next comes Add Your Accounts, offering the Chase types alone.
+  // Next comes Add Your Accounts, offering the Chase types alone, at both widths.
   await page.waitForURL(({ pathname }) => pathname === "/setup/accounts");
   await expect(page.getByRole("heading", { name: "Add Your Accounts" })).toBeVisible();
-  await expect(page.getByLabel("Account Type").locator("option")).toHaveText([
-    "Chase Checking",
-    "Chase Savings",
-    "Chase Credit Card",
-  ]);
-  await expect(page.locator("body")).not.toContainText(/Commerzbank|Germany|German/);
-  await picture(page, "cty-01-setup-accounts-laptop");
+  for (const viewport of [PHONE, DESKTOP]) {
+    await page.setViewportSize(viewport);
+    await expect(page.getByLabel("Account Type").locator("option")).toHaveText([
+      "Chase Checking",
+      "Chase Savings",
+      "Chase Credit Card",
+    ]);
+    await expect(page.locator("body")).not.toContainText(/Commerzbank|Germany|German/);
+    await expectNoSidewaysScroll(page);
+    if (viewport === PHONE) {
+      await expectFillsWidth(page.getByRole("button", { name: "Add Account" }));
+      await expectFillsWidth(page.getByRole("link", { name: "Skip for Now" }));
+      await picture(page, "cty-01-setup-accounts-phone");
+    } else {
+      await picture(page, "cty-01-setup-accounts-laptop");
+    }
+  }
 
   await page.getByRole("link", { name: "Skip for Now" }).click();
   await page.waitForURL(({ pathname }) => pathname === "/");
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Budget view" })).toHaveCount(0);
+
+  // On a phone, the Overview has no switcher either, and the menu names no country.
+  await page.setViewportSize(PHONE);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Budget view" })).toHaveCount(0);
+  const menu = await openMenu(page);
+  await expect(menu).not.toContainText(/Commerzbank|Germany|German|Combined/);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expectNoSidewaysScroll(page);
+  await page.setViewportSize(DESKTOP);
 
   // Asked once: the step sends an owner who has chosen home.
   await page.goto("/setup");
