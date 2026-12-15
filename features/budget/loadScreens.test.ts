@@ -6,6 +6,7 @@ import { inPositionOrder } from "@/lib/ordering";
 import { addDays } from "@/features/fx/dates";
 import {
   CURRENT,
+  DENSE,
   SEED,
   TEN_TIMES,
   screenTables,
@@ -175,6 +176,7 @@ function withNoRows(tables: ScreenTables): ScreenTables {
 const DATASETS: [string, ScreenTables][] = [
   ["the seed", screenTables(SEED)],
   ["ten times the seed", screenTables(TEN_TIMES)],
+  ["quarters past a page", screenTables(DENSE)],
   ["a month with no US amounts", withGap(screenTables(SEED))],
   ["only rows from before the trend", onlyOldRows(screenTables(TEN_TIMES))],
   ["only German rows", onlyGermanRows(screenTables(SEED))],
@@ -227,12 +229,25 @@ describe("loadOverviewViews", () => {
   it.each([
     ["the seed", screenTables(SEED)],
     ["ten times the seed", screenTables(TEN_TIMES)],
+    // Was 2: each quarter's count, then its second page.
+    ["quarters past a page", screenTables(DENSE)],
   ])("waits one round trip, for %s", async (_name, tables) => {
     const recording = readFrom(tables);
 
     await loadOverviewViews(CURRENT, CURRENT, "us-only");
 
     expect(recording.serialRoundTrips()).toBe(1);
+  });
+
+  it("reads quarters that pass a page, as the bench's scale 10 has", async () => {
+    const recording = readFrom(screenTables(DENSE));
+
+    await loadOverviewViews(CURRENT, CURRENT);
+
+    const pages = transactionReads(recording);
+    const full = pages.filter(({ rows }) => rows === 1000);
+    expect(full).toHaveLength(TREND_MONTHS / 3);
+    expect(pages.every(({ wave }) => wave === 1)).toBe(true);
   });
 
   it.each(["us-only", "us-and-germany"] as const)(
@@ -275,8 +290,12 @@ describe("loadOverviewViews", () => {
     await loadOverviewViews(CURRENT, CURRENT);
 
     const reads = transactionReads(recording);
-    expect(reads).toHaveLength(TREND_MONTHS / 3);
+    // Each quarter's counted first page, and its second asked for with it,
+    // which is empty here.
+    expect(reads.filter(({ counted }) => counted)).toHaveLength(TREND_MONTHS / 3);
+    expect(reads).toHaveLength((TREND_MONTHS / 3) * 2);
     expect(reads.every(({ rows }) => rows < 1000)).toBe(true);
+    expect(reads.filter(({ counted }) => !counted).every(({ rows }) => rows === 0)).toBe(true);
   });
 
   it("reads a month outside the trend on its own, at the same time", async () => {
@@ -284,7 +303,8 @@ describe("loadOverviewViews", () => {
 
     await loadOverviewViews(addMonths(CURRENT, -20), CURRENT);
 
-    expect(transactionReads(recording)).toHaveLength(TREND_MONTHS / 3 + 1);
+    // Two requests a quarter, and one for the month.
+    expect(transactionReads(recording)).toHaveLength((TREND_MONTHS / 3) * 2 + 1);
     expect(recording.serialRoundTrips()).toBe(1);
   });
 
