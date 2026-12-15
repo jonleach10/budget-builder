@@ -110,16 +110,18 @@ describe.each<Countries>(["us-and-germany", "us-only"])("round trips, with %s", 
     const writeRounds = Math.max(...writes.map(({ round }) => round));
 
     expect(result).toMatchObject({ ok: true, saved: ids.length });
-    // The writes go spending rows first, then rows with no type, and give back
-    // the rows they wrote, so nothing is read after them.
-    expect(writeRounds).toBe(2);
-    expect(recorder.rounds()).toBe(2);
-    // Round 1, beside the first write: the settings, open rows, confirmed rows
+    // One write for spending rows and rows with no type together (it was one
+    // each, in 2 rounds), and it gives back the rows it wrote, so nothing is
+    // read after it.
+    expect(writes).toHaveLength(1);
+    expect(writeRounds).toBe(1);
+    expect(recorder.rounds()).toBe(1);
+    // Round 1, beside the write: the settings, open rows, confirmed rows
     // (three pages), accounts, formats, categories and rules. No read by ID.
     const reads = recorder.requests.filter((request) => !isWrite(request));
     expect(reads.every(({ round }) => round === 1)).toBe(true);
     expect(reads.some(({ calls }) => calls.some((call) => call.startsWith("in(")))).toBe(false);
-    expect(summary()).toMatchObject({ rounds: 2, requests: 11 });
+    expect(summary()).toMatchObject({ rounds: 1, requests: 10 });
   });
 
   it("an accept giving a type also reads nothing after its writes, where it took a round", async () => {
@@ -138,13 +140,14 @@ describe.each<Countries>(["us-and-germany", "us-only"])("round trips, with %s", 
     const offerRounds = recorder.rounds() - writeRounds;
 
     expect(result).toMatchObject({ ok: true, saved: ids.length });
-    // The writes go spending rows first, then rows with no type.
-    expect(writeRounds).toBe(2);
+    // One write for both kinds of row in review, where it was one each.
+    expect(writes).toHaveLength(1);
+    expect(writeRounds).toBe(1);
     // Before: then one round of the settings, open rows, the accepted rows by
     // ID, confirmed rows, accounts, formats, categories and rules (3 rounds).
-    // Now those run beside the first write, and the writes give back the rows.
+    // Now those run beside the write, and the write gives back the rows.
     expect(offerRounds).toBe(0);
-    expect(summary()).toMatchObject({ rounds: 2, requests: 11 });
+    expect(summary()).toMatchObject({ rounds: 1, requests: 10 });
   });
 
   it("a rule's sort and its undo read in one round each before writing", async () => {

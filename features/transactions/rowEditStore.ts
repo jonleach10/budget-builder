@@ -53,9 +53,11 @@ export function rowEditStore(
 
     /**
      * A row in review isn't hidden, as in needsReview, and has no category,
-     * because a deleted one is set to null.
+     * because a deleted one is set to null. Both kinds at once is one update
+     * with either type, so it can't change a row twice.
      */
-    async updateInReview(ids, type, changes) {
+    async updateInReview(ids, kinds, changes) {
+      if (kinds.length === 0) return [];
       const rows = client
         .from("transactions")
         .update(changes)
@@ -64,7 +66,11 @@ export function rowEditStore(
         .is("category_id", null)
         .is("transfer_pair_id", null);
       const reply = await (
-        type === null ? rows.is("type", null) : rows.eq("type", type)
+        kinds.includes(null) && kinds.includes("spending")
+          ? rows.or("type.is.null,type.eq.spending")
+          : kinds.includes(null)
+            ? rows.is("type", null)
+            : rows.eq("type", "spending")
       ).select(kept?.columns ?? "id");
       const written = idsOf(reply as { data: { id: string }[] | null; error: unknown });
       if (kept !== undefined && written !== "failed") {

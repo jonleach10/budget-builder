@@ -51,12 +51,12 @@ export type RowEditStore = {
     changes: RowChanges,
   ): Promise<WriteResult>;
   /**
-   * Lands only on rows that still need review, have no pair and hold the given
-   * type. Gives the IDs of the rows it changed.
+   * Lands only on rows that still need review, have no pair and hold one of
+   * the given kinds, in one write. Gives the IDs of the rows it changed.
    */
   updateInReview(
     ids: readonly string[],
-    type: "spending" | null,
+    kinds: readonly ReviewKind[],
     changes: RowChanges,
   ): Promise<string[] | "failed">;
   /**
@@ -72,6 +72,12 @@ export type RowEditStore = {
   ): Promise<string[] | "failed">;
 };
 
+/** A kind of row in review: Spending with no category, or no type (null). */
+export type ReviewKind = "spending" | null;
+
+/** Both kinds of row in review. */
+export const EVERY_REVIEW_KIND: readonly ReviewKind[] = ["spending", null];
+
 /** What a rule's sort wrote on each row. */
 export type SortWrite = { type: TransactionType; categoryId: string | null };
 
@@ -81,12 +87,13 @@ export type WrittenRows = { fromSpending: string[]; fromNoType: string[] };
 /**
  * Sends `changes` to rows in review in batches, one write per kind of review
  * row, Spending first, so a row that gains a type can't be written twice. A
- * failed write stops it, and rows already written stay written.
+ * failed write stops it, and rows already written stay written. A rule's sort
+ * uses it, because its undo needs to know which kind each row was.
  */
 export async function writeInReview(
   store: Pick<RowEditStore, "updateInReview">,
   ids: readonly string[],
-  kinds: readonly ("spending" | null)[],
+  kinds: readonly ReviewKind[],
   changes: RowChanges,
   batchSize = BATCH_SIZE,
 ): Promise<{ written: WrittenRows; failed: boolean }> {
@@ -94,14 +101,36 @@ export async function writeInReview(
 
   for (let start = 0; start < ids.length; start += batchSize) {
     const batch = ids.slice(start, start + batchSize);
-    for (const type of ["spending", null] as const) {
+    for (const type of EVERY_REVIEW_KIND) {
       if (!kinds.includes(type)) continue;
-      const write = await store.updateInReview(batch, type, changes);
+      const write = await store.updateInReview(batch, [type], changes);
       if (write === "failed") return { written, failed: true };
       (type === null ? written.fromNoType : written.fromSpending).push(...write);
     }
   }
   return { written, failed: false };
+}
+
+/**
+ * Sends `changes` to both kinds of row in review in batches, one write a
+ * batch. One write can't change a row twice, so no order is needed. A failed
+ * batch stops it: earlier batches stay written, and that batch and later ones
+ * are left as they were. Gives how many rows it changed.
+ */
+async function writeEachBatchOnce(
+  store: Pick<RowEditStore, "updateInReview">,
+  ids: readonly string[],
+  changes: RowChanges,
+  batchSize: number,
+): Promise<{ saved: number; failed: boolean }> {
+  let saved = 0;
+  for (let start = 0; start < ids.length; start += batchSize) {
+    const batch = ids.slice(start, start + batchSize);
+    const write = await store.updateInReview(batch, EVERY_REVIEW_KIND, changes);
+    if (write === "failed") return { saved, failed: true };
+    saved += write.length;
+  }
+  return { saved, failed: false };
 }
 
 export function writtenCount({ fromSpending, fromNoType }: WrittenRows): number {
@@ -283,11 +312,11 @@ function isIdList(ids: unknown): ids is string[] {
 
 /**
  * Gives one decision to many rows in review, such as a merchant group, using
- * `editRow`'s change logic on a row in review. It saves in batches, each a
- * write per kind of review row, spending first, so a row that gains a type
- * can't be counted twice. A failed batch stops it: rows already saved stay
- * saved, and the rest stay in review, so trying again is safe. A row that left
- * review since the inbox loaded, or holds a pair, is left as it is.
+ * `editRow`'s change logic on a row in review. It saves in batches, one write
+ * a batch for both kinds of review row. A failed batch stops it: rows already
+ * saved stay saved, and the rest stay in review, so trying again is safe. A
+ * row that left review since the inbox loaded, or holds a pair, is left as it
+ * is.
  */
 export type RowsResult =
   | { ok: true; notice: string; saved: number; total: number }
@@ -320,14 +349,13 @@ export async function writeRows(
   if (!isValidEdit(edit)) return { refused: noneSaved(2) };
 
   const unique = [...new Set(ids)];
-  const { written, failed } = await writeInReview(
+  const { saved, failed } = await writeEachBatchOnce(
     store,
     unique,
-    ["spending", null],
     changesFor(IN_REVIEW, edit),
     batchSize,
   );
-  return { saved: writtenCount(written), total: unique.length, failed };
+  return { saved, total: unique.length, failed };
 }
 
 export async function editRows(

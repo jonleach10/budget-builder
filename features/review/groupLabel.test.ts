@@ -1,28 +1,29 @@
 import { describe, expect, it } from "vitest";
 import type {
+  ReviewKind,
   RowChanges,
   RowEditStore,
 } from "@/features/transactions/rowEdits";
 import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
 import { checkGroupLabel, groupLabelStart, labelGroup } from "./groupLabel";
 
-type FakeRow = { type: "spending" | null; inReview: boolean };
+type FakeRow = { type: ReviewKind; inReview: boolean };
 
 /**
  * Rows by ID, as `updateInReview` sees them: it lands only on rows still in
- * review that hold the type asked for. It keeps every write it was sent.
+ * review that hold a kind asked for. It keeps every write it was sent.
  */
 function fakeStore(rows: Record<string, FakeRow>, failFrom = Infinity) {
-  const writes: { ids: string[]; type: "spending" | null; changes: RowChanges }[] = [];
+  const writes: { ids: string[]; kinds: ReviewKind[]; changes: RowChanges }[] = [];
   const store: RowEditStore = {
     read: async () => null,
     clearPair: async () => "failed",
     update: async () => "failed",
     undoSort: async () => "failed",
-    async updateInReview(ids, type, changes) {
+    async updateInReview(ids, kinds, changes) {
       if (writes.length >= failFrom) return "failed";
-      writes.push({ ids: [...ids], type, changes });
-      return ids.filter((id) => rows[id]?.inReview && rows[id].type === type);
+      writes.push({ ids: [...ids], kinds: [...kinds], changes });
+      return ids.filter((id) => rows[id]?.inReview && kinds.includes(rows[id].type));
     },
   };
   return { store, writes };
@@ -46,9 +47,9 @@ describe("Change All", () => {
       saved: 3,
       total: 3,
     });
+    // One write for both kinds of row in review; it was one per kind.
     expect(writes).toEqual([
-      { ids: ["a", "b", "c"], type: "spending", changes: { note: "Corner Market" } },
-      { ids: ["a", "b", "c"], type: null, changes: { note: "Corner Market" } },
+      { ids: ["a", "b", "c"], kinds: ["spending", null], changes: { note: "Corner Market" } },
     ]);
   });
 
@@ -63,10 +64,7 @@ describe("Change All", () => {
       saved: 2,
       total: 2,
     });
-    expect(writes.map(({ changes }) => changes)).toEqual([
-      { note: null },
-      { note: null },
-    ]);
+    expect(writes.map(({ changes }) => changes)).toEqual([{ note: null }]);
   });
 
   it("leaves rows that left review since the inbox loaded, and says so", async () => {
@@ -98,7 +96,8 @@ describe("Change All", () => {
 
   it("names Change All, not Accept, when a batch fails partway", async () => {
     const ids = ["a", "b", "c"];
-    const { store } = fakeStore({ a: IN_REVIEW, b: IN_REVIEW, c: IN_REVIEW }, 2);
+    // The second batch's write fails, as the second batch's first write did.
+    const { store } = fakeStore({ a: IN_REVIEW, b: IN_REVIEW, c: IN_REVIEW }, 1);
 
     await expect(labelGroup(store, ids, "Pharmacy", 2)).resolves.toEqual({
       ok: false,
