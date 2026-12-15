@@ -5,10 +5,16 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
+import { redirect } from "next/navigation";
 import { requireSession } from "@/features/auth/requireSession";
+import { setupRedirect } from "@/features/settings/countries";
+import { currentCountries } from "@/features/settings/currentCountries";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   await requireSession();
+  // An owner chooses their countries once, on first sign-in, before any screen.
+  const target = setupRedirect(await currentCountries(), false);
+  if (target !== null) redirect(target);
 
   return (
     <SidebarProvider>

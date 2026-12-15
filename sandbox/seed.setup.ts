@@ -230,7 +230,11 @@ setup("seed the fake owner's data", async () => {
   await signInWithMfa(client, OWNER);
   await waitForSchema(client);
 
-  check(await client.from("settings").insert({ base_currency: "USD" }));
+  check(
+    await client
+      .from("settings")
+      .insert({ base_currency: "USD", countries: "us-and-germany" }),
+  );
   check(
     await client.from("accounts").insert(
       [...SANDBOX_ACCOUNTS, ACCOUNT_WITH_NO_ROWS].map((account) => ({
