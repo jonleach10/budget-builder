@@ -61,7 +61,13 @@ export type DataSize = "default" | "small" | "medium" | "large";
 
 export type GenerateOptions = {
   size?: DataSize;
-  /** Overrides the size's month count. */
+  /**
+   * Multiplies the data for the benchmark: scale n has about n times the rows,
+   * over about √n times the months with about √n times the random rows in each.
+   * Scale 1, or none, changes nothing. A size, if given too, wins.
+   */
+  scale?: number;
+  /** Overrides the size's month count. A scale grows it by √scale too. */
   monthCount?: number;
   /** Leaves the second month empty, as the default seed does. On unless set to false. */
   emptyMonth?: boolean;
@@ -199,9 +205,30 @@ export type GermanRow = {
   purpose: string;
 };
 
-function profileFor({ size = "default", monthCount }: GenerateOptions): SizeProfile {
-  const profile = SIZES[size];
-  return monthCount === undefined ? profile : { ...profile, monthCount };
+/** The default's month count and random rows, each grown by √scale. */
+export function scaledProfile(scale: number): SizeProfile {
+  if (!Number.isFinite(scale) || scale < 1) {
+    throw new Error(`A scale is a number of 1 or more, not ${scale}.`);
+  }
+  if (scale === 1) return SIZES.default;
+
+  const root = Math.sqrt(scale);
+  const { monthCount, cardRows, debitRows, germanRows } = SIZES.default;
+  return {
+    monthCount: Math.round(monthCount * root),
+    cardRows: Math.round(cardRows * root),
+    debitRows: Math.round(debitRows * root),
+    germanRows: Math.round(germanRows * root),
+  };
+}
+
+function profileFor({ size, scale, monthCount }: GenerateOptions): SizeProfile {
+  const scaled = size === undefined && scale !== undefined;
+  const profile = scaled ? scaledProfile(scale) : SIZES[size ?? "default"];
+  if (monthCount === undefined) return profile;
+
+  const root = scaled ? Math.sqrt(scale) : 1;
+  return { ...profile, monthCount: Math.round(monthCount * root) };
 }
 
 /** Each month the sandbox covers, as YYYY-MM, including the empty one. */
