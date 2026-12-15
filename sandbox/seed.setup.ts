@@ -2,24 +2,31 @@ import { expect, test as setup } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { importStatements } from "@/features/import/importStatements";
 import { REDACTED } from "@/features/import/redact";
+import type { Countries } from "@/features/settings/countries";
 import { fakeRates } from "./fakeRates.ts";
 import {
   ACCOUNT_WITH_NO_ROWS,
+  type GenerateOptions,
   generateStatements,
   PERSONAL_CARD_MERCHANT,
   SANDBOX_ACCOUNTS,
+  type SandboxAccount,
   sandboxMonths,
   SORTED_CARD_MERCHANTS,
+  US_ONLY_ACCOUNTS,
+  US_ONLY_DATA,
 } from "./generate.ts";
 import { assertLocalSupabase } from "./guard.ts";
 import { totpCode } from "./totp.ts";
 import {
   type Credentials,
+  NEW_OWNER,
   OWNER,
   type SandboxUser,
   SECOND_USER,
   SETUP_USER,
   saveTotpSecret,
+  US_ONLY_OWNER,
 } from "./users.ts";
 import { applyWeirdRows, WEIRD_ROWS, type WeirdRows, weirdRowsIn } from "./weirdRows.ts";
 
@@ -144,13 +151,15 @@ async function addCategories(client: SupabaseClient): Promise<Map<string, string
   return new Map(stored.map(({ id, name }) => [name, id]));
 }
 
+/** The US budget every month, and Germany's too unless `germany` is false. */
 async function addBudget(
   client: SupabaseClient,
   today: string,
   categoryIds: Map<string, string>,
+  data: GenerateOptions = {},
 ): Promise<void> {
   const rowsFor = (country: "US" | "DE", budget: Record<string, number>) =>
-    sandboxMonths(today).flatMap((month) =>
+    sandboxMonths(today, data).flatMap((month) =>
       Object.entries(budget).map(([name, amount_minor]) => ({
         month,
         country,
@@ -162,8 +171,95 @@ async function addBudget(
   check(
     await client
       .from("budget_amounts")
-      .insert([...rowsFor("US", US_BUDGET), ...rowsFor("DE", DE_BUDGET)]),
+      .insert([
+        ...rowsFor("US", US_BUDGET),
+        ...(data.germany === false ? [] : rowsFor("DE", DE_BUDGET)),
+      ]),
   );
+}
+
+async function addAccounts(
+  client: SupabaseClient,
+  accounts: readonly SandboxAccount[],
+): Promise<void> {
+  check(
+    await client.from("accounts").insert(
+      accounts.map((account) => ({
+        name: account.name,
+        last_four: account.lastFour,
+        format: account.format,
+        currency: account.currency,
+        country: account.country,
+        is_savings: account.isSavings,
+      })),
+    ),
+  );
+}
+
+async function addRules(
+  client: SupabaseClient,
+  categoryIds: Map<string, string>,
+): Promise<void> {
+  check(
+    await client.from("rules").insert([
+      {
+        match_on: "descriptionStartsWith",
+        value: "SAMPLE GROCER",
+        position: 0,
+        category_id: categoryIds.get("Groceries"),
+      },
+      {
+        match_on: "descriptionStartsWith",
+        value: "SAMPLE COFFEE",
+        position: 1,
+        category_id: categoryIds.get("Dining"),
+      },
+      {
+        match_on: "descriptionStartsWith",
+        value: "SAMPLE PAYROLL",
+        position: 2,
+        type: "income",
+      },
+      // So the card has Spending in 9 categories, and the Account page an Other.
+      ...SORTED_CARD_MERCHANTS.map(({ name, category }, index) => ({
+        match_on: "descriptionStartsWith",
+        value: name,
+        position: 3 + index,
+        category_id: categoryIds.get(category),
+      })),
+      // So the Account page has a Personal total.
+      {
+        match_on: "descriptionStartsWith",
+        value: PERSONAL_CARD_MERCHANT,
+        position: 3 + SORTED_CARD_MERCHANTS.length,
+        type: "personal",
+      },
+    ]),
+  );
+}
+
+/** The generated statements, through the real import, as the owner's countries allow. */
+async function importGenerated(
+  client: SupabaseClient,
+  today: string,
+  countries: Countries,
+  data: GenerateOptions = {},
+): Promise<void> {
+  const files = generateStatements(today, data).map(({ name, text }) => ({
+    name,
+    size: text.length,
+    text: async () => text,
+  }));
+  const result = await importStatements({
+    files,
+    client,
+    fetch: fakeRates,
+    today,
+    countries,
+  });
+
+  expect(result).toMatchObject({ ok: true, fileCount: files.length });
+  if (result.ok) console.log(JSON.stringify(result.summary));
 }
 
 /** The owner's label, saved the way Edit Row saves one, on a stored row. */
@@ -221,103 +317,79 @@ async function decideCardNoMerchantRows(
   if (decided.length === 0) throw new Error("No card row with no merchant key to decide.");
 }
 
+/**
+ * An owner with the default seed's categories, rules, budget and imported rows,
+ * then the edits an owner makes by hand: a label and the card's No Merchant rows.
+ */
+async function seedOwner(
+  user: SandboxUser,
+  countries: Countries,
+  accounts: readonly SandboxAccount[],
+  data: GenerateOptions = {},
+): Promise<{ client: SupabaseClient; today: string }> {
+  await createUser(user);
+  const client = userClient();
+  await signInWithMfa(client, user);
+  await waitForSchema(client);
+
+  check(await client.from("settings").insert({ base_currency: "USD", countries }));
+  await addAccounts(client, accounts);
+  const categoryIds = await addCategories(client);
+  await addRules(client, categoryIds);
+
+  const today = new Date().toLocaleDateString("en-CA");
+  await addBudget(client, today, categoryIds, data);
+  await importGenerated(client, today, countries, data);
+
+  await labelGroceryRow(client, today, categoryIds.get("Groceries"));
+  await decideCardNoMerchantRows(client, categoryIds.get("Shopping"));
+  return { client, today };
+}
+
 setup("seed the fake owner's data", async () => {
   assertLocalSupabase(required("SANDBOX_URL"));
   const weirdRows = weirdRowsAsked();
 
-  await createUser(OWNER);
-  const client = userClient();
-  await signInWithMfa(client, OWNER);
-  await waitForSchema(client);
-
-  check(
-    await client
-      .from("settings")
-      .insert({ base_currency: "USD", countries: "us-and-germany" }),
-  );
-  check(
-    await client.from("accounts").insert(
-      [...SANDBOX_ACCOUNTS, ACCOUNT_WITH_NO_ROWS].map((account) => ({
-        name: account.name,
-        last_four: account.lastFour,
-        format: account.format,
-        currency: account.currency,
-        country: account.country,
-        is_savings: account.isSavings,
-      })),
-    ),
-  );
-
-  const categoryIds = await addCategories(client);
-  check(
-    await client.from("rules").insert([
-      {
-        match_on: "descriptionStartsWith",
-        value: "SAMPLE GROCER",
-        position: 0,
-        category_id: categoryIds.get("Groceries"),
-      },
-      {
-        match_on: "descriptionStartsWith",
-        value: "SAMPLE COFFEE",
-        position: 1,
-        category_id: categoryIds.get("Dining"),
-      },
-      {
-        match_on: "descriptionStartsWith",
-        value: "SAMPLE PAYROLL",
-        position: 2,
-        type: "income",
-      },
-      // So the card has Spending in 9 categories, and the Account page an Other.
-      ...SORTED_CARD_MERCHANTS.map(({ name, category }, index) => ({
-        match_on: "descriptionStartsWith",
-        value: name,
-        position: 3 + index,
-        category_id: categoryIds.get(category),
-      })),
-      // So the Account page has a Personal total.
-      {
-        match_on: "descriptionStartsWith",
-        value: PERSONAL_CARD_MERCHANT,
-        position: 3 + SORTED_CARD_MERCHANTS.length,
-        type: "personal",
-      },
-    ]),
-  );
-
-  const today = new Date().toLocaleDateString("en-CA");
-  await addBudget(client, today, categoryIds);
-
-  const files = generateStatements(today).map(({ name, text }) => ({
-    name,
-    size: text.length,
-    text: async () => text,
-  }));
-  const result = await importStatements({
-    files,
-    client,
-    fetch: fakeRates,
-    today,
-  });
-
-  expect(result).toMatchObject({ ok: true, fileCount: files.length });
-  if (result.ok) console.log(JSON.stringify(result.summary));
-
-  await labelGroceryRow(client, today, categoryIds.get("Groceries"));
-  await decideCardNoMerchantRows(client, categoryIds.get("Shopping"));
+  const { client, today } = await seedOwner(OWNER, "us-and-germany", [
+    ...SANDBOX_ACCOUNTS,
+    ACCOUNT_WITH_NO_ROWS,
+  ]);
 
   // Only on request, after everything the normal seed gives.
   await applyWeirdRows(client, today, weirdRows);
   if (weirdRows.length > 0) console.log(`Weird rows: ${weirdRows.join(", ")}`);
 });
 
-/** Signs up with MFA like the owner, and is given nothing: no settings, accounts or rows. */
+/** Chose US Only, with the Chase accounts alone and a year of their rows. */
+setup("seed the US Only owner", async () => {
+  assertLocalSupabase(required("SANDBOX_URL"));
+
+  await seedOwner(US_ONLY_OWNER, "us-only", US_ONLY_ACCOUNTS, US_ONLY_DATA);
+});
+
+/**
+ * Signs up with MFA like the owner, and is given only a settings row, so it
+ * lands on the Overview, not the setup step: no accounts or rows.
+ */
 setup("seed the second user", async () => {
   assertLocalSupabase(required("SANDBOX_URL"));
 
   await createUser(SECOND_USER);
-  await signInWithMfa(userClient(), SECOND_USER);
+  const client = userClient();
+  await signInWithMfa(client, SECOND_USER);
+  check(
+    await client
+      .from("settings")
+      .insert({ base_currency: "USD", countries: "us-and-germany" }),
+  );
+});
+
+/** Signs up with MFA, and is given nothing, so signing in opens the setup step. */
+setup("seed the new owner", async () => {
+  assertLocalSupabase(required("SANDBOX_URL"));
+
+  await createUser(NEW_OWNER);
+  await signInWithMfa(userClient(), NEW_OWNER);
 });
 
 /** A password and nothing else: no authenticator, settings, accounts or rows. */
@@ -326,3 +398,4 @@ setup("seed the setup user", async () => {
 
   await createUser(SETUP_USER);
 });
+

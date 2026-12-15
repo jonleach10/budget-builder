@@ -9,6 +9,7 @@ import {
   serverModeFrom,
 } from "./mode.ts";
 import { readStatus } from "./status.ts";
+import { signInNameFrom } from "./users.ts";
 import { WEIRD_STATEMENTS, weirdStatements } from "./weird.ts";
 import { WEIRD_ROWS, weirdRowsIn } from "./weirdRows.ts";
 
@@ -241,17 +242,22 @@ function checkedMode(flags: readonly (string | undefined)[]) {
   return mode;
 }
 
-/** One screen by default, because a tall page gets too small to read. */
+/**
+ * One screen by default, because a tall page gets too small to read. `--as`
+ * takes the user to sign in as: owner, the default, us-only-owner or new-owner.
+ */
 function shot(path: string | undefined, ...flags: (string | undefined)[]): void {
   if (!path?.startsWith("/")) {
     throw new Error("Give a page path, such as /transactions?month=2026-10.");
   }
 
+  const as = signInNameFrom(flags);
   checkedMode(flags);
   const project = flags.includes("--phone") ? "shot-phone" : "shot-desktop";
   playwright(project, {
     SANDBOX_SHOT_PATH: path,
     SANDBOX_SHOT_FULL: flags.includes("--full") ? "yes" : "",
+    SANDBOX_AS: as,
   });
 }
 
@@ -275,7 +281,8 @@ const COMMANDS: Record<string, (...args: (string | undefined)[]) => void> = {
   flows: (...flags) => {
     const mode = checkedMode(flags);
     seed();
-    playwright("flows", { SANDBOX_MODE: mode });
+    // Flows sign in their own users, whatever a shot ran as.
+    playwright("flows", { SANDBOX_MODE: mode, SANDBOX_AS: "" });
   },
 };
 

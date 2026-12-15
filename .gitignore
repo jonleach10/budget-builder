@@ -44,11 +44,14 @@ yarn-error.log*
 # supabase link writes the project ID here
 supabase/.temp
 
-# local sandbox: each fake user's TOTP secret, the owner's session, weird
+# local sandbox: each fake user's TOTP secret, each signed-in session, weird
 # statements written on request, and test output
 sandbox/.owner-totp
 sandbox/.second-user-totp
+sandbox/.us-only-owner-totp
+sandbox/.new-owner-totp
 sandbox/.session.json
+sandbox/.session-*.json
 sandbox/.weird
 sandbox/.results
 sandbox/.shots

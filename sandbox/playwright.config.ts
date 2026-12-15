@@ -1,10 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
+import { sessionFile, signInNameFrom } from "./users.ts";
 
-const SESSION_FILE = "sandbox/.session.json";
+/** A shot runs as the user SANDBOX_AS names, and flows as the fake owner. */
+const SHOT_SESSION = sessionFile(
+  signInNameFrom(process.env.SANDBOX_AS ? ["--as", process.env.SANDBOX_AS] : []),
+);
 
-const signedIn = (device: keyof typeof devices) => ({
+const signedIn = (device: keyof typeof devices, session: string) => ({
   dependencies: ["sign-in"],
-  use: { ...devices[device], storageState: SESSION_FILE },
+  use: { ...devices[device], storageState: session },
 });
 
 export default defineConfig({
@@ -24,13 +28,17 @@ export default defineConfig({
     {
       name: "shot-desktop",
       testMatch: "shot.spec.ts",
-      ...signedIn("Desktop Safari"),
+      ...signedIn("Desktop Safari", SHOT_SESSION),
     },
-    { name: "shot-phone", testMatch: "shot.spec.ts", ...signedIn("iPhone 15") },
+    {
+      name: "shot-phone",
+      testMatch: "shot.spec.ts",
+      ...signedIn("iPhone 15", SHOT_SESSION),
+    },
     {
       name: "flows",
       testMatch: "flows/*.spec.ts",
-      ...signedIn("Desktop Safari"),
+      ...signedIn("Desktop Safari", sessionFile("owner")),
     },
   ],
 });
