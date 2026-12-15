@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AuthError } from "./AuthCard";
-import { signOut } from "./browserAuth";
 import { LOGIN_PATH } from "./routeFor";
 
 export function LogOutButton() {
@@ -14,6 +13,8 @@ export function LogOutButton() {
     setPending(true);
     setError(null);
 
+    // Loaded on click, so Supabase's browser client stays out of every app page's JavaScript.
+    const { signOut } = await import("./browserAuth");
     const result = await signOut();
     if (result.ok) {
       window.location.assign(LOGIN_PATH);
