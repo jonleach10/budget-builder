@@ -1,0 +1,80 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+
+// The fake owner, who has US and Germany and a German account with rows.
+const GIROKONTO = "Sandbox Girokonto · Ending 3333";
+const FIRST_ACCOUNT = "Sandbox Card · Ending 2222";
+
+async function picture(page: Page, name: string): Promise<void> {
+  const folder = process.env.SANDBOX_SHOT_DIR ?? "sandbox/.shots";
+  mkdirSync(folder, { recursive: true });
+  // Next's dev badge floats over the page, and it isn't part of the app.
+  await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
+  await page.screenshot({ path: join(folder, `${name}.png`), animations: "disabled" });
+}
+
+function picker(page: Page) {
+  return page.getByRole("combobox", { name: "Account" });
+}
+
+/** Opens Settings and switches, through the confirm step. */
+async function switchTo(page: Page, label: "US Only" | "US and Germany"): Promise<void> {
+  await page.goto("/settings");
+  await page.getByRole("button", { name: `Switch to ${label}...` }).click();
+  const dialog = page.getByRole("dialog", { name: `Switch to ${label}` });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: `Switch to ${label}`, exact: true }).click();
+  await expect(page.getByText(`Switched to ${label}.`)).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+}
+
+// CTY-09. The other flows need US and Germany, so it's always switched back.
+test("switching to US Only hides Germany everywhere, deletes nothing, and switching back shows it all", async ({
+  page,
+}) => {
+  // Remember the Girokonto, as the last account viewed.
+  await page.goto("/accounts");
+  await picker(page).selectOption({ label: GIROKONTO });
+  await expect(picker(page).locator("option:checked")).toHaveText(GIROKONTO);
+  const girokonto = new URL(page.url()).searchParams.get("account");
+
+  // Cancel changes nothing.
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Switch to US Only..." }).click();
+  const dialog = page.getByRole("dialog", { name: "Switch to US Only" });
+  await expect(dialog).toContainText("Nothing is deleted");
+  await picture(page, "cty-09-confirm-us-only");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Switch to US Only..." })).toBeVisible();
+
+  await switchTo(page, "US Only");
+  try {
+    await picture(page, "cty-09-settings-us-only");
+
+    // The remembered German account falls back like a missing one, and so does the address.
+    await page.goto("/accounts");
+    await expect(picker(page).locator("option:checked")).toHaveText(FIRST_ACCOUNT);
+    await expect(picker(page).locator("option", { hasText: "Girokonto" })).toHaveCount(0);
+    await expect(picker(page).locator("option", { hasText: "Commerzbank" })).toHaveCount(0);
+    await page.goto(`/accounts?account=${girokonto}`);
+    await expect(picker(page).locator("option:checked")).toHaveText(FIRST_ACCOUNT);
+
+    await page.goto("/budget?view=germany");
+    await expect(page.getByRole("navigation", { name: "Budget view" })).toHaveCount(0);
+    await expect(page.getByText(/Amounts are in USD\./).first()).toBeVisible();
+
+    await page.goto("/transactions");
+    const accounts = page.getByRole("combobox", { name: "Account", exact: true });
+    await expect(accounts.locator("option", { hasText: "Girokonto" })).toHaveCount(0);
+  } finally {
+    await switchTo(page, "US and Germany");
+  }
+
+  // Nothing was deleted: the account, its rows and the views are all back.
+  await page.goto("/accounts");
+  await expect(picker(page).locator("option:checked")).toHaveText(GIROKONTO);
+  await expect(page.getByText(/Amounts are in EUR/)).toBeVisible();
+  await page.goto("/budget");
+  await expect(page.getByRole("navigation", { name: "Budget view" })).toBeVisible();
+});
