@@ -20,7 +20,10 @@ import {
 } from "@/features/categorize/pastCategories";
 import { isOpenToPairing } from "@/features/import/classifyImport";
 import { REDACTED } from "@/features/import/redact";
-import type { StoredTransaction } from "@/features/import/storedTransactions";
+import type {
+  ConfirmedRow,
+  StoredTransaction,
+} from "@/features/import/storedTransactions";
 import {
   buildTransactionsScreen,
   type TransactionLine,
@@ -90,8 +93,15 @@ export type ReviewInbox = {
 };
 
 export type ReviewSource = {
-  /** Every stored row, so past categories learn from all of them. */
+  /**
+   * At least every stored row the inbox can show: in review, open to pairing,
+   * or a possible duplicate. Any other row may be here too and changes nothing.
+   */
   rows: readonly StoredTransaction[];
+  /** Every row whose category the owner confirmed, so past categories learn from all of them. */
+  confirmed: readonly ConfirmedRow[];
+  /** Whether any row is stored, so an empty inbox can tell done from nothing imported. */
+  anyStored: boolean;
   accounts: readonly AccountRow[];
   /** Each account's statement format, which decides how its rows can pair. */
   pairingAccounts: readonly PairingAccount[];
@@ -99,6 +109,19 @@ export type ReviewSource = {
   /** Today's month, so a date from another year shows its year. */
   thisMonth: string;
 };
+
+/** The source with every stored row in `rows`, as a full read or a test gives it. */
+export function reviewSourceFromAllRows(
+  source: Omit<ReviewSource, "confirmed" | "anyStored">,
+): ReviewSource {
+  return {
+    ...source,
+    confirmed: source.rows.filter(
+      ({ categorySource }) => categorySource === "manual",
+    ),
+    anyStored: source.rows.length > 0,
+  };
+}
 
 export function rowsText(count: number): string {
   return `${count.toLocaleString("en-US")} ${count === 1 ? "row" : "rows"}`;
@@ -192,6 +215,8 @@ function largestFirst(a: MerchantGroup, b: MerchantGroup): number {
  */
 export function buildReviewInbox({
   rows,
+  confirmed,
+  anyStored,
   accounts,
   pairingAccounts,
   categories,
@@ -202,11 +227,7 @@ export function buildReviewInbox({
   const nameOf = (id: string | null) =>
     id === null ? undefined : namesById.get(id);
 
-  const history: CategorizedRow[] = rows.map((stored) => ({
-    transaction: stored,
-    category: nameOf(stored.categoryId),
-    source: stored.categorySource ?? undefined,
-  }));
+  const history = confirmedHistory(confirmed, nameOf);
   const past = pastCategories(history);
   const mixed = new Set(mixedMerchants(history));
 
@@ -322,7 +343,9 @@ export function buildReviewInbox({
       });
       continue;
     }
-    byKey.set(key, [...(byKey.get(key) ?? []), stored]);
+    const group = byKey.get(key);
+    if (group === undefined) byKey.set(key, [stored]);
+    else group.push(stored);
   }
 
   const groups = [...byKey].map(([key, group]): MerchantGroup => {
@@ -350,14 +373,26 @@ export function buildReviewInbox({
     transfers,
     duplicates: duplicates.map(lineOf),
     categories: categories.map(({ id, name }) => ({ id, name })),
-    empty: emptyState(left + duplicates.length, rows.length),
+    empty: emptyState(left + duplicates.length, anyStored),
   };
 }
 
+/** The confirmed rows as past categories read them, each with its category's name. */
+export function confirmedHistory(
+  confirmed: readonly ConfirmedRow[],
+  nameOf: (id: string | null) => string | undefined,
+): CategorizedRow[] {
+  return confirmed.map((row) => ({
+    transaction: row,
+    category: nameOf(row.categoryId),
+    source: "manual",
+  }));
+}
+
 /** `open` is every row the inbox still shows, including possible duplicates. */
-function emptyState(open: number, stored: number): InboxEmpty | null {
+function emptyState(open: number, anyStored: boolean): InboxEmpty | null {
   if (open > 0) return null;
-  if (stored === 0) {
+  if (!anyStored) {
     return {
       kind: "nothing-imported",
       title: "Nothing to review yet",

@@ -16,7 +16,7 @@ export default async function ReviewPage({ searchParams }: PageProps) {
     <ReviewScreen
       inbox={await loadReviewInbox(
         currentMonth(new Date()),
-        await currentCountries(),
+        currentCountries(),
       )}
       section={readReviewSection(await searchParams)}
     />

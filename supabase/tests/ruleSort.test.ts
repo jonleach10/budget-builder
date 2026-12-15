@@ -1,6 +1,6 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { readStoredTransactions } from "@/features/import/storedTransactions";
+import { readReviewSource, readShownRowsById } from "@/features/review/loadReviewInbox";
 import {
   saveRuleFromInbox,
   undoRuleSort,
@@ -63,13 +63,10 @@ function deps(): RuleSortDeps {
   return {
     rules: ruleStore(client),
     rows: rowEditStore(client),
-    loadSource: async () => ({
-      rows: await readStoredTransactions(client),
-      accounts: [{ id: OWNER.accountId, name: "Checking", country: "US" }],
-      pairingAccounts: [{ id: OWNER.accountId, format: "chase-bank" }],
-      categories: [{ id: OWNER.categoryId, name: "Groceries", position: 0 }],
-      thisMonth: "2026-11",
-    }),
+    // The narrow reads the actions make, run against the real tables.
+    loadSource: async () =>
+      readReviewSource(client, "2026-11", "us-and-germany", { forSorting: true }),
+    loadRows: async (ids) => readShownRowsById(client, ids, "us-and-germany"),
   };
 }
 
