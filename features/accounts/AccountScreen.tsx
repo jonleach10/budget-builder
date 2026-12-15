@@ -1,5 +1,4 @@
 import { Fragment, type ReactNode } from "react";
-import Link from "next/link";
 import {
   Check,
   ChevronRight,
@@ -10,6 +9,7 @@ import {
   Upload,
   User,
 } from "lucide-react";
+import { IntentLink } from "@/components/intent-link";
 import { PageFrame } from "@/components/page-frame";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
@@ -48,11 +48,11 @@ function CategoryName({
 }) {
   if (href === null) return <>{children}</>;
   return (
-    <Link
+    <IntentLink
       href={href}
       className="rounded-sm underline underline-offset-2 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-ring">
       {children}
-    </Link>
+    </IntentLink>
   );
 }
 
@@ -63,10 +63,10 @@ function TransactionsLink({ href }: { href: string }) {
       asChild
       variant="ghost"
       className="h-11 w-full text-foreground shadow-hairline md:h-9 md:w-fit md:self-start">
-      <Link href={href}>
+      <IntentLink href={href}>
         Open in Transactions
         <ChevronRight strokeWidth={1.5} aria-hidden="true" />
-      </Link>
+      </IntentLink>
     </Button>
   );
 }
@@ -302,7 +302,7 @@ function AllNeedReview({ panel }: { panel: AllNeedReviewPanel }) {
       <h3 className="text-body font-medium text-ice-highlight">{panel.title}</h3>
       <p className="max-w-[440px] text-body-sm text-moon-mist">{panel.text}</p>
       <Button asChild variant="ghost" className={cn(GHOST_PILL, "w-full md:w-auto")}>
-        <Link href={panel.href}>Go to Review Inbox</Link>
+        <IntentLink href={panel.href}>Go to Review Inbox</IntentLink>
       </Button>
     </div>
   );
@@ -349,11 +349,11 @@ function ReviewItem({ line }: { line: ReviewLine }) {
             strokeWidth={1.5}
             aria-hidden="true"
           />
-          <Link
+          <IntentLink
             href={line.href}
             className="rounded-sm text-foreground underline underline-offset-2 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-ring">
             {line.text}
-          </Link>
+          </IntentLink>
         </>
       )}
     </div>
@@ -545,7 +545,7 @@ function NoRows({ title, text }: { title: string; text: string }) {
         </span>
       }>
       <Button asChild variant="ghost" className={GHOST_PILL}>
-        <Link href="/import">Go to Import</Link>
+        <IntentLink href="/import">Go to Import</IntentLink>
       </Button>
     </EmptyPanel>
   );
