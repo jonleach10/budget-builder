@@ -12,8 +12,9 @@ const nextConfig = {
       // again. Every server action calls revalidatePath, and in Next 16 any
       // revalidatePath in an action clears this whole cache, so a write here
       // never leaves a stale screen. Only a change made in another tab or on
-      // another device can show up to 60 seconds late. Accounts opts out,
-      // because it reads the last account from a cookie.
+      // another device can show up to 60 seconds late. Accounts is kept too:
+      // only its bare address follows the last-account cookie, and links in the
+      // app name the account instead (accountsHref).
       dynamic: 60,
       // How long a page fetched ahead (a hover on a sidebar link or a month
       // arrow) is kept, and how long a visited page can fill such a fetch.
