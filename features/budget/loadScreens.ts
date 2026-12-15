@@ -12,6 +12,7 @@ import {
   readAllRows,
   ReadRowsError,
   type CountOption,
+  type ReadOptions,
   type RowQuery,
 } from "@/lib/readAllRows";
 import { settle, unsettle, type Settled } from "@/lib/settled";
@@ -136,6 +137,7 @@ function readShownRows<Row>(
   columns: string,
   firstMonth: string,
   endMonth: string,
+  read: ReadOptions = {},
 ): Promise<Row[]> {
   return readAllRows(
     (options: CountOption) =>
@@ -146,11 +148,20 @@ function readShownRows<Row>(
         .gte("posted_on", `${firstMonth}-01`)
         .lt("posted_on", `${endMonth}-01`) as unknown as RowQuery<Row>,
     ["id"],
+    read,
   );
 }
 
 /** A quarter of the trend's rows mostly fits in one page, where 12 months often don't. */
 const MONTHS_A_PART = 3;
+
+/**
+ * Each quarter's second page is asked for with its first, so a quarter of up
+ * to 2,000 rows (years of statements at ten times the seed) takes one round
+ * trip, not a count and then the rest. A quarter that fits a page costs one
+ * empty request in the same round.
+ */
+const PART_READ: ReadOptions = { firstWave: 2 };
 
 /**
  * Reads the months in parts of a few months each, all at once, so a long span
@@ -175,6 +186,7 @@ async function readShownRowsInParts<Row extends { id: string }>(
         columns,
         start,
         end < endMonth ? end : endMonth,
+        PART_READ,
       );
     }),
   );

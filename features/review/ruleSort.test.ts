@@ -109,7 +109,8 @@ function world(
     read: async () => null,
     clearPair: async () => "failed",
     update: async () => "failed",
-    async updateInReview(ids, type, changes) {
+    updateAsShown: async () => "failed",
+    async updateInReview(ids, kinds, changes) {
       writes += 1;
       options.beforeWrite?.(rows);
       if (writes === options.failWrite) return "failed";
@@ -120,7 +121,7 @@ function world(
           !stored.hidden &&
           stored.categoryId === null &&
           stored.transferPairId === null &&
-          stored.type === type
+          (kinds as readonly unknown[]).includes(stored.type)
         );
       });
       for (const id of hit) apply(id, changes);

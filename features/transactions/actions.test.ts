@@ -42,6 +42,30 @@ describe("server actions", () => {
     },
   );
 
+  it("saves a row as the screen showed it with no read first", async () => {
+    const calls: string[] = [];
+    const query: Record<string, unknown> = {};
+    for (const name of ["update", "eq", "is", "select"]) {
+      query[name] = () => {
+        calls.push(name);
+        return name === "select" ? Promise.resolve({ data: [{ id: "row-1" }], error: null }) : query;
+      };
+    }
+    vi.mocked(serverClient).mockResolvedValue({ from: () => query } as unknown as Awaited<
+      ReturnType<typeof serverClient>
+    >);
+
+    const result = await transactionActions.editRowAction(
+      "row-1",
+      { label: "Corner Market" },
+      { type: null, categoryId: null, paired: false },
+    );
+
+    expect(result).toEqual({ ok: true });
+    expect(calls[0]).toBe("update");
+    expect(calls.filter((name) => name === "select")).toHaveLength(1);
+  });
+
   it("refreshes every screen an edit changes", async () => {
     vi.mocked(serverClient).mockResolvedValue(
       clientWithNoRows() as unknown as Awaited<ReturnType<typeof serverClient>>,

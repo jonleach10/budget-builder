@@ -3,6 +3,7 @@ import {
   editFrom,
   pairWarning,
   rowForm,
+  shownRow,
   withFormType,
   type RowForm,
 } from "./rowEditForm";
@@ -45,6 +46,21 @@ const PAIRED = line({
 function edited(row: TransactionLine, changes: Partial<RowForm>) {
   return editFrom(row, { ...rowForm(row), ...changes });
 }
+
+describe("shownRow", () => {
+  it("sends the type, the stored category and whether the row is paired", () => {
+    expect(shownRow(line())).toEqual({
+      type: "spending",
+      categoryId: "cat-groceries",
+      paired: false,
+    });
+    expect(shownRow(PAIRED)).toEqual({ type: "transfer", categoryId: null, paired: true });
+  });
+
+  it("sends the stored category even when the list can't name it", () => {
+    expect(shownRow(line({ category: null })).categoryId).toBe("cat-groceries");
+  });
+});
 
 describe("rowForm", () => {
   it("starts from what the row holds", () => {

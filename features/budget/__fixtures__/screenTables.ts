@@ -79,6 +79,8 @@ export type ScreenTableOptions = {
   months: number;
   /** A month with no rows, counted back from the current month. */
   emptyMonthsAgo?: number;
+  /** Rows a month, as a multiple of the seed's. Default 1. */
+  density?: number;
 };
 
 /** The default seed: 4 months with rows and one empty, 488 rows. */
@@ -87,7 +89,13 @@ export const SEED: ScreenTableOptions = { months: 5, emptyMonthsAgo: 3 };
 /** Ten times the seed, as years of statements would add: 40 months, 4,880 rows. */
 export const TEN_TIMES: ScreenTableOptions = { months: 40 };
 
-export function screenTables({ months, emptyMonthsAgo }: ScreenTableOptions) {
+/**
+ * About 490 rows a month for a year and a month, so every quarter of the trend
+ * passes a 1,000-row page, as the bench's scale 10 does for most of them.
+ */
+export const DENSE: ScreenTableOptions = { months: 13, density: 4 };
+
+export function screenTables({ months, emptyMonthsAgo, density = 1 }: ScreenTableOptions) {
   const transactions: Record<string, unknown>[] = [];
   const budgetAmounts: Record<string, unknown>[] = [];
   const rates: Record<string, unknown>[] = [];
@@ -121,7 +129,7 @@ export function screenTables({ months, emptyMonthsAgo }: ScreenTableOptions) {
     if (ago === emptyMonthsAgo) continue;
     for (const [accountId, count] of Object.entries(ROWS_A_MONTH)) {
       const german = accountId === "acct-giro";
-      for (let index = 0; index < count; index += 1) {
+      for (let index = 0; index < count * density; index += 1) {
         n += 1;
         const type = TYPES[n % TYPES.length];
         const merchant = MERCHANTS[n % MERCHANTS.length];

@@ -357,16 +357,44 @@ describe("Review's reads", () => {
       "type.is.null,and(type.eq.spending,category_id.is.null)," +
         "and(type.eq.transfer,transfer_pair_id.is.null),possible_duplicate.eq.true",
     );
+    const page = (count: string, from: number) => [
+      "from(transactions)",
+      `select(${JSON.stringify(REVIEW_COLUMNS)}, ${count})`,
+      'eq("hidden", false)',
+      `or(${JSON.stringify(OPEN_IN_REVIEW)})`,
+      'order("id")',
+      `range(${from}, ${from + 999})`,
+    ];
+    // The counted first page, and the next four asked for with it.
     expect(requests).toEqual([
-      [
-        "from(transactions)",
-        `select(${JSON.stringify(REVIEW_COLUMNS)}, {"count":"exact"})`,
-        'eq("hidden", false)',
-        `or(${JSON.stringify(OPEN_IN_REVIEW)})`,
-        'order("id")',
-        "range(0, 999)",
-      ],
+      page('{"count":"exact"}', 0),
+      page("{}", 1000),
+      page("{}", 2000),
+      page("{}", 3000),
+      page("{}", 4000),
     ]);
+  });
+
+  it("read up to five pages of open rows in one round trip, as Review has at ten times the seed", async () => {
+    const open = Array.from({ length: 4500 }, (_, index) =>
+      storedRow({ id: uuid(index), fingerprint: `fingerprint-${index}` }),
+    );
+    const recorder = recordingClient({ transactions: open });
+    // Every row here is open, so the filter list can pass them all.
+    const client = {
+      from(table: string) {
+        const query = recorder.client.from(table) as unknown as Record<string, unknown>;
+        query.or = () => query;
+        return query;
+      },
+    } as unknown as SupabaseClient;
+
+    const rows = await readReviewRows(client);
+
+    expect(rows.map(({ id }) => id)).toEqual(open.map(({ id }) => id));
+    // Was 2: a counted page, then the other four.
+    expect(recorder.serialRoundTrips()).toBe(1);
+    expect(recorder.requests).toHaveLength(5);
   });
 
   it("read a review row as absent where Review never shows it", async () => {
