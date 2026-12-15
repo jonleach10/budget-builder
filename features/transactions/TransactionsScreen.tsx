@@ -4,6 +4,7 @@ import {
   memo,
   useDeferredValue,
   useMemo,
+  useOptimistic,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -33,6 +34,7 @@ import {
   type EmptyState,
   type TransactionFilters,
 } from "./filterTransactions";
+import { withRowEdit, type RowEditChange } from "./optimisticRows";
 import type {
   TransactionLine,
   TransactionsScreenData,
@@ -505,6 +507,13 @@ function ReadyTransactions({
     held.urlKey === urlKey ? held.filters : { ...held.filters, ...fromUrl };
   if (held.urlKey !== urlKey) setHeld({ urlKey, filters });
   const [editingId, setEditingId] = useState<string | null>(null);
+  // A saved edit shows in the list as it's sent, and lasts until the server's
+  // rows arrive. A failed save drops it, and the stored row shows again.
+  const [shownLines, showEdit] = useOptimistic(
+    screen.lines,
+    (lines: readonly TransactionLine[], change: RowEditChange) =>
+      withRowEdit(lines, change, screen.categories),
+  );
 
   function setFilters(next: TransactionFilters) {
     setHeld((current) => ({ ...current, filters: next }));
@@ -519,10 +528,11 @@ function ReadyTransactions({
   // doesn't wait for a long month's rows.
   const shownFilters = useDeferredValue(filters);
   const { lines, subtitle, empty } = useMemo(
-    () => transactionsView(screen.lines, shownFilters, month),
-    [screen.lines, shownFilters, month],
+    () => transactionsView(shownLines, shownFilters, month),
+    [shownLines, shownFilters, month],
   );
   // Looked up each time, so a save that partly lands shows what's now stored.
+  // The dialog reads the stored row, never the one being saved.
   const editing = screen.lines.find(({ id }) => id === editingId) ?? null;
 
   return (
@@ -556,6 +566,7 @@ function ReadyTransactions({
             line={editing}
             categories={screen.categories}
             onClose={() => setEditingId(null)}
+            onSaving={showEdit}
           />
         </>
       )}
