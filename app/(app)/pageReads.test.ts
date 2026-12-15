@@ -11,6 +11,7 @@ import BudgetPage from "./budget/page";
 import OverviewPage from "./page";
 import ReviewPage from "./review/page";
 import RulesPage from "./rules/page";
+import SettingsPage from "./settings/page";
 import TransactionsPage from "./transactions/page";
 
 /**
@@ -103,7 +104,7 @@ const PAGES = [
 ] as const;
 
 describe("an app page", () => {
-  it.each([...PAGES, ["Review", () => ReviewPage({ searchParams: searchParams({}) })], ["Rules", () => RulesPage()]] as const)(
+  it.each([...PAGES, ["Review", () => ReviewPage({ searchParams: searchParams({}) })], ["Rules", () => RulesPage()], ["Settings", () => SettingsPage()]] as const)(
     "%s checks the session first, on its own, before any read starts",
     async (_name, render) => {
       setUp("us-and-germany");
@@ -130,6 +131,38 @@ describe("an app page", () => {
       }
     },
   );
+
+  it.each(["us-only", "us-and-germany"] as const)(
+    "Settings reads the categories and the countries setting in one round trip, for %s",
+    async (countries) => {
+      const recording = setUp(countries);
+
+      const { props } = (await SettingsPage()) as {
+        props: { categories: unknown[] | null; countries: Countries | null };
+      };
+
+      expect(page.events.slice(0, 2)).toEqual(["session start", "session done"]);
+      expect(props.countries).toBe(countries);
+      expect(props.categories).toHaveLength(screenTables(SEED).categories.length);
+      // Was 2: the categories, then the setting.
+      expect(recording.serialRoundTrips()).toBe(1);
+      expect(recording.requests.map(({ table }) => table).sort()).toEqual([
+        "categories",
+        "settings",
+      ]);
+    },
+  );
+
+  it("Settings still fails on a failed settings read, after the categories are read", async () => {
+    const recording = recordingClient(
+      { ...screenTables(SEED), settings: [{ countries: "us-only" }] },
+      { failingTable: "settings" },
+    );
+    page.recording = recording;
+    page.events = [];
+
+    await expect(SettingsPage()).rejects.toThrow("Couldn't read settings.");
+  });
 
   it("starts Review's reads with the countries setting still running", async () => {
     setUp("us-and-germany");
