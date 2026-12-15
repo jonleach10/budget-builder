@@ -5,15 +5,16 @@ import {
   readCategories,
   readList,
   TRANSACTION_COLUMNS,
+  type CountriesRead,
 } from "@/features/budget/loadScreens";
 import { addMonths } from "@/features/budget/months";
-import type { Countries } from "@/features/settings/countries";
 import { shownAccounts } from "@/features/settings/shownCountries";
 import {
   readAllRows,
   type CountOption,
   type RowQuery,
 } from "@/lib/readAllRows";
+import { settle, unsettle } from "@/lib/settled";
 import {
   buildAccountScreen,
   chooseAccount,
@@ -112,45 +113,36 @@ async function readAccountData(
   };
 }
 
-type Settled<Value> = { value: Value } | { error: unknown };
-
-/** Holds a failure until it's needed, so a read that's thrown away can't fail the page. */
-function settle<Value>(read: Promise<Value>): Promise<Settled<Value>> {
-  return read.then(
-    (value) => ({ value }),
-    (error: unknown) => ({ error }),
-  );
-}
-
-function unsettle<Value>(settled: Settled<Value>): Value {
-  if ("error" in settled) throw settled.error;
-  return settled.value;
-}
-
 /**
  * Gives null if the screen can't be built, so it never claims an account is empty.
  * The account in the address or the last-account cookie is usually the one
- * shown, so its rows are read alongside the accounts. When another is chosen,
- * its rows are read after. With US Only, German accounts aren't offered, so a
- * German account in the address or the last-account cookie falls back to the
- * first account, as a missing one does.
+ * shown, so its rows are read alongside the accounts and the countries setting.
+ * When another is chosen, its rows are read after. With US Only, German accounts
+ * aren't offered, so a German account in the address or the last-account cookie
+ * falls back to the first account, as a missing one does. A failed settings read
+ * throws, as it did when the page read it first.
  */
 export async function loadAccountScreen(
   accountId: string | null,
   period: PeriodChoice,
   today: string,
-  countries: Countries | null,
+  countriesRead: CountriesRead,
 ): Promise<AccountScreenData | null> {
   return orNull(async () => {
+    const countries = settle(Promise.resolve(countriesRead));
     const client = await serverClient();
-    const [allAccounts, categories, guessed] = await Promise.all([
-      readAccountRecords(client),
-      readCategories(client),
-      accountId === null
-        ? null
-        : settle(readAccountData(client, accountId, period)),
-    ]);
-    const accounts = shownAccounts(allAccounts, countries);
+    const reads = settle(
+      Promise.all([
+        readAccountRecords(client),
+        readCategories(client),
+        accountId === null
+          ? null
+          : settle(readAccountData(client, accountId, period)),
+      ]),
+    );
+    const shown = unsettle(await countries);
+    const [allAccounts, categories, guessed] = unsettle(await reads);
+    const accounts = shownAccounts(allAccounts, shown);
     const account = chooseAccount(accounts, accountId);
 
     let data: AccountRows = { rows: [] };

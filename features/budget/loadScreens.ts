@@ -14,6 +14,7 @@ import {
   type CountOption,
   type RowQuery,
 } from "@/lib/readAllRows";
+import { settle, unsettle, type Settled } from "@/lib/settled";
 import { currencyFor, type Country } from "./budget";
 import { buildBudgetScreen, type BudgetScreenData } from "./budgetScreenData";
 import { BudgetError } from "./errors";
@@ -29,7 +30,7 @@ import {
   type CategoryRow,
   type TransactionRow,
 } from "./rows";
-import { countryOf, type ScreenParams } from "./screenParams";
+import { countryOf, viewsFor, type BudgetView } from "./screenParams";
 import { TREND_MONTHS } from "./viewFigures";
 
 /** The columns a `TransactionRow` holds. */
@@ -127,29 +128,6 @@ async function readNeighbourAmounts(
 }
 
 /**
- * Budget reads the month's amounts, plus, in a country's view, the amounts that
- * stand in for every other month. They're in month order, as a read of every
- * month would give them.
- */
-async function readBudgetAmounts(
-  client: SupabaseClient,
-  month: string,
-  country: Country | null,
-): Promise<BudgetAmountRow[]> {
-  const [amounts, neighbours] = await Promise.all([
-    readMonthAmounts(client, month),
-    country === null
-      ? Promise.resolve([])
-      : readNeighbourAmounts(client, month, country),
-  ]);
-  return [
-    ...neighbours.filter((row) => row.month < month),
-    ...amounts,
-    ...neighbours.filter((row) => row.month > month),
-  ];
-}
-
-/**
  * Reads the rows posted from the start of one month up to the start of another.
  * Hidden rows are left out here, as toLedger would leave them out.
  */
@@ -232,16 +210,6 @@ async function readRates(
   return ratesByDate(rows);
 }
 
-/** Only Combined converts, so the other views don't read a rate. */
-function readViewRates(
-  client: SupabaseClient,
-  { month, view }: ScreenParams,
-): Promise<RatesByDate> {
-  return countryOf(view) === null
-    ? readRates(client, month)
-    : Promise.resolve({});
-}
-
 /** Counts only rows on the shown accounts, so US Only isn't kept from empty by Germany. */
 async function hasAnyTransaction(
   client: SupabaseClient,
@@ -284,94 +252,257 @@ export async function orNull<Screen>(
   }
 }
 
-/** Every read starts at once, so the screen waits one round trip. */
-export async function loadBudgetScreen(
-  params: ScreenParams,
-): Promise<BudgetScreenData | null> {
-  return orNull(async () => {
-    const client = await serverClient();
-    const { month, view } = params;
-    const [accounts, categories, amounts, rates, rows] = await Promise.all([
-      readAccounts(client),
-      readCategories(client),
-      readBudgetAmounts(client, month, countryOf(view)),
-      readViewRates(client, params),
-      readShownRows<TransactionRow>(
-        client,
-        TRANSACTION_COLUMNS,
-        month,
-        addMonths(month, 1),
-      ),
-    ]);
-    return buildBudgetScreen(params, {
-      categories,
-      amounts,
-      rates,
-      ledger: toLedger(rows, accounts, categories),
-    });
-  });
+/** The countries setting, or its read still running, so it can run with the rest. */
+export type CountriesRead = Countries | null | PromiseLike<Countries | null>;
+
+/**
+ * Each view the owner's countries have, with its screen, or null where that view
+ * can't be built. The views all come from one load, so switching between them
+ * reads nothing.
+ */
+export type ViewScreens<Screen> = {
+  views: readonly BudgetView[];
+  screens: Partial<Record<BudgetView, Screen | null>>;
+};
+
+/**
+ * Builds each view on its own, so a failure that belongs to one view, such as
+ * Combined's missing rate read, leaves the others as they were.
+ */
+async function eachView<Screen>(
+  views: readonly BudgetView[],
+  build: ((view: BudgetView) => Screen) | null,
+): Promise<ViewScreens<Screen>["screens"]> {
+  const built = await Promise.all(
+    views.map((view) =>
+      build === null ? null : orNull(async () => build(view)),
+    ),
+  );
+  return Object.fromEntries(views.map((view, index) => [view, built[index]]));
 }
 
 /**
- * Leaving out the countries shows both, as before the setting. The trend's rows
- * hold the month's when the month is in the trend, so it isn't read twice. Every
- * read starts at once. Only when no trend row is on a shown account does it ask
- * whether there's any row at all, which costs a second round trip.
+ * Waits for the countries setting, started with the reads. Its failure throws
+ * first, as it did when the page read it before the rest, and a read's failure
+ * after it gives null.
  */
-export async function loadOverviewScreen(
-  params: ScreenParams,
-  current: string,
-  countries: Countries | null = null,
-): Promise<OverviewScreenData | null> {
-  return orNull(async () => {
-    const client = await serverClient();
-    const { month } = params;
-    const trendFirst = addMonths(current, 1 - TREND_MONTHS);
-    const trendEnd = addMonths(current, 1);
-    const inTrend = month >= trendFirst && month < trendEnd;
+async function withCountries<Reads>(
+  countriesRead: CountriesRead,
+  load: () => Promise<Reads>,
+): Promise<{ countries: Countries | null; reads: Reads | null }> {
+  const countries = settle(Promise.resolve(countriesRead));
+  const reads = settle(orNull(load));
+  return { countries: unsettle(await countries), reads: unsettle(await reads) };
+}
 
-    const [accounts, categories, amounts, rates, trendRows, outsideRows] =
-      await Promise.all([
-        readAccounts(client),
-        readCategories(client),
-        readMonthAmounts(client, month),
-        readViewRates(client, params),
-        readShownRowsInParts<FigureRow>(
-          client,
-          FIGURE_COLUMNS,
-          trendFirst,
-          trendEnd,
-        ),
-        inTrend
-          ? Promise.resolve(null)
-          : readShownRows<FigureRow>(
-              client,
-              FIGURE_COLUMNS,
-              month,
-              addMonths(month, 1),
+/** Only Combined converts, so the country views take no rate. */
+function ratesFor(view: BudgetView, rates: Settled<RatesByDate>): RatesByDate {
+  return countryOf(view) === null ? unsettle(rates) : {};
+}
+
+type BudgetReads = {
+  accounts: AccountRow[];
+  categories: CategoryRow[];
+  monthAmounts: BudgetAmountRow[];
+  /** Each country's amounts either side of the month, for its view's setup. */
+  neighbours: Record<Country, Settled<BudgetAmountRow[]>>;
+  rates: Settled<RatesByDate>;
+  rows: TransactionRow[];
+};
+
+/**
+ * Budget reads the month's amounts, plus, in a country's view, the amounts that
+ * stand in for every other month. They're in month order, as a read of every
+ * month would give them.
+ */
+function budgetAmounts(
+  { monthAmounts, neighbours }: BudgetReads,
+  month: string,
+  view: BudgetView,
+): BudgetAmountRow[] {
+  const country = countryOf(view);
+  if (country === null) return monthAmounts;
+  const near = unsettle(neighbours[country]);
+  return [
+    ...near.filter((row) => row.month < month),
+    ...monthAmounts,
+    ...near.filter((row) => row.month > month),
+  ];
+}
+
+/**
+ * Every view's reads start at once, the countries setting's too, so the screen
+ * waits one round trip and a view switch none. The views share the month's rows;
+ * each country's nearest amounts and Combined's rate are read alongside, and with
+ * US Only, Germany's and the rate are read and not used.
+ */
+export async function loadBudgetViews(
+  month: string,
+  countriesRead: CountriesRead = null,
+): Promise<ViewScreens<BudgetScreenData>> {
+  const { countries, reads } = await withCountries(
+    countriesRead,
+    async (): Promise<BudgetReads> => {
+      const client = await serverClient();
+      const [accounts, categories, monthAmounts, us, de, rates, rows] =
+        await Promise.all([
+          readAccounts(client),
+          readCategories(client),
+          readMonthAmounts(client, month),
+          settle(readNeighbourAmounts(client, month, "US")),
+          settle(readNeighbourAmounts(client, month, "DE")),
+          settle(readRates(client, month)),
+          readShownRows<TransactionRow>(
+            client,
+            TRANSACTION_COLUMNS,
+            month,
+            addMonths(month, 1),
+          ),
+        ]);
+      return {
+        accounts,
+        categories,
+        monthAmounts,
+        neighbours: { US: us, DE: de },
+        rates,
+        rows,
+      };
+    },
+  );
+  const views = viewsFor(countries);
+  const ledger =
+    reads === null
+      ? null
+      : await orNull(async () =>
+          toLedger(reads.rows, reads.accounts, reads.categories),
+        );
+
+  return {
+    views,
+    screens: await eachView(
+      views,
+      reads === null || ledger === null
+        ? null
+        : (view) =>
+            buildBudgetScreen(
+              { month, view },
+              {
+                categories: reads.categories,
+                amounts: budgetAmounts(reads, month, view),
+                rates: ratesFor(view, reads.rates),
+                ledger,
+              },
             ),
-      ]);
-    const monthRows =
+    ),
+  };
+}
+
+type OverviewReads = {
+  client: SupabaseClient;
+  accounts: AccountRow[];
+  categories: CategoryRow[];
+  amounts: BudgetAmountRow[];
+  rates: Settled<RatesByDate>;
+  trendRows: FigureRow[];
+  monthRows: FigureRow[];
+};
+
+/**
+ * The trend's rows hold the month's when the month is in the trend, so it isn't
+ * read twice. Every read starts at once.
+ */
+async function readOverview(
+  month: string,
+  current: string,
+): Promise<OverviewReads> {
+  const client = await serverClient();
+  const trendFirst = addMonths(current, 1 - TREND_MONTHS);
+  const trendEnd = addMonths(current, 1);
+  const inTrend = month >= trendFirst && month < trendEnd;
+
+  const [accounts, categories, amounts, rates, trendRows, outsideRows] =
+    await Promise.all([
+      readAccounts(client),
+      readCategories(client),
+      readMonthAmounts(client, month),
+      settle(readRates(client, month)),
+      readShownRowsInParts<FigureRow>(
+        client,
+        FIGURE_COLUMNS,
+        trendFirst,
+        trendEnd,
+      ),
+      inTrend
+        ? Promise.resolve(null)
+        : readShownRows<FigureRow>(
+            client,
+            FIGURE_COLUMNS,
+            month,
+            addMonths(month, 1),
+          ),
+    ]);
+  return {
+    client,
+    accounts,
+    categories,
+    amounts,
+    rates,
+    trendRows,
+    monthRows:
       outsideRows ??
-      trendRows.filter((row) => row.posted_on.slice(0, 7) === month);
+      trendRows.filter((row) => row.posted_on.slice(0, 7) === month),
+  };
+}
 
-    const shownIds = new Set(
-      shownAccounts(accounts, countries).map(({ id }) => id),
-    );
-    const hasTransactions =
-      [...trendRows, ...monthRows].some((row) => shownIds.has(row.account_id)) ||
-      (await hasAnyTransaction(client, accounts, countries));
+/**
+ * Leaving out the countries shows both, as before the setting. Every view's
+ * reads start at once, the countries setting's too, so the screen waits one round
+ * trip and a view switch none. Only when no trend row is on a shown account does
+ * it ask whether there's any row at all, which costs a second round trip.
+ */
+export async function loadOverviewViews(
+  month: string,
+  current: string,
+  countriesRead: CountriesRead = null,
+): Promise<ViewScreens<OverviewScreenData>> {
+  const { countries, reads } = await withCountries(countriesRead, () =>
+    readOverview(month, current),
+  );
+  const views = viewsFor(countries);
+  const shared =
+    reads === null
+      ? null
+      : await orNull(async () => {
+          const { client, accounts, categories, trendRows, monthRows } = reads;
+          const shownIds = new Set(
+            shownAccounts(accounts, countries).map(({ id }) => id),
+          );
+          const hasTransactions =
+            [...trendRows, ...monthRows].some((row) =>
+              shownIds.has(row.account_id),
+            ) || (await hasAnyTransaction(client, accounts, countries));
+          const ledgerOf = (rows: readonly FigureRow[]) =>
+            toLedger(rows.map(withoutText), accounts, categories);
+          return {
+            hasTransactions,
+            ledger: ledgerOf(monthRows),
+            trendLedger: ledgerOf(trendRows),
+          };
+        });
 
-    const ledgerOf = (rows: readonly FigureRow[]) =>
-      toLedger(rows.map(withoutText), accounts, categories);
-
-    return buildOverviewScreen(params, current, {
-      categories,
-      amounts,
-      rates,
-      ledger: ledgerOf(monthRows),
-      trendLedger: ledgerOf(trendRows),
-      hasTransactions,
-    });
-  });
+  return {
+    views,
+    screens: await eachView(
+      views,
+      reads === null || shared === null
+        ? null
+        : (view) =>
+            buildOverviewScreen({ month, view }, current, {
+              categories: reads.categories,
+              amounts: reads.amounts,
+              rates: ratesFor(view, reads.rates),
+              ...shared,
+            }),
+    ),
+  };
 }

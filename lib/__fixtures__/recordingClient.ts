@@ -64,6 +64,7 @@ export function recordingClient(tables: Tables, options: RecordingOptions = {}) 
     let first = 0;
     let last = Number.MAX_SAFE_INTEGER;
     let limit = Number.MAX_SAFE_INTEGER;
+    let single = false;
 
     function check(column: string) {
       if (rows.length > 0 && !known.has(column)) unknown.push(column);
@@ -108,6 +109,11 @@ export function recordingClient(tables: Tables, options: RecordingOptions = {}) 
       },
       limit(count: number) {
         limit = count;
+        return builder;
+      },
+      /** One row or null, as the settings read asks. */
+      maybeSingle() {
+        single = true;
         return builder;
       },
       range(start: number, end: number) {
@@ -155,7 +161,7 @@ export function recordingClient(tables: Tables, options: RecordingOptions = {}) 
               count: null,
             }
           : {
-              data,
+              data: single ? (data[0] ?? null) : data,
               error: null,
               count: counted && !options.countless ? matching.length : null,
             };
