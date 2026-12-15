@@ -15,6 +15,7 @@ import {
 import { totpCode } from "../sandbox/totp.ts";
 import { OWNER, readTotpSecret, SETUP_USER } from "../sandbox/users.ts";
 import { callPaths, countCalls, pgMetrics } from "./apiLog.ts";
+import { appErrors, MESSAGE_SELECTOR, readMessages } from "./appError.ts";
 import {
   apiCallsSince,
   apiLogMark,
@@ -464,14 +465,14 @@ const INTERACTIONS: Interaction[] = [
   },
 ];
 
-/** A run only counts if the app didn't answer with an error, which also settles the screen. */
+/**
+ * A run only counts if the app didn't answer with an error, which also settles
+ * the screen. Only the app's own error UI counts, never Next's route announcer.
+ */
 async function assertNoErrorShown(page: Page): Promise<void> {
-  const errors = page
-    .locator('[role="status"] .text-ember-glow, [role="alert"]:not(:empty)')
-    .locator("visible=true");
-  if ((await errors.count()) > 0) {
-    throw new Error(`The app showed an error: ${(await errors.first().textContent())?.slice(0, 200)}`);
-  }
+  const messages = await page.locator(MESSAGE_SELECTOR).locator("visible=true").evaluateAll(readMessages);
+  const [error] = appErrors(messages);
+  if (error !== undefined) throw new Error(`The app showed an error: ${error.slice(0, 200)}`);
 }
 
 async function switchAccount(page: Page): Promise<number> {
