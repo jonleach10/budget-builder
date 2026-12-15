@@ -6,6 +6,7 @@ import {
   CircleMinus,
   Inbox,
   Info,
+  Landmark,
   Upload,
   User,
 } from "lucide-react";
@@ -14,11 +15,14 @@ import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { EmptyPanel } from "@/features/budget/ScreenParts";
 import { cn } from "@/lib/utils";
+import { AccountChangeButtons, FirstAccountForm } from "./AccountButtons";
+import type { KindOption } from "./accountKinds";
 import { AccountPicker } from "./AccountPicker";
 import { PeriodControl } from "./PeriodControl";
 import { SpendingDonut, Swatch } from "./SpendingDonut";
 import { SpendingTrendCard } from "./SpendingTrendCard";
 import type {
+  AccountPicker as PickerData,
   AccountScreenData,
   AllNeedReviewPanel,
   CategoryLine,
@@ -548,7 +552,37 @@ function NoRows({ title, text }: { title: string; text: string }) {
   );
 }
 
-function AccountBody({ screen }: { screen: AccountScreenData | null }) {
+/** In place of the page for an owner with no accounts: the form itself. */
+function NoAccounts({
+  title,
+  text,
+  kinds,
+}: {
+  title: string;
+  text: string;
+  kinds: readonly KindOption[];
+}) {
+  return (
+    <EmptyPanel
+      title={title}
+      text={text}
+      icon={
+        <span className="inline-flex size-14 items-center justify-center rounded-full bg-frost-wash text-foreground shadow-hairline">
+          <Landmark className="size-6" strokeWidth={1.5} aria-hidden="true" />
+        </span>
+      }>
+      <FirstAccountForm kinds={kinds} />
+    </EmptyPanel>
+  );
+}
+
+function AccountBody({
+  screen,
+  kinds,
+}: {
+  screen: AccountScreenData | null;
+  kinds: readonly KindOption[];
+}) {
   if (screen === null) {
     return (
       <Notice
@@ -562,7 +596,7 @@ function AccountBody({ screen }: { screen: AccountScreenData | null }) {
 
   switch (screen.status) {
     case "no-accounts":
-      return <EmptyPanel title={screen.title} text={screen.text} />;
+      return <NoAccounts title={screen.title} text={screen.text} kinds={kinds} />;
     case "empty":
       return <NoRows title={screen.title} text={screen.text} />;
     case "ready":
@@ -578,13 +612,39 @@ function AccountBody({ screen }: { screen: AccountScreenData | null }) {
   }
 }
 
-export function AccountScreen({ screen }: { screen: AccountScreenData | null }) {
+/** The picker, then Rename Account and Add Account, at the top right. */
+function HeaderActions({
+  picker,
+  kinds,
+}: {
+  picker: PickerData;
+  kinds: readonly KindOption[];
+}) {
+  const shown = picker.options.find(({ id }) => id === picker.selected);
+  const current = shown ? { id: shown.id, name: shown.name } : null;
+
+  return (
+    <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:items-end">
+      <AccountPicker picker={picker} />
+      <AccountChangeButtons kinds={kinds} current={current} />
+    </div>
+  );
+}
+
+/** `kinds` are the account types the owner's countries allow. */
+export function AccountScreen({
+  screen,
+  kinds,
+}: {
+  screen: AccountScreenData | null;
+  kinds: readonly KindOption[];
+}) {
   return (
     <PageFrame
       title="Accounts"
       subtitle={screen?.subtitle ?? ""}
-      action={screen?.picker && <AccountPicker picker={screen.picker} />}>
-      <AccountBody screen={screen} />
+      action={screen?.picker && <HeaderActions picker={screen.picker} kinds={kinds} />}>
+      <AccountBody screen={screen} kinds={kinds} />
     </PageFrame>
   );
 }

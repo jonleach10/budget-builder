@@ -416,7 +416,7 @@ describe("importStatements when it can't finish", () => {
 
     await expect(result).resolves.toEqual({
       ok: false,
-      message: `Budget Builder can't match ${name} to one account. Nothing was stored. Check the account's last four digits, and that a Chase file has its original file name, then import it again.`,
+      message: `Budget Builder can't match ${name} to one account. Nothing was stored. Add the account on Accounts with its last four digits, and keep a Chase file's original file name, then import it again.`,
     });
   });
 
@@ -426,7 +426,7 @@ describe("importStatements when it can't finish", () => {
 
     await expect(result).resolves.toEqual({
       ok: false,
-      message: `Budget Builder can't match ${name} to one account. Nothing was stored. Check the account's last four digits, and that a Chase file has its original file name, then import it again.`,
+      message: `Budget Builder can't match ${name} to one account. Nothing was stored. Add the account on Accounts with its last four digits, and keep a Chase file's original file name, then import it again.`,
     });
     expect(rpc).not.toHaveBeenCalled();
   });

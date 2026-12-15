@@ -230,6 +230,8 @@ describe("buildAccountScreen", () => {
         expect.objectContaining({
           id: SAVINGS.id,
           label: "Sample Savings · Ending 4444",
+          // Rename Account starts from the name alone.
+          name: "Sample Savings",
         }),
       ],
     });
@@ -341,13 +343,13 @@ describe("buildAccountScreen", () => {
     expect(screen).not.toHaveProperty("period");
   });
 
-  it("explains a screen with no accounts at all", () => {
+  it("asks for a first account when there are none", () => {
     expect(buildAccountScreen(source({ accounts: [], accountId: null }))).toEqual({
       status: "no-accounts",
       picker: null,
       subtitle: "",
-      title: "No accounts yet",
-      text: "Each bank account shows here once it's added.",
+      title: "Add Your First Account",
+      text: "Import matches each statement to its account by the last four digits, so add an account before you import its statements.",
     });
   });
 });

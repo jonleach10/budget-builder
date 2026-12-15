@@ -9,6 +9,14 @@ const NO_RATES = `Exchange rates aren't available right now. ${NOTHING_STORED} T
 
 export const NO_FILES = "Choose at least one CSV file.";
 
+const ADD_THE_ACCOUNT =
+  "Add the account on Accounts with its last four digits, and keep a Chase file's original file name, then import it again.";
+
+/** True for a message that asks to add an account, so the screen can link to Accounts. */
+export function asksForAccount(message: string): boolean {
+  return message.endsWith(ADD_THE_ACCOUNT);
+}
+
 /** Doesn't say nothing was stored, because a lost reply can't prove that. */
 export const IMPORT_UNFINISHED =
   "The import didn't finish. Try again. Rows already stored are skipped.";
@@ -41,7 +49,7 @@ function fileMessage(
     case "german-accounts-off":
       return `${fileName} is a Commerzbank statement, and German accounts are off. ${NOTHING_STORED} To import it, switch to US and Germany under Countries in Settings, then import the file again.`;
     case "unknown-account":
-      return `Budget Builder can't match ${fileName} to one account. ${NOTHING_STORED} Check the account's last four digits, and that a Chase file has its original file name, then import it again.`;
+      return `Budget Builder can't match ${fileName} to one account. ${NOTHING_STORED} ${ADD_THE_ACCOUNT}`;
     case "account-format-mismatch":
       return `${fileName} doesn't match the statement format set for its account. ${NOTHING_STORED} Check the account's format, then import the file again.`;
     case "mixed-accounts": {

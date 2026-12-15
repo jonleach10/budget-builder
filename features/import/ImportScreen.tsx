@@ -11,6 +11,7 @@ import { Notice, type NoticeMessage } from "@/components/ui/notice";
 import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/utils";
 import { importStatementsAction } from "./actions";
+import { asksForAccount } from "./importMessages";
 import type { ImportResult } from "./importStatements";
 import type { ImportSummary } from "./prepareImport";
 import {
@@ -282,7 +283,17 @@ export function ImportScreen({ subtitle }: { subtitle: string }) {
       <LaptopOnly />
       <div className="hidden md:block md:mx-auto md:w-full md:max-w-[760px]">
         <PageFrame title="Import" subtitle={subtitle}>
-          <Notice message={notice} />
+          <Notice
+            message={notice}
+            actions={
+              notice !== null &&
+              asksForAccount(notice.text) && (
+                <OutlineButton asChild>
+                  <Link href="/accounts">Go to Accounts</Link>
+                </OutlineButton>
+              )
+            }
+          />
           {finished === null ? (
             <ChooseFiles
               files={files}

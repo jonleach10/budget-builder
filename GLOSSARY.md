@@ -47,8 +47,14 @@ _In code_: `YYYY-MM` text, such as the `month` column of `budget_amounts`.
 
 **Account**:
 A bank account the owner imports from: a Chase checking, savings or card account, or a Commerzbank account. Each has one currency and belongs to one country, and the screens name it with its last four digits, such as "Ending 2222".
+The owner adds each account in the app, on Accounts or on first run at `/setup/accounts`, by choosing its type and giving a name and the last four digits. The type sets the statement format, currency and country; US-only offers the Chase types alone. Import matches a file to an account by format and last four digits, so no two accounts share both, and only the name can change once it's added. Accounts can't be deleted in the app.
 _Avoid_: card (for an account in general), wallet
 _In code_: the `accounts` table, `AccountRecord`, and `account_id` on each row.
+
+**Account type**:
+The kind of account the owner chooses when adding one: Chase Checking, Chase Savings, Chase Credit Card, Commerzbank Girokonto or Commerzbank Savings. It fixes the account's statement format, currency, country and whether it's savings.
+_Avoid_: account kind (on screens), format (for the type as a whole)
+_In code_: `AccountKind`, `kindDetails` and `kindsFor` in `features/accounts/accountKinds.ts`.
 
 **Account page**:
 The screen that shows one account's Spending by category over a period, in the account's own currency with no conversion. Its title is Accounts, matching the sidebar, and a picker at the top chooses the account.

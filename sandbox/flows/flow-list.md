@@ -38,12 +38,13 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08 |
 | `/login/mfa/setup` | Set Up Authenticator | AUTH-05, AUTH-07, AUTH-08 |
 | `/setup` | Choose Your Countries | CTY-01 |
+| `/setup/accounts` | Add Your Accounts | ACT-02 |
 | `/` | Overview | AUTH-01, NAV-01, OVR-01 to OVR-04, EMPTY-01, CTY-02 |
 | `/budget` | Budget | NAV-01, BUD-01 to BUD-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
-| `/accounts` | Accounts | NAV-01, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, EMPTY-01, CTY-04, CTY-09 |
+| `/accounts` | Accounts | NAV-01, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, ACT-01, ACT-03 to ACT-06, EMPTY-01, CTY-04, CTY-09 |
 | `/transactions` | Transactions | NAV-01, TXN-01 to TXN-09, ACC-30, EMPTY-01, CTY-05, CTY-09 |
 | `/review` | Review Inbox | NAV-01, REV-01 to REV-14, EMPTY-01, CTY-06 |
-| `/import` | Import | NAV-01, IMP-01 to IMP-05, EMPTY-01, CTY-07 |
+| `/import` | Import | NAV-01, IMP-01 to IMP-05, ACT-05, EMPTY-01, CTY-07 |
 | `/rules` | Rules | NAV-01, RUL-01 to RUL-06, EMPTY-01, CTY-06 |
 | `/settings` | Settings | NAV-01, SET-01 to SET-05, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
 | Any other address | None | NAV-02 |
@@ -622,6 +623,95 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 5. Go back, click All Months, then Open in Transactions.
 
 **Result**: Open in Transactions is an outlined pill with an arrow, after everything else on the page; on a phone it fills the width and nothing scrolls sideways. An account with no rows doesn't show it (ACC-03). Transactions shows one month at a time, so the links open the period's To month. Step 1 opens Transactions on last month, the end of Last 3 Months, with Sandbox Card selected in Account, the address naming the month and the account, and only that account's rows, such as "38 rows in October 2026." Step 2 keeps the filter. Step 3 opens the same month with Sandbox Card, Spending and that category selected, and only those rows. Each category name in the list is a link, underlined, muted rows included, and on a phone too. The Other row isn't a link, because it isn't one category, but each category under it is, and a screen reader reads it as part of Other, such as "Other: Health". Step 4 opens that category's rows. The donut's slices aren't links. Step 5 opens the last month the account has rows in.
+
+## Adding accounts
+
+The owner adds each bank account in the app: its type, a name and its last four digits. The type sets the statement format, currency and country, which import matches on, so only the name can change later. There's no way to delete an account.
+
+These flows run as the second user, in this order, because each builds on the accounts the one before added. ACT-06 comes first. The second user chooses US and Germany at the start, if they haven't yet.
+
+### ACT-01 Add an account from Accounts
+
+- **Session**: Second user, with at least one account.
+- **Release**: Go-live.
+- **Changes**: adds one account.
+- **Start**: `/accounts`.
+- **Automated in**: `addAccount.spec.ts`.
+
+1. Click Add Account beside the Account picker.
+2. Open Account Type.
+3. Select Chase Credit Card, type a name and the last four digits 2222, then click Add Account.
+
+**Result**: step 1 opens the Add Account dialog, which says import matches each statement by its type and last four digits, and that only the name can change later. Step 2 lists Chase Checking, Chase Savings, Chase Credit Card, Commerzbank Girokonto and Commerzbank Savings; in US-only mode, only the Chase types. Under Last Four Digits, a hint says where to find them: for Chase, the four digits after Chase in the file name, such as Chase1234_Activity; for Commerzbank, the end of the IBAN. Step 3 closes the dialog and opens the new account, selected in the picker as "Name · Ending 2222", with "No rows in" its name and Go to Import. Nothing asks for a currency or a country.
+
+### ACT-02 First run: add your accounts
+
+- **Session**: Second user, right after choosing countries.
+- **Release**: Go-live.
+- **Changes**: adds one account.
+- **Start**: `/setup/accounts`. Choosing countries on `/setup` leads here once that step is wired to it.
+- **Automated in**: `addAccount.spec.ts`.
+
+1. Look at the page.
+2. Add a Chase Savings account with the last four digits 4444.
+3. Click Continue.
+
+**Result**: Add Your Accounts lists each account added so far, with its type and last four, such as "Chase Checking · Ending 1111", or says "No accounts added yet." Its link says Skip for Now while there are none, and Continue once there's one. Step 2 says the account was added, lists it and empties the form, keeping the type. Step 3 opens the Overview. An owner who hasn't chosen countries is sent to `/setup` instead.
+
+### ACT-03 Rename an account
+
+- **Session**: Second user, after ACT-01.
+- **Release**: Go-live.
+- **Changes**: one account's name.
+- **Start**: `/accounts`, showing the card from ACT-01.
+- **Automated in**: `addAccount.spec.ts`.
+
+1. Click Rename Account.
+2. Clear the name and click Save.
+3. Type a new name and click Save.
+4. Reload.
+
+**Result**: step 1 opens Rename Account with the current name, and says the type and last four digits stay the same. Step 2 says "Enter an account name." and saves nothing. Step 3 closes the dialog, and the picker shows the new name with the same last four. The reload keeps it. Import still matches the account's statements.
+
+### ACT-04 An account that's already added
+
+- **Session**: Second user, after ACT-06.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/accounts`.
+- **Automated in**: `addAccount.spec.ts`.
+
+1. Click Add Account, select Chase Savings and type the last four digits 1111, which Chase Checking from ACT-06 has.
+2. Click Add Account, then Cancel.
+
+**Result**: step 1 says there's already a Chase checking or savings account with these last four digits, and to check them. The dialog stays open and nothing is saved, because checking and savings share one statement format. The same last four digits on a Chase Credit Card would be saved. After Cancel, the picker lists the same accounts.
+
+### ACT-05 Import after adding an account
+
+- **Session**: Second user, after ACT-06.
+- **Release**: Go-live.
+- **Changes**: adds the file's rows.
+- **Start**: `/import`, desktop width.
+- **Automated in**: `addAccount.spec.ts`.
+
+1. Import a synthetic Chase statement whose file name has last four digits no account has, such as Chase9999_Activity_20261031.csv.
+2. Remove it, then import the synthetic Chase1111_Activity_20261031.csv.
+3. Open Accounts and select the Chase Checking account ending 1111.
+
+**Result**: step 1 says Budget Builder can't match the file to one account, that nothing was stored, and to add the account on Accounts with its last four digits, with Go to Accounts beside the message. Step 2 shows Import Finished. Step 3 shows the account's Spending by Category, not "No rows in".
+
+### ACT-06 Add the first account
+
+- **Session**: Second user, with no accounts.
+- **Release**: Go-live.
+- **Changes**: adds one account.
+- **Start**: `/accounts`.
+- **Automated in**: `addAccount.spec.ts`.
+
+1. Look at the page.
+2. Select Chase Checking, type a name and the last four digits 1111, then click Add Account.
+
+**Result**: step 1 shows Add Your First Account in place of the page, with no Account picker. It says import matches each statement to its account by the last four digits, and has the Add Account form. Step 2 opens the new account, with "No rows in" its name, and the picker, Rename Account and Add Account at the top.
 
 ## Transactions
 
@@ -1300,7 +1390,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 
 - Overview says "No Statements Imported Yet".
 - Budget says "No categories yet. Add one in Settings to set a budget."
-- Accounts says "No accounts yet", with no Account picker.
+- Accounts says "Add Your First Account", with the Add Account form and no Account picker. Run it before the ACT flows, which add the second user's accounts.
 - Transactions says there are no rows in the month, with Go to Import.
 - Review Inbox says "Nothing to review yet", with Go to Import.
 - Import shows the file picker, as for the owner.

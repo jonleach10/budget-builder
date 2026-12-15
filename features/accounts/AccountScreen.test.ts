@@ -9,17 +9,32 @@ import type {
 } from "./accountScreenData";
 import { layoutLineChart, type ChartValue } from "@/features/budget/lineChartLayout";
 import { TrendTable } from "@/features/budget/TrendCard";
+import { kindOptions, type KindOption } from "./accountKinds";
 import { AccountScreen } from "./AccountScreen";
 import { layoutDonut, type SliceColor } from "./donutLayout";
 import type { SpendingTrend } from "./spendingTrend";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@/features/auth/requireSession", () => ({
+  requireSession: vi.fn(),
+  serverClient: vi.fn(),
+}));
 
 const PICKER = {
   selected: "acc-card",
   options: [
-    { id: "acc-card", label: "Sample Card · Ending 2222", href: "/accounts?account=acc-card" },
-    { id: "acc-giro", label: "Sample Girokonto · Ending 3333", href: "/accounts?account=acc-giro" },
+    {
+      id: "acc-card",
+      label: "Sample Card · Ending 2222",
+      href: "/accounts?account=acc-card",
+      name: "Sample Card",
+    },
+    {
+      id: "acc-giro",
+      label: "Sample Girokonto · Ending 3333",
+      href: "/accounts?account=acc-giro",
+      name: "Sample Girokonto",
+    },
   ],
 };
 
@@ -220,9 +235,58 @@ const OTHER: CategoryLine = {
   ],
 };
 
-function render(screen: AccountScreenData | null): string {
-  return renderToStaticMarkup(createElement(AccountScreen, { screen }));
+function render(
+  screen: AccountScreenData | null,
+  kinds: readonly KindOption[] = kindOptions("us-and-germany"),
+): string {
+  return renderToStaticMarkup(createElement(AccountScreen, { screen, kinds }));
 }
+
+const NO_ACCOUNTS: AccountScreenData = {
+  status: "no-accounts",
+  picker: null,
+  subtitle: "",
+  title: "Add Your First Account",
+  text: "Import matches each statement to its account by the last four digits.",
+};
+
+describe("AccountScreen's account changes", () => {
+  it("offers Rename Account and Add Account beside the picker", () => {
+    const html = render(READY);
+
+    expect(html).toMatch(/aria-label="Account"[^]*Rename Account[^]*Add Account/);
+  });
+
+  it("offers the same beside an account with no rows", () => {
+    const html = render({
+      status: "empty",
+      picker: PICKER,
+      subtitle: "Amounts are in USD.",
+      title: "No rows in Sample Card",
+      text: "Import a statement for this account to see its spending.",
+    });
+
+    expect(html).toContain("Rename Account");
+    expect(html).toContain("Add Account");
+  });
+
+  it("puts the Add Account form in place of the page when there are no accounts", () => {
+    const html = render(NO_ACCOUNTS);
+
+    expect(html).toContain("Add Your First Account");
+    expect(html).not.toContain('aria-label="Account"');
+    expect(html).not.toContain("Rename Account");
+    expect(html).toMatch(/<form[^>]*aria-label="Add Account"/);
+    expect(html).toContain(">Commerzbank Girokonto</option>");
+  });
+
+  it("offers only the Chase types in US-only mode", () => {
+    const html = render(NO_ACCOUNTS, kindOptions("us-only"));
+
+    expect(html).toContain(">Chase Credit Card</option>");
+    expect(html).not.toContain("Commerzbank");
+  });
+});
 
 describe("AccountScreen", () => {
   it("is titled Accounts, with the period in the subtitle", () => {

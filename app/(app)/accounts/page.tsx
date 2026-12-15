@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { kindOptions } from "@/features/accounts/accountKinds";
 import {
   LAST_ACCOUNT_COOKIE,
   readAccountParams,
@@ -23,14 +24,12 @@ export default async function AccountsPage({ searchParams }: PageProps) {
     today,
   );
 
+  const countries = await currentCountries();
+
   return (
     <AccountScreen
-      screen={await loadAccountScreen(
-        accountId,
-        period,
-        today,
-        await currentCountries(),
-      )}
+      screen={await loadAccountScreen(accountId, period, today, countries)}
+      kinds={kindOptions(countries)}
     />
   );
 }

@@ -1,0 +1,178 @@
+"use client";
+
+import { useId, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
+import { OutlineButton } from "@/components/ui/action-buttons";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { glassField } from "@/components/ui/native-select";
+import { FieldError } from "@/components/ui/notice";
+import { useServerAction } from "@/hooks/use-server-action";
+import { renameAccountAction } from "./accountActions";
+import { NAME_LIMIT } from "./accountChanges";
+import type { KindOption } from "./accountKinds";
+import { accountHref } from "./accountParams";
+import { AddAccountForm, type AddedAccount } from "./AddAccountForm";
+
+const ADD_DESCRIPTION =
+  "Import matches each statement to an account by its type and last four digits. Only the name can change later.";
+
+/** Opens the new account, so its page says what to import. */
+function useOpenAdded() {
+  const router = useRouter();
+  return ({ accountId }: AddedAccount) => router.push(accountHref(accountId));
+}
+
+function AddAccountDialog({
+  kinds,
+  open,
+  onOpenChange,
+}: {
+  kinds: readonly KindOption[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const openAdded = useOpenAdded();
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogTitle>Add Account</DialogTitle>
+        <DialogDescription>{ADD_DESCRIPTION}</DialogDescription>
+        <AddAccountForm
+          kinds={kinds}
+          onAdded={(added) => {
+            onOpenChange(false);
+            openAdded(added);
+          }}
+          secondary={
+            <OutlineButton onClick={() => onOpenChange(false)}>Cancel</OutlineButton>
+          }
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function RenameAccountDialog({
+  account,
+  open,
+  onOpenChange,
+}: {
+  account: { id: string; name: string };
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [name, setName] = useState(account.name);
+  const [error, setError] = useState<string | null>(null);
+  const { pending, run } = useServerAction();
+  const id = useId();
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError(null);
+    run(
+      () => renameAccountAction(account.id, name),
+      (result) => {
+        if (result.ok) onOpenChange(false);
+        else setError(result.message);
+      },
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogTitle>Rename Account</DialogTitle>
+        <DialogDescription>
+          The type and last four digits stay the same, so imports still match
+          this account.
+        </DialogDescription>
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div className="space-y-1.5">
+            <Label htmlFor={`${id}-name`} className="text-caption text-moon-mist">
+              Name
+            </Label>
+            <Input
+              id={`${id}-name`}
+              className={glassField}
+              autoComplete="off"
+              maxLength={NAME_LIMIT}
+              value={name}
+              aria-invalid={error !== null}
+              aria-describedby={`${id}-error`}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <FieldError id={`${id}-error`} message={error} />
+          <DialogFooter className="flex-col-reverse md:flex-row">
+            <OutlineButton onClick={() => onOpenChange(false)}>Cancel</OutlineButton>
+            <Button type="submit" className="h-11 md:h-9" disabled={pending}>
+              {pending ? "Saving..." : "Save"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Rename Account and Add Account, beside the account picker. Rename starts from
+ * the shown account's name each time it opens.
+ */
+export function AccountChangeButtons({
+  kinds,
+  current,
+}: {
+  kinds: readonly KindOption[];
+  current: { id: string; name: string } | null;
+}) {
+  const [adding, setAdding] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+
+  return (
+    <div className="flex w-full gap-2 md:w-auto [&>*]:flex-1 md:[&>*]:flex-none">
+      {current && (
+        <OutlineButton onClick={() => setRenaming(true)}>Rename Account</OutlineButton>
+      )}
+      <OutlineButton onClick={() => setAdding(true)}>
+        <Plus strokeWidth={1.5} aria-hidden="true" />
+        Add Account
+      </OutlineButton>
+      {/* Mounted only while open, so each opening starts empty. */}
+      {adding && (
+        <AddAccountDialog kinds={kinds} open={adding} onOpenChange={setAdding} />
+      )}
+      {current && renaming && (
+        <RenameAccountDialog
+          key={current.id}
+          account={current}
+          open={renaming}
+          onOpenChange={setRenaming}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The whole form, inline, for an owner with no accounts yet. */
+export function FirstAccountForm({ kinds }: { kinds: readonly KindOption[] }) {
+  const openAdded = useOpenAdded();
+  return (
+    <AddAccountForm
+      kinds={kinds}
+      onAdded={openAdded}
+      className="mt-3 w-full max-w-[360px]"
+    />
+  );
+}

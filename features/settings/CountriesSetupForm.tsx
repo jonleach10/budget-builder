@@ -33,7 +33,8 @@ export function CountriesSetupForm() {
     run(
       () => chooseCountriesAction(choice),
       (result) => {
-        if (result.ok) router.replace("/");
+        // Next, the owner adds the accounts their statements come from.
+        if (result.ok) router.replace("/setup/accounts");
         else setMessage(result.message);
       },
     );
