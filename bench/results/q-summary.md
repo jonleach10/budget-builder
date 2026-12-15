@@ -6,7 +6,7 @@ Three versions, the same bench code (bench/ from perf/round3 at 7edddba) and the
 - base: 11b5894, feat/us-only-mode (PR #178).
 - head: 7edddba, perf/round3 (all perf rounds stacked on base).
 
-Files here: `q-main-lat20-20261215-1915.json`, `q-base-lat20-20261215-1923.json`, `q-head-lat20-20261215-1931.json`, `q-base-scale10-lat20-20261215-1939.json`, `q-head-scale10-lat20-20261215-1948.json` (plus each `.md`), the compares `q-compare-main-to-base.md`, `q-compare-base-to-head.md`, `q-compare-main-to-head.md`, `q-compare-base-scale10-to-head-scale10.md`, the run logs `q-run-*.log` and the overlay proofs `q-overlay-main.txt`, `q-overlay-base.txt`. The results, their `.md` summaries, the compares and this summary are committed in `bench/results`; the run logs and overlay proofs aren't.
+Files here: `q-main-lat20-20261215-1915.json`, `q-base-lat20-20261215-1923.json`, `q-head-lat20-20261215-1931.json`, `q-base-scale10-lat20-20261215-1939.json`, `q-head-scale10-lat20-20261215-1948.json` (plus each `.md`), the compares `q-compare-main-to-base.md`, `q-compare-base-to-head.md`, `q-compare-main-to-head.md`, `q-compare-base-scale10-to-head-scale10.md`, the run logs `q-run-*.log` and the overlay proofs `q-overlay-main.txt`, `q-overlay-base.txt`. Only the four compares and this summary are committed in `bench/results`. The results and their `.md` summaries (thousands of lines of raw samples each), the run logs and the overlay proofs stay outside the repo; `bench/results` is git-ignored apart from these files.
 
 ## Biggest gains, base to head (scale 1, medians)
 

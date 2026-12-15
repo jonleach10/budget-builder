@@ -57,7 +57,12 @@ sandbox/.results
 sandbox/.shots
 
 # benchmark: the owner's session, raw samples before they're assembled, server
-# and proxy logs, test output and screenshots. Results in bench/results are kept.
+# and proxy logs, test output and screenshots. Results stay local: a run writes
+# thousands of lines of raw samples. Only the quiet session's summary and its
+# compares are kept.
+bench/results/*
+!bench/results/q-summary.md
+!bench/results/q-compare-*.md
 bench/.session.json
 bench/.raw.jsonl
 bench/.server.log

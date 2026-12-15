@@ -19,7 +19,7 @@ A full run at scale 1 takes about 25 minutes. Each run:
 2. Reseeds the sandbox (`sandbox:seed`, at `--scale` if given) and copies the seeded rows into a `bench_snapshot` schema.
 3. Serves the build with `next start` on port 3100, in its own process group, as `sandbox:prod` does, and stops it at the end.
 4. Signs the fake owner in through the real pages, with a TOTP code, then runs `bench/bench.spec.ts` in WebKit (Desktop Safari).
-5. Writes `bench/results/<label>-<YYYYMMDD-HHMM>.json`, with every raw sample, and a Markdown summary next to it.
+5. Writes `bench/results/<label>-<YYYYMMDD-HHMM>.json`, with every raw sample, and a Markdown summary next to it. The folder is git-ignored: commit a compare or a summary, never the raw results.
 
 ## What it measures
 
