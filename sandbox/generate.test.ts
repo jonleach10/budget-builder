@@ -135,6 +135,47 @@ describe("generateStatements at a set size", () => {
   });
 });
 
+describe("generateStatements at a benchmark scale", () => {
+  async function scaledRows(scale: number): Promise<Transaction[]> {
+    const statements = await Promise.all(
+      generateStatements(TODAY, { scale }).map(({ name, text }) =>
+        parseStatement({ fileName: name, text, accounts, hash: passThroughHash }),
+      ),
+    );
+    return statements.flatMap(({ transactions }) => transactions);
+  }
+
+  it.each(Object.keys(DEFAULT_DIGESTS))("at scale 1, is the default seed exactly, on %s", (today) => {
+    expect(digestOf(generateStatements(today, { scale: 1 }))).toBe(
+      DEFAULT_DIGESTS[today],
+    );
+    expect(sandboxMonths(today, { scale: 1 })).toEqual(sandboxMonths(today));
+  });
+
+  it("at scale 10, gives about 10 times the default's rows, over more months", async () => {
+    const base = (await parsedRows()).length;
+    const scaled = await scaledRows(10);
+
+    expect(scaled.length / base).toBeGreaterThanOrEqual(8);
+    expect(scaled.length / base).toBeLessThanOrEqual(13);
+    expect(sandboxMonths(TODAY, { scale: 10 }).length).toBeGreaterThan(
+      sandboxMonths(TODAY).length,
+    );
+  });
+
+  it("at scale 10, lists every month that has rows", async () => {
+    const listed = sandboxMonths(TODAY, { scale: 10 });
+
+    expect(monthsOf(await scaledRows(10))).toEqual(
+      listed.filter((_, index) => index !== 1),
+    );
+  });
+
+  it("refuses a scale below 1", () => {
+    expect(() => generateStatements(TODAY, { scale: 0.5 })).toThrow(/scale/);
+  });
+});
+
 describe("generateStatements", () => {
   it("writes one file per account, which the real parser accepts", async () => {
     expect(generateStatements(TODAY)).toHaveLength(SANDBOX_ACCOUNTS.length);

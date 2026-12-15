@@ -144,13 +144,25 @@ async function addCategories(client: SupabaseClient): Promise<Map<string, string
   return new Map(stored.map(({ id, name }) => [name, id]));
 }
 
+/** From SANDBOX_SCALE, which only the benchmark sets. Unset, it's the default seed. */
+function scaleAsked(): number | undefined {
+  const text = process.env.SANDBOX_SCALE ?? "";
+  if (text === "") return undefined;
+  const scale = Number(text);
+  if (!Number.isFinite(scale) || scale < 1) {
+    throw new Error(`SANDBOX_SCALE is a number of 1 or more, not ${text}.`);
+  }
+  return scale;
+}
+
 async function addBudget(
   client: SupabaseClient,
   today: string,
   categoryIds: Map<string, string>,
+  scale: number | undefined,
 ): Promise<void> {
   const rowsFor = (country: "US" | "DE", budget: Record<string, number>) =>
-    sandboxMonths(today).flatMap((month) =>
+    sandboxMonths(today, { scale }).flatMap((month) =>
       Object.entries(budget).map(([name, amount_minor]) => ({
         month,
         country,
@@ -283,9 +295,10 @@ setup("seed the fake owner's data", async () => {
   );
 
   const today = new Date().toLocaleDateString("en-CA");
-  await addBudget(client, today, categoryIds);
+  const scale = scaleAsked();
+  await addBudget(client, today, categoryIds, scale);
 
-  const files = generateStatements(today).map(({ name, text }) => ({
+  const files = generateStatements(today, { scale }).map(({ name, text }) => ({
     name,
     size: text.length,
     text: async () => text,
