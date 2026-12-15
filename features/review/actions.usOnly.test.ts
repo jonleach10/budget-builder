@@ -77,13 +77,17 @@ vi.mock("@/features/transactions/rowEditStore", () => ({
     read: async () => null,
     clearPair: async () => "failed",
     update: async () => "failed",
-    // Every row it is sent is in review, so it hands back what it was sent,
-    // and with `kept`, the rows themselves, as an accept asks.
-    updateInReview: async (ids, type) => {
-      if (type !== null) return [];
-      world.written.push([...ids]);
-      kept?.rows.push(...(world.rows as StoredTransaction[]).filter(({ id }) => ids.includes(id)));
-      return [...ids];
+    // Every row it is sent is in review, so it hands back the ones of the
+    // kinds it was asked for, and with `kept`, the rows themselves, as an
+    // accept asks. A rule's sort asks for each kind apart, an accept for both.
+    updateInReview: async (ids, kinds) => {
+      const changed = (world.rows as StoredTransaction[]).filter(
+        ({ id, type }) => ids.includes(id) && (kinds as readonly unknown[]).includes(type),
+      );
+      if (changed.length === 0) return [];
+      world.written.push(changed.map(({ id }) => id));
+      kept?.rows.push(...changed);
+      return changed.map(({ id }) => id);
     },
     undoSort: async () => "failed",
   }),
