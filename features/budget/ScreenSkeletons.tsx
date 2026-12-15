@@ -81,14 +81,14 @@ export function OverviewSkeleton() {
   );
 }
 
-/** Budget, laid out as BudgetTable on a laptop and BudgetCards on a phone. */
+/**
+ * Budget, laid out as BudgetTable on a laptop and BudgetCards on a phone.
+ * Save Budget shows only on a view that can be edited, not on Combined, so the
+ * skeleton leaves it out.
+ */
 export function BudgetSkeleton() {
   return (
-    <PageSkeleton
-      title="Budget"
-      action={
-        <ScreenControlsBone extra={<ButtonBone className="hidden w-28 md:block" />} />
-      }>
+    <PageSkeleton title="Budget" action={<ScreenControlsBone />}>
       <InfoNoticeBone />
       <GlassBone className="hidden overflow-hidden md:block">
         <div className="px-6 py-5">
@@ -106,7 +106,6 @@ export function BudgetSkeleton() {
           <FigureBone big />
         </GlassBone>
         <CardListBone rows={6} />
-        <ButtonBone className="w-full" />
       </div>
     </PageSkeleton>
   );

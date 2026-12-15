@@ -11,7 +11,7 @@ export function ReviewSkeleton() {
   return (
     <PageSkeleton title="Review Inbox">
       <div className="md:self-start">
-        <TogglePillsBone count={4} phoneGrid />
+        <TogglePillsBone count={4} />
       </div>
       <GlassBone className="divide-y divide-border overflow-hidden">
         {Array.from({ length: 8 }, (_, row) => (

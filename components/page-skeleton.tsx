@@ -81,31 +81,18 @@ export function MonthControlBone() {
 }
 
 /**
- * A row of toggle pills, as the view switcher and section tabs. `phoneGrid`
- * puts them two by two on a phone, as the Review Inbox tabs and Accounts
- * period shortcuts do.
+ * A row of toggle pills, two by two on a phone, as the Review Inbox tabs and
+ * the Accounts period shortcuts. Only for toggles every owner sees.
  */
-export function TogglePillsBone({
-  count,
-  phoneGrid = false,
-}: {
-  count: number;
-  phoneGrid?: boolean;
-}) {
+export function TogglePillsBone({ count }: { count: number }) {
   return (
     <div
       aria-hidden="true"
-      className={cn(
-        "gap-0.5 rounded-full bg-frost-wash p-[3px] shadow-hairline md:inline-flex",
-        phoneGrid ? "grid grid-cols-2 gap-1 rounded-[20px] p-1 md:gap-0.5 md:rounded-full md:p-[3px]" : "flex",
-      )}>
+      className="grid grid-cols-2 gap-1 rounded-[20px] bg-frost-wash p-1 shadow-hairline md:inline-flex md:gap-0.5 md:rounded-full md:p-[3px]">
       {Array.from({ length: count }, (_, index) => (
         <div
           key={index}
-          className={cn(
-            "inline-flex flex-1 items-center justify-center px-3.5 md:min-h-[30px] md:flex-none",
-            phoneGrid ? "min-h-11" : "min-h-10",
-          )}>
+          className="inline-flex min-h-11 flex-1 items-center justify-center px-3.5 md:min-h-[30px] md:flex-none">
           <TextBone type="text-body-sm" width="w-14" />
         </div>
       ))}
@@ -114,16 +101,14 @@ export function TogglePillsBone({
 }
 
 /**
- * The month control and, with Germany shown, the US, Germany and Combined
- * switch. A skeleton can't read the owner's countries without a round trip,
- * so it shows the switch, as US and Germany does.
+ * The month control only. The US, Germany and Combined switch shows only for
+ * an owner with Germany, and a skeleton can't read the countries without a
+ * round trip, so it leaves the switch out rather than show one US Only lacks.
  */
-export function ScreenControlsBone({ extra }: { extra?: ReactNode }) {
+export function ScreenControlsBone() {
   return (
     <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row md:flex-wrap md:items-center">
       <MonthControlBone />
-      <TogglePillsBone count={3} />
-      {extra}
     </div>
   );
 }

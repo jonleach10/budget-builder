@@ -74,6 +74,27 @@ describe("route skeletons", () => {
   });
 });
 
+describe("month screens' skeletons", () => {
+  // US Only has no view switch, and Combined has no Save Budget, so a skeleton
+  // that can't read the countries or the view shows only the month control.
+  it.each([
+    ["Overview", OverviewLoading],
+    ["Budget", BudgetLoading],
+  ])("%s shows the month control and nothing else in its header", (_title, loader) => {
+    const header = classesOf(render(loader), /<header[^>]*>(.*?)<\/header>/);
+    const shapes = header.match(/data-slot="skeleton"[^>]*class="[^"]*"/g) ?? [];
+
+    expect(header).not.toContain("bg-frost-wash");
+    // The subtitle, the month name and the two arrows.
+    expect(shapes).toHaveLength(4);
+    expect(shapes.filter((shape) => shape.includes("size-11 rounded-full"))).toHaveLength(2);
+  });
+
+  it("leaves Save Budget out of Budget's body too", () => {
+    expect(render(BudgetLoading)).not.toContain("h-11 rounded-full md:h-9 w-full");
+  });
+});
+
 describe("PageSkeleton", () => {
   // The skeleton copies PageFrame's classes; these pin the copy, so the title
   // and controls don't move when the screen replaces the skeleton.

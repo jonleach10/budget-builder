@@ -30,7 +30,7 @@ function HeaderActionsBone() {
 function PeriodBone() {
   return (
     <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-6">
-      <TogglePillsBone count={4} phoneGrid />
+      <TogglePillsBone count={4} />
       <div className="grid grid-cols-2 gap-3 md:flex md:items-center">
         <FieldBone className="w-full md:w-[200px]" />
         <FieldBone className="w-full md:w-[200px]" />
