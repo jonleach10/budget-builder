@@ -4,7 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { AccountRow, CategoryRow } from "@/features/budget/rows";
 import type { PairingAccount } from "@/features/categorize/pairTransfers";
 import type { StoredTransaction } from "@/features/import/storedTransactions";
-import { buildReviewInbox, type ReviewInbox } from "./reviewInbox";
+import {
+  buildReviewInbox,
+  reviewSourceFromAllRows,
+  type ReviewInbox,
+} from "./reviewInbox";
 import { ReviewScreen } from "./ReviewScreen";
 import type { ReviewSection } from "./sections";
 
@@ -107,13 +111,15 @@ const DUPLICATE_ROWS: StoredTransaction[] = [
 ];
 
 function inbox(rows: readonly StoredTransaction[] = ROWS): ReviewInbox {
-  return buildReviewInbox({
-    rows,
-    accounts: ACCOUNTS,
-    pairingAccounts: PAIRING_ACCOUNTS,
-    categories: CATEGORIES,
-    thisMonth: "2026-11",
-  });
+  return buildReviewInbox(
+    reviewSourceFromAllRows({
+      rows,
+      accounts: ACCOUNTS,
+      pairingAccounts: PAIRING_ACCOUNTS,
+      categories: CATEGORIES,
+      thisMonth: "2026-11",
+    }),
+  );
 }
 
 function render(

@@ -16,6 +16,7 @@ import {
   sortCandidates,
   type SortCandidate,
 } from "./ruleFromCorrection";
+import { reviewSourceFromAllRows } from "./reviewInbox";
 
 let nextId = 0;
 
@@ -442,7 +443,7 @@ const ACCOUNTS = [
 ];
 
 function source(rows: StoredTransaction[]) {
-  return {
+  return reviewSourceFromAllRows({
     rows,
     accounts: ACCOUNTS,
     pairingAccounts: [
@@ -453,7 +454,7 @@ function source(rows: StoredTransaction[]) {
     ],
     categories: [{ id: "cat-shopping", name: "Shopping", position: 0 }],
     thisMonth: "2026-11",
-  };
+  });
 }
 
 /** A stored row in review: no type, no category. */

@@ -6,6 +6,16 @@ const nextConfig = {
   },
   experimental: {
     agentUpgrade: "security",
+    staleTimes: {
+      // Keeps a visited screen in the browser for 60 seconds, so Back, a
+      // revisit or a tab switch shows it at once instead of reading it all
+      // again. Every server action calls revalidatePath, and in Next 16 any
+      // revalidatePath in an action clears this whole cache, so a write here
+      // never leaves a stale screen. Only a change made in another tab or on
+      // another device can show up to 60 seconds late. Accounts opts out,
+      // because it reads the last account from a cookie.
+      dynamic: 60,
+    },
   },
 };
 

@@ -1,4 +1,5 @@
 import type { TransactionType } from "@/features/categorize/transactionType";
+import type { StoredTransaction } from "@/features/import/storedTransactions";
 import { addRule, type RuleStore } from "@/features/rules/ruleChanges";
 import {
   isTransactionType,
@@ -59,8 +60,10 @@ export type SaveRuleResult =
 export type RuleSortDeps = {
   rules: RuleStore;
   rows: RowEditStore;
-  /** Every stored row and what the inbox needs, or null if a read failed. */
+  /** The rows in review and what the inbox needs, or null if a read failed. */
   loadSource: () => Promise<ReviewSource | null>;
+  /** The stored rows with these IDs, or null if a read failed. */
+  loadRows: (ids: readonly string[]) => Promise<readonly StoredTransaction[] | null>;
   batchSize?: number;
 };
 
@@ -245,11 +248,14 @@ export async function saveRuleFromInbox(
   const check = validateRule(ruleFromForm(form));
   if (!check.ok) return check;
 
-  const [rules, source] = await Promise.all([deps.rules.list(), deps.loadSource()]);
-  if (rules === null || source === null) return failed;
+  const [rules, found] = await Promise.all([
+    deps.rules.list(),
+    deps.loadRows([sourceId]),
+  ]);
+  if (rules === null || found === null) return failed;
   // Without its row, the same-rule and earlier-rule checks can't run, so a
   // stale or made-up ID adds nothing.
-  const sourceRow = source.rows.find(({ id }) => id === sourceId);
+  const sourceRow = found.find(({ id }) => id === sourceId);
   if (sourceRow === undefined) return { ok: false, message: NO_SOURCE };
   const conflict = ruleConflict(check.rule, rules, sourceRow);
   if (conflict !== null) {
@@ -375,8 +381,11 @@ export async function undoRuleSort(
 ): Promise<SortNotice> {
   if (!isUndo(undo)) return refused(NOTHING_UNDONE);
 
-  const [rules, source] = await Promise.all([deps.rules.list(), deps.loadSource()]);
-  if (rules === null || source === null) return refused(NOTHING_UNDONE, undo);
+  const [rules, found] = await Promise.all([
+    deps.rules.list(),
+    deps.loadRows([...undo.fromNoType, ...undo.fromSpending]),
+  ]);
+  if (rules === null || found === null) return refused(NOTHING_UNDONE, undo);
   const rule = rules.find(({ id }) => id === undo.ruleId);
   if (rule === undefined) return refused(RULE_GONE);
   if (typeWritten(rule) !== undo.type || rule.category_id !== undo.categoryId) {
@@ -384,7 +393,7 @@ export async function undoRuleSort(
   }
 
   const condition = { matchOn: rule.match_on, value: rule.value };
-  const byId = new Map(source.rows.map((stored) => [stored.id, stored]));
+  const byId = new Map(found.map((stored) => [stored.id, stored]));
   const matched = (ids: readonly string[]) =>
     ids.filter((id) => {
       const stored = byId.get(id);

@@ -86,8 +86,13 @@ async function halfPaired(db: PGlite): Promise<string[]> {
 
 let db: PGlite;
 
+/** Seeded once for the file. Each test gets a copy, the same as seeding again. */
+let seeded: Promise<PGlite> | undefined;
+
 beforeEach(async () => {
-  db = await seededDatabase();
+  seeded ??= seededDatabase();
+  // `clone` is typed as the interface, but it makes a PGlite like the original.
+  db = (await (await seeded).clone()) as PGlite;
 });
 
 describe("applyWeirdRows, missing rate", () => {

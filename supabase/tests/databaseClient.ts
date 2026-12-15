@@ -103,16 +103,39 @@ export function databaseClient(
         conditions.push(`${column} is null`);
         return builder;
       },
-      /** Takes the forms the app sends: `column.eq.value` and `column.is.null`. */
+      /**
+       * Takes the forms the app sends: `column.eq.value`, `column.is.null`, and
+       * `and(...)` around a list of those.
+       */
       or(filters: string) {
-        const either = filters.split(",").map((filter) => {
+        function one(filter: string): string {
           const [column, operator, ...rest] = filter.split(".");
           const value = rest.join(".");
           if (operator === "is" && value === "null") return `${column} is null`;
           if (operator !== "eq") throw new Error(`Unsupported filter: ${operator}`);
           values.push(value);
           return `${column}::text = $${values.length}`;
-        });
+        }
+        // Splits at commas outside parentheses, as Supabase's API reads the list.
+        function parts(list: string): string[] {
+          const found: string[] = [];
+          let depth = 0;
+          let start = 0;
+          for (let at = 0; at < list.length; at += 1) {
+            if (list[at] === "(") depth += 1;
+            if (list[at] === ")") depth -= 1;
+            if (list[at] === "," && depth === 0) {
+              found.push(list.slice(start, at));
+              start = at + 1;
+            }
+          }
+          return [...found, list.slice(start)];
+        }
+        const either = parts(filters).map((filter) =>
+          filter.startsWith("and(") && filter.endsWith(")")
+            ? `(${parts(filter.slice(4, -1)).map(one).join(" and ")})`
+            : one(filter),
+        );
         conditions.push(`(${either.join(" or ")})`);
         return builder;
       },

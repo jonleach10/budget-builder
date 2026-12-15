@@ -16,7 +16,7 @@ import { rowEditStore } from "@/features/transactions/rowEditStore";
 import type { ActionResult } from "@/lib/actionResult";
 import { confirmTransfer } from "./confirmTransfer";
 import { labelGroup } from "./groupLabel";
-import { readReviewSource } from "./loadReviewInbox";
+import { readReviewSource, readShownRowsById } from "./loadReviewInbox";
 import { inboxRuleOffer, type InboxRuleOffer } from "./ruleFromCorrection";
 import {
   saveRuleFromInbox,
@@ -68,16 +68,21 @@ export async function labelGroupAction(
   return result;
 }
 
-/** A failed read only loses the offer, never the accept. */
+/**
+ * A failed read only loses the offer, never the accept. Everything the offer
+ * needs is read at once: the rows still in review, the confirmed categories,
+ * the rows just saved by ID, and the rules.
+ */
 async function offerAfterAccept(
   client: SupabaseClient,
   ids: string[],
   edit: RowEdit,
 ): Promise<InboxRuleOffer | null> {
   try {
-    const countries = await currentCountries();
     const [source, rules] = await Promise.all([
-      readReviewSource(client, currentMonth(new Date()), countries),
+      readReviewSource(client, currentMonth(new Date()), currentCountries(), {
+        alsoIds: ids,
+      }),
       ruleStore(client).list(),
     ]);
     return rules === null ? null : inboxRuleOffer(source, rules, ids, edit);
@@ -102,11 +107,22 @@ async function sortDeps(): Promise<RuleSortDeps> {
   return {
     rules: ruleStore(client),
     rows: rowEditStore(client),
+    // With US Only, a rule's sort and its undo never reach a hidden German row.
     loadSource: async () => {
       try {
-        // With US Only, a rule's sort never reaches a hidden German row.
-        const countries = await currentCountries();
-        return await readReviewSource(client, currentMonth(new Date()), countries);
+        return await readReviewSource(
+          client,
+          currentMonth(new Date()),
+          currentCountries(),
+          { forSorting: true },
+        );
+      } catch {
+        return null;
+      }
+    },
+    loadRows: async (ids) => {
+      try {
+        return await readShownRowsById(client, ids, currentCountries());
       } catch {
         return null;
       }

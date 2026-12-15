@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint .",
+    "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "sandbox:up": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts up",

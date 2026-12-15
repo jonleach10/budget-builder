@@ -2,7 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readStoredTransactions } from "@/features/import/storedTransactions";
 import { labelGroup } from "@/features/review/groupLabel";
-import { buildReviewInbox } from "@/features/review/reviewInbox";
+import { buildReviewInbox, reviewSourceFromAllRows } from "@/features/review/reviewInbox";
 import {
   editRows,
   type RowEdit,
@@ -231,13 +231,15 @@ describe("accepting a group", () => {
     await accept(ids, { categoryId: OWNER.categoryId });
     await addGroup(1, {}, 300);
 
-    const inbox = buildReviewInbox({
-      rows: await readStoredTransactions(databaseClient(db)),
-      accounts: [{ id: OWNER.accountId, name: "Checking", country: "US" }],
-      pairingAccounts: [{ id: OWNER.accountId, format: "chase-bank" }],
-      categories: [{ id: OWNER.categoryId, name: "Groceries", position: 0 }],
-      thisMonth: "2026-11",
-    });
+    const inbox = buildReviewInbox(
+      reviewSourceFromAllRows({
+        rows: await readStoredTransactions(databaseClient(db)),
+        accounts: [{ id: OWNER.accountId, name: "Checking", country: "US" }],
+        pairingAccounts: [{ id: OWNER.accountId, format: "chase-bank" }],
+        categories: [{ id: OWNER.categoryId, name: "Groceries", position: 0 }],
+        thisMonth: "2026-11",
+      }),
+    );
 
     // The seeded row is the same merchant, and still in review.
     expect(inbox.groups).toHaveLength(1);

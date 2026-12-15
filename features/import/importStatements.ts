@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Country } from "@/features/budget/budget";
+import type { RuleRow } from "@/features/rules/rules";
 import type { Countries } from "@/features/settings/countries";
 import { shownCountries } from "@/features/settings/shownCountries";
 import {
@@ -7,6 +8,7 @@ import {
   storedRowWindow,
   type ClassifiedImport,
 } from "./classifyImport";
+import { readConfirmedRows, type ConfirmedRow } from "./confirmedRows";
 import { StatementError } from "./errors";
 import { sha256Hex } from "./fingerprint";
 import {
@@ -20,21 +22,18 @@ import {
   readImportCategories,
   readImportRules,
   readSavedRates,
+  type ImportCategory,
 } from "./importStore";
 import { parseStatement, statementFormat } from "./parseStatement";
 import {
   prepareImport,
+  storableRows,
   summarizeImport,
   type ImportSummary,
   type StoredCounts,
 } from "./prepareImport";
 import { readStoredTransactions } from "./storedTransactions";
-import type {
-  Account,
-  ParsedStatement,
-  StatementFormat,
-  Transaction,
-} from "./types";
+import type { Account, ParsedStatement, StatementFormat } from "./types";
 import { uploadRefusal } from "./uploadLimit";
 
 /** The part of a browser `File` an import reads. */
@@ -109,32 +108,49 @@ async function parseFiles(
   return statements;
 }
 
-/** Reads what classification needs. Throws `ReadRowsError` if a read fails. */
-async function classifyRows(
-  transactions: readonly Transaction[],
-  accounts: readonly Account[],
-  client: SupabaseClient,
-): Promise<ClassifiedImport> {
-  const window = storedRowWindow(transactions);
-  if (window === null) return { decisions: [], pairs: [] };
+type History = {
+  rules: RuleRow[];
+  categories: ImportCategory[];
+  confirmed: ConfirmedRow[];
+};
 
-  const [rules, categories, storedNearby, confirmed] = await Promise.all([
+/**
+ * Starts the reads classification needs whatever the files hold, so they run
+ * while the accounts are read and the files parsed. They're awaited only when
+ * a row is stored, so when none is, a failed read changes nothing.
+ */
+function startHistoryReads(client: SupabaseClient): Promise<History> {
+  const reads = Promise.all([
     readImportRules(client),
     readImportCategories(client),
-    readStoredTransactions(client, window),
-    readStoredTransactions(client, { manualOnly: true }),
-  ]);
-
-  return classifyImport({
-    transactions,
-    storedNearby,
-    confirmed,
-    accounts,
-    rules,
-    categories,
-  });
+    readConfirmedRows(client),
+  ]).then(([rules, categories, confirmed]) => ({ rules, categories, confirmed }));
+  // Marks a failure as handled until it's awaited, or for good if it never is.
+  reads.catch(() => {});
+  return reads;
 }
 
+/**
+ * Waits for both, then throws the first failure in argument order, so the
+ * message doesn't depend on which request answered first.
+ */
+async function bothInOrder<A, B>(
+  first: Promise<A>,
+  second: Promise<B>,
+): Promise<[A, B]> {
+  const [a, b] = await Promise.allSettled([first, second]);
+  if (a.status === "rejected") throw a.reason;
+  if (b.status === "rejected") throw b.reason;
+  return [a.value, b.value];
+}
+
+/**
+ * Reads come in three rounds: accounts with the history classification needs,
+ * then saved rates with the stored rows near the upload's dates, then the one
+ * write. A rate fetch, when one is needed, adds a round after saved rates.
+ * Failures still surface in the order the steps run: accounts, the files,
+ * rates, then the reads for classification.
+ */
 async function storeFiles({
   files,
   client,
@@ -142,15 +158,33 @@ async function storeFiles({
   today,
   countries = null,
 }: ImportStatementsInput): Promise<ImportResult> {
+  const history = startHistoryReads(client);
   const accounts = await readImportAccounts(client);
   const statements = await parseFiles(files, accounts, countries);
-  const { rows, transactions, rates, ignoredPendingCount } = await prepareImport({
-    statements,
-    readSavedRates: readSavedRates(client),
-    fetch,
-    today,
-  });
-  const { decisions, pairs } = await classifyRows(transactions, accounts, client);
+
+  const window = storedRowWindow(storableRows(statements, today));
+  const [prepared, storedNearby] = await bothInOrder(
+    prepareImport({
+      statements,
+      readSavedRates: readSavedRates(client),
+      fetch,
+      today,
+    }),
+    window === null
+      ? Promise.resolve([])
+      : readStoredTransactions(client, window),
+  );
+  const { rows, transactions, rates, ignoredPendingCount } = prepared;
+
+  const { decisions, pairs }: ClassifiedImport =
+    window === null
+      ? { decisions: [], pairs: [] }
+      : classifyImport({
+          transactions,
+          storedNearby,
+          accounts,
+          ...(await history),
+        });
 
   const { data, error } = await client.rpc("import_transactions", {
     p_rows: rows.map((row, index) => ({ ...row, ...decisions[index] })),

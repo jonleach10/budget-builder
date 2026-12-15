@@ -12,7 +12,7 @@ import { monthCount, monthsBetween, type MonthRange } from "./period";
 export type SpendingTrend = { layout: ChartLayout; hint: string | null };
 
 /** One month alone isn't a trend, so it shows with the months before it. */
-const ONE_MONTH_CONTEXT = 12;
+export const ONE_MONTH_CONTEXT = 12;
 /** Past this many months, only every third month is labelled. */
 const LABEL_EVERY_MONTH_UP_TO = 30;
 const LABEL_EVERY = 3;

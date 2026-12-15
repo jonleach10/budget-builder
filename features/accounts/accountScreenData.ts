@@ -1,6 +1,10 @@
 import type { Country } from "@/features/budget/budget";
 import { BudgetError } from "@/features/budget/errors";
-import { monthName, shortMonthName } from "@/features/budget/months";
+import {
+  addMonths,
+  monthName,
+  shortMonthName,
+} from "@/features/budget/months";
 import {
   toLedger,
   type CategoryRow,
@@ -23,6 +27,7 @@ import {
   comparisonRange,
   comparisonText,
   inRange,
+  monthCount,
   monthsBetween,
   periodText,
   shortcutPeriod,
@@ -32,7 +37,11 @@ import {
   type PeriodChoice,
   type Shortcut,
 } from "./period";
-import { buildSpendingTrend, type SpendingTrend } from "./spendingTrend";
+import {
+  buildSpendingTrend,
+  ONE_MONTH_CONTEXT,
+  type SpendingTrend,
+} from "./spendingTrend";
 
 /** An account as the Account page reads it. */
 export type AccountRecord = {
@@ -53,8 +62,17 @@ export type AccountSource = {
   accounts: readonly AccountRecord[];
   /** The account asked for, if any: from the address, else the last one viewed. */
   accountId: string | null;
-  /** The chosen account's rows, hidden ones too. */
+  /**
+   * The chosen account's rows: every one, hidden ones too, or with `span`, only
+   * the months `rowMonths` names, and hidden ones may be left out.
+   */
   rows: readonly AccountTransactionRow[];
+  /**
+   * The first and last months the account has rows in, hidden ones too, or null
+   * if it has none. Needed when `rows` holds only some months; left out, it's
+   * worked out from `rows`.
+   */
+  span?: MonthRange | null;
   categories: readonly CategoryRow[];
   period: PeriodChoice;
   /** Today, as YYYY-MM-DD, passed in so nothing here reads the clock. */
@@ -419,9 +437,28 @@ function spendingByMonth(
 }
 
 /** The first and last months the account has rows in, hidden rows too. */
-function rowSpan(rows: readonly TransactionRow[]): MonthRange {
+function rowSpan(rows: readonly TransactionRow[]): MonthRange | null {
+  if (rows.length === 0) return null;
   const months = rows.map((row) => row.posted_on.slice(0, 7)).sort();
   return { from: months[0], to: months[months.length - 1] };
+}
+
+/**
+ * The months a period's screen reads rows from: the period, the period before it
+ * for Change, and for one month the 12 months its trend shows. Null for All
+ * Months, which needs every row. Its first and last months come from `span`.
+ */
+export function rowMonths(period: PeriodChoice): MonthRange | null {
+  if (period.kind === "all") return null;
+  const before = comparisonRange(period);
+  const trendFrom =
+    monthCount(period) === 1
+      ? addMonths(period.to, 1 - ONE_MONTH_CONTEXT)
+      : period.from;
+  return {
+    from: before.from < trendFrom ? before.from : trendFrom,
+    to: period.to,
+  };
 }
 
 function sameRange(a: MonthRange, b: PeriodChoice): boolean {
@@ -503,6 +540,7 @@ export function buildAccountScreen({
   accounts,
   accountId,
   rows,
+  span: givenSpan,
   categories,
   period,
   today,
@@ -522,7 +560,8 @@ export function buildAccountScreen({
   const picker = pickerFor(accounts, account, period);
   // Hidden rows still count as rows here: the account has had an import.
   const accountRows = rows.filter((row) => row.account_id === account.id);
-  if (accountRows.length === 0) {
+  const span = givenSpan === undefined ? rowSpan(accountRows) : givenSpan;
+  if (span === null) {
     return {
       status: "empty",
       picker,
@@ -532,7 +571,6 @@ export function buildAccountScreen({
     };
   }
 
-  const span = rowSpan(accountRows);
   const range: MonthRange = period.kind === "all" ? span : period;
   const lit = litShortcut(range, span, period, today);
   const showChange = lit !== "all-months";
