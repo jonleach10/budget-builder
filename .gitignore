@@ -56,6 +56,15 @@ sandbox/.weird
 sandbox/.results
 sandbox/.shots
 
+# benchmark: the owner's session, raw samples before they're assembled, server
+# and proxy logs, test output and screenshots. Results in bench/results are kept.
+bench/.session.json
+bench/.raw.jsonl
+bench/.server.log
+bench/.proxy.log
+bench/.playwright
+bench/.shots
+
 # typescript
 Budget Builder.code-workspace
 .vscode/settings.json

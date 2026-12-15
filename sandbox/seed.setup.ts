@@ -151,6 +151,17 @@ async function addCategories(client: SupabaseClient): Promise<Map<string, string
   return new Map(stored.map(({ id, name }) => [name, id]));
 }
 
+/** From SANDBOX_SCALE, which only the benchmark sets. Unset, it's the default seed. */
+function scaleAsked(): number | undefined {
+  const text = process.env.SANDBOX_SCALE ?? "";
+  if (text === "") return undefined;
+  const scale = Number(text);
+  if (!Number.isFinite(scale) || scale < 1) {
+    throw new Error(`SANDBOX_SCALE is a number of 1 or more, not ${text}.`);
+  }
+  return scale;
+}
+
 /** The US budget every month, and Germany's too unless `germany` is false. */
 async function addBudget(
   client: SupabaseClient,
@@ -350,10 +361,12 @@ setup("seed the fake owner's data", async () => {
   assertLocalSupabase(required("SANDBOX_URL"));
   const weirdRows = weirdRowsAsked();
 
-  const { client, today } = await seedOwner(OWNER, "us-and-germany", [
-    ...SANDBOX_ACCOUNTS,
-    ACCOUNT_WITH_NO_ROWS,
-  ]);
+  const { client, today } = await seedOwner(
+    OWNER,
+    "us-and-germany",
+    [...SANDBOX_ACCOUNTS, ACCOUNT_WITH_NO_ROWS],
+    { scale: scaleAsked() },
+  );
 
   // Only on request, after everything the normal seed gives.
   await applyWeirdRows(client, today, weirdRows);
@@ -364,7 +377,10 @@ setup("seed the fake owner's data", async () => {
 setup("seed the US Only owner", async () => {
   assertLocalSupabase(required("SANDBOX_URL"));
 
-  await seedOwner(US_ONLY_OWNER, "us-only", US_ONLY_ACCOUNTS, US_ONLY_DATA);
+  await seedOwner(US_ONLY_OWNER, "us-only", US_ONLY_ACCOUNTS, {
+    ...US_ONLY_DATA,
+    scale: scaleAsked(),
+  });
 });
 
 /**
