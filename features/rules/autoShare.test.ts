@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { autoShare, type ShareRow } from "./autoShare";
+import {
+  autoShare,
+  partsText,
+  rowsText,
+  sortedOfCounted,
+  splitLabel,
+  type ShareRow,
+} from "./autoShare";
 
 function rows(
   count: number,
@@ -114,6 +121,31 @@ describe("autoShare", () => {
       percents: null,
     });
     expect(share.anyCounted).toBe(true);
+  });
+
+  it("says how many of the counted rows were sorted, and that the current month isn't over", () => {
+    const [current, earlier] = autoShare(
+      [
+        ...rows(1, { posted_on: "2026-11-02" }),
+        ...rows(1999, { posted_on: "2026-10-02" }),
+        ...rows(1, { posted_on: "2026-10-03", category_source: "manual" }),
+      ],
+      "2026-11",
+    ).months;
+
+    expect(sortedOfCounted(current, true)).toBe("1 of 1 row so far");
+    expect(sortedOfCounted(earlier, false)).toBe("1,999 of 2,000 rows");
+    expect(rowsText(1)).toBe("1 row");
+    expect(rowsText(2000)).toBe("2,000 rows");
+  });
+
+  it("names each part with its share, in the order the bar shows them", () => {
+    const percents = { sorted: 78, rule: 54, pastCategory: 17, bankType: 7, manual: 22 };
+
+    expect(partsText(percents)).toBe("Rule 54% · Past Category 17% · Bank Type 7%");
+    expect(splitLabel("2026-11", percents)).toBe(
+      "November 2026: rule 54%, past category 17%, bank type 7%, chosen by you 22%",
+    );
   });
 
   it("says when no month has anything to count", () => {

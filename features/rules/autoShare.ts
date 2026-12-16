@@ -1,4 +1,4 @@
-import { addMonths } from "@/features/budget/months";
+import { addMonths, monthName } from "@/features/budget/months";
 import type { CategorySource } from "@/features/categorize/pastCategories";
 import type { TransactionType } from "@/features/categorize/transactionType";
 
@@ -38,6 +38,16 @@ export type AutoShare = {
   /** False when no month has anything to count. */
   anyCounted: boolean;
 };
+
+/** The parts of the share, in the order the bar and the table show them. */
+export const SORTED_PARTS = [
+  { key: "rule", label: "Rule" },
+  { key: "pastCategory", label: "Past Category" },
+  { key: "bankType", label: "Bank Type" },
+] as const satisfies readonly { key: keyof SharePercents; label: string }[];
+
+/** The owner's own choice: the rest of the counted rows. */
+export const MANUAL_LABEL = "Chosen by You";
 
 type SourceCounts = Record<CategorySource, number>;
 
@@ -97,4 +107,30 @@ export function autoShare(
     months: shares,
     anyCounted: shares.some(({ counted }) => counted > 0),
   };
+}
+
+export function rowsText(count: number): string {
+  return `${count.toLocaleString("en-US")} ${count === 1 ? "row" : "rows"}`;
+}
+
+/** Such as "36 of 46 rows so far": the current month's share will still move. */
+export function sortedOfCounted(share: MonthShare, current: boolean): string {
+  const text = `${share.sorted.toLocaleString("en-US")} of ${rowsText(share.counted)}`;
+  return current ? `${text} so far` : text;
+}
+
+/** The parts as text, for a phone, where the table's columns don't fit. */
+export function partsText(percents: SharePercents): string {
+  return SORTED_PARTS.map(({ key, label }) => `${label} ${percents[key]}%`).join(
+    " · ",
+  );
+}
+
+/** What the split bar shows, for a screen reader. */
+export function splitLabel(month: string, percents: SharePercents): string {
+  const parts = [
+    ...SORTED_PARTS.map(({ key, label }) => `${label.toLowerCase()} ${percents[key]}%`),
+    `${MANUAL_LABEL.toLowerCase()} ${percents.manual}%`,
+  ];
+  return `${monthName(month)}: ${parts.join(", ")}`;
 }
