@@ -7,6 +7,7 @@
 - `npm run typecheck`
 - `npm run test`
 - `npm run build`
+- `npm run gates` runs the structure checks CI requires, starting with knip's dead-code check. When you remove an export recorded in `.knip-suppressions.json`, run `npx knip --prune-suppressions` to drop its entry.
 
 The local sandbox runs the app on local Supabase with synthetic rows. Run it from a worktree with no `.env.local`:
 
