@@ -3,6 +3,7 @@ import type { MatchingRule } from "@/features/categorize/findType";
 import type { MatchOn } from "@/features/categorize/matchRule";
 import type { TransactionType } from "@/features/categorize/transactionType";
 import { inPositionOrder } from "@/lib/ordering";
+import type { AutoShare } from "./autoShare";
 
 /** A row of the rules table. It gives a type or a category, never both. */
 export type RuleRow = {
@@ -198,12 +199,15 @@ export type RulesScreenData = {
   idRules: RuleItem[];
   textRules: RuleItem[];
   categories: NamedCategory[];
+  /** Null when it couldn't be read. */
+  share: AutoShare | null;
 };
 
 /** ID rules are always tried first, so they're shown first, in their own group. */
 export function rulesScreen(
   rows: readonly RuleRow[],
   categories: readonly NamedCategory[],
+  share: AutoShare | null = null,
 ): RulesScreenData {
   const names = new Map(categories.map(({ id, name }) => [id, name]));
   const ordered = inPositionOrder(rows);
@@ -214,5 +218,6 @@ export function rulesScreen(
       .filter((row) => !isIdRule(row))
       .map((row) => toItem(row, names)),
     categories: [...categories],
+    share,
   };
 }
