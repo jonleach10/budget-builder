@@ -1,6 +1,7 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { copySignInCode } from "./code.ts";
 import { flowArgs, playwrightTestArgs } from "./flowArgs.ts";
 import { assertLoopbackPorts, assertNoEnvLocal } from "./guard.ts";
 import {
@@ -13,7 +14,7 @@ import {
 } from "./mode.ts";
 import { restoreSnapshot, seedDay, seedInputs, seedKey, snapshotKey, takeSnapshot } from "./snapshot.ts";
 import { readStatus } from "./status.ts";
-import { signInNameFrom } from "./users.ts";
+import { readTotpSecret, signInNameFrom } from "./users.ts";
 import { WEIRD_STATEMENTS, weirdStatements } from "./weird.ts";
 import { WEIRD_ROWS, weirdRowsIn } from "./weirdRows.ts";
 
@@ -404,6 +405,19 @@ function shot(path: string | undefined, ...flags: (string | undefined)[]): void 
   });
 }
 
+/**
+ * Puts a seeded user's current sign-in code on the clipboard, for signing in
+ * by hand. It reads only this worktree's key file, and starts nothing.
+ */
+function code(name: string | undefined): void {
+  const said = copySignInCode(name, {
+    readKey: readTotpSecret,
+    copy: (text) => execFileSync("pbcopy", [], { input: text, stdio: ["pipe", "ignore", "inherit"] }),
+    nowSeconds: Date.now() / 1000,
+  });
+  console.log(said);
+}
+
 /** Everything from a cold start. Stays running, because the dev server does. */
 function start(): void {
   up();
@@ -419,6 +433,7 @@ const COMMANDS: Record<string, (...args: (string | undefined)[]) => void> = {
   dev,
   prod,
   shot,
+  code,
   weird,
   // Flows save edits, so each run starts from the seeded rows: put back from
   // the copy when it matches this code and day, or seeded afresh. --reseed
