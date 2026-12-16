@@ -37,12 +37,14 @@ const testFunctionLimitsOff = {
   },
 };
 
-// Every disable comment says why after "--", so every exemption explains itself.
+// Every disable comment names its rules and says why after "--", so every
+// exemption explains itself.
 const disableNeedsReason = {
   name: "budget-builder/disable-needs-reason",
   plugins: comments.recommended.plugins,
   rules: {
     "@eslint-community/eslint-comments/require-description": "error",
+    "@eslint-community/eslint-comments/no-unlimited-disable": "error",
   },
 };
 
