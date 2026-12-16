@@ -81,8 +81,15 @@ describe("startRatesStandIn", () => {
   it("gives fetchRates the same rates as the seed's fakeRates", async () => {
     vi.stubEnv(RATES_SETTING, standIn.url);
     const range = { from: "2024-02-26", to: "2024-03-04", base: "EUR", target: "USD" };
+    // Even if the setting were ignored, no request leaves the machine.
+    const loopbackOnly: typeof fetch = async (input, init) => {
+      if (new URL(String(input)).hostname !== "127.0.0.1") {
+        throw new Error("Asked a rates service off this machine.");
+      }
+      return globalThis.fetch(input, init);
+    };
 
-    const fromStandIn = await fetchRates({ ...range, fetch: globalThis.fetch });
+    const fromStandIn = await fetchRates({ ...range, fetch: loopbackOnly });
     const fromSeed = await fetchRates({ ...range, fetch: fakeRates });
 
     expect(fromStandIn).toEqual(fromSeed);
