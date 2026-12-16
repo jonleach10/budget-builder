@@ -10,7 +10,7 @@
     "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "gates": "knip --check-suppressions --treat-config-hints-as-errors",
+    "gates": "npm run lint && knip --check-suppressions --treat-config-hints-as-errors",
     "sandbox:up": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts up",
     "sandbox:down": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts down",
     "sandbox:seed": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts seed",
