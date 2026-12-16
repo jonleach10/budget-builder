@@ -1,4 +1,4 @@
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { flowArgs, playwrightTestArgs } from "./flowArgs.ts";
@@ -9,6 +9,7 @@ import {
   listenerPidsFrom,
   serverModeFrom,
 } from "./mode.ts";
+import { RATES_SETTING, startRatesStandIn } from "./ratesStandIn.ts";
 import { restoreSnapshot, seedDay, seedInputs, seedKey, snapshotKey, takeSnapshot } from "./snapshot.ts";
 import { readStatus } from "./status.ts";
 import { signInNameFrom } from "./users.ts";
@@ -18,7 +19,8 @@ import { WEIRD_ROWS, weirdRowsIn } from "./weirdRows.ts";
 /**
  * Runs the local sandbox, from the root of a worktree with no `.env.local`.
  * Every Supabase call goes through `--workdir sandbox`, which has no link to the
- * hosted project, and nothing here calls `link` or `db push`.
+ * hosted project, and nothing here calls `link` or `db push`. The app server
+ * runs beside a loopback stand-in for the rates service (ratesStandIn.ts).
  */
 
 const NETWORK = "budget-builder-sandbox";
@@ -254,8 +256,43 @@ function appEnv(): Record<string, string> {
   };
 }
 
+/**
+ * Starts the rates stand-in in this process, then the app server `serve`
+ * starts, with FX_RATES_URL set to the stand-in. When the server ends, this
+ * process ends, and the stand-in with it. If the stand-in can't start, the
+ * server never does, so the sandbox's app never asks the real rates service.
+ */
+function withRatesStandIn(serve: (env: Record<string, string>) => ChildProcess): void {
+  startRatesStandIn()
+    .then((standIn) => {
+      console.log(`Rates stand-in on ${standIn.url}`);
+      const server = serve({ [RATES_SETTING]: standIn.url });
+      server.on("exit", (code) => {
+        // Next exits with 143 when it's stopped, from here or from sandbox:down.
+        process.exit(code === null || code === STOPPED ? 0 : code);
+      });
+    })
+    .catch((error: unknown) => {
+      console.error(error instanceof Error ? error.message : error);
+      process.exit(1);
+    });
+}
+
+/** Stays running until Control-C, which the terminal sends the server too. */
 function dev(): void {
-  run("npx", ["next", "dev", "-H", HOST, "-p", PORT], appEnv());
+  const env = appEnv();
+
+  withRatesStandIn((ratesEnv) => {
+    const server = spawn("npx", ["next", "dev", "-H", HOST, "-p", PORT], {
+      stdio: "inherit",
+      env: { ...process.env, ...env, ...ratesEnv },
+    });
+    // Waits for the server to stop, so the stand-in outlives it.
+    process.on("SIGINT", () => {});
+    process.on("SIGTERM", () => server.kill("SIGTERM"));
+    process.on("SIGHUP", () => server.kill("SIGTERM"));
+    return server;
+  });
 }
 
 /**
@@ -274,24 +311,22 @@ function prod(): void {
   const env = appEnv();
   run(process.execPath, [NEXT, "build"], env);
 
-  const server = spawn(process.execPath, [NEXT, "start", "-H", HOST, "-p", PORT], {
-    stdio: "inherit",
-    // Its own process group, so a stop reaches every process it starts, and
-    // ps can tell it from the dev server's worker, which Next titles the same.
-    detached: true,
-    env: { ...process.env, ...env },
-  });
-  const pid = server.pid;
-  if (pid === undefined) throw new Error("The production server didn't start.");
+  withRatesStandIn((ratesEnv) => {
+    const server = spawn(process.execPath, [NEXT, "start", "-H", HOST, "-p", PORT], {
+      stdio: "inherit",
+      // Its own process group, so a stop reaches every process it starts, and
+      // ps can tell it from the dev server's worker, which Next titles the same.
+      detached: true,
+      env: { ...process.env, ...env, ...ratesEnv },
+    });
+    const pid = server.pid;
+    if (pid === undefined) throw new Error("The production server didn't start.");
 
-  const stop = () => signalProduction(pid, "SIGTERM");
-  process.on("SIGINT", stop);
-  process.on("SIGTERM", stop);
-  process.on("SIGHUP", stop);
-
-  server.on("exit", (code) => {
-    // Next exits with 143 when it's stopped, from here or from sandbox:down.
-    process.exit(code === null || code === STOPPED ? 0 : code);
+    const stop = () => signalProduction(pid, "SIGTERM");
+    process.on("SIGINT", stop);
+    process.on("SIGTERM", stop);
+    process.on("SIGHUP", stop);
+    return server;
   });
 }
 
