@@ -42,10 +42,10 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/` | Overview | AUTH-01, NAV-01, OVR-01 to OVR-04, EMPTY-01, CTY-02 |
 | `/budget` | Budget | NAV-01, BUD-01 to BUD-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
 | `/accounts` | Accounts | NAV-01, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, ACT-01, ACT-03 to ACT-06, EMPTY-01, CTY-04, CTY-09 |
-| `/transactions` | Transactions | NAV-01, TXN-01 to TXN-09, ACC-30, EMPTY-01, CTY-05, CTY-09 |
+| `/transactions` | Transactions | NAV-01, TXN-01 to TXN-10, ACC-30, EMPTY-01, CTY-05, CTY-09 |
 | `/review` | Review Inbox | NAV-01, REV-01 to REV-14, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, IMP-01 to IMP-05, ACT-05, EMPTY-01, CTY-07 |
-| `/rules` | Rules | NAV-01, RUL-01 to RUL-06, EMPTY-01, CTY-06 |
+| `/rules` | Rules | NAV-01, RUL-01 to RUL-07, EMPTY-01, CTY-06, TXN-10 |
 | `/settings` | Settings | NAV-01, SET-01 to SET-05, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
 | Any other address | None | NAV-02 |
 
@@ -848,6 +848,19 @@ These flows run as the second user, in this order, because each builds on the ac
 
 **Result**: each choice in step 1 changes the address at once, with no new page: `account`, then `type=spending`, then `category`. The choices replace the address rather than adding to the browser's history, so Back doesn't step through them. The reload in step 2 keeps all three, and every row shown is on Sandbox Card in Groceries. Step 3 keeps them for the month before. Step 4 shows every account, with All Accounts selected, as with no account in the address. Step 5 keeps Spending, with All Categories. Step 6 shows Income and no Category filter, because a category only applies to Spending.
 
+### TXN-10 A row's new category counts on Rules
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: one row's category.
+- **Start**: `/rules`.
+
+1. Note the current month's figure under Sorted Automatically, and its row count.
+2. Open Transactions in the current month, edit a Spending row with a category, other than the Shopping row the seed set by hand, select another category, and click Save Row.
+3. Open Rules from the sidebar.
+
+**Result**: in step 3, with no reload, the current month counts the same number of rows, one fewer of them sorted, so the figure drops and Chosen by You rises.
+
 ## Review Inbox
 
 ### REV-01 The inbox opens on the largest group
@@ -1127,7 +1140,7 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 
 1. Look at the screen.
 
-**Result**: the subtitle says rules apply to future imports. ID Rules comes first and says "No ID rules yet." Text Rules lists the seeded rules top to bottom, each with Match, Value and what it Gives. On a phone, each rule is a card.
+**Result**: the subtitle says rules apply to future imports. ID Rules comes first and says "No ID rules yet." Text Rules lists the seeded rules top to bottom, each with Match, Value and what it Gives. Sorted Automatically comes last, as in RUL-07. On a phone, each rule is a card.
 
 ### RUL-02 Add a rule
 
@@ -1187,7 +1200,19 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 
 1. Look at the screen.
 
-**Result**: a panel says "No Rules Yet", with Add Rule.
+**Result**: a panel says "No Rules Yet", with Add Rule. Under it, Sorted Automatically says "Nothing to count yet" and "No Spending rows from the last 12 months have a category. The share shows here once they do.", with no table: none of the fake owner's rows count.
+
+### RUL-07 Read Sorted Automatically
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/rules`.
+- **Automated in**: `rulesShare.spec.ts`.
+
+1. Scroll to the end of the screen.
+
+**Result**: Sorted Automatically is last, after Text Rules, and always open. It shows the current month's name, the share of its categorized Spending rows sorted automatically as a percentage, and "N of N rows so far". A bar splits the share into Rule, Past Category and Bank Type, and four keys give each part and Chosen by You a percentage. Last 12 Months lists the current month, tagged "so far", and the 11 before it, newest first, each with Sorted, its own bar, Rule, Past Category, Bank Type and Rows Counted. A month with no categorized Spending rows says "Nothing to count. No Spending rows have a category." and shows no percentage. The screen never says "history". On a phone, the keys are two by two, and the months are a list: each month with its row count and share, its bar, then its parts as text. Nothing scrolls sideways.
 
 ## Settings
 
@@ -1397,7 +1422,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 - Transactions says there are no rows in the month, with Go to Import.
 - Review Inbox says "Nothing to review yet", with Go to Import.
 - Import shows the file picker, as for the owner.
-- Rules says "No Rules Yet".
+- Rules says "No Rules Yet", and Sorted Automatically says there's nothing to count yet.
 - Settings says "No categories yet.", shows US and Germany under Countries, and shows USD.
 
 ### EMPTY-02 A first budget

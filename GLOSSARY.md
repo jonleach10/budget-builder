@@ -140,9 +140,14 @@ _Avoid_: Category, auto-category
 _In code_: `suggested_category_id`, `Suggestion`. The screens show it as "Suggested:".
 
 **Category source**:
-Where a row's category came from: manual (the owner's choice, the only one that counts as confirmed), rule, past category (a category the owner confirmed for the same merchant), or bank type. The screens don't show it.
+Where a row's category came from: manual (the owner's choice, the only one that counts as confirmed), rule, past category (a category the owner confirmed for the same merchant), or bank type. No screen shows a row's source. Rules shows the sources only as shares of a month, in Sorted Automatically, where the owner's choice reads "Chosen by You".
 _Avoid_: history
 _In code_: `category_source`, `CategorySource`, with the values `manual`, `rule`, `history` for a past category, and `bank-type`.
+
+**Sorted automatically**:
+The share of a month's Spending rows with a category whose category came from a rule, a past category or the bank type rather than the owner's choice, with its split by those three sources. Rows in review and hidden rows aren't counted, and a month with no rows to count has no share rather than 0%. Rules shows the current month and the 11 before it.
+_Avoid_: auto-categorized, which is the spec's name for it, and history
+_In code_: `autoShare`, `AutoShare`, `MonthShare`.
 
 **Rule**:
 An owner-made match that gives a row a transaction type or a category at import. An ID rule matches a PPD ID or an Ordering Party ID and is always tried first. A text rule matches bank text with Starts With or Contains. The first match wins, a rule with a category also makes the row Spending, and a Spending rule with no category sends the row to review.
