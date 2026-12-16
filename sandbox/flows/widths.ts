@@ -1,8 +1,37 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { devices, expect, test, type Locator, type Page } from "@playwright/test";
 
-/** The two widths every flow in flow-list.md runs at. */
+/**
+ * The two widths every flow in flow-list.md runs at. Flows run in desktop
+ * Safari, so PHONE is a narrow window with a mouse; TOUCH_PHONE is a phone.
+ */
 export const DESKTOP = { width: 1280, height: 800 } as const;
 export const PHONE = { width: 390, height: 844 } as const;
+
+/** The narrowest window a screen has to fit without scrolling sideways. */
+export const NARROWEST = { width: 320, height: 640 } as const;
+
+const IPHONE = devices["iPhone 15"];
+
+/**
+ * A touch-only phone, whose main pointer is a finger. It keeps the project's
+ * browser, since a test file can't change that.
+ */
+export const TOUCH_PHONE = {
+  viewport: PHONE,
+  userAgent: IPHONE.userAgent,
+  deviceScaleFactor: IPHONE.deviceScaleFactor,
+  isMobile: true,
+  hasTouch: true,
+} as const;
+
+/**
+ * Skips the rest of a flow where the sandbox browser can't emulate a touch-only
+ * phone's pointer, and says why in the report.
+ */
+export async function skipUnlessTouchOnly(page: Page): Promise<void> {
+  const coarse = await page.evaluate(() => window.matchMedia("(pointer: coarse)").matches);
+  test.skip(!coarse, "The sandbox browser can't emulate a touch-only phone's pointer.");
+}
 
 export const WIDTHS = [
   { name: "desktop", viewport: DESKTOP },

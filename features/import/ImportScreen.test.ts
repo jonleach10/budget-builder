@@ -64,11 +64,19 @@ describe("ImportScreen", () => {
     expect(html).toContain("the files aren&#x27;t kept");
   });
 
-  it("hides the import form on a phone and says Import works on a laptop", () => {
+  it("hides the import form on a touch phone and says Import works on a laptop", () => {
     expect(html).toContain("Import Works on a Laptop");
-    expect(html).toMatch(/class="[^"]*\bhidden md:block[^"]*"/);
-    expect(html).toMatch(/class="[^"]*md:hidden[^"]*"/);
     expect(html).toContain('href="/review"');
+    // The message's box, then the form's, each chosen by the pointer.
+    expect(html).toMatch(
+      /^<div class="hidden pointer-coarse:flex [^"]*">(?:(?!<\/div>).)*<h1[^>]*>Import<\/h1>/,
+    );
+    expect(html).toMatch(/<div class="pointer-coarse:hidden [^"]*"><div[^>]*><header/);
+  });
+
+  it("never picks the message or the form by the window's width", () => {
+    expect(html).not.toMatch(/class="[^"]*\bmd:hidden\b/);
+    expect(html).not.toMatch(/class="[^"]*(?<!md:)\bhidden md:block\b/);
   });
 });
 
