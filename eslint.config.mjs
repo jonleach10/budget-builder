@@ -7,7 +7,8 @@ import sonarjs from "eslint-plugin-sonarjs";
 // The size gate. Limits were set from the code as it stood after the Review
 // inbox and Transactions screens landed (see docs/adr/0013). Code that already
 // broke them is recorded in eslint-suppressions.json, so only new breaks fail.
-// When a limit trips, see "Size limits" in CLAUDE.md before splitting.
+// When a limit trips, see the "When a size limit trips" bullet under Rules in
+// CLAUDE.md before splitting.
 const sizeLimits = {
   name: "budget-builder/size-limits",
   // The copied-in UI kit isn't ours to reshape, and migrations are SQL.
