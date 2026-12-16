@@ -213,7 +213,8 @@ describe("sandbox:prod", () => {
 
     await sandbox("prod");
 
-    expect(child.spawn).not.toHaveBeenCalled();
+    // Counted, not matched, so a failure doesn't print the environment it was given.
+    expect(child.spawn.mock.calls.length).toBe(0);
     expect(error).toHaveBeenCalledWith(
       "Refused: the sandbox stopped during the build, so the server didn't start. Start it with npm run sandbox:up.",
     );
@@ -224,7 +225,7 @@ describe("sandbox:prod", () => {
     vi.useFakeTimers();
     const server = fakeServer();
     await sandbox("prod");
-    expect(child.spawn).toHaveBeenCalledOnce();
+    expect(child.spawn.mock.calls.length).toBe(1);
 
     // sandbox:down stops the stack after the check, before the server listens,
     // so neither of its searches finds the server.
