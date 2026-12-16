@@ -13,6 +13,7 @@ The local sandbox runs the app on local Supabase with synthetic rows. Run it fro
 - `npm run sandbox:start` starts everything from cold, and stays running
 - `npm run sandbox:flows [-- --prod]` resets the rows and runs the browser checks
 - `npm run sandbox:shot -- <path> [--phone] [--full] [--prod]` saves a screenshot
+- `npm run sandbox:code -- <user>` copies a seeded user's current sign-in code, for signing in by hand. The users are `owner`, `second-user`, `us-only-owner` and `new-owner`. It reads the key file this worktree's last seed or flows run wrote.
 - `npm run sandbox:prod` builds the app and serves it in production mode, and stays running. Run it from a running sandbox with the dev server stopped, and add `--prod` to flows and shots to use it. Development mode is the default.
 - `npm run sandbox:down` stops it, production mode included, and frees its memory
 

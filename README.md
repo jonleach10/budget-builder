@@ -23,12 +23,15 @@ npm run sandbox:start   # starts everything from cold, on http://127.0.0.1:3100
 npm run sandbox:flows   # resets the rows and runs the browser checks
 npm run sandbox:flows -- budget.spec.ts   # runs one spec file, after the sign-in step
 npm run sandbox:shot -- "/transactions?month=2026-10" --phone
+npm run sandbox:code -- owner   # copies the owner's current sign-in code, for signing in by hand
 npm run sandbox:down    # stops it and frees its memory
 ```
 
 The default seed ends with a copy of its rows, and of the fake users' authenticators, inside the local database. `sandbox:flows` puts that copy back in about a second, and checks every table's row count and checksum against the seed's, instead of resetting the database and seeding again. It seeds afresh when there's no copy, when the copy was made on another day or by different seed, import or migration code, when the check fails, or with `--reseed`. Any reset, such as `sandbox:seed` or `sandbox:weird`, drops the copy.
 
 Rows come from `sandbox/generate.ts` and go through the real import. A fake owner signs in at the real login and MFA pages. A second fake user, `second-user@sandbox.invalid`, has its own MFA and owns no rows, so the owner's rows can be tried as someone else. A third, `setup-user@sandbox.invalid`, has only a password, so MFA setup can be tried. Nothing here changes hosted, and it isn't part of CI.
+
+`sandbox:code` takes `owner`, `second-user`, `us-only-owner` or `new-owner`. It reads the key file that this worktree's last seed or flows run wrote, so run it from the worktree that seeded last: a seed from another worktree makes new keys, and the old file then gives a wrong code.
 
 Odd states come on request, and the normal seed never has them:
 
