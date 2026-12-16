@@ -20,6 +20,12 @@ describe("ratesServiceUrl", () => {
     expect(ratesServiceUrl(setting)).toBe(setting);
   });
 
+  it("asks the parsed form of a short loopback address", () => {
+    expect(ratesServiceUrl("http://127.1:51234/rates")).toBe(
+      "http://127.0.0.1:51234/rates",
+    );
+  });
+
   it.each([
     ["another host", "https://rates.example.com/v2/providers/ecb/rates"],
     ["the real service by setting", ECB_RATES_URL],
