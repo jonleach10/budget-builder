@@ -16,7 +16,7 @@ import {
 const TITLE_ID = "sorted-automatically-title";
 
 const HINT =
-  "The share of categorized Spending rows that got their category from a rule, a past category or the bank type, not from you. Rows waiting for review aren't counted.";
+  "The share of categorized Spending rows that got their category from a rule, a past category or the bank type, not from you. Rows in review aren't counted.";
 
 /** Each part's color. Chosen by You is the empty track, so it has none. */
 const PART_COLOR: Record<(typeof SORTED_PARTS)[number]["key"], string> = {
