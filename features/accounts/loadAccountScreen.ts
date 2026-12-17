@@ -5,6 +5,8 @@ import {
   readCategories,
   TRANSACTION_COLUMNS,
 } from "@/features/budget/loadScreens";
+import type { Countries } from "@/features/settings/countries";
+import { shownAccounts } from "@/features/settings/shownCountries";
 import { readAllRows, type RowQuery } from "@/lib/readAllRows";
 import {
   buildAccountScreen,
@@ -48,19 +50,23 @@ function readAccountRows(
 /**
  * Gives null if the screen can't be built, so it never claims an account is empty.
  * It reads every row the account has, since the period before and All Months need
- * months outside the period.
+ * months outside the period. With US Only, German accounts aren't offered, so a
+ * German account in the address or the last-account cookie falls back to the
+ * first account, as a missing one does.
  */
 export async function loadAccountScreen(
   accountId: string | null,
   period: PeriodChoice,
   today: string,
+  countries: Countries | null,
 ): Promise<AccountScreenData | null> {
   return orNull(async () => {
     const client = await serverClient();
-    const [accounts, categories] = await Promise.all([
+    const [allAccounts, categories] = await Promise.all([
       readAccountRecords(client),
       readCategories(client),
     ]);
+    const accounts = shownAccounts(allAccounts, countries);
     const account = chooseAccount(accounts, accountId);
     const rows =
       account === null ? [] : await readAccountRows(client, account.id);

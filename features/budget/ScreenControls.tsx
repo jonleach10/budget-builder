@@ -6,7 +6,7 @@ import { addMonths, monthName } from "./months";
 import {
   screenHref,
   VIEW_LABELS,
-  VIEWS,
+  type BudgetView,
   type ScreenParams,
 } from "./screenParams";
 
@@ -59,13 +59,18 @@ export function MonthControl({
   );
 }
 
-/** The month and view live in the URL, so these are links, not state. */
+/**
+ * The month and view live in the URL, so these are links, not state. With one
+ * view, as with US Only, there's nothing to switch to, so only the month shows.
+ */
 export function ScreenControls({
   path,
   params,
+  views,
 }: {
   path: string;
   params: ScreenParams;
+  views: readonly BudgetView[];
 }) {
   const { month, view } = params;
 
@@ -76,28 +81,44 @@ export function ScreenControls({
         hrefFor={(target) => screenHref(path, { month: target, view })}
       />
 
-      <nav
-        aria-label="Budget view"
-        className="flex gap-0.5 rounded-full bg-frost-wash p-[3px] shadow-hairline md:inline-flex">
-        {VIEWS.map((option) => {
-          const selected = option === view;
-          return (
-            <Link
-              key={option}
-              href={screenHref(path, { month, view: option })}
-              scroll={false}
-              aria-current={selected ? "page" : undefined}
-              className={cn(
-                "inline-flex min-h-10 flex-1 items-center justify-center rounded-full px-3.5 text-body-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[30px] md:flex-none",
-                selected
-                  ? "bg-accent text-white"
-                  : "text-moon-mist hover:text-white",
-              )}>
-              {VIEW_LABELS[option]}
-            </Link>
-          );
-        })}
-      </nav>
+      {views.length > 1 && <ViewSwitcher path={path} params={params} views={views} />}
     </div>
+  );
+}
+
+function ViewSwitcher({
+  path,
+  params,
+  views,
+}: {
+  path: string;
+  params: ScreenParams;
+  views: readonly BudgetView[];
+}) {
+  const { month, view } = params;
+
+  return (
+    <nav
+      aria-label="Budget view"
+      className="flex gap-0.5 rounded-full bg-frost-wash p-[3px] shadow-hairline md:inline-flex">
+      {views.map((option) => {
+        const selected = option === view;
+        return (
+          <Link
+            key={option}
+            href={screenHref(path, { month, view: option })}
+            scroll={false}
+            aria-current={selected ? "page" : undefined}
+            className={cn(
+              "inline-flex min-h-10 flex-1 items-center justify-center rounded-full px-3.5 text-body-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[30px] md:flex-none",
+              selected
+                ? "bg-accent text-white"
+                : "text-moon-mist hover:text-white",
+            )}>
+            {VIEW_LABELS[option]}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

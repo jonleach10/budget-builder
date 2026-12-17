@@ -2,6 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession, serverClient } from "@/features/auth/requireSession";
+import type { Countries } from "@/features/settings/countries";
+import { currentCountries } from "@/features/settings/currentCountries";
+import { IMPORT_UNFINISHED } from "./importMessages";
 import { importStatements, type ImportResult } from "./importStatements";
 import { FILES_FIELD } from "./uploadLimit";
 
@@ -19,13 +22,26 @@ export async function importStatementsAction(
     .getAll(FILES_FIELD)
     .filter((value): value is File => value instanceof File);
 
+  const countries = await ownerCountries();
+  if (countries === "failed") return { ok: false, message: IMPORT_UNFINISHED };
+
   const result = await importStatements({
     files,
     client: await serverClient(),
     fetch: globalThis.fetch,
     today: new Date().toISOString().slice(0, 10),
+    countries,
   });
 
   if (result.ok) revalidatePath("/", "layout");
   return result;
+}
+
+/** A failed settings read answers like a failed import, which never throws. */
+async function ownerCountries(): Promise<Countries | null | "failed"> {
+  try {
+    return await currentCountries();
+  } catch {
+    return "failed";
+  }
 }

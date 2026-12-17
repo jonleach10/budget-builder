@@ -20,8 +20,9 @@ import {
   renameCategoryAction,
 } from "./actions";
 import type { CategoryRow } from "./categories";
-
-const SUBTITLE = "Categories are shared by the US and Germany budgets.";
+import type { Countries } from "./countries";
+import { CountriesCard } from "./CountriesCard";
+import { baseCurrencyText, settingsSubtitle } from "./countriesText";
 
 /** Fixed, because stored USD amounts are locked at import. */
 const BASE_CURRENCY = "USD";
@@ -326,7 +327,7 @@ function ListOrEmpty({
   );
 }
 
-function BaseCurrencyCard() {
+function BaseCurrencyCard({ countries }: { countries: Countries | null }) {
   return (
     <Card className="flex items-center justify-between gap-3 p-4 max-md:order-first md:p-6">
       <div className="space-y-0.5">
@@ -334,7 +335,7 @@ function BaseCurrencyCard() {
           Base Currency
         </h2>
         <p className="text-caption text-muted-foreground">
-          Combined views and stored conversions use this currency.
+          {baseCurrencyText(countries)}
         </p>
       </div>
       <Badge>{BASE_CURRENCY}</Badge>
@@ -342,25 +343,50 @@ function BaseCurrencyCard() {
   );
 }
 
+/** The cards after the categories, shown even when the categories can't be read. */
+function OwnerCards({
+  countries,
+  onSwitched,
+}: {
+  countries: Countries | null;
+  onSwitched: (text: string) => void;
+}) {
+  return (
+    <>
+      {countries !== null && (
+        <CountriesCard countries={countries} onSwitched={onSwitched} />
+      )}
+      <BaseCurrencyCard countries={countries} />
+    </>
+  );
+}
+
 export function SettingsScreen({
   categories,
+  countries,
 }: {
   categories: readonly CategoryRow[] | null;
+  /** Null only before setup, which the layout sends the owner to first. */
+  countries: Countries | null;
 }) {
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const [renaming, setRenaming] = useState<Renaming | null>(null);
   const { pending, run } = useServerAction();
+  const subtitle = settingsSubtitle(countries);
+  const switched = (text: string) => setNotice({ tone: "done", text });
 
   if (categories === null) {
     return (
-      <PageFrame title="Settings" subtitle={SUBTITLE}>
+      <PageFrame title="Settings" subtitle={subtitle}>
         <Notice
-          message={{
-            tone: "error",
-            text: "The categories can't be loaded. Reload the page to try again.",
-          }}
+          message={
+            notice ?? {
+              tone: "error",
+              text: "The categories can't be loaded. Reload the page to try again.",
+            }
+          }
         />
-        <BaseCurrencyCard />
+        <OwnerCards countries={countries} onSwitched={switched} />
       </PageFrame>
     );
   }
@@ -419,7 +445,7 @@ export function SettingsScreen({
   };
 
   return (
-    <PageFrame title="Settings" subtitle={SUBTITLE}>
+    <PageFrame title="Settings" subtitle={subtitle}>
       <Notice message={notice} />
 
       <section
@@ -444,7 +470,7 @@ export function SettingsScreen({
         </ListOrEmpty>
       </section>
 
-      <BaseCurrencyCard />
+      <OwnerCards countries={countries} onSwitched={switched} />
     </PageFrame>
   );
 }

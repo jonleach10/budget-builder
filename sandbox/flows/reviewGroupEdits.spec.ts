@@ -158,7 +158,10 @@ test.describe("on a phone", () => {
 
   test("Change All sits beside Accept, and its dialog fills the screen", async ({ page }) => {
     const name = "Beispiel Bäckerei";
-    await groupButton(page, name).click();
+    // The largest group opens by itself, and a click would close it.
+    if ((await groupButton(page, name).getAttribute("aria-expanded")) !== "true") {
+      await groupButton(page, name).click();
+    }
     await expect(groupButton(page, name)).toHaveAttribute("aria-expanded", "true");
 
     const changeAll = merchants(page).getByRole("button", { name: "Change All" });

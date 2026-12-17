@@ -47,8 +47,14 @@ _In code_: `YYYY-MM` text, such as the `month` column of `budget_amounts`.
 
 **Account**:
 A bank account the owner imports from: a Chase checking, savings or card account, or a Commerzbank account. Each has one currency and belongs to one country, and the screens name it with its last four digits, such as "Ending 2222".
+The owner adds each account in the app, on Accounts or on first run at `/setup/accounts`, by choosing its type and giving a name and the last four digits. The type sets the statement format, currency and country; US-only offers the Chase types alone. Import matches a file to an account by format and last four digits, so no two accounts share both, and only the name can change once it's added. Accounts can't be deleted in the app.
 _Avoid_: card (for an account in general), wallet
 _In code_: the `accounts` table, `AccountRecord`, and `account_id` on each row.
+
+**Account type**:
+The kind of account the owner chooses when adding one: Chase Checking, Chase Savings, Chase Credit Card, Commerzbank Girokonto or Commerzbank Savings. It fixes the account's statement format, currency, country and whether it's savings.
+_Avoid_: account kind (on screens), format (for the type as a whole)
+_In code_: `AccountKind`, `kindDetails` and `kindsFor` in `features/accounts/accountKinds.ts`.
 
 **Account page**:
 The screen that shows one account's Spending by category over a period, in the account's own currency with no conversion. Its title is Accounts, matching the sidebar, and a picker at the top chooses the account.
@@ -179,6 +185,16 @@ _In code_: a `chase-card` row whose bank type marks a payment, with the evidence
 A month's budget for one country, in its currency: US in USD for the US accounts, and Germany in EUR for the German accounts. Every row belongs to its account's country, and amounts are set per category.
 _Avoid_: DE, USD budget, EUR budget
 _In code_: `Country`, with `US` and `DE`; the budget views `us` and `germany`; and the `country` column of `accounts` and `budget_amounts`.
+
+**Countries**:
+Where the owner banks, chosen once at first log in and switched under Countries in Settings: US Only, or US and Germany. US Only hides every trace of Germany: the Germany budget, the Combined view, the view switcher, Commerzbank accounts and their rows, and Germany in the screens' text. A Commerzbank statement is refused at import. Nothing is deleted, so switching back shows it all again. A Chase row bought abroad still shows its original euro amount.
+_Avoid_: mode, region, US mode
+_In code_: `countries` on `settings`, `Countries`, with the values `us-only` and `us-and-germany`; null until the owner chooses. `currentCountries`, `shownCountries` and `withShownAccounts`.
+
+**US Only**:
+The Countries choice with the US budget alone. See Countries.
+_Avoid_: US mode, single-country
+_In code_: `us-only`.
 
 **Combined view**:
 The read-only view that adds both country budgets together in USD. Germany's budget amounts convert at the first-of-month rate, and each row uses its locked USD amount.

@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { serverClient } from "@/features/auth/requireSession";
+import type { Countries } from "@/features/settings/countries";
+import { shownAccounts } from "@/features/settings/shownCountries";
 import type { PairingAccount } from "@/features/categorize/pairTransfers";
 import { addDays } from "@/features/fx/dates";
 import { FxError } from "@/features/fx/errors";
@@ -120,8 +122,25 @@ async function readRates(
   return ratesByDate(rows);
 }
 
-async function hasAnyTransaction(client: SupabaseClient): Promise<boolean> {
-  const rows = await readList(client.from("transactions").select("id").limit(1));
+/** Counts only rows on the shown accounts, so US Only isn't kept from empty by Germany. */
+async function hasAnyTransaction(
+  client: SupabaseClient,
+  accounts: readonly AccountRow[],
+  countries: Countries | null,
+): Promise<boolean> {
+  const shown = shownAccounts(accounts, countries);
+  if (shown.length === 0) return false;
+
+  const query = client.from("transactions").select("id");
+  const rows = await readList(
+    (shown.length === accounts.length
+      ? query
+      : query.in(
+          "account_id",
+          shown.map(({ id }) => id),
+        )
+    ).limit(1),
+  );
   return rows.length > 0;
 }
 
@@ -145,9 +164,13 @@ export async function orNull<Screen>(
   }
 }
 
-async function readMonth(client: SupabaseClient, month: string) {
+async function readMonth(
+  client: SupabaseClient,
+  month: string,
+  accountsRead: Promise<AccountRow[]> = readAccounts(client),
+) {
   const [accounts, categories, amounts, rows, rates] = await Promise.all([
-    readAccounts(client),
+    accountsRead,
     readCategories(client),
     readAmounts(client),
     readTransactions(client, month, addMonths(month, 1)),
@@ -172,20 +195,25 @@ export async function loadBudgetScreen(
   });
 }
 
+/** Leaving out the countries shows both, as before the setting. */
 export async function loadOverviewScreen(
   params: ScreenParams,
   current: string,
+  countries: Countries | null = null,
 ): Promise<OverviewScreenData | null> {
   return orNull(async () => {
     const client = await serverClient();
+    const accountsRead = readAccounts(client);
     const [month, trendRows, hasTransactions] = await Promise.all([
-      readMonth(client, params.month),
+      readMonth(client, params.month, accountsRead),
       readTransactions(
         client,
         addMonths(current, 1 - TREND_MONTHS),
         addMonths(current, 1),
       ),
-      hasAnyTransaction(client),
+      accountsRead.then((accounts) =>
+        hasAnyTransaction(client, accounts, countries),
+      ),
     ]);
     const { categories, amounts, rates, ledger, ledgerOf } = month;
 

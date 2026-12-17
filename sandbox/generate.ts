@@ -59,7 +59,27 @@ function account(
  */
 export type DataSize = "default" | "small" | "medium" | "large";
 
-export type GenerateOptions = { size?: DataSize };
+export type GenerateOptions = {
+  size?: DataSize;
+  /** Overrides the size's month count. */
+  monthCount?: number;
+  /** Leaves the second month empty, as the default seed does. On unless set to false. */
+  emptyMonth?: boolean;
+  /** Writes the Commerzbank file. On unless set to false. */
+  germany?: boolean;
+};
+
+/** The Chase accounts alone, for the US Only owner. */
+export const US_ONLY_ACCOUNTS: readonly SandboxAccount[] = SANDBOX_ACCOUNTS.filter(
+  ({ country }) => country === "US",
+);
+
+/** A realistic year for the US Only owner: 12 full months, Chase only, none empty. */
+export const US_ONLY_DATA: GenerateOptions = {
+  monthCount: 12,
+  emptyMonth: false,
+  germany: false,
+};
 
 /** How many months a size covers, and the random rows in each full month. */
 type SizeProfile = {
@@ -179,8 +199,9 @@ export type GermanRow = {
   purpose: string;
 };
 
-function profileFor({ size = "default" }: GenerateOptions): SizeProfile {
-  return SIZES[size];
+function profileFor({ size = "default", monthCount }: GenerateOptions): SizeProfile {
+  const profile = SIZES[size];
+  return monthCount === undefined ? profile : { ...profile, monthCount };
 }
 
 /** Each month the sandbox covers, as YYYY-MM, including the empty one. */
@@ -676,8 +697,9 @@ export function generateStatements(
   options: GenerateOptions = {},
 ): SandboxFile[] {
   const profile = profileFor(options);
+  const { emptyMonth = true, germany = true } = options;
   const months = monthsUpTo(today, profile.monthCount).filter(
-    (_, index) => index !== EMPTY_MONTH_INDEX,
+    (_, index) => !emptyMonth || index !== EMPTY_MONTH_INDEX,
   );
   // A card row posts the day after its purchase, and the post date is the one stored.
   const rowsUpToToday = <Row extends { date: string; postDate?: string }>(
@@ -703,9 +725,13 @@ export function generateStatements(
         rowsUpToToday((month, size) => cardRows(month, size, month === months[0])),
       ),
     },
-    {
-      name: "DE3333_EUR_export.csv",
-      text: commerzbankFile(rowsUpToToday(germanRows)),
-    },
+    ...(germany
+      ? [
+          {
+            name: "DE3333_EUR_export.csv",
+            text: commerzbankFile(rowsUpToToday(germanRows)),
+          },
+        ]
+      : []),
   ];
 }

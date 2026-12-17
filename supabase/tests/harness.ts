@@ -86,13 +86,36 @@ function seedUser(user: TestUser): string {
   `;
 }
 
+/** The real migration files, oldest first. */
+export function migrationFiles(): string[] {
+  return readdirSync(MIGRATIONS_DIR).sort();
+}
+
+/** Runs one real migration file, for tests that stop the schema part way. */
+export async function applyMigration(db: PGlite, file: string): Promise<void> {
+  await db.exec(readFileSync(join(MIGRATIONS_DIR, file), "utf8"));
+}
+
+/**
+ * Builds an empty database from the migrations that sort before `file`, so a
+ * test can seed rows and then watch that migration change them.
+ */
+export async function createDatabaseBefore(file: string): Promise<PGlite> {
+  const db = await PGlite.create();
+  await db.exec(SUPABASE_STAND_IN);
+  for (const earlier of migrationFiles().filter((name) => name < file)) {
+    await applyMigration(db, earlier);
+  }
+  return db;
+}
+
 /** Builds a database from the real migration files, with one user and a rival. */
 export async function createTestDatabase(): Promise<PGlite> {
   const db = await PGlite.create();
   await db.exec(SUPABASE_STAND_IN);
 
-  for (const file of readdirSync(MIGRATIONS_DIR).sort()) {
-    await db.exec(readFileSync(join(MIGRATIONS_DIR, file), "utf8"));
+  for (const file of migrationFiles()) {
+    await applyMigration(db, file);
   }
 
   await db.exec(seedUser(OWNER));

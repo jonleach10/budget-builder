@@ -10,13 +10,20 @@ vi.mock("@/features/auth/requireSession", () => ({
 
 const SERVER_LIMIT = 1000;
 
-const ACCOUNTS = [{ id: "acct-1", name: "Joint Checking", country: "US" }];
+const ACCOUNTS = [
+  { id: "acct-1", name: "Joint Checking", country: "US" },
+  { id: "acct-de", name: "Girokonto", country: "DE" },
+];
 const CATEGORIES = [{ id: "cat-groceries", name: "Groceries", position: 0 }];
 
-function storedRow(id: string, posted_on = "2026-10-05"): StoredTransactionRow {
+function storedRow(
+  id: string,
+  posted_on = "2026-10-05",
+  account_id = "acct-1",
+): StoredTransactionRow {
   return {
     id,
-    account_id: "acct-1",
+    account_id,
     fingerprint: `fingerprint-${id}`,
     posted_on,
     purchased_on: null,
@@ -130,7 +137,7 @@ describe("loadTransactionsScreen", () => {
       ),
     );
 
-    const screen = await loadTransactionsScreen("2026-10");
+    const screen = await loadTransactionsScreen("2026-10", "us-and-germany");
 
     expect(screen?.lines).toHaveLength(SERVER_LIMIT + 200);
   });
@@ -143,7 +150,7 @@ describe("loadTransactionsScreen", () => {
       storedRow("after", "2026-11-01"),
     ]);
 
-    const screen = await loadTransactionsScreen("2026-10");
+    const screen = await loadTransactionsScreen("2026-10", "us-and-germany");
 
     expect(screen?.lines.map(({ id }) => id)).toEqual(["last", "first"]);
   });
@@ -151,16 +158,42 @@ describe("loadTransactionsScreen", () => {
   it("gives the accounts and categories for the filters", async () => {
     session.client = fakeClient([]);
 
-    expect(await loadTransactionsScreen("2026-10")).toEqual({
+    expect(await loadTransactionsScreen("2026-10", "us-and-germany")).toEqual({
       lines: [],
-      accounts: [{ id: "acct-1", name: "Joint Checking" }],
+      accounts: [
+        { id: "acct-de", name: "Girokonto" },
+        { id: "acct-1", name: "Joint Checking" },
+      ],
       categories: [{ id: "cat-groceries", name: "Groceries" }],
     });
+  });
+
+  it("shows German accounts and their rows with US and Germany", async () => {
+    session.client = fakeClient([
+      storedRow("us-row"),
+      storedRow("de-row", "2026-10-06", "acct-de"),
+    ]);
+
+    const screen = await loadTransactionsScreen("2026-10", "us-and-germany");
+
+    expect(screen?.lines.map(({ id }) => id)).toEqual(["de-row", "us-row"]);
+  });
+
+  it("leaves German accounts and their rows out with US Only, from the list and the filter", async () => {
+    session.client = fakeClient([
+      storedRow("us-row"),
+      storedRow("de-row", "2026-10-06", "acct-de"),
+    ]);
+
+    const screen = await loadTransactionsScreen("2026-10", "us-only");
+
+    expect(screen?.lines.map(({ id }) => id)).toEqual(["us-row"]);
+    expect(screen?.accounts).toEqual([{ id: "acct-1", name: "Joint Checking" }]);
   });
 
   it("gives null when a read fails, so the screen never claims the month is empty", async () => {
     session.client = fakeClient([storedRow("row-1")], true);
 
-    expect(await loadTransactionsScreen("2026-10")).toBeNull();
+    expect(await loadTransactionsScreen("2026-10", "us-and-germany")).toBeNull();
   });
 });

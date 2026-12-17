@@ -14,6 +14,8 @@ import {
   SANDBOX_ACCOUNTS,
   sandboxMonths,
   SORTED_CARD_MERCHANTS,
+  US_ONLY_ACCOUNTS,
+  US_ONLY_DATA,
 } from "./generate.ts";
 
 const TODAY = "2026-11-15";
@@ -132,6 +134,60 @@ describe("generateStatements at a set size", () => {
 
     expect(ibans.length).toBeGreaterThan(0);
     expect(ibans.every((iban) => iban.startsWith("DE00"))).toBe(true);
+  });
+});
+
+describe("generateStatements for the US Only owner", () => {
+  const usAccounts = accounts.filter(({ format }) => format !== "commerzbank");
+
+  async function usOnlyRows(today = TODAY): Promise<Transaction[]> {
+    const statements = await Promise.all(
+      generateStatements(today, US_ONLY_DATA).map(({ name, text }) =>
+        parseStatement({
+          fileName: name,
+          text,
+          accounts: usAccounts,
+          hash: passThroughHash,
+        }),
+      ),
+    );
+    return statements.flatMap(({ transactions }) => transactions);
+  }
+
+  it("writes the Chase files alone, which the real parser accepts", async () => {
+    const files = generateStatements(TODAY, US_ONLY_DATA);
+
+    expect(files.map(({ name }) => name)).toEqual([
+      "Chase1111_Activity_20261115.csv",
+      "Chase4444_Activity_20261115.csv",
+      "Chase2222_Activity_20261115.csv",
+    ]);
+    await expect(usOnlyRows()).resolves.not.toHaveLength(0);
+  });
+
+  it("has US accounts alone", () => {
+    expect(US_ONLY_ACCOUNTS.map(({ country }) => country)).toEqual(["US", "US", "US"]);
+  });
+
+  it("covers 12 full months up to today's, with no empty month", async () => {
+    const months = sandboxMonths(TODAY, US_ONLY_DATA);
+
+    expect(months).toHaveLength(12);
+    expect(months[0]).toBe("2025-12");
+    expect(monthsOf(await usOnlyRows())).toEqual(months);
+  });
+
+  it("holds only USD rows, and keeps a Chase purchase with its original in EUR", async () => {
+    const rows = await usOnlyRows();
+
+    expect(new Set(rows.map(({ amount }) => amount.currency))).toEqual(new Set(["USD"]));
+    expect(rows.some(({ original }) => original?.amount.currency === "EUR")).toBe(true);
+  });
+
+  it("leaves the default seed's files as they were", () => {
+    expect(digestOf(generateStatements("2026-11-15"))).toBe(
+      DEFAULT_DIGESTS["2026-11-15"],
+    );
   });
 });
 

@@ -1,20 +1,32 @@
 import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { OWNER, SANDBOX_USERS, SECOND_USER, SETUP_USER } from "./users.ts";
+import {
+  NEW_OWNER,
+  OWNER,
+  SANDBOX_USERS,
+  SECOND_USER,
+  sessionFile,
+  SETUP_USER,
+  SIGN_IN_USERS,
+  signInNameFrom,
+  US_ONLY_OWNER,
+} from "./users.ts";
 
 function isIgnoredByGit(path: string): boolean {
   return spawnSync("git", ["check-ignore", "--quiet", path]).status === 0;
 }
 
 describe("the sandbox's users", () => {
-  it("are the fake owner and a second user", () => {
-    expect(SANDBOX_USERS).toEqual([OWNER, SECOND_USER]);
+  it("are the fake owner, a second user, a US Only owner and a new owner", () => {
+    expect(SANDBOX_USERS).toEqual([OWNER, SECOND_USER, US_ONLY_OWNER, NEW_OWNER]);
     expect(OWNER.email).toBe("owner@sandbox.invalid");
   });
 
   it("each have their own email, password and TOTP secret file", () => {
     for (const key of ["email", "password", "totpFile"] as const) {
-      expect(new Set(SANDBOX_USERS.map((user) => user[key])).size).toBe(2);
+      expect(new Set(SANDBOX_USERS.map((user) => user[key])).size).toBe(
+        SANDBOX_USERS.length,
+      );
     }
   });
 
@@ -27,6 +39,38 @@ describe("the sandbox's users", () => {
     expect(totpFile.startsWith("sandbox/")).toBe(true);
     expect(isIgnoredByGit(totpFile)).toBe(true);
   });
+});
+
+describe("signing in for shots and flows", () => {
+  it("signs in as the fake owner unless --as names another user", () => {
+    expect(signInNameFrom(["--phone"])).toBe("owner");
+    expect(signInNameFrom(["--as", "us-only-owner", "--full"])).toBe("us-only-owner");
+    expect(signInNameFrom(["--as", "new-owner"])).toBe("new-owner");
+  });
+
+  it.each([[["--as"]], [["--as", "second-user"]], [["--as", "--phone"]]])(
+    "refuses %j, naming the users it knows",
+    (flags) => {
+      expect(() => signInNameFrom(flags)).toThrow(
+        "Refused: --as takes one of owner, us-only-owner, new-owner.",
+      );
+    },
+  );
+
+  it("keeps the fake owner's session where it always was", () => {
+    expect(sessionFile("owner")).toBe("sandbox/.session.json");
+  });
+
+  it.each(Object.keys(SIGN_IN_USERS) as (keyof typeof SIGN_IN_USERS)[])(
+    "keeps %s's session out of git, in a file of its own",
+    (name) => {
+      expect(isIgnoredByGit(sessionFile(name))).toBe(true);
+      expect(
+        new Set(Object.keys(SIGN_IN_USERS).map((other) => sessionFile(other as typeof name)))
+          .size,
+      ).toBe(Object.keys(SIGN_IN_USERS).length);
+    },
+  );
 });
 
 describe("the setup user", () => {

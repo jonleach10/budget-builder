@@ -12,6 +12,7 @@ vi.mock("@/features/auth/requireSession", () => ({
 const ACCOUNTS = [
   { id: "acct-1", name: "Joint Checking", country: "US", format: "chase-bank" },
   { id: "acct-2", name: "Joint Savings", country: "US", format: "chase-bank" },
+  { id: "acct-de", name: "Girokonto", country: "DE", format: "commerzbank" },
 ];
 const CATEGORIES = [{ id: "cat-groceries", name: "Groceries", position: 0 }];
 
@@ -93,7 +94,7 @@ describe("loadReviewInbox", () => {
       storedRow("open-new", "2026-10-05"),
     ]);
 
-    const inbox = await loadReviewInbox("2026-11");
+    const inbox = await loadReviewInbox("2026-11", "us-and-germany");
 
     expect(inbox?.left).toBe(2);
     expect(inbox?.groups[0].rows.map(({ id, date }) => [id, date])).toEqual([
@@ -113,14 +114,46 @@ describe("loadReviewInbox", () => {
       }),
     ]);
 
-    const inbox = await loadReviewInbox("2026-11");
+    const inbox = await loadReviewInbox("2026-11", "us-and-germany");
 
     expect(inbox?.transfers.map(({ key }) => key)).toEqual(["in,out"]);
+  });
+
+  describe("with a row on a German account", () => {
+    const rows = () => [
+      storedRow("us-row", "2026-10-05"),
+      storedRow("de-row", "2026-10-06", {
+        account_id: "acct-de",
+        amount_minor: -2500,
+        currency: "EUR",
+        description: "SYNTHETIC MARKT",
+        base_amount_minor: -2700,
+      }),
+    ];
+
+    it("lists it with US and Germany", async () => {
+      session.client = fakeClient(rows());
+
+      const inbox = await loadReviewInbox("2026-11", "us-and-germany");
+
+      expect(inbox?.left).toBe(2);
+    });
+
+    it("leaves it out with US Only, so nothing counts or sorts it", async () => {
+      session.client = fakeClient(rows());
+
+      const inbox = await loadReviewInbox("2026-11", "us-only");
+
+      expect(inbox?.left).toBe(1);
+      expect(inbox?.groups.flatMap((group) => group.rows.map(({ id }) => id))).toEqual([
+        "us-row",
+      ]);
+    });
   });
 
   it("gives null when a read fails, so the inbox never claims to be done", async () => {
     session.client = fakeClient([storedRow("row-1", "2026-10-05")], true);
 
-    expect(await loadReviewInbox("2026-11")).toBeNull();
+    expect(await loadReviewInbox("2026-11", "us-and-germany")).toBeNull();
   });
 });

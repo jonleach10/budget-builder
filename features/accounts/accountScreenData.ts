@@ -63,7 +63,8 @@ export type AccountSource = {
 
 export type AccountPicker = {
   selected: string;
-  options: { id: string; label: string; href: string }[];
+  /** Each account, with its name alone for Rename Account. */
+  options: { id: string; label: string; href: string; name: string }[];
 };
 
 export type ShortcutLink = { label: string; href: string; lit: boolean };
@@ -237,6 +238,7 @@ function pickerFor(
       id,
       label: `${name} · Ending ${last_four}`,
       href: accountHref(id, period),
+      name,
     })),
   };
 }
@@ -511,8 +513,8 @@ export function buildAccountScreen({
       status: "no-accounts",
       picker: null,
       subtitle: "",
-      title: "No accounts yet",
-      text: "Each bank account shows here once it's added.",
+      title: "Add Your First Account",
+      text: "Import matches each statement to its account by the last four digits, so add an account before you import its statements.",
     };
   }
 

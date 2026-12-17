@@ -7,6 +7,8 @@ import {
 import { addMonths } from "@/features/budget/months";
 import { addDays } from "@/features/fx/dates";
 import { readStoredTransactions } from "@/features/import/storedTransactions";
+import type { Countries } from "@/features/settings/countries";
+import { withShownAccounts } from "@/features/settings/shownCountries";
 import {
   buildTransactionsScreen,
   type TransactionsScreenData,
@@ -20,8 +22,10 @@ export function monthRange(month: string): { from: string; to: string } {
   };
 }
 
+/** With US Only, German accounts and their rows are left out of the list and the filters. */
 export async function loadTransactionsScreen(
   month: string,
+  countries: Countries | null,
 ): Promise<TransactionsScreenData | null> {
   return orNull(async () => {
     const client = await serverClient();
@@ -30,6 +34,8 @@ export async function loadTransactionsScreen(
       readAccounts(client),
       readCategories(client),
     ]);
-    return buildTransactionsScreen({ rows, accounts, categories });
+    return buildTransactionsScreen(
+      withShownAccounts({ rows, accounts, categories }, countries),
+    );
   });
 }

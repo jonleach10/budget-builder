@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { importSubtitle } from "./importMessages";
 import { ImportFinished, ImportScreen } from "./ImportScreen";
 
 vi.mock("@/features/auth/requireSession", () => ({
@@ -25,8 +26,24 @@ function finished(fileCount: number): string {
   );
 }
 
+describe("importSubtitle", () => {
+  it("names Chase and Commerzbank with US and Germany", () => {
+    expect(importSubtitle("us-and-germany")).toBe(
+      "Add Chase and Commerzbank CSV files. Rows already stored are skipped, and the files aren't kept.",
+    );
+  });
+
+  it("names Chase alone with US Only", () => {
+    expect(importSubtitle("us-only")).toBe(
+      "Add Chase CSV files. Rows already stored are skipped, and the files aren't kept.",
+    );
+  });
+});
+
 describe("ImportScreen", () => {
-  const html = renderToStaticMarkup(createElement(ImportScreen));
+  const html = renderToStaticMarkup(
+    createElement(ImportScreen, { subtitle: importSubtitle("us-and-germany") }),
+  );
 
   it("starts with a drop area and nothing to import", () => {
     expect(html).toContain("Drop CSV Files Here");

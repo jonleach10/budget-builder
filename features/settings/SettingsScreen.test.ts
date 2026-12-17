@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { CategoryRow } from "./categories";
+import type { Countries } from "./countries";
 import { SettingsScreen } from "./SettingsScreen";
 
 vi.mock("@/features/auth/requireSession", () => ({
@@ -14,11 +15,41 @@ const CATEGORIES: CategoryRow[] = [
   { id: "cat-dining", name: "Dining", position: 1 },
 ];
 
-function render(categories: readonly CategoryRow[] | null): string {
-  return renderToStaticMarkup(createElement(SettingsScreen, { categories }));
+function render(
+  categories: readonly CategoryRow[] | null,
+  countries: Countries | null = "us-and-germany",
+): string {
+  return renderToStaticMarkup(
+    createElement(SettingsScreen, { categories, countries }),
+  );
 }
 
 describe("SettingsScreen", () => {
+  it("shows the countries, with a switch to US Only", () => {
+    const html = render(CATEGORIES);
+    const card = html.slice(html.indexOf(">Countries</h2>"));
+
+    expect(card).toContain(">US and Germany</span>");
+    expect(card).toContain("Switch to US Only...");
+    expect(html).toContain("Categories are shared by the US and Germany budgets.");
+  });
+
+  it("with US Only, shows a switch to US and Germany, and no other trace of Germany", () => {
+    const html = render(CATEGORIES, "us-only");
+    const card = html.slice(
+      html.indexOf(">Countries</h2>"),
+      html.indexOf("Base Currency"),
+    );
+
+    expect(card).toContain(">US Only</span>");
+    expect(card).toContain("Switch to US and Germany...");
+    expect(html.replace(card, "")).not.toMatch(/Germany|Commerzbank|Combined|EUR/);
+  });
+
+  it("still offers the switch when categories can't be read", () => {
+    expect(render(null, "us-only")).toContain("Switch to US and Germany...");
+  });
+
   it("lists categories in the order it's given", () => {
     const html = render(CATEGORIES);
 

@@ -6,6 +6,7 @@ import { requireSession, serverClient } from "@/features/auth/requireSession";
 import { currentMonth } from "@/features/budget/months";
 import type { RuleForm } from "@/features/rules/rules";
 import { ruleStore } from "@/features/rules/ruleStore";
+import { currentCountries } from "@/features/settings/currentCountries";
 import {
   editRows,
   type RowEdit,
@@ -74,8 +75,9 @@ async function offerAfterAccept(
   edit: RowEdit,
 ): Promise<InboxRuleOffer | null> {
   try {
+    const countries = await currentCountries();
     const [source, rules] = await Promise.all([
-      readReviewSource(client, currentMonth(new Date())),
+      readReviewSource(client, currentMonth(new Date()), countries),
       ruleStore(client).list(),
     ]);
     return rules === null ? null : inboxRuleOffer(source, rules, ids, edit);
@@ -102,7 +104,9 @@ async function sortDeps(): Promise<RuleSortDeps> {
     rows: rowEditStore(client),
     loadSource: async () => {
       try {
-        return await readReviewSource(client, currentMonth(new Date()));
+        // With US Only, a rule's sort never reaches a hidden German row.
+        const countries = await currentCountries();
+        return await readReviewSource(client, currentMonth(new Date()), countries);
       } catch {
         return null;
       }
