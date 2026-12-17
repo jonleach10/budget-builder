@@ -585,6 +585,50 @@ test("client-side navigation between every pair of sidebar routes", async ({ bro
   }
 });
 
+/** The first Accounts click in a tab that hasn't shown Accounts, though the browser remembers an account. */
+const NEW_TAB_CLICKS = [
+  { name: "new tab → accounts", hover: false },
+  { name: "new tab → accounts, hovered first", hover: true },
+];
+
+test("the first Accounts click in a new tab, with an account remembered", async ({ browser }) => {
+  test.skip(!enabled("nav"), "nav not asked for");
+
+  for (let run = 1; run <= config.navRuns; run += 1) {
+    for (const { name, hover } of NEW_TAB_CLICKS) {
+      const context = await newContext(browser);
+      try {
+        // The app writes the cookie itself, so this step fits any version of it.
+        const earlier = await context.newPage();
+        await openReady(earlier, `/accounts?account=${card}`, READY.accounts);
+        await expect
+          .poll(async () => (await context.cookies()).find((cookie) => cookie.name === "last-account")?.value)
+          .toBe(card);
+        await earlier.close();
+
+        const page = await context.newPage();
+        // Idle, so the click comes after the page's scripts have taken over its links.
+        await page.goto("/", { timeout: PAGE_TIMEOUT, waitUntil: "networkidle" });
+        const link = page.getByRole("link", { name: "Accounts", exact: true }).first();
+        if (hover) {
+          const ahead = page.waitForResponse((response) => new URL(response.url()).pathname === "/accounts");
+          await link.hover();
+          await (await ahead).finished();
+        }
+        const elapsed = await timeClick(page, await handleOf(link), [
+          { path: "/accounts" },
+          { visible: READY.accounts },
+        ]);
+        record({ section: "nav", name, run, metrics: { readyMs: elapsed } });
+      } catch (error) {
+        record({ section: "nav", name, run, metrics: {}, error: failure(error) });
+      } finally {
+        await closeContext(context);
+      }
+    }
+  }
+});
+
 test("interactions that save, or change the month, view or period", async ({ browser }) => {
   test.skip(!enabled("interactions"), "interactions not asked for");
 
