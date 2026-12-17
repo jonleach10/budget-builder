@@ -378,13 +378,20 @@ test("ACC-06: the page opens on the account viewed last", async ({ page, context
 
   // An account that no longer exists opens the first account, by address and from the sidebar.
   const missing = "00000000-0000-4000-8000-000000000000";
+  const card = await picker(page).locator("option", { hasText: CARD }).getAttribute("value");
+  // Waits for the page to remember Card itself, so that can't undo the next cookie set here.
+  const cardRemembered = () =>
+    expect.poll(() => lastAccountCookies(context)).toEqual([{ value: card, path: "/" }]);
   await setLastAccount(context, missing, "/");
   await page.goto("/accounts");
   await expect(picker(page).locator("option:checked")).toHaveText(CARD);
+  await cardRemembered();
   await setLastAccount(context, missing, "/");
   await page.goto("/");
+  await expect(sidebarAccounts(page)).toHaveAttribute("href", `/accounts?account=${missing}`);
   await sidebarAccounts(page).click();
   await expect(picker(page).locator("option:checked")).toHaveText(CARD);
+  await cardRemembered();
 
   // A value that isn't an ID never reaches the link.
   await setLastAccount(context, "not-an-account", "/");
