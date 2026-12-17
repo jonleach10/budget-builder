@@ -1056,6 +1056,7 @@ These flows run as the second user, in this order, because each builds on the ac
 - **Release**: Go-live.
 - **Changes**: adds the new rows from the files, and any exchange rates they need.
 - **Start**: `/import`, desktop width.
+- **Automated in**: `ratesStandIn.spec.ts` (a Commerzbank file from before the seed).
 
 1. Click Choose Files and pick synthetic CSV statements for several accounts, Chase and Commerzbank.
 2. The files are listed with their sizes, and a line shows the total against the 1 MB limit.
@@ -1064,7 +1065,7 @@ These flows run as the second user, in this order, because each builds on the ac
 
 **Result**: step 3 shows Import Finished, how many files were imported, and that nothing was overwritten. It counts New, Skipped, Possible Duplicates and Ignored Pending rows. Step 4 opens the Review Inbox with any new rows that need a decision.
 
-A Commerzbank file dated inside the seeded months uses saved rates. One dated outside them asks the rates service, so the run needs that service or a stand-in. See the PR's open points.
+A Commerzbank file dated inside the seeded months uses saved rates. One dated outside them, such as the `leap-day` file from `sandbox:weird`, asks for rates. In the sandbox, a stand-in on the machine answers, with the seed's made-up rate of 1.08 USD per EUR, so the run never reaches the real rates service and gets the same rates every time. On Transactions for February of that year, the file's Muster Schalttag Markt row shows -$13.93 over -€12.90.
 
 ### IMP-02 Import the same files again
 
