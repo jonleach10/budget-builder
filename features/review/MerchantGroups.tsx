@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useOptimistic, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { OutlineButton } from "@/components/ui/action-buttons";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +23,13 @@ import {
   undoRuleSortAction,
 } from "./actions";
 import { ChangeAllDialog } from "./ChangeAllDialog";
-import { keepOpenInPlace, type OpenPlace } from "./groupOrder";
+import type { OpenPlace } from "./groupOrder";
+import {
+  groupList,
+  withGroupChange,
+  type GroupChange,
+  type ShownGroup,
+} from "./optimisticInbox";
 import { offerText, storedRuleItem } from "./ruleDialogView";
 import type { InboxRuleOffer } from "./ruleFromCorrection";
 import { mergeUndo, type SortNotice, type SortUndo } from "./ruleSort";
@@ -461,10 +467,11 @@ function NoticeActions({
 
 /**
  * One group is open at a time, so the screen has one Accept. When the open
- * group is accepted it leaves the list, and the largest one left opens. After a
- * whole group saves, the notice may offer a rule; after a rule sorts rows, it
- * offers Undo until the next accept or saved row replaces it. While a group is
- * open it keeps its place, even when a saved row drops its count.
+ * group is accepted it leaves the list at once, and the largest one left opens;
+ * the notice, and any rule it offers, wait for the server. After a rule sorts
+ * rows, the notice offers Undo until the next accept or saved row replaces it.
+ * While a group is open it keeps its place, even when a saved row drops its
+ * count.
  */
 export function MerchantGroups({
   groups,
@@ -485,19 +492,19 @@ export function MerchantGroups({
   const [ruleTarget, setRuleTarget] = useState<RuleDialogTarget>(null);
   const { pending, run } = useServerAction();
   const panelPrefix = useId();
-
-  const openKey = openPlace === null ? null : openPlace?.key;
-  const shownKey = groups.some(({ key }) => key === openKey)
-    ? openKey
-    : openKey === null
-      ? null
-      : groups[0]?.key;
-  const shownGroups = keepOpenInPlace(groups, openPlace ?? null);
+  // What's sent shows at once and lasts until the server's inbox arrives. If
+  // the server refuses it, React drops it and the stored groups show again.
+  const [optimisticGroups, change] = useOptimistic(
+    groups as readonly ShownGroup[],
+    (current: readonly ShownGroup[], sent: GroupChange) =>
+      withGroupChange(current, sent, categories),
+  );
+  const { items, shown } = groupList(optimisticGroups, openPlace);
 
   /** Where a group sits largest first, which is where it's held once open. */
   const placeOf = (group: MerchantGroup): OpenPlace => ({
     key: group.key,
-    index: groups.indexOf(group),
+    index: shown.findIndex(({ key }) => key === group.key),
   });
 
   /** The largest group opens by itself, so it's held before anything saves. */
@@ -517,6 +524,8 @@ export function MerchantGroups({
 
   function accept(group: MerchantGroup, edit: RowEdit) {
     setMessage(null);
+    // Held, so a refused accept brings the group back open where it was.
+    hold(group);
     run(
       () => acceptGroupAction(group.rows.map(({ id }) => id), edit),
       (result) => {
@@ -536,6 +545,7 @@ export function MerchantGroups({
             : { tone: "done", text: result.notice },
         );
       },
+      () => change({ kind: "accept", key: group.key }),
     );
   }
 
@@ -591,19 +601,23 @@ export function MerchantGroups({
       />
       <section
         aria-label="Merchants"
+        // Busy while a save that already shows is still on its way to the server.
+        aria-busy={pending || undefined}
         className="overflow-hidden rounded-2xl bg-card shadow-glass">
-        {groups.length === 0 ? (
+        {shown.length === 0 && (
           <p className="px-6 py-12 text-center text-body-sm text-moon-mist">
             All merchants are reviewed.
           </p>
-        ) : (
+        )}
+        {items.length > 0 && (
           <ul className="divide-y divide-border">
-            {shownGroups.map((group, index) => {
-              const open = group.key === shownKey;
+            {items.map(({ group, open, hidden }, index) => {
               // A merchant key can hold spaces, which an ID can't.
               const panelId = `${panelPrefix}-group-${index}`;
               return (
-                <li key={group.key}>
+                // A group being accepted stays mounted, hidden, so a refused
+                // accept brings it back with the owner's choice in place.
+                <li key={group.key} hidden={hidden}>
                   <GroupButton
                     group={group}
                     open={open}
@@ -634,16 +648,20 @@ export function MerchantGroups({
           </ul>
         )}
       </section>
+      {/* Both dialogs stay open, saving, until the server answers. The rows
+          behind them show the new title as it's sent. */}
       <EditRowDialog
         line={changingLine}
         categories={categories}
         onClose={() => setChanging(null)}
         onSaved={(line) => setMessage(rowSavedNotice(line))}
+        onSaving={({ id, edit }) => change({ kind: "edit", id, edit })}
       />
       <ChangeAllDialog
         group={labelingGroup}
         onClose={() => setLabeling(null)}
         onSaved={(notice) => setMessage({ tone: "done", text: notice })}
+        onSaving={(key, label) => change({ kind: "label", key, label })}
       />
       {ruleTarget !== null && "offer" in ruleTarget ? (
         <RuleDialog

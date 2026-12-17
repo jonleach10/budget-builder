@@ -1,9 +1,17 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import Link from "next/link";
+import {
+  memo,
+  useDeferredValue,
+  useMemo,
+  useOptimistic,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import { Link as ChainLink, List } from "lucide-react";
+import { IntentLink } from "@/components/intent-link";
 import { PageFrame } from "@/components/page-frame";
 import { OutlineButton } from "@/components/ui/action-buttons";
 import { Badge } from "@/components/ui/badge";
@@ -26,6 +34,7 @@ import {
   type EmptyState,
   type TransactionFilters,
 } from "./filterTransactions";
+import { withRowEdit, type RowEditChange } from "./optimisticRows";
 import type {
   TransactionLine,
   TransactionsScreenData,
@@ -192,17 +201,51 @@ export function EditButton({
   );
 }
 
+/**
+ * Where the table takes over from the cards: Tailwind's `md`. The server can't
+ * know the screen, so it sends both, and CSS shows one. Once the page runs in
+ * a browser, only the one that shows is kept, so a filter re-renders one list.
+ */
+const LAPTOP = "(min-width: 48rem)";
+
+type Layout = "both" | "table" | "cards";
+
+function watchLayout(onChange: () => void): () => void {
+  const query = window.matchMedia(LAPTOP);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function browserLayout(): Layout {
+  return window.matchMedia(LAPTOP).matches ? "table" : "cards";
+}
+
+function serverLayout(): Layout {
+  return "both";
+}
+
+/** "both" on the server and while hydrating, so the first render matches its HTML. */
+function useLayout(): Layout {
+  return useSyncExternalStore(watchLayout, browserLayout, serverLayout);
+}
+
 function TransactionTable({
   lines,
   onEdit,
+  alone,
 }: {
   lines: readonly TransactionLine[];
   onEdit: EditRow;
+  /** Rendered without the cards, so it needs no CSS to hide it on a phone. */
+  alone: boolean;
 }) {
   return (
     <section
       aria-label="Transactions"
-      className="hidden overflow-hidden rounded-2xl bg-card shadow-glass md:block">
+      className={cn(
+        "overflow-hidden rounded-2xl bg-card shadow-glass",
+        !alone && "hidden md:block",
+      )}>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[860px] table-fixed text-body-sm">
           <caption className="sr-only">
@@ -274,14 +317,20 @@ function TransactionTable({
 function TransactionCards({
   lines,
   onEdit,
+  alone,
 }: {
   lines: readonly TransactionLine[];
   onEdit: EditRow;
+  /** Rendered without the table, so it needs no CSS to hide it on a laptop. */
+  alone: boolean;
 }) {
   return (
     <section
       aria-label="Transactions"
-      className="overflow-hidden rounded-2xl bg-card shadow-glass md:hidden">
+      className={cn(
+        "overflow-hidden rounded-2xl bg-card shadow-glass",
+        !alone && "md:hidden",
+      )}>
       <ul className="divide-y divide-border text-body-sm">
         {lines.map((line) => (
           <li
@@ -332,7 +381,7 @@ function EmptyMonth({ title, text }: { title: string; text: string }) {
         </span>
       }>
       <Button asChild variant="ghost" className={GHOST_PILL}>
-        <Link href="/import">Go to Import</Link>
+        <IntentLink href="/import">Go to Import</IntentLink>
       </Button>
     </EmptyPanel>
   );
@@ -356,6 +405,38 @@ function NoResults({
   );
 }
 
+/**
+ * Memoized, so a keystroke in the search re-renders the rows only once the
+ * deferred filters catch up, not on the keystroke itself.
+ */
+const TransactionList = memo(function TransactionList({
+  lines,
+  onEdit,
+}: {
+  lines: readonly TransactionLine[];
+  onEdit: EditRow;
+}) {
+  const layout = useLayout();
+  return (
+    <>
+      {layout !== "cards" && (
+        <TransactionTable
+          lines={lines}
+          onEdit={onEdit}
+          alone={layout === "table"}
+        />
+      )}
+      {layout !== "table" && (
+        <TransactionCards
+          lines={lines}
+          onEdit={onEdit}
+          alone={layout === "cards"}
+        />
+      )}
+    </>
+  );
+});
+
 export function MonthRows({
   lines,
   empty,
@@ -370,12 +451,7 @@ export function MonthRows({
   onEdit: EditRow;
 }) {
   if (empty === null) {
-    return (
-      <>
-        <TransactionTable lines={lines} onEdit={onEdit} />
-        <TransactionCards lines={lines} onEdit={onEdit} />
-      </>
-    );
+    return <TransactionList lines={lines} onEdit={onEdit} />;
   }
   if (empty.kind === "all-hidden") {
     return <NoResults title={empty.title} text={empty.text} />;
@@ -431,6 +507,13 @@ function ReadyTransactions({
     held.urlKey === urlKey ? held.filters : { ...held.filters, ...fromUrl };
   if (held.urlKey !== urlKey) setHeld({ urlKey, filters });
   const [editingId, setEditingId] = useState<string | null>(null);
+  // A saved edit shows in the list as it's sent, and lasts until the server's
+  // rows arrive. A failed save drops it, and the stored row shows again.
+  const [shownLines, showEdit] = useOptimistic(
+    screen.lines,
+    (lines: readonly TransactionLine[], change: RowEditChange) =>
+      withRowEdit(lines, change, screen.categories),
+  );
 
   function setFilters(next: TransactionFilters) {
     setHeld((current) => ({ ...current, filters: next }));
@@ -440,12 +523,16 @@ function ReadyTransactions({
       window.history.replaceState(null, "", href);
     }
   }
-  const { lines, subtitle, empty } = transactionsView(
-    screen.lines,
-    filters,
-    month,
+  // The controls follow each keystroke at once. The rows follow the deferred
+  // filters, which React lets a newer keystroke interrupt, so typing on a phone
+  // doesn't wait for a long month's rows.
+  const shownFilters = useDeferredValue(filters);
+  const { lines, subtitle, empty } = useMemo(
+    () => transactionsView(shownLines, shownFilters, month),
+    [shownLines, shownFilters, month],
   );
   // Looked up each time, so a save that partly lands shows what's now stored.
+  // The dialog reads the stored row, never the one being saved.
   const editing = screen.lines.find(({ id }) => id === editingId) ?? null;
 
   return (
@@ -479,6 +566,7 @@ function ReadyTransactions({
             line={editing}
             categories={screen.categories}
             onClose={() => setEditingId(null)}
+            onSaving={showEdit}
           />
         </>
       )}

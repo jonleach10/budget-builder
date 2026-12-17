@@ -69,9 +69,12 @@ function duplicate(format: StatementFormat): { ok: false; message: string } {
   };
 }
 
-type Check<Value> = { ok: true; value: Value } | { ok: false; message: string };
+export type Check<Value> =
+  | { ok: true; value: Value }
+  | { ok: false; message: string };
 
-function checkName(name: unknown): Check<string> {
+/** The trimmed name, or why it can't be saved. */
+export function checkName(name: unknown): Check<string> {
   const clean = typeof name === "string" ? name.trim() : "";
   if (clean === "") return { ok: false, message: "Enter an account name." };
   if (clean.length > NAME_LIMIT) {
@@ -99,6 +102,21 @@ function checkNewAccount(
       message:
         "Commerzbank accounts need US and Germany. Choose a Chase account, or change your countries in Settings.",
     };
+  }
+  return checkAccountFields(input, accounts);
+}
+
+/**
+ * Every check but the countries one, which the form has already made by
+ * offering only the kinds the countries allow.
+ */
+export function checkAccountFields(
+  input: NewAccountInput,
+  accounts: readonly AccountRow[],
+): Check<NewAccount> {
+  const { kind } = input;
+  if (!isAccountKind(kind)) {
+    return { ok: false, message: "Choose an account type." };
   }
 
   const name = checkName(input.name);

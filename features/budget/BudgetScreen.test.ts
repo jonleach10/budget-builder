@@ -34,6 +34,7 @@ const GROCERIES: BudgetLine = {
   remaining: "-$50.00",
   over: true,
   used: { percent: 100, label: "111% used" },
+  figures: { budgeted: 45000, spent: 50000 },
   transactions: [],
 };
 
@@ -46,6 +47,7 @@ const DINING: BudgetLine = {
   remaining: "$0.00",
   over: false,
   used: { percent: 0, label: "0% used" },
+  figures: { budgeted: 0, spent: 0 },
   transactions: [],
 };
 

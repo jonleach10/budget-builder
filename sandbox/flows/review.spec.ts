@@ -37,6 +37,17 @@ const groupButton = (page: Page, name: string) =>
     .getByRole("region", { name: "Merchants" })
     .getByRole("button", { name: new RegExp(`^${name}`) });
 
+/**
+ * A row or group leaves its list as the save is sent, and the list is busy
+ * until the server answers. A reload or a new page before then can race it.
+ */
+async function saved(page: Page, list: string): Promise<void> {
+  await expect(page.getByRole("region", { name: list })).not.toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto("/review");
   await expect(page.getByRole("heading", { name: "Review Inbox" })).toBeVisible();
@@ -92,6 +103,7 @@ test("a row changed on its own teaches a suggestion, which only Use fills in", a
 
   await page.getByRole("button", { name: /^Accept \d+ Rows?$/ }).click();
   await expect(groupButton(page, "SAMPLE TRANSIT")).toHaveCount(0);
+  await saved(page, "Merchants");
 
   await page.goto(`/transactions?month=${lastMonth()}`);
   await page.getByLabel("Needs Review").check();
@@ -262,15 +274,19 @@ test("hiding a possible duplicate leaves it out, and Transactions can bring it b
   });
   await page.goto(`/transactions?month=${lastMonth()}`);
   const streamRows = page.getByRole("row").filter({ hasText: "SAMPLE STREAM" });
+  // Counts don't wait, so first wait for the rows the count reads.
+  await expect(streamRows.first()).toBeVisible();
   const shownBefore = await streamRows.count();
 
   await page.goto("/review?section=duplicates");
+  await expect(duplicateRows(page).first()).toBeVisible();
   const before = await duplicateRows(page).count();
   await picture(page, "review-duplicates-laptop");
   const row = duplicateRows(page).filter({ hasText: new RegExp(`^${month} \\d`) }).first();
   await row.getByRole("button", { name: "Hide Row" }).click();
 
   await expect(duplicateRows(page)).toHaveCount(before - 1);
+  await saved(page, "Possible duplicates");
   await page.reload();
   await expect(duplicateRows(page)).toHaveCount(before - 1);
 
@@ -282,11 +298,13 @@ test("hiding a possible duplicate leaves it out, and Transactions can bring it b
 
 test("dismissing a possible duplicate keeps the row and clears the flag", async ({ page }) => {
   await page.goto("/review?section=duplicates");
+  await expect(duplicateRows(page).first()).toBeVisible();
   const before = await duplicateRows(page).count();
 
   await duplicateRows(page).first().getByRole("button", { name: "Dismiss" }).click();
 
   await expect(duplicateRows(page)).toHaveCount(before - 1);
+  await saved(page, "Possible duplicates");
   await page.reload();
   await expect(duplicateRows(page)).toHaveCount(before - 1);
 });

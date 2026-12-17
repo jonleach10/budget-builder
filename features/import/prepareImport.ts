@@ -4,6 +4,7 @@ import { FxError } from "@/features/fx/errors";
 import { fetchRates } from "@/features/fx/fetchRates";
 import { findRate, type RatesByDate } from "@/features/fx/findRate";
 import type { Money } from "@/lib/money";
+import { isEcbHoliday } from "./ecbHolidays";
 import type { ParsedStatement, Transaction } from "./types";
 
 // The combined view is USD only, and `base_amount_minor` is locked at import.
@@ -104,13 +105,17 @@ function isWeekday(date: string): boolean {
 
 /**
  * Weekdays with no saved rate. `findRate` alone can't show this, because it
- * would answer from an older rate, and rows lock the rate they get. A holiday
- * has no rate, so it counts as missing, which costs one small request.
+ * would answer from an older rate, and rows lock the rate they get. An ECB
+ * holiday never has a rate, so it isn't missing, and asking for it would cost
+ * a request on every import that covers it. Any other holiday still counts as
+ * missing, which costs one small request.
  */
 function missingWeekdays(saved: RatesByDate, from: string, to: string): string[] {
   const missing: string[] = [];
   for (let date = from; date <= to; date = addDays(date, 1)) {
-    if (isWeekday(date) && saved[date] === undefined) missing.push(date);
+    if (isWeekday(date) && !isEcbHoliday(date) && saved[date] === undefined) {
+      missing.push(date);
+    }
   }
   return missing;
 }
@@ -181,6 +186,19 @@ function toImportRate([rate_date, rate]: [string, string]): ImportRate {
 }
 
 /**
+ * The parsed rows an import stores, in file order: every row dated today or
+ * earlier. A row dated after today waits (see `prepareImport`).
+ */
+export function storableRows(
+  statements: readonly ParsedStatement[],
+  today: string,
+): Transaction[] {
+  return statements
+    .flatMap((statement) => statement.transactions)
+    .filter((row) => row.postedOn <= today);
+}
+
+/**
  * Turns parsed statements into what `import_transactions` stores: rows with
  * their base amounts, and the rates that aren't saved yet. A saved rate wins over
  * a fetched one, because rows already locked to it have to stay explainable.
@@ -197,8 +215,11 @@ export async function prepareImport({
   fetch,
   today,
 }: PrepareImportInput): Promise<PreparedImport> {
-  const parsed = statements.flatMap((statement) => statement.transactions);
-  const transactions = parsed.filter((row) => row.postedOn <= today);
+  const parsedCount = statements.reduce(
+    (total, statement) => total + statement.transactions.length,
+    0,
+  );
+  const transactions = storableRows(statements, today);
   const ratedRows = transactions.filter(
     (row) => row.amount.currency === RATED_CURRENCY,
   );
@@ -221,7 +242,7 @@ export async function prepareImport({
     rates: Object.entries(newRates).map(toImportRate),
     ignoredPendingCount: statements.reduce(
       (total, statement) => total + statement.ignoredPendingCount,
-      parsed.length - transactions.length,
+      parsedCount - transactions.length,
     ),
   };
 }

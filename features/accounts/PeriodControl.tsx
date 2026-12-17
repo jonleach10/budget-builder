@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { IntentLink } from "@/components/intent-link";
 import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import type { MonthSelect, PeriodControl as PeriodData } from "./accountScreenData";
@@ -54,9 +54,11 @@ function MonthField({ label, select }: { label: string; select: MonthSelect }) {
 }
 
 /**
- * The period lives in the address, so the shortcuts are links. A shortcut is lit
- * only when From and To match it. On a phone the shortcuts go 2 x 2, in a pill
- * like every toggle, inset at the sides so the corner pills stay inside its ends.
+ * The period lives in the address, so the shortcuts are links. Another period
+ * needs its own rows, so a shortcut fetches its page ahead once the pointer or
+ * focus comes to it. A shortcut is lit only when From and To match it. On a phone
+ * the shortcuts go 2 x 2, in a pill like every toggle, inset at the sides so the
+ * corner pills stay inside its ends.
  */
 export function PeriodControl({ period }: { period: PeriodData }) {
   return (
@@ -65,7 +67,7 @@ export function PeriodControl({ period }: { period: PeriodData }) {
         aria-label="Period"
         className="grid grid-cols-2 gap-1 rounded-full bg-frost-wash px-3.5 py-[3px] shadow-hairline md:inline-flex md:gap-0.5 md:px-[3px]">
         {period.shortcuts.map(({ label, href, lit }) => (
-          <Link
+          <IntentLink
             key={label}
             href={href}
             scroll={false}
@@ -75,7 +77,7 @@ export function PeriodControl({ period }: { period: PeriodData }) {
               lit ? "bg-accent text-white" : "text-moon-mist hover:text-white",
             )}>
             {label}
-          </Link>
+          </IntentLink>
         ))}
       </nav>
       <div className="grid grid-cols-2 gap-3 md:flex md:items-center">

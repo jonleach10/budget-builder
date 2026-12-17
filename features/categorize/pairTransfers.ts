@@ -140,38 +140,130 @@ function groupByNumber(rows: readonly OpenRow[]): OpenRow[][] {
   for (const row of rows) {
     const number = row.transferNumber;
     if (!hasText(number)) continue;
-    groups.set(number, [...(groups.get(number) ?? []), row]);
+    const group = groups.get(number);
+    if (group === undefined) groups.set(number, [row]);
+    else group.push(row);
   }
   return [...groups.values()];
 }
 
-function linksBetween(
+/** Rows with one currency and amount, by day, each with its place in the input. */
+type AmountBucket = { days: number[]; rows: OpenRow[]; places: number[] };
+
+function amountKey(currency: string, minor: number): string {
+  return `${currency} ${minor}`;
+}
+
+function bucketByAmount(rows: readonly OpenRow[]): Map<string, AmountBucket> {
+  const entries = new Map<string, { row: OpenRow; place: number }[]>();
+  rows.forEach((row, place) => {
+    // A row with no readable date is never within days of another.
+    if (Number.isNaN(row.day)) return;
+    const key = amountKey(row.amount.currency, row.amount.minor);
+    const list = entries.get(key);
+    if (list === undefined) entries.set(key, [{ row, place }]);
+    else list.push({ row, place });
+  });
+
+  const buckets = new Map<string, AmountBucket>();
+  for (const [key, list] of entries) {
+    list.sort((a, b) => a.row.day - b.row.day || a.place - b.place);
+    buckets.set(key, {
+      days: list.map(({ row }) => row.day),
+      rows: list.map(({ row }) => row),
+      places: list.map(({ place }) => place),
+    });
+  }
+  return buckets;
+}
+
+/** The first index whose day is `day` or later, in days sorted ascending. */
+function firstFrom(days: readonly number[], day: number): number {
+  let low = 0;
+  let high = days.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (days[middle] < day) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+/**
+ * Each row linked to every other that could be its other side within `maxDays`,
+ * in the order of `rows`, then of `others`. Only rows with the opposite amount
+ * can pair, so each row looks in one bucket and only at the days near its own.
+ */
+function linksWithin(
   rows: readonly OpenRow[],
   others: readonly OpenRow[],
-  isCandidate: (row: OpenRow, other: OpenRow) => boolean,
+  maxDays: number,
 ): Link[] {
-  return rows.flatMap((row) =>
-    others
-      .filter((other) => isCandidate(row, other))
-      .map((other): Link => [row, other]),
-  );
+  const buckets = bucketByAmount(others);
+  return rows.flatMap((row) => {
+    const bucket = buckets.get(amountKey(row.amount.currency, -row.amount.minor));
+    if (bucket === undefined) return [];
+
+    const found: { place: number; other: OpenRow }[] = [];
+    // A day of slack each side, so rounding can't drop a row; isWithinDays decides.
+    const last = row.day + maxDays + 1;
+    for (
+      let at = firstFrom(bucket.days, row.day - maxDays - 1);
+      at < bucket.days.length && bucket.days[at] <= last;
+      at += 1
+    ) {
+      const other = bucket.rows[at];
+      if (canPair(row, other) && isWithinDays(row, other, maxDays)) {
+        found.push({ place: bucket.places[at], other });
+      }
+    }
+    return found
+      .sort((a, b) => a.place - b.place)
+      .map(({ other }): Link => [row, other]);
+  });
 }
 
-function sharesRow(a: Link, b: Link): boolean {
-  return a.some((row) => b.includes(row));
-}
-
-/** Splits links into groups, where linked rows always share a group. */
+/**
+ * Splits links into groups, where linked rows always share a group. A group
+ * comes after every group whose last link came before its own last link, so
+ * the order is the same as merging each link into the groups it touches.
+ */
 function linkGroups(links: readonly Link[]): Link[][] {
-  let groups: Link[][] = [];
-  for (const link of links) {
-    const touching = groups.filter((group) =>
-      group.some((other) => sharesRow(other, link)),
-    );
-    const others = groups.filter((group) => !touching.includes(group));
-    groups = [...others, [...touching.flat(), link]];
+  const parent = new Map<OpenRow, OpenRow>();
+  function rootOf(row: OpenRow): OpenRow {
+    let root = row;
+    for (let up = parent.get(root); up !== undefined && up !== root; up = parent.get(root)) {
+      root = up;
+    }
+    for (let at = row; at !== root; ) {
+      const up = parent.get(at) as OpenRow;
+      parent.set(at, root);
+      at = up;
+    }
+    return root;
   }
-  return groups;
+
+  for (const [a, b] of links) {
+    if (!parent.has(a)) parent.set(a, a);
+    if (!parent.has(b)) parent.set(b, b);
+    const rootA = rootOf(a);
+    const rootB = rootOf(b);
+    if (rootA !== rootB) parent.set(rootA, rootB);
+  }
+
+  const groups = new Map<OpenRow, { links: Link[]; last: number }>();
+  links.forEach((link, index) => {
+    const root = rootOf(link[0]);
+    const group = groups.get(root);
+    if (group === undefined) groups.set(root, { links: [link], last: index });
+    else {
+      group.links.push(link);
+      group.last = index;
+    }
+  });
+  return [...groups.values()]
+    .sort((a, b) => a.last - b.last)
+    .map((group) => group.links);
 }
 
 function rowsIn(links: readonly Link[]): Set<OpenRow> {
@@ -201,25 +293,11 @@ function judgeNumbers(rows: readonly OpenRow[], result: PairingResult): void {
   }
 }
 
-function isCardPaymentCandidate(payment: OpenRow, bankRow: OpenRow): boolean {
-  return (
-    canPair(payment, bankRow) &&
-    isWithinDays(payment, bankRow, CARD_PAYMENT_MAX_DAYS)
-  );
-}
-
-function isSameAmountCandidate(moneyOut: OpenRow, moneyIn: OpenRow): boolean {
-  return (
-    canPair(moneyOut, moneyIn) &&
-    isWithinDays(moneyOut, moneyIn, SAME_AMOUNT_MAX_DAYS)
-  );
-}
-
 /** Opposite amounts alone are too common to prove a transfer, so none pair. */
 function flagSameAmounts(rows: readonly OpenRow[], result: PairingResult): void {
   const moneyOut = rows.filter(isMoneyOut);
   const moneyIn = rows.filter((row) => !isMoneyOut(row));
-  const links = linksBetween(moneyOut, moneyIn, isSameAmountCandidate);
+  const links = linksWithin(moneyOut, moneyIn, SAME_AMOUNT_MAX_DAYS);
   for (const group of linkGroups(links)) {
     result.uncertain.push(toUncertain([...rowsIn(group)], "same-amount"));
   }
@@ -268,11 +346,7 @@ export function pairTransfers(
   const cardPayments = unnumbered.filter(isCardRow);
   const bankRows = unnumbered.filter((row) => !isCardRow(row));
 
-  const cardLinks = linksBetween(
-    cardPayments,
-    bankRows,
-    isCardPaymentCandidate,
-  );
+  const cardLinks = linksWithin(cardPayments, bankRows, CARD_PAYMENT_MAX_DAYS);
   settleCardLinks(cardLinks, result);
   const judgedByCard = rowsIn(cardLinks);
   result.unpairedCardPayments = cardPayments

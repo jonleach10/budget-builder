@@ -43,13 +43,18 @@ type ChangeAllProps = {
   onClose: () => void;
   /** Called with the notice once the label is saved, before the dialog closes. */
   onSaved: (notice: string) => void;
+  /**
+   * Called as the label is sent, so the rows behind can show it at once. The
+   * dialog itself stays open until the server answers.
+   */
+  onSaving?: (key: string, label: string) => void;
 };
 
 /**
  * Change All's form: one label for every row of the group, as Edit Row's
  * Label field. The rows are the ones the inbox loaded, as Accept sends.
  */
-function ChangeAllForm({ group, onClose, onSaved }: ChangeAllProps) {
+function ChangeAllForm({ group, onClose, onSaved, onSaving }: ChangeAllProps) {
   const [label, setLabel] = useState(() => groupLabelStart(group.rows));
   const [saveError, setSaveError] = useState<string | null>(null);
   const { pending, run } = useServerAction();
@@ -71,6 +76,7 @@ function ChangeAllForm({ group, onClose, onSaved }: ChangeAllProps) {
         onSaved(result.notice);
         onClose();
       },
+      () => onSaving?.(group.key, label),
     );
   }
 
@@ -145,6 +151,7 @@ export function ChangeAllDialog({
   group,
   onClose,
   onSaved,
+  onSaving,
 }: Omit<ChangeAllProps, "group"> & { group: MerchantGroup | null }) {
   return (
     <Dialog
@@ -161,6 +168,7 @@ export function ChangeAllDialog({
             group={group}
             onClose={onClose}
             onSaved={onSaved}
+            onSaving={onSaving}
           />
         )}
       </DialogContent>

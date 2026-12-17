@@ -8,9 +8,13 @@ const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
   variable: "--font-space-grotesk",
 });
+// Not preloaded: it sets only eyebrow labels and bank text, on Review, Rules,
+// Import, row edits and notices, not on Log In, Overview, Budget or Accounts.
+// The browser fetches its 40 KB when a screen that uses it draws.
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   variable: "--font-jetbrains-mono",
+  preload: false,
 });
 
 export const metadata: Metadata = {

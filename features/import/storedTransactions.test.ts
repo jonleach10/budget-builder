@@ -1,8 +1,16 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
+import { recordingClient } from "@/lib/__fixtures__/recordingClient";
 import { ReadRowsError } from "@/lib/readAllRows";
 import {
+  hasStoredRows,
+  OPEN_IN_REVIEW,
+  readConfirmedRows,
+  readReviewRows,
+  readReviewRowsById,
   readStoredTransactions,
+  REVIEW_COLUMNS,
+  STORED_COLUMNS,
   type StoredTransactionRow,
 } from "./storedTransactions";
 
@@ -297,5 +305,207 @@ describe("readStoredTransactions", () => {
         idsOf({ to: "2026-10-31", manualOnly: true }),
       ).resolves.toEqual(["first-day"]);
     });
+  });
+});
+
+/** Writes down each request's calls and answers with the rows given. */
+function callRecorder(reply: (calls: string[]) => unknown[] = () => []) {
+  const requests: string[][] = [];
+  function from(table: string) {
+    const calls = [`from(${table})`];
+    const builder = new Proxy(
+      {},
+      {
+        get(_target, name) {
+          if (name === "then") {
+            requests.push(calls);
+            return (onDone: (value: unknown) => unknown) =>
+              Promise.resolve({ data: reply(calls), error: null }).then(onDone);
+          }
+          return (...args: unknown[]) => {
+            calls.push(`${String(name)}(${args.map((arg) => JSON.stringify(arg)).join(", ")})`);
+            return builder;
+          };
+        },
+      },
+    );
+    return builder;
+  }
+  return { client: { from } as unknown as SupabaseClient, requests };
+}
+
+const uuid = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
+
+describe("Review's reads", () => {
+  it("leave out only the purchase date, balance and rate", () => {
+    const columns = REVIEW_COLUMNS.split(", ");
+
+    expect(STORED_COLUMNS.split(", ").filter((column) => !columns.includes(column))).toEqual([
+      "purchased_on",
+      "original_rate",
+      "balance_minor",
+    ]);
+    expect(columns).toHaveLength(25);
+  });
+
+  it("ask for the open rows with one filter list", async () => {
+    const { client, requests } = callRecorder();
+
+    await readReviewRows(client);
+
+    expect(OPEN_IN_REVIEW).toBe(
+      "type.is.null,and(type.eq.spending,category_id.is.null)," +
+        "and(type.eq.transfer,transfer_pair_id.is.null),possible_duplicate.eq.true",
+    );
+    const page = (count: string, from: number) => [
+      "from(transactions)",
+      `select(${JSON.stringify(REVIEW_COLUMNS)}, ${count})`,
+      'eq("hidden", false)',
+      `or(${JSON.stringify(OPEN_IN_REVIEW)})`,
+      'order("id")',
+      `range(${from}, ${from + 999})`,
+    ];
+    // The counted first page, and the next four asked for with it.
+    expect(requests).toEqual([
+      page('{"count":"exact"}', 0),
+      page("{}", 1000),
+      page("{}", 2000),
+      page("{}", 3000),
+      page("{}", 4000),
+    ]);
+  });
+
+  it("read up to five pages of open rows in one round trip, as Review has at ten times the seed", async () => {
+    const open = Array.from({ length: 4500 }, (_, index) =>
+      storedRow({ id: uuid(index), fingerprint: `fingerprint-${index}` }),
+    );
+    const recorder = recordingClient({ transactions: open });
+    // Every row here is open, so the filter list can pass them all.
+    const client = {
+      from(table: string) {
+        const query = recorder.client.from(table) as unknown as Record<string, unknown>;
+        query.or = () => query;
+        return query;
+      },
+    } as unknown as SupabaseClient;
+
+    const rows = await readReviewRows(client);
+
+    expect(rows.map(({ id }) => id)).toEqual(open.map(({ id }) => id));
+    // Was 2: a counted page, then the other four.
+    expect(recorder.serialRoundTrips()).toBe(1);
+    expect(recorder.requests).toHaveLength(5);
+  });
+
+  it("read a review row as absent where Review never shows it", async () => {
+    const { client } = callRecorder(() => [
+      {
+        ...storedRow({ purchased_on: "2026-10-01", balance_minor: 5, original_rate: "1.1" }),
+        original_amount_minor: 500,
+        original_currency: "EUR",
+      },
+    ]);
+
+    const [row] = await readReviewRows(client);
+
+    expect(row.purchasedOn).toBeUndefined();
+    expect(row.balance).toBeUndefined();
+    expect(row.original).toEqual({ amount: { minor: 500, currency: "EUR" } });
+  });
+
+  it("read rows by ID in batches of 100, all at once, leaving out what can't be an ID", async () => {
+    const { client, requests } = callRecorder();
+    const ids = Array.from({ length: 250 }, (_, index) => uuid(index));
+
+    await readReviewRowsById(client, [...ids, "not-an-id", ids[0], ids[0].toUpperCase()]);
+
+    expect(requests).toHaveLength(3);
+    expect(requests.map((calls) => JSON.parse(calls[2].slice('in("id", '.length, -1)))).toEqual([
+      ids.slice(0, 100),
+      ids.slice(100, 200),
+      ids.slice(200),
+    ]);
+  });
+
+  it("make no request for no IDs", async () => {
+    const { client, requests } = callRecorder();
+
+    await expect(readReviewRowsById(client, ["not-an-id"])).resolves.toEqual([]);
+    expect(requests).toEqual([]);
+  });
+
+  it("read confirmed rows in five columns", async () => {
+    const { client, requests } = callRecorder(() => [
+      {
+        account_id: "acct-1",
+        description: "SYNTHETIC SHOP",
+        ppd_id: null,
+        ordering_party_id: "ORDER0001",
+        category_id: "cat-1",
+      },
+    ]);
+
+    await expect(readConfirmedRows(client)).resolves.toStrictEqual([
+      {
+        accountId: "acct-1",
+        description: "SYNTHETIC SHOP",
+        ppdId: undefined,
+        orderingPartyId: "ORDER0001",
+        categoryId: "cat-1",
+      },
+    ]);
+    expect(requests[0].slice(1, 3)).toEqual([
+      'select("account_id, description, ppd_id, ordering_party_id, category_id", {"count":"exact"})',
+      'eq("category_source", "manual")',
+    ]);
+  });
+
+  it("read confirmed rows past the first page at once", async () => {
+    const confirmed = Array.from({ length: 4500 }, (_, index) => ({
+      id: uuid(index),
+      account_id: "acct-1",
+      description: "SYNTHETIC SHOP",
+      ppd_id: null,
+      ordering_party_id: null,
+      category_id: "cat-1",
+      category_source: "manual",
+    }));
+    const recorder = recordingClient({ transactions: confirmed });
+
+    await expect(readConfirmedRows(recorder.client)).resolves.toHaveLength(4500);
+    expect(recorder.requests).toHaveLength(5);
+    expect(recorder.serialRoundTrips()).toBe(2);
+  });
+
+  it("read up to three pages of confirmed rows in one round trip", async () => {
+    const confirmed = Array.from({ length: 2500 }, (_, index) => ({
+      id: uuid(index),
+      account_id: "acct-1",
+      description: "SYNTHETIC SHOP",
+      ppd_id: null,
+      ordering_party_id: null,
+      category_id: "cat-1",
+      category_source: "manual",
+    }));
+    const recorder = recordingClient({ transactions: confirmed });
+
+    await expect(readConfirmedRows(recorder.client)).resolves.toHaveLength(2500);
+    // Was 2: a counted page, then the rest.
+    expect(recorder.serialRoundTrips()).toBe(1);
+    expect(recorder.requests).toHaveLength(3);
+  });
+
+  it("ask whether any row is stored with one row at most", async () => {
+    const { client, requests } = callRecorder((calls) =>
+      calls.some((call) => call.startsWith("in(")) ? [] : [{ id: "row-1" }],
+    );
+
+    await expect(hasStoredRows(client, null)).resolves.toBe(true);
+    await expect(hasStoredRows(client, ["acct-1"])).resolves.toBe(false);
+    await expect(hasStoredRows(client, [])).resolves.toBe(false);
+    expect(requests).toEqual([
+      ["from(transactions)", 'select("id")', "limit(1)"],
+      ["from(transactions)", 'select("id")', 'in("account_id", ["acct-1"])', "limit(1)"],
+    ]);
   });
 });

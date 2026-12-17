@@ -1,8 +1,8 @@
 import { requireSession } from "@/features/auth/requireSession";
-import { loadOverviewScreen } from "@/features/budget/loadScreens";
+import { loadOverviewViews } from "@/features/budget/loadScreens";
 import { currentMonth } from "@/features/budget/months";
-import { OverviewScreen } from "@/features/budget/OverviewScreen";
-import { readScreenParams, viewsFor } from "@/features/budget/screenParams";
+import { readMonth, readView } from "@/features/budget/screenParams";
+import { OverviewViews } from "@/features/budget/ScreenViews";
 import { currentCountries } from "@/features/settings/currentCountries";
 
 type PageProps = {
@@ -12,16 +12,22 @@ type PageProps = {
 export default async function OverviewPage({ searchParams }: PageProps) {
   await requireSession();
 
-  const countries = await currentCountries();
-  const views = viewsFor(countries);
   const current = currentMonth(new Date());
-  const params = readScreenParams(await searchParams, current, views);
+  const raw = await searchParams;
+  const month = readMonth(raw, current);
+  // The countries setting is read alongside the screen's reads, not before them.
+  const { views, screens } = await loadOverviewViews(
+    month,
+    current,
+    currentCountries(),
+  );
 
   return (
-    <OverviewScreen
-      params={params}
+    <OverviewViews
+      month={month}
+      view={readView(raw, views)}
       views={views}
-      screen={await loadOverviewScreen(params, current, countries)}
+      screens={screens}
     />
   );
 }

@@ -1,21 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useOptimistic, useState } from "react";
 import { OutlineButton } from "@/components/ui/action-buttons";
 import { Notice, type NoticeMessage } from "@/components/ui/notice";
 import { AmountWithOriginal } from "@/features/budget/ScreenParts";
 import { editRowAction } from "@/features/transactions/actions";
 import type { RowEdit } from "@/features/transactions/rowEdits";
-import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
+import type { ShownLine } from "./shownLines";
 import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/utils";
+import { withLeaving } from "./optimisticInbox";
 
-type Decide = (line: TransactionLine, edit: RowEdit) => void;
+type Decide = (line: ShownLine, edit: RowEdit) => void;
 
 const DISMISS: RowEdit = { possibleDuplicate: false };
 const HIDE: RowEdit = { hidden: true };
 
-function rowName(line: TransactionLine): string {
+function rowName(line: ShownLine): string {
   return `${line.title} from ${line.date}`;
 }
 
@@ -24,7 +25,7 @@ function Actions({
   pending,
   onDecide,
 }: {
-  line: TransactionLine;
+  line: ShownLine;
   pending: boolean;
   onDecide: Decide;
 }) {
@@ -48,7 +49,7 @@ function Actions({
   );
 }
 
-function Title({ line }: { line: TransactionLine }) {
+function Title({ line }: { line: ShownLine }) {
   return (
     <div className="min-w-0 [overflow-wrap:anywhere]">
       <div className="font-eyebrow text-foreground">{line.title}</div>
@@ -66,7 +67,7 @@ function DuplicateTable({
   pending,
   onDecide,
 }: {
-  rows: readonly TransactionLine[];
+  rows: readonly ShownLine[];
   pending: boolean;
   onDecide: Decide;
 }) {
@@ -117,7 +118,7 @@ function DuplicateList({
   pending,
   onDecide,
 }: {
-  rows: readonly TransactionLine[];
+  rows: readonly ShownLine[];
   pending: boolean;
   onDecide: Decide;
 }) {
@@ -145,17 +146,25 @@ function DuplicateList({
  * Rows the import found twice in one file. Each counts in totals until it's
  * hidden, so Dismiss keeps it and Hide Row takes it out.
  */
-export function PossibleDuplicates({ rows }: { rows: readonly TransactionLine[] }) {
+export function PossibleDuplicates({ rows }: { rows: readonly ShownLine[] }) {
   const [message, setMessage] = useState<NoticeMessage | null>(null);
   const { pending, run } = useServerAction();
+  // Dismiss and Hide Row both take the row out of this list. It goes at once,
+  // and comes back if the server refuses the save.
+  const [leaving, leave] = useOptimistic<ReadonlySet<string>, string[]>(
+    new Set(),
+    withLeaving,
+  );
+  const shownRows = rows.filter(({ id }) => !leaving.has(id));
 
-  function decide(line: TransactionLine, edit: RowEdit) {
+  function decide(line: ShownLine, edit: RowEdit) {
     setMessage(null);
     run(
       () => editRowAction(line.id, edit),
       (result) => {
         if (!result.ok) setMessage({ tone: "error", text: result.message });
       },
+      () => leave([line.id]),
     );
   }
 
@@ -168,15 +177,17 @@ export function PossibleDuplicates({ rows }: { rows: readonly TransactionLine[] 
       <Notice message={message} />
       <section
         aria-label="Possible duplicates"
+        // Busy while a save that already shows is still on its way to the server.
+        aria-busy={pending || undefined}
         className="overflow-hidden rounded-2xl bg-card shadow-glass">
-        {rows.length === 0 ? (
+        {shownRows.length === 0 ? (
           <p className="px-6 py-12 text-center text-body-sm text-moon-mist">
             No possible duplicates.
           </p>
         ) : (
           <>
-            <DuplicateTable rows={rows} pending={pending} onDecide={decide} />
-            <DuplicateList rows={rows} pending={pending} onDecide={decide} />
+            <DuplicateTable rows={shownRows} pending={pending} onDecide={decide} />
+            <DuplicateList rows={shownRows} pending={pending} onDecide={decide} />
           </>
         )}
       </section>

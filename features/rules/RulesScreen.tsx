@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useOptimistic, useState } from "react";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { PageFrame } from "@/components/page-frame";
 import { IconButton, OutlineButton } from "@/components/ui/action-buttons";
@@ -12,6 +12,12 @@ import { useServerAction } from "@/hooks/use-server-action";
 import type { Direction } from "@/lib/ordering";
 import { moveRuleAction } from "./actions";
 import { DeleteRuleDialog } from "./DeleteRuleDialog";
+import {
+  withRuleChange,
+  type RuleChange,
+  type ShownRule,
+  type ShownRules,
+} from "./optimisticRules";
 import { RuleDialog } from "./RuleDialog";
 import type { RuleItem, RulesScreenData } from "./rules";
 
@@ -25,12 +31,17 @@ type RuleActions = {
   remove: (rule: RuleItem) => void;
 };
 
+/** A rule still being added has no stored ID, so its buttons wait for it. */
 type RowProps = {
-  rule: RuleItem;
+  rule: ShownRule;
   isFirst: boolean;
   isLast: boolean;
   actions: RuleActions;
 };
+
+function applyChange(data: ShownRules | null, change: RuleChange): ShownRules | null {
+  return data === null ? null : withRuleChange(data, change);
+}
 
 function Gives({ rule }: { rule: RuleItem }) {
   return (
@@ -42,18 +53,19 @@ function Gives({ rule }: { rule: RuleItem }) {
 }
 
 function MoveButtons({ rule, isFirst, isLast, actions }: RowProps) {
+  const busy = actions.busy || rule.pending === true;
   return (
     <>
       <IconButton
         label={`Move ${rule.value} up`}
         icon={ArrowUp}
-        disabled={isFirst || actions.busy}
+        disabled={isFirst || busy}
         onClick={() => actions.move(rule, "up")}
       />
       <IconButton
         label={`Move ${rule.value} down`}
         icon={ArrowDown}
-        disabled={isLast || actions.busy}
+        disabled={isLast || busy}
         onClick={() => actions.move(rule, "down")}
       />
     </>
@@ -61,12 +73,16 @@ function MoveButtons({ rule, isFirst, isLast, actions }: RowProps) {
 }
 
 function EditAndDelete({ rule, actions }: Pick<RowProps, "rule" | "actions">) {
+  const pending = rule.pending === true;
   return (
     <>
-      <OutlineButton onClick={() => actions.edit(rule)}>Edit</OutlineButton>
+      <OutlineButton disabled={pending} onClick={() => actions.edit(rule)}>
+        Edit
+      </OutlineButton>
       <IconButton
         label={`Delete ${rule.value}`}
         icon={Trash2}
+        disabled={pending}
         onClick={() => actions.remove(rule)}
       />
     </>
@@ -79,7 +95,7 @@ function RuleTable({
   actions,
 }: {
   caption: string;
-  rules: readonly RuleItem[];
+  rules: readonly ShownRule[];
   actions: RuleActions;
 }) {
   return (
@@ -137,7 +153,7 @@ function RuleCards({
   rules,
   actions,
 }: {
-  rules: readonly RuleItem[];
+  rules: readonly ShownRule[];
   actions: RuleActions;
 }) {
   return (
@@ -184,7 +200,7 @@ function RuleGroup({
   title: string;
   hint: string;
   emptyText: string;
-  rules: readonly RuleItem[];
+  rules: readonly ShownRule[];
   actions: RuleActions;
 }) {
   return (
@@ -236,8 +252,14 @@ export function RulesScreen({ data }: { data: RulesScreenData | null }) {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const { pending, run } = useServerAction();
+  // A change shows at once and lasts until the server's lists arrive. If the
+  // server refuses it, React drops it and the stored lists show again.
+  const [shown, change] = useOptimistic<ShownRules | null, RuleChange>(
+    data,
+    applyChange,
+  );
 
-  if (data === null) {
+  if (shown === null) {
     return (
       <PageFrame title="Rules" subtitle={SUBTITLE}>
         <Notice
@@ -250,7 +272,7 @@ export function RulesScreen({ data }: { data: RulesScreenData | null }) {
     );
   }
 
-  const { idRules, textRules, categories } = data;
+  const { idRules, textRules, categories } = shown;
   const hasRules = idRules.length + textRules.length > 0;
 
   const actions: RuleActions = {
@@ -264,6 +286,7 @@ export function RulesScreen({ data }: { data: RulesScreenData | null }) {
         (result) => {
           if (!result.ok) setNotice({ tone: "error", text: result.message });
         },
+        () => change({ kind: "move", id: rule.id, direction }),
       );
     },
   };
@@ -305,14 +328,25 @@ export function RulesScreen({ data }: { data: RulesScreenData | null }) {
         <NoRules onAdd={() => setEditing("new")} />
       )}
 
+      {/* Each dialog stays open, saving, until the server answers. The list
+          behind it changes at once, so it's current when the dialog closes. */}
       <RuleDialog
         target={editing}
         categories={categories}
         onClose={() => setEditing(null)}
+        onSaving={(form) =>
+          editing !== null &&
+          change(
+            editing === "new"
+              ? { kind: "add", form }
+              : { kind: "edit", id: editing.id, form },
+          )
+        }
       />
       <DeleteRuleDialog
         ruleId={deleting}
         onClose={() => setDeleting(null)}
+        onDeleting={(id) => change({ kind: "delete", id })}
       />
     </PageFrame>
   );

@@ -143,7 +143,15 @@ test("Change All gives every row in the group one label, and Transactions shows 
   let labeled = 0;
   for (const month of seededMonths()) {
     await page.goto(`/transactions?month=${month}`);
-    await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible();
+    // The rows' own list, not the heading: a loading screen can show the heading
+    // with no rows, and the count below doesn't wait. The seed leaves a month
+    // empty, which shows its own heading instead of the list.
+    await expect(
+      page
+        .getByRole("region", { name: "Transactions" })
+        .filter({ visible: true })
+        .or(page.getByRole("heading", { name: /^No rows in / })),
+    ).toBeVisible();
     const rows = page.getByRole("row").filter({ hasText: name });
     const shown = await rows.count();
     await expect(rows.filter({ hasText: "Drogerie sample" })).toHaveCount(shown);

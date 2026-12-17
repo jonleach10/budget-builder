@@ -1,10 +1,18 @@
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { AccountRow, CategoryRow } from "@/features/budget/rows";
 import type { PairingAccount } from "@/features/categorize/pairTransfers";
 import type { StoredTransaction } from "@/features/import/storedTransactions";
-import { buildReviewInbox, type ReviewInbox } from "./reviewInbox";
+import {
+  buildReviewInbox,
+  reviewSourceFromAllRows,
+  type ReviewInbox,
+} from "./reviewInbox";
+import { MerchantGroups } from "./MerchantGroups";
+import { NoMerchantRows } from "./NoMerchantRows";
+import { PossibleDuplicates } from "./PossibleDuplicates";
+import { PossibleTransfers } from "./PossibleTransfers";
 import { ReviewScreen } from "./ReviewScreen";
 import type { ReviewSection } from "./sections";
 
@@ -107,13 +115,15 @@ const DUPLICATE_ROWS: StoredTransaction[] = [
 ];
 
 function inbox(rows: readonly StoredTransaction[] = ROWS): ReviewInbox {
-  return buildReviewInbox({
-    rows,
-    accounts: ACCOUNTS,
-    pairingAccounts: PAIRING_ACCOUNTS,
-    categories: CATEGORIES,
-    thisMonth: "2026-11",
-  });
+  return buildReviewInbox(
+    reviewSourceFromAllRows({
+      rows,
+      accounts: ACCOUNTS,
+      pairingAccounts: PAIRING_ACCOUNTS,
+      categories: CATEGORIES,
+      thisMonth: "2026-11",
+    }),
+  );
 }
 
 function render(
@@ -378,5 +388,55 @@ describe("ReviewScreen", () => {
     expect(render(null)).toContain(
       "The inbox can&#x27;t be loaded. Reload the page to try again.",
     );
+  });
+
+  it("hands every section, from the one load, to the tabs, so a tab fetches nothing", () => {
+    const loaded = inbox([...ROWS, ...MATCH_ROWS, ...DUPLICATE_ROWS]);
+    const frame = ReviewScreen({ inbox: loaded, section: "merchants" });
+    const sections = frame.props.children as ReactElement<{
+      slots: Record<ReviewSection, ReactElement<Record<string, unknown>>>;
+    }>;
+
+    const { slots } = sections.props;
+    expect(Object.keys(slots)).toEqual([
+      "merchants",
+      "no-merchant",
+      "transfers",
+      "duplicates",
+    ]);
+    expect(slots.merchants.props.groups).toBe(loaded.groups);
+    expect(slots["no-merchant"].props.rows).toBe(loaded.noMerchant);
+    // Transfers and duplicates get slim copies of the same rows (the fields
+    // they show), so the page sends fewer bytes.
+    const ids = (lines: readonly { id: string }[]) => lines.map(({ id }) => id);
+    const matches = slots.transfers.props.matches as typeof loaded.transfers;
+    expect(matches.map(({ key, rows }) => [key, ids(rows)])).toEqual(
+      loaded.transfers.map(({ key, rows }) => [key, ids(rows)]),
+    );
+    expect(matches.length).toBeGreaterThan(0);
+    expect(ids(slots.duplicates.props.rows as typeof loaded.duplicates)).toEqual(
+      ids(loaded.duplicates),
+    );
+  });
+
+  it("gives each section its own component, so a tab switch starts it from the server's rows", () => {
+    // Each section keeps the rows it's sending (an accepted group, a decided row,
+    // a marked pair) in its own optimistic state. React keeps state only for an
+    // element of the same type and key, so a section that differs in either
+    // remounts on a switch, as it did when each tab was its own page.
+    const loaded = inbox([...ROWS, ...MATCH_ROWS, ...DUPLICATE_ROWS]);
+    const frame = ReviewScreen({ inbox: loaded, section: "merchants" });
+    const { slots } = (
+      frame.props.children as ReactElement<{
+        slots: Record<ReviewSection, ReactElement>;
+      }>
+    ).props;
+
+    expect(slots.merchants.type).toBe(MerchantGroups);
+    expect(slots["no-merchant"].type).toBe(NoMerchantRows);
+    expect(slots.transfers.type).toBe(PossibleTransfers);
+    expect(slots.duplicates.type).toBe(PossibleDuplicates);
+    const types = Object.values(slots).map(({ type }) => type);
+    expect(new Set(types).size).toBe(types.length);
   });
 });

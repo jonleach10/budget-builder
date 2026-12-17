@@ -25,7 +25,11 @@ import { REDACTED } from "@/features/import/redact";
 import type { StoredTransaction } from "@/features/import/storedTransactions";
 import type { RowEdit } from "@/features/transactions/rowEdits";
 import { inPositionOrder } from "@/lib/ordering";
-import { buildReviewInbox, type ReviewSource } from "./reviewInbox";
+import {
+  buildReviewInbox,
+  confirmedHistory,
+  type ReviewSource,
+} from "./reviewInbox";
 
 /**
  * A rule the inbox offers after a whole merchant group is accepted. The form
@@ -301,19 +305,11 @@ export function inboxRuleOffer(
 
   const names = new Map(source.categories.map(({ id, name }) => [id, name]));
   const mixed = mixedMerchants(
-    source.rows.map((stored) => ({
-      transaction: stored,
-      category: names.get(stored.categoryId ?? ""),
-      source: stored.categorySource ?? undefined,
-    })),
+    confirmedHistory(source.confirmed, (id) => names.get(id ?? "")),
   );
-  const confirmed = source.rows.flatMap((stored) => {
+  const confirmed = source.confirmed.flatMap((stored) => {
     const key = merchantKey(stored);
-    return stored.categorySource === "manual" &&
-      stored.categoryId !== null &&
-      key !== undefined
-      ? [key]
-      : [];
+    return stored.categoryId !== null && key !== undefined ? [key] : [];
   });
   const offer = ruleOffer(newest, edit, mixed, confirmed);
   if (offer === null) return null;

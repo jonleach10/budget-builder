@@ -1,13 +1,14 @@
 "use client";
 
 import { useRef, useState, type ComponentType } from "react";
-import Link from "next/link";
 import { Laptop, Upload, X } from "lucide-react";
+import { IntentLink } from "@/components/intent-link";
 import { PageFrame } from "@/components/page-frame";
 import { IconButton, OutlineButton } from "@/components/ui/action-buttons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Notice, type NoticeMessage } from "@/components/ui/notice";
+import { useAccountsHref } from "@/features/accounts/rememberedAccount";
 import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/utils";
 import { importStatementsAction } from "./actions";
@@ -203,7 +204,7 @@ export function ImportFinished({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <OutlineButton onClick={onImportMore}>Import More Files</OutlineButton>
         <Button asChild className="h-9">
-          <Link href={REVIEW_PATH}>Go to Review Inbox</Link>
+          <IntentLink href={REVIEW_PATH}>Go to Review Inbox</IntentLink>
         </Button>
       </div>
     </Card>
@@ -229,7 +230,7 @@ function LaptopOnly() {
           asChild
           variant="ghost"
           className="h-11 text-foreground shadow-hairline">
-          <Link href={REVIEW_PATH}>Go to Review Inbox</Link>
+          <IntentLink href={REVIEW_PATH}>Go to Review Inbox</IntentLink>
         </Button>
       </div>
     </div>
@@ -242,6 +243,7 @@ export function ImportScreen({ subtitle }: { subtitle: string }) {
   const [finished, setFinished] = useState<Finished | null>(null);
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const { pending, run } = useServerAction();
+  const accountsHref = useAccountsHref();
 
   function add(added: readonly File[]) {
     setNotice(null);
@@ -289,7 +291,7 @@ export function ImportScreen({ subtitle }: { subtitle: string }) {
               notice !== null &&
               asksForAccount(notice.text) && (
                 <OutlineButton asChild>
-                  <Link href="/accounts">Go to Accounts</Link>
+                  <IntentLink href={accountsHref}>Go to Accounts</IntentLink>
                 </OutlineButton>
               )
             }

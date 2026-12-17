@@ -19,10 +19,12 @@ import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/utils";
 import { editRowAction } from "./actions";
 import { CheckField } from "./CheckField";
+import type { RowEditChange } from "./optimisticRows";
 import {
   editFrom,
   pairWarning,
   rowForm,
+  shownRow,
   withFormType,
   type PairWarningText,
   type RowForm,
@@ -200,17 +202,24 @@ type EditRowProps = {
   onClose: () => void;
   /** Called with the row after it saved, before the dialog closes. */
   onSaved?: (line: TransactionLine) => void;
+  /**
+   * Called as Save Row sends the edit, so the list behind can show it at once.
+   * It's undone by itself if the save fails.
+   */
+  onSaving?: (change: RowEditChange) => void;
 };
 
 /**
- * The list behind only changes when the server sends new rows, so a failed save
- * leaves it showing what's stored.
+ * The dialog stays open, saving, until the server answers, so closing it still
+ * means the row is stored. The list behind can show the edit as it's sent; a
+ * failed save drops that, and the list shows what's stored.
  */
 export function EditRowForm({
   line,
   categories,
   onClose,
   onSaved,
+  onSaving,
 }: EditRowProps) {
   const [form, setForm] = useState(() => rowForm(line));
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -220,9 +229,10 @@ export function EditRowForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaveError(null);
+    const edit = editFrom(line, form);
 
     run(
-      () => editRowAction(line.id, editFrom(line, form)),
+      () => editRowAction(line.id, edit, shownRow(line)),
       (result) => {
         if (!result.ok) {
           setSaveError(result.message);
@@ -231,6 +241,7 @@ export function EditRowForm({
         onSaved?.(line);
         onClose();
       },
+      () => onSaving?.({ id: line.id, edit }),
     );
   }
 
@@ -276,6 +287,7 @@ export function EditRowDialog({
   categories,
   onClose,
   onSaved,
+  onSaving,
 }: Omit<EditRowProps, "line"> & { line: TransactionLine | null }) {
   return (
     <Dialog
@@ -293,6 +305,7 @@ export function EditRowDialog({
             categories={categories}
             onClose={onClose}
             onSaved={onSaved}
+            onSaving={onSaving}
           />
         )}
       </DialogContent>

@@ -1,5 +1,5 @@
 'use client';
-import Link from "next/link"
+import { useLinkStatus } from "next/link"
 import { usePathname } from "next/navigation"
 import {
   Inbox,
@@ -10,7 +10,9 @@ import {
   SlidersHorizontal,
   Upload,
   Wallet,
+  type LucideIcon,
 } from "lucide-react"
+import { IntentLink } from "@/components/intent-link"
 import {
   Sidebar,
   SidebarContent,
@@ -25,12 +27,20 @@ import {
   SidebarFooter,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { ACCOUNTS_PATH, useAccountsHref } from "@/features/accounts/rememberedAccount"
 import { LogOutButton } from "@/features/auth/LogOutButton"
 
-const items = [
+type Item = {
+  title: string
+  url: string
+  icon: LucideIcon
+}
+
+/** Each is fetched in full when the owner reaches for its link. */
+export const items: Item[] = [
   { title: "Overview", url: "/", icon: LayoutDashboard },
   { title: "Budget", url: "/budget", icon: Wallet },
-  { title: "Accounts", url: "/accounts", icon: Landmark },
+  { title: "Accounts", url: ACCOUNTS_PATH, icon: Landmark },
   { title: "Transactions", url: "/transactions", icon: List },
   { title: "Review Inbox", url: "/review", icon: Inbox },
   { title: "Import", url: "/import", icon: Upload },
@@ -38,9 +48,31 @@ const items = [
   { title: "Settings", url: "/settings", icon: Settings },
 ]
 
+/**
+ * While a click waits for its page, the icon pulses. It starts after 100 ms,
+ * so a page that's already fetched shows no flash. With reduced motion it dims
+ * instead.
+ */
+export const PENDING_ICON =
+  "animate-pulse [animation-delay:100ms] motion-reduce:animate-none motion-reduce:opacity-50"
+
+/** The item's icon and title, inside its link, where the link's status is known. */
+function ItemContent({ title, icon: Icon }: Pick<Item, "title" | "icon">) {
+  const { pending } = useLinkStatus()
+  return (
+    <>
+      <Icon className={pending ? PENDING_ICON : undefined} />
+      <span>{title}</span>
+    </>
+  )
+}
+
 export function AppSidebar() {
   const pathname = usePathname()
   const { setOpenMobile } = useSidebar()
+  // Accounts' link names the account shown last, so a page kept by address is
+  // that account, never the one before (the bare address follows a cookie).
+  const accountsHref = useAccountsHref()
 
   return (
     <Sidebar collapsible="icon" variant="inset">
@@ -52,16 +84,20 @@ export function AppSidebar() {
           <SidebarGroupLabel>Budget Builder</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {items.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild isActive={pathname === item.url}>
-                    <Link href={item.url} onClick={() => setOpenMobile(false)}>
-                      <item.icon />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {items.map((item) => {
+                const href = item.url === ACCOUNTS_PATH ? accountsHref : item.url
+                return (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton asChild isActive={pathname === item.url}>
+                      {/* Keyed by address, so a new account waits for a new hover
+                          before it's fetched, rather than as soon as it's picked. */}
+                      <IntentLink key={href} href={href} onClick={() => setOpenMobile(false)}>
+                        <ItemContent title={item.title} icon={item.icon} />
+                      </IntentLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )
+              })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

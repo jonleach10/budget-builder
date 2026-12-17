@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useOptimistic, useState } from "react";
 import { OutlineButton } from "@/components/ui/action-buttons";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Notice, type NoticeMessage } from "@/components/ui/notice";
@@ -8,18 +8,18 @@ import { AmountWithOriginal } from "@/features/budget/ScreenParts";
 import type { TransactionType } from "@/features/categorize/transactionType";
 import { TYPE_OPTIONS } from "@/features/rules/rules";
 import { editRowAction } from "@/features/transactions/actions";
-import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
+import type { ShownLine, ShownMatch } from "./shownLines";
 import { useServerAction } from "@/hooks/use-server-action";
 import type { ActionResult } from "@/lib/actionResult";
 import { confirmTransferAction } from "./actions";
-import type { TransferMatch } from "./reviewInbox";
+import { withLeaving } from "./optimisticInbox";
 
 /** Giving a row Transfer would keep it in the match, so it isn't offered here. */
 const TYPES_OUT_OF_A_MATCH = TYPE_OPTIONS.filter(({ value }) => value !== "transfer");
 
 type Report = (result: ActionResult) => void;
 
-function rowName(line: TransactionLine): string {
+function rowName(line: ShownLine): string {
   return `${line.title} from ${line.date}`;
 }
 
@@ -30,7 +30,7 @@ function MatchRow({
   onToggle,
   onType,
 }: {
-  line: TransactionLine;
+  line: ShownLine;
   checked: boolean;
   pending: boolean;
   onToggle: () => void;
@@ -83,15 +83,21 @@ function MatchCard({
   pending,
   run,
   report,
+  leaving,
+  leave,
 }: {
-  match: TransferMatch;
+  match: ShownMatch;
   pending: boolean;
   run: ReturnType<typeof useServerAction>["run"];
   report: Report;
+  /** Rows on their way out of the match, which show as gone. */
+  leaving: ReadonlySet<string>;
+  leave: (ids: string[]) => void;
 }) {
   const [picked, setPicked] = useState<string[]>(match.picked);
   // A row that left the match can't stay picked.
   const shownPicked = picked.filter((id) => match.rows.some((line) => line.id === id));
+  const shownRows = match.rows.filter(({ id }) => !leaving.has(id));
 
   function toggle(id: string) {
     setPicked(
@@ -102,8 +108,11 @@ function MatchCard({
   }
 
   return (
+    // A match needs two rows. With fewer left it's hidden, not removed, so a
+    // refused save brings it back with the rows as they were picked.
     <section
       aria-label={match.title}
+      hidden={shownRows.length < 2}
       className="flex flex-col gap-3 rounded-2xl bg-card p-4 text-body-sm shadow-glass md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
@@ -113,19 +122,31 @@ function MatchCard({
         <OutlineButton
           className="w-full md:w-auto"
           disabled={shownPicked.length !== 2 || pending}
-          onClick={() => run(() => confirmTransferAction(shownPicked), report)}>
+          onClick={() =>
+            run(
+              () => confirmTransferAction(shownPicked),
+              report,
+              () => leave(shownPicked),
+            )
+          }>
           Mark as Transfer
         </OutlineButton>
       </div>
       <ul aria-label={`Rows in ${match.title}`} className="divide-y divide-border">
-        {match.rows.map((line) => (
+        {shownRows.map((line) => (
           <MatchRow
             key={line.id}
             line={line}
             checked={shownPicked.includes(line.id)}
             pending={pending}
             onToggle={() => toggle(line.id)}
-            onType={(type) => run(() => editRowAction(line.id, { type }), report)}
+            onType={(type) =>
+              run(
+                () => editRowAction(line.id, { type }),
+                report,
+                () => leave([line.id]),
+              )
+            }
           />
         ))}
       </ul>
@@ -137,9 +158,15 @@ function MatchCard({
  * Rows that may be one transfer. Nothing here is stored until the owner marks
  * two rows, or gives a row a type, which takes it out of the match.
  */
-export function PossibleTransfers({ matches }: { matches: readonly TransferMatch[] }) {
+export function PossibleTransfers({ matches }: { matches: readonly ShownMatch[] }) {
   const [message, setMessage] = useState<NoticeMessage | null>(null);
   const { pending, run } = useServerAction();
+  // Marked rows, and a row given a type, leave the match at once. They come
+  // back if the server refuses the save. The notice waits for the server.
+  const [leaving, leave] = useOptimistic<ReadonlySet<string>, string[]>(
+    new Set(),
+    withLeaving,
+  );
 
   function report(result: ActionResult) {
     if (result.ok) {
@@ -174,6 +201,8 @@ export function PossibleTransfers({ matches }: { matches: readonly TransferMatch
           pending={pending}
           run={run}
           report={report}
+          leaving={leaving}
+          leave={leave}
         />
       ))}
     </div>

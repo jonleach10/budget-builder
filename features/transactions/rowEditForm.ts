@@ -1,5 +1,5 @@
 import type { TransactionType } from "@/features/categorize/transactionType";
-import { cleanLabel, type RowEdit } from "./rowEdits";
+import { cleanLabel, type RowEdit, type ShownRow } from "./rowEdits";
 import type { TransactionLine } from "./transactionsScreenData";
 
 /** Edit Row's fields. A blank type or category means the row has none. */
@@ -41,6 +41,15 @@ export function editFrom(line: TransactionLine, form: RowForm): RowEdit {
     ...(cleanLabel(label) === cleanLabel(start.label) ? {} : { label }),
     ...(hidden === start.hidden ? {} : { hidden }),
   };
+}
+
+/**
+ * What the row held when the screen loaded, sent with the edit, so a row that
+ * hasn't changed since is saved with no read first. The stored category, even
+ * one the list can't name, because the save compares it with what's stored.
+ */
+export function shownRow(line: TransactionLine): ShownRow {
+  return { type: line.type, categoryId: line.categoryId, paired: line.paired };
 }
 
 /** Split at the amount, so a line can't break between its sign and its digits. */

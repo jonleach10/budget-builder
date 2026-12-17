@@ -2,9 +2,12 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readStoredTransactions } from "@/features/import/storedTransactions";
 import { labelGroup } from "@/features/review/groupLabel";
-import { buildReviewInbox } from "@/features/review/reviewInbox";
+import { buildReviewInbox, reviewSourceFromAllRows } from "@/features/review/reviewInbox";
 import {
+  changesFor,
   editRows,
+  IN_REVIEW,
+  writeRows,
   type RowEdit,
   type RowEditStore,
 } from "@/features/transactions/rowEdits";
@@ -91,11 +94,11 @@ function batchingStore(failFrom = Number.POSITIVE_INFINITY) {
   const batches: string[][] = [];
   const store: RowEditStore = {
     ...real,
-    async updateInReview(ids, type, changes) {
-      // Each batch asks for its spending rows first, so this sees every batch once.
-      if (type === "spending") batches.push([...ids]);
+    async updateInReview(ids, kinds, changes) {
+      // Each batch is one write, so this sees every batch once.
+      batches.push([...ids]);
       if (batches.length > failFrom) return "failed";
-      return real.updateInReview(ids, type, changes);
+      return real.updateInReview(ids, kinds, changes);
     },
   };
   return { store, batches };
@@ -231,13 +234,15 @@ describe("accepting a group", () => {
     await accept(ids, { categoryId: OWNER.categoryId });
     await addGroup(1, {}, 300);
 
-    const inbox = buildReviewInbox({
-      rows: await readStoredTransactions(databaseClient(db)),
-      accounts: [{ id: OWNER.accountId, name: "Checking", country: "US" }],
-      pairingAccounts: [{ id: OWNER.accountId, format: "chase-bank" }],
-      categories: [{ id: OWNER.categoryId, name: "Groceries", position: 0 }],
-      thisMonth: "2026-11",
-    });
+    const inbox = buildReviewInbox(
+      reviewSourceFromAllRows({
+        rows: await readStoredTransactions(databaseClient(db)),
+        accounts: [{ id: OWNER.accountId, name: "Checking", country: "US" }],
+        pairingAccounts: [{ id: OWNER.accountId, format: "chase-bank" }],
+        categories: [{ id: OWNER.categoryId, name: "Groceries", position: 0 }],
+        thisMonth: "2026-11",
+      }),
+    );
 
     // The seeded row is the same merchant, and still in review.
     expect(inbox.groups).toHaveLength(1);
@@ -429,5 +434,194 @@ describe("a group that can't be accepted", () => {
     expect(result.ok).toBe(false);
     expect(JSON.stringify(result)).not.toMatch(/SYNTHETIC|0000-4000/);
     for (const spy of logged) expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Rows in every state a group's IDs can find: both kinds of row in review, and
+ * rows a write must leave (decided, hidden, paired, another user's). Their
+ * order mixes the kinds, so most batches hold both.
+ */
+const GRID: [string, Readonly<Record<string, string>>][] = [
+  ["untyped", {}],
+  ["spending", { type: "'spending'" }],
+  ["decided", { type: "'spending'", category_id: `'${OWNER.categoryId}'`, category_source: "'manual'" }],
+  ["untyped, labelled", { note: "'Old name'" }],
+  ["income", { type: "'income'" }],
+  ["spending, labelled", { type: "'spending'", note: "'Old name'" }],
+  ["hidden", { hidden: "true" }],
+  ["paired", { type: "'transfer'", transfer_pair_id: "'00000000-0000-4000-8000-0000000000d1'" }],
+  ["possible duplicate", { possible_duplicate: "true" }],
+  ["untyped again", {}],
+  ["spending again", { type: "'spending'" }],
+];
+
+/** Stores the grid's rows, and one of another user's, and gives every ID, one twice. */
+async function addGrid(): Promise<string[]> {
+  await db.exec(`delete from public.transactions where fingerprint <> 'seeded'`);
+  const ids: string[] = [];
+  for (const [index, [, extra]] of GRID.entries()) {
+    const id = idFor(500 + index);
+    await db.exec(insertTransaction(OWNER, `grid-${id}`, { id: `'${id}'`, ...extra }));
+    ids.push(id);
+  }
+  const theirs = idFor(900);
+  await db.exec(insertTransaction(OTHER, "grid-theirs", { id: `'${theirs}'` }));
+  return [...ids.slice(0, 4), theirs, ids[1], ...ids.slice(4)];
+}
+
+/** Every row as stored, whoever owns it, but the time it was added. */
+async function everyRow(): Promise<unknown[]> {
+  const { rows } = await db.query<{ row: unknown }>(
+    `select to_jsonb(stored) - 'created_at' as row from public.transactions as stored
+     order by id`,
+  );
+  return rows.map(({ row }) => row);
+}
+
+/**
+ * The batched write as it was before one write a batch: for each batch, a write
+ * to its Spending rows, then one to its rows with no type, each with the guards
+ * `updateInReview` had. `failAt` is the write (1 for the first) that fails.
+ */
+async function writeTwiceABatch(
+  ids: readonly string[],
+  edit: RowEdit,
+  batchSize: number,
+  failAt = Number.POSITIVE_INFINITY,
+): Promise<{ saved: number; failed: boolean }> {
+  const client = databaseClient(db);
+  const changes = changesFor(IN_REVIEW, edit);
+  const unique = [...new Set(ids)];
+  let saved = 0;
+  let writes = 0;
+  for (let start = 0; start < unique.length; start += batchSize) {
+    const batch = unique.slice(start, start + batchSize);
+    for (const type of ["spending", null] as const) {
+      writes += 1;
+      if (writes === failAt) return { saved, failed: true };
+      const rows = client
+        .from("transactions")
+        .update(changes)
+        .in("id", batch)
+        .eq("hidden", false)
+        .is("category_id", null)
+        .is("transfer_pair_id", null);
+      const { data, error } = await (
+        type === null ? rows.is("type", null) : rows.eq("type", type)
+      ).select("id");
+      if (error || data === null) return { saved, failed: true };
+      saved += data.length;
+    }
+  }
+  return { saved, failed: false };
+}
+
+/** The real store, counting its batched writes, failing from the `failAt`th on. */
+function writeCountingStore(failAt = Number.POSITIVE_INFINITY) {
+  const real = rowEditStore(databaseClient(db));
+  const calls: Parameters<RowEditStore["updateInReview"]>[] = [];
+  const store: RowEditStore = {
+    ...real,
+    async updateInReview(...args) {
+      calls.push(args);
+      if (calls.length >= failAt) return "failed";
+      return real.updateInReview(...args);
+    },
+  };
+  return { store, calls };
+}
+
+const GRID_EDITS: RowEdit[] = [
+  { categoryId: OWNER.categoryId },
+  { categoryId: null },
+  { type: "spending" },
+  { type: "income" },
+  { type: "transfer" },
+  { type: null },
+  { label: "Corner Market" },
+  { label: "   " },
+  { hidden: true },
+  { possibleDuplicate: false },
+  { categoryId: OWNER.categoryId, label: "Corner Market", hidden: false },
+  { type: "personal", label: "Corner Market", possibleDuplicate: false },
+];
+
+describe("one write a batch", () => {
+  it("writes each batch once, for both kinds of row in review", async () => {
+    const ids = await addGroup(5);
+    await db.exec(
+      `update public.transactions set type = 'spending' where id in ('${ids[1]}', '${ids[4]}')`,
+    );
+    const { store, calls } = writeCountingStore();
+
+    const result = await editRows(store, ids, { categoryId: OWNER.categoryId }, 2);
+
+    expect(result).toEqual(saved(5, 5));
+    expect(calls.map(([batch]) => batch)).toEqual([
+      ids.slice(0, 2),
+      ids.slice(2, 4),
+      ids.slice(4),
+    ]);
+    for (const row of await decisionsOn(ids)) {
+      expect(row).toMatchObject(SPENDING_GROCERIES);
+    }
+  });
+
+  it.each(GRID_EDITS.flatMap((edit) => [1, 3, 100].map((size) => [edit, size] as const)))(
+    "stores what a write per kind stored, and counts the same: %j in batches of %i",
+    async (edit, batchSize) => {
+      const ids = await addGrid();
+      const before = await writeTwiceABatch(ids, edit, batchSize);
+      const storedBefore = await everyRow();
+
+      const again = await addGrid();
+      const after = await writeRows(rowEditStore(databaseClient(db)), again, edit, batchSize);
+
+      expect(after).toEqual({ ...before, total: new Set(ids).size });
+      expect(await everyRow()).toEqual(storedBefore);
+    },
+  );
+
+  it.each([1, 2, 3])(
+    "leaves what a failed batch left before, when batch %i fails",
+    async (failedBatch) => {
+      const edit = { categoryId: OWNER.categoryId, label: "Corner Market" };
+      const ids = await addGrid();
+      // Before, a batch's first write failing stopped it there.
+      const before = await writeTwiceABatch(ids, edit, 4, 2 * failedBatch - 1);
+      const storedBefore = await everyRow();
+
+      const again = await addGrid();
+      const after = await writeRows(writeCountingStore(failedBatch).store, again, edit, 4);
+
+      expect(before.failed).toBe(true);
+      expect(after).toEqual({ ...before, total: new Set(ids).size });
+      expect(await everyRow()).toEqual(storedBefore);
+    },
+  );
+
+  it("keeps earlier batches saved and leaves the failed batch and later ones in review", async () => {
+    const ids = await addGroup(6);
+    await db.exec(
+      `update public.transactions set type = 'spending' where id in ('${ids[0]}', '${ids[3]}')`,
+    );
+
+    const result = await editRows(
+      writeCountingStore(2).store,
+      ids,
+      { categoryId: OWNER.categoryId },
+      2,
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      message:
+        "2 of 6 rows were saved. The rest are still in the inbox. Accept the group again to finish.",
+    });
+    const rows = await decisionsOn(ids);
+    expect(rows.slice(0, 2)).toMatchObject([SPENDING_GROCERIES, SPENDING_GROCERIES]);
+    expect(rows.slice(2).map(({ category_id }) => category_id)).toEqual([null, null, null, null]);
+    expect(rows.slice(2).map(({ type }) => type)).toEqual([null, "spending", null, null]);
   });
 });

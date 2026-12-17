@@ -29,6 +29,7 @@ import {
   toMatchingRules,
   type RuleRow,
 } from "@/features/rules/rules";
+import type { ConfirmedRow } from "./confirmedRows";
 import type { StoredTransaction } from "./storedTransactions";
 import type { Transaction } from "./types";
 
@@ -41,7 +42,7 @@ export type ClassifyInput = {
   /** Every stored row in `storedRowWindow`, whatever its state. */
   storedNearby: readonly StoredTransaction[];
   /** Stored rows whose category the owner confirmed. */
-  confirmed: readonly StoredTransaction[];
+  confirmed: readonly ConfirmedRow[];
   accounts: readonly PairingAccount[];
   rules: readonly RuleRow[];
   categories: readonly { id: string; name: string }[];
@@ -129,7 +130,7 @@ function categoryFields(
 
 function withCategoryName(
   categories: ClassifyInput["categories"],
-): (row: StoredTransaction) => CategorizedRow {
+): (row: ConfirmedRow) => CategorizedRow {
   const namesById = new Map(categories.map(({ id, name }) => [id, name]));
 
   return (row) => ({

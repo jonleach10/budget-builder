@@ -2,8 +2,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { changedRows } from "@/lib/actionResult";
 import type { RowEditStore, RowState } from "./rowEdits";
 
-/** Stored rows through Supabase. Row-level security limits them to the owner. */
-export function rowEditStore(client: SupabaseClient): RowEditStore {
+/**
+ * Asks the writes to rows in review to give back the rows they changed, in these
+ * columns (`id` among them), and keeps them in `rows`, so a caller needn't read
+ * them again.
+ */
+export type WrittenRowsKept = { columns: string; rows: unknown[] };
+
+/**
+ * Stored rows through Supabase. Row-level security limits them to the owner.
+ * With `kept`, `updateInReview` gives back the rows it changed into it.
+ */
+export function rowEditStore(
+  client: SupabaseClient,
+  kept?: WrittenRowsKept,
+): RowEditStore {
   return {
     async read(id) {
       const { data, error } = await client
@@ -38,11 +51,29 @@ export function rowEditStore(client: SupabaseClient): RowEditStore {
       return changedRows(data, error);
     },
 
+    async updateAsShown(id, shown, changes) {
+      const row = client.from("transactions").update(changes).eq("id", id);
+      const paired =
+        shown.transfer_pair_id === null
+          ? row.is("transfer_pair_id", null)
+          : row.eq("transfer_pair_id", shown.transfer_pair_id);
+      const typed =
+        shown.type === null ? paired.is("type", null) : paired.eq("type", shown.type);
+      const { data, error } = await (
+        shown.category_id === null
+          ? typed.is("category_id", null)
+          : typed.eq("category_id", shown.category_id)
+      ).select("id");
+      return changedRows(data, error);
+    },
+
     /**
      * A row in review isn't hidden, as in needsReview, and has no category,
-     * because a deleted one is set to null.
+     * because a deleted one is set to null. Both kinds at once is one update
+     * with either type, so it can't change a row twice.
      */
-    async updateInReview(ids, type, changes) {
+    async updateInReview(ids, kinds, changes) {
+      if (kinds.length === 0) return [];
       const rows = client
         .from("transactions")
         .update(changes)
@@ -50,11 +81,18 @@ export function rowEditStore(client: SupabaseClient): RowEditStore {
         .eq("hidden", false)
         .is("category_id", null)
         .is("transfer_pair_id", null);
-      return idsOf(
-        await (type === null ? rows.is("type", null) : rows.eq("type", type)).select(
-          "id",
-        ),
-      );
+      const reply = await (
+        kinds.includes(null) && kinds.includes("spending")
+          ? rows.or("type.is.null,type.eq.spending")
+          : kinds.includes(null)
+            ? rows.is("type", null)
+            : rows.eq("type", "spending")
+      ).select(kept?.columns ?? "id");
+      const written = idsOf(reply as { data: { id: string }[] | null; error: unknown });
+      if (kept !== undefined && written !== "failed") {
+        kept.rows.push(...(reply.data as unknown[]));
+      }
+      return written;
     },
 
     /** The trigger on `category_id` clears `category_source` with it. */

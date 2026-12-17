@@ -1,6 +1,7 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { flowArgs, playwrightTestArgs } from "./flowArgs.ts";
 import { assertLoopbackPorts, assertNoEnvLocal } from "./guard.ts";
 import {
   assertServerMode,
@@ -8,6 +9,7 @@ import {
   listenerPidsFrom,
   serverModeFrom,
 } from "./mode.ts";
+import { restoreSnapshot, seedDay, seedInputs, seedKey, snapshotKey, takeSnapshot } from "./snapshot.ts";
 import { readStatus } from "./status.ts";
 import { signInNameFrom } from "./users.ts";
 import { WEIRD_STATEMENTS, weirdStatements } from "./weird.ts";
@@ -130,15 +132,32 @@ function down(): void {
   run("colima", ["stop"]);
 }
 
-function playwright(project: string, env: Record<string, string> = {}): void {
-  run(
-    "npx",
-    ["playwright", "test", "--config", "sandbox/playwright.config.ts", "--project", project],
-    env,
-  );
+function playwright(
+  project: string,
+  env: Record<string, string> = {},
+  filters: readonly string[] = [],
+): void {
+  run("npx", playwrightTestArgs(project, filters), env);
 }
 
-function seed(weirdRows: readonly string[] = []): void {
+/** What psql said, from a failed `docker exec`, or the error itself. */
+function errorText(error: unknown): string {
+  const stderr = error instanceof Error && "stderr" in error ? String(error.stderr).trim() : "";
+  return stderr || (error instanceof Error ? error.message : String(error));
+}
+
+/** The key for rows seeded now, by this worktree's code. */
+function currentSeedKey(): string {
+  return seedKey(seedDay(), seedInputs());
+}
+
+/**
+ * Resets the database and seeds it through the import. The default seed is
+ * then copied, so flows can put it back without seeding again. A reset drops
+ * any earlier copy, so weird rows and scaled seeds leave none.
+ */
+function seed(weirdRows: readonly string[] = [], scale = ""): void {
+  const key = currentSeedKey();
   run("npx", [...SUPABASE, "db", "reset", "--local"]);
   checkPorts();
 
@@ -148,7 +167,48 @@ function seed(weirdRows: readonly string[] = []): void {
     SANDBOX_PUBLISHABLE_KEY: publishableKey,
     SANDBOX_SECRET_KEY: secretKey,
     SANDBOX_WEIRD_ROWS: weirdRows.join(","),
+    SANDBOX_SCALE: scale,
   });
+
+  if (weirdRows.length === 0 && scale === "") {
+    try {
+      takeSnapshot(key);
+      console.log("Copied the seeded rows, for flows to put back.");
+    } catch (error) {
+      // The seed itself worked; flows will just seed afresh next time.
+      const detail = errorText(error);
+      console.warn(`Couldn't copy the seeded rows, so the next flows run seeds afresh: ${detail}`);
+    }
+  }
+}
+
+/** Why the snapshot can't be used, or null after putting its rows back. */
+function restoreSeed(): string | null {
+  checkPorts();
+  const stored = snapshotKey();
+  if (stored === null) return "there's no copy of seeded rows";
+  if (stored !== currentSeedKey()) {
+    return "the copy was seeded on another day or by other code";
+  }
+
+  const started = performance.now();
+  try {
+    restoreSnapshot();
+  } catch (error) {
+    const detail = errorText(error);
+    return `putting the copy back failed, and changed nothing: ${detail}`;
+  }
+  console.log(`Put the seeded rows back in ${((performance.now() - started) / 1000).toFixed(1)} s.`);
+  return null;
+}
+
+/** `--scale n` makes about n times the default rows, for the benchmark. */
+function scaleFrom(args: readonly (string | undefined)[]): string {
+  const index = args.indexOf("--scale");
+  if (index === -1) return "";
+  const scale = args[index + 1] ?? "";
+  if (!(Number(scale) >= 1)) throw new Error("Give --scale a number of 1 or more.");
+  return scale;
 }
 
 function isOneOf(names: readonly string[]) {
@@ -272,17 +332,24 @@ const COMMANDS: Record<string, (...args: (string | undefined)[]) => void> = {
   start,
   up,
   down,
-  seed: () => seed(),
+  seed: (...args) => seed([], scaleFrom(args)),
   dev,
   prod,
   shot,
   weird,
-  // Flows save edits, so each run starts from fresh rows.
-  flows: (...flags) => {
-    const mode = checkedMode(flags);
-    seed();
+  // Flows save edits, so each run starts from the seeded rows: put back from
+  // the copy when it matches this code and day, or seeded afresh. --reseed
+  // always seeds afresh. Names after the flags pick spec files.
+  flows: (...args) => {
+    const { reseed, specs } = flowArgs(args);
+    const mode = checkedMode(args);
+    const reason = reseed ? "--reseed asked for it" : restoreSeed();
+    if (reason !== null) {
+      console.log(`Seeding afresh: ${reason}.`);
+      seed();
+    }
     // Flows sign in their own users, whatever a shot ran as.
-    playwright("flows", { SANDBOX_MODE: mode, SANDBOX_AS: "" });
+    playwright("flows", { SANDBOX_MODE: mode, SANDBOX_AS: "" }, specs);
   },
 };
 

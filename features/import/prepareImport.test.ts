@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { addDays } from "@/features/fx/dates";
 import { FxError } from "@/features/fx/errors";
 import type { RatesByDate } from "@/features/fx/findRate";
 import {
@@ -233,6 +234,51 @@ describe("prepareImport", () => {
         "2026-09-30",
         "2026-10-02",
       ]);
+    });
+  });
+
+  describe("an ECB holiday", () => {
+    /** A saved rate for every weekday of a Dec 25 row's range, but the holiday. */
+    function savedAroundChristmas(...missing: string[]): RatesByDate {
+      const saved: Record<string, string> = {};
+      for (let date = "2026-11-24"; date <= "2026-12-25"; date = addDays(date, 1)) {
+        const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+        const weekday = day !== 0 && day !== 6;
+        if (weekday && date !== "2026-12-25" && !missing.includes(date)) {
+          saved[date] = date === "2026-12-24" ? "1.17" : "1.10";
+        }
+      }
+      return saved;
+    }
+
+    it("isn't asked for, and a row on it takes the day before's rate", async () => {
+      const fetch = rateSource({});
+
+      const { rows, rates } = await prepare(
+        [euros(-10000, "2026-12-25")],
+        savedAroundChristmas(),
+        fetch,
+      );
+
+      expect(fetch).not.toHaveBeenCalled();
+      expect(rows[0].base_rate).toBe("1.17");
+      expect(rates).toEqual([]);
+    });
+
+    it("leaves the fetch to the weekdays around it that have no rate", async () => {
+      const fetch = rateSource({ "2026-12-24": 1.3 });
+
+      const { rows } = await prepare(
+        [euros(-10000, "2026-12-25")],
+        savedAroundChristmas("2026-12-24"),
+        fetch,
+      );
+
+      expect(fetch).toHaveBeenCalledTimes(1);
+      const query = new URL(String(fetch.mock.calls[0][0])).searchParams;
+      expect(query.get("from")).toBe("2026-12-24");
+      expect(query.get("to")).toBe("2026-12-24");
+      expect(rows[0].base_rate).toBe("1.3");
     });
   });
 

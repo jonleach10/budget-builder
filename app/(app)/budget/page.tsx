@@ -1,8 +1,8 @@
 import { requireSession } from "@/features/auth/requireSession";
-import { BudgetScreen } from "@/features/budget/BudgetScreen";
-import { loadBudgetScreen } from "@/features/budget/loadScreens";
+import { loadBudgetViews } from "@/features/budget/loadScreens";
 import { currentMonth } from "@/features/budget/months";
-import { readScreenParams, viewsFor } from "@/features/budget/screenParams";
+import { readMonth, readView } from "@/features/budget/screenParams";
+import { BudgetViews } from "@/features/budget/ScreenViews";
 import { currentCountries } from "@/features/settings/currentCountries";
 
 type PageProps = {
@@ -12,19 +12,17 @@ type PageProps = {
 export default async function BudgetPage({ searchParams }: PageProps) {
   await requireSession();
 
-  const views = viewsFor(await currentCountries());
-  const params = readScreenParams(
-    await searchParams,
-    currentMonth(new Date()),
-    views,
-  );
+  const raw = await searchParams;
+  const month = readMonth(raw, currentMonth(new Date()));
+  // The countries setting is read alongside the screen's reads, not before them.
+  const { views, screens } = await loadBudgetViews(month, currentCountries());
 
   return (
-    <BudgetScreen
-      key={`${params.month}:${params.view}`}
-      params={params}
+    <BudgetViews
+      month={month}
+      view={readView(raw, views)}
       views={views}
-      screen={await loadBudgetScreen(params)}
+      screens={screens}
     />
   );
 }

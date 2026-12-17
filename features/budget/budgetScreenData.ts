@@ -42,6 +42,11 @@ export type BudgetLine = {
   remaining: string;
   over: boolean;
   used: { percent: number; label: string };
+  /**
+   * Budgeted and spent in minor units of the screen's currency, so a save can
+   * show its figures before the server's screen arrives.
+   */
+  figures: { budgeted: number; spent: number };
   transactions: TransactionLine[];
 };
 
@@ -201,6 +206,7 @@ export function buildBudgetScreen(
       remaining: money(remaining),
       over: remaining < 0,
       used: { percent: Math.min(percent, 100), label: `${percent}% used` },
+      figures: { budgeted, spent },
       transactions: transactionLines(name, data.ledger, view, month),
     };
   });

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { Info, TriangleAlert } from "lucide-react";
+import { IntentLink } from "@/components/intent-link";
 
 /** The review count and other messages that need no reply. */
 export function InfoNotice({
@@ -20,11 +20,11 @@ export function InfoNotice({
       {href === null ? (
         <span>{text}</span>
       ) : (
-        <Link
+        <IntentLink
           href={href}
           className="rounded-sm text-foreground underline underline-offset-2 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-ring">
           {text}
-        </Link>
+        </IntentLink>
       )}
     </div>
   );

@@ -186,6 +186,14 @@ function toItem(row: RuleRow, names: ReadonlyMap<string, string>): RuleItem {
   };
 }
 
+/** One stored rule as the Rules screen shows it, with the category's name. */
+export function ruleItem(
+  row: RuleRow,
+  categories: readonly NamedCategory[],
+): RuleItem {
+  return toItem(row, new Map(categories.map(({ id, name }) => [id, name])));
+}
+
 export type RulesScreenData = {
   idRules: RuleItem[];
   textRules: RuleItem[];

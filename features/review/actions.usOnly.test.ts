@@ -5,6 +5,7 @@ import type { RuleStore } from "@/features/rules/ruleChanges";
 import type { RuleRow } from "@/features/rules/rules";
 import { currentCountries } from "@/features/settings/currentCountries";
 import type { RowEditStore } from "@/features/transactions/rowEdits";
+import type { WrittenRowsKept } from "@/features/transactions/rowEditStore";
 import { acceptGroupAction, addRuleFromInboxAction } from "./actions";
 
 // The stores and readers are replaced; the country filter between them is real.
@@ -22,9 +23,29 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/features/settings/currentCountries", () => ({
   currentCountries: vi.fn(),
 }));
+// Review reads the rows it can show, the confirmed rows and rows by ID apart,
+// and these hand them back already as the app reads them, so fromReviewRow,
+// which turns a database row into one, passes them through.
 vi.mock("@/features/import/storedTransactions", async (original) => ({
   ...(await original<object>()),
-  readStoredTransactions: async () => world.rows,
+  readReviewRows: async () =>
+    (world.rows as StoredTransaction[]).filter(
+      ({ type, categoryId }) => type === null || (type === "spending" && categoryId === null),
+    ),
+  readConfirmedRows: async () =>
+    (world.rows as StoredTransaction[])
+      .filter(({ categorySource }) => categorySource === "manual")
+      .map(({ accountId, description, categoryId }) => ({
+        accountId,
+        description,
+        ppdId: null,
+        orderingPartyId: null,
+        categoryId,
+      })),
+  readReviewRowsById: async (_client: unknown, ids: readonly string[]) =>
+    (world.rows as StoredTransaction[]).filter(({ id }) => ids.includes(id)),
+  hasStoredRows: async () => world.rows.length > 0,
+  fromReviewRow: (row: StoredTransaction) => row,
 }));
 vi.mock("@/features/budget/loadScreens", async (original) => ({
   ...(await original<object>()),
@@ -52,15 +73,22 @@ vi.mock("@/features/rules/ruleStore", () => ({
   }),
 }));
 vi.mock("@/features/transactions/rowEditStore", () => ({
-  rowEditStore: (): RowEditStore => ({
+  rowEditStore: (_client: unknown, kept?: WrittenRowsKept): RowEditStore => ({
     read: async () => null,
     clearPair: async () => "failed",
     update: async () => "failed",
-    // Every row it is sent is in review, so it hands back what it was sent.
-    updateInReview: async (ids, type) => {
-      if (type !== null) return [];
-      world.written.push([...ids]);
-      return [...ids];
+    updateAsShown: async () => "failed",
+    // Every row it is sent is in review, so it hands back the ones of the
+    // kinds it was asked for, and with `kept`, the rows themselves, as an
+    // accept asks. A rule's sort asks for each kind apart, an accept for both.
+    updateInReview: async (ids, kinds) => {
+      const changed = (world.rows as StoredTransaction[]).filter(
+        ({ id, type }) => ids.includes(id) && (kinds as readonly unknown[]).includes(type),
+      );
+      if (changed.length === 0) return [];
+      world.written.push(changed.map(({ id }) => id));
+      kept?.rows.push(...changed);
+      return changed.map(({ id }) => id);
     },
     undoSort: async () => "failed",
   }),

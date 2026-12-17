@@ -77,6 +77,20 @@ describe("SettingsScreen", () => {
     expect(html).not.toMatch(/aria-label="Move Dining up" disabled=""/);
   });
 
+  it("shows a category still being added with every button unavailable", () => {
+    // What the optimistic list holds while Add Category waits for the server.
+    const html = render([
+      ...CATEGORIES,
+      { id: "pending:Travel", name: "Travel", position: 2, pending: true } as CategoryRow,
+    ]);
+
+    for (const label of ["Move Travel up", "Move Travel down", "Rename Travel", "Delete Travel"]) {
+      expect(html).toMatch(new RegExp(`aria-label="${label}" disabled=""`));
+    }
+    expect(html.match(/<button[^>]*disabled=""[^>]*>Rename<\/button>/g)).toHaveLength(1);
+    expect(html).not.toMatch(/aria-label="Delete Dining" disabled=""/);
+  });
+
   it("shows the base currency without a control to change it", () => {
     const html = render(CATEGORIES);
     const card = html.slice(html.indexOf("Base Currency"));

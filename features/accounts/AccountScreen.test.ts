@@ -14,6 +14,19 @@ import { AccountScreen } from "./AccountScreen";
 import { layoutDonut, type SliceColor } from "./donutLayout";
 import type { SpendingTrend } from "./spendingTrend";
 
+/** Each Link the screen renders, with what it asks Next to fetch ahead. */
+const links = vi.hoisted(() => [] as { href: unknown; prefetch: unknown }[]);
+
+vi.mock("next/link", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/link")>();
+  const Real = actual.default;
+  // The real link, rendered as before, noted on its way through.
+  function RecordedLink(props: Parameters<typeof Real>[0]) {
+    links.push({ href: props.href, prefetch: props.prefetch });
+    return createElement(Real, props);
+  }
+  return { ...actual, default: RecordedLink };
+});
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/features/auth/requireSession", () => ({
   requireSession: vi.fn(),
@@ -675,5 +688,40 @@ describe("Monthly Spending as a table", () => {
   it("says Needs Review for a month whose rows all need review, not $0.00", () => {
     expect(html).toMatch(/September 2026<\/th><td[^>]*>Needs Review<\/td>/);
     expect(html).not.toContain("$0.00");
+  });
+});
+
+describe("AccountScreen's links on load", () => {
+  // A link left to Next's default fetches its route's shape as soon as it's in
+  // view: a request through the proxy's session check that brings no data.
+  const fetchedOnLoad = (screen: AccountScreenData) => {
+    links.length = 0;
+    render(screen);
+    return {
+      links: links.length,
+      onLoad: links.filter(({ prefetch }) => prefetch !== false),
+    };
+  };
+
+  it.each<[string, AccountScreenData]>([
+    ["a ready account", { ...READY, categories: [...READY.categories, OTHER] }],
+    [
+      "every row needing review",
+      {
+        ...READY,
+        chart: null,
+        categories: [],
+        allNeedReview: { title: "All need review", text: "23 rows need review.", href: "/review" },
+      },
+    ],
+    [
+      "an account with no rows",
+      { status: "empty", picker: PICKER, subtitle: "", title: "No rows", text: "Import one." },
+    ],
+  ])("fetches nothing ahead for %s until a hover, touch or focus", (_, screen) => {
+    const { links: count, onLoad } = fetchedOnLoad(screen);
+
+    expect(count).toBeGreaterThan(0);
+    expect(onLoad).toEqual([]);
   });
 });
