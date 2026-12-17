@@ -20,7 +20,7 @@ export function otherAccountHrefs(picker: PickerData): string[] {
 /**
  * A native select, as on Transactions. Choosing an account opens its page for the
  * same period. The shown account is remembered, by its ID only, for the next visit:
- * in the last-account cookie, and in the tab, where links to Accounts name it.
+ * in the last-account cookie, where links to Accounts on every screen find it.
  * Once the owner reaches for the select, every other account's page is fetched
  * ahead, so the one they choose opens at once.
  */

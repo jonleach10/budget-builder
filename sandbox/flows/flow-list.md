@@ -402,11 +402,15 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 
 1. Select Sandbox Girokonto · Ending 3333 in the Account picker.
 2. Type the Overview's address (`/`), then click Accounts in the sidebar.
-3. In the browser's settings, set the `last-account` cookie to an ID that isn't an account, then go to `/accounts`.
+3. In the browser's settings, set the `last-account` cookie to an ID that isn't an account, then go to `/accounts`. Set it again, go to `/`, and click Accounts in the sidebar. Then set it to a value that isn't an ID, such as `not-an-account`, go to `/`, and click Accounts in the sidebar.
 4. Within a minute, and without reloading: click Overview in the sidebar, then hover over Accounts and click it.
 5. Select Sandbox Girokonto · Ending 3333, then repeat step 4. Select Sandbox Card · Ending 2222, then repeat step 4 again.
+6. Select Sandbox Girokonto again. Open `/` in a new tab, then hover over Accounts in the sidebar and click it.
+7. Clear the `last-account` cookie and open `/` in one tab. Hover over Accounts in the sidebar. In a second tab, go to `/accounts` and select Sandbox Girokonto. Within a minute, go back to the first tab and click Accounts.
+8. In the second tab, select Sandbox Card, then go back to the first tab and click Accounts.
+9. Clear the `last-account` cookie, set one with the path `/accounts` to Sandbox Girokonto's ID, go to `/`, and click Accounts in the sidebar. Then add one with the path `/accounts` and Sandbox Card's ID beside the new one, and go to `/accounts`.
 
-**Result**: step 2 opens the Account page at `/accounts` on Sandbox Girokonto. The `last-account` cookie holds only the account's ID, with no name or figures. Step 3 opens the first account, Sandbox Card, as it does with no cookie. Step 4 opens Sandbox Card at `/accounts?account=` and its ID: once the tab has shown an account, links to Accounts name it. Step 5 opens Sandbox Girokonto, in EUR, then Sandbox Card, in USD: each time the account shown last, never a kept copy of the one before.
+**Result**: step 2 opens the Account page on Sandbox Girokonto, at `/accounts?account=` and its ID: on every screen, the sidebar's Accounts link names the account viewed last. The `last-account` cookie holds only the account's ID, with no name or figures, and its path is `/`. Step 3 opens the first account, Sandbox Card, each time, as it does with no cookie, and the value that isn't an ID never shows in the link, which is `/accounts`. Step 4 opens Sandbox Card. Step 5 opens Sandbox Girokonto, in EUR, then Sandbox Card, in USD: each time the account shown last, never a kept copy of the one before. Step 6 opens Sandbox Girokonto, and in production mode at once, because the hover fetched it ahead. Step 7 opens Sandbox Girokonto, never the copy of `/accounts` the first tab fetched on Sandbox Card. Step 8 opens Sandbox Card. In step 9, the old cookie opens Sandbox Girokonto, then one cookie is left, with the path `/`. Beside the new one, the old cookie is ignored and removed, so the page stays on Sandbox Girokonto.
 
 ### ACC-07 Go back to the period before
 

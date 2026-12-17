@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 const PHONE = { width: 390, height: 844 };
 
@@ -328,31 +328,153 @@ test("ACC-05: From and To choose any range", async ({ page }) => {
   await expect(page.getByText(`Amounts are in USD, ${lastThreeMonths()}.`)).toBeVisible();
 });
 
+/** Every last-account cookie the browser keeps, as its value and path. */
+async function lastAccountCookies(context: BrowserContext) {
+  return (await context.cookies())
+    .filter(({ name }) => name === "last-account")
+    .map(({ value, path }) => ({ value, path }));
+}
+
+async function setLastAccount(context: BrowserContext, value: string, path: "/" | "/accounts") {
+  await context.addCookies([{ name: "last-account", value, domain: "127.0.0.1", path }]);
+}
+
+function sidebarAccounts(page: Page) {
+  return page.getByRole("link", { name: "Accounts" });
+}
+
+/** Picks an account, and waits for the browser to remember it. Returns its ID. */
+async function pickAccount(page: Page, label: string, currency: "USD" | "EUR"): Promise<string> {
+  const id = (await picker(page).locator("option", { hasText: label }).getAttribute("value")) ?? "";
+  await picker(page).selectOption({ label });
+  await expect(page.getByText(`Amounts are in ${currency}, ${lastThreeMonths()}.`)).toBeVisible();
+  await expect.poll(() => lastAccountCookies(page.context())).toEqual([{ value: id, path: "/" }]);
+  return id;
+}
+
+/** Next fetches pages ahead only in production mode. */
+const FETCHES_AHEAD = process.env.SANDBOX_MODE === "production";
+
+/** Hovers the sidebar's Accounts, and waits for its page to arrive, where Next fetches ahead. */
+async function hoverAccounts(page: Page): Promise<void> {
+  const ahead = FETCHES_AHEAD
+    ? page.waitForResponse((response) => new URL(response.url()).pathname === "/accounts")
+    : null;
+  await sidebarAccounts(page).hover();
+  if (ahead !== null) await (await ahead).finished();
+}
+
 test("ACC-06: the page opens on the account viewed last", async ({ page, context }) => {
   await page.goto("/accounts");
-  await picker(page).selectOption({ label: GIROKONTO });
-  await expect(page.getByText(`Amounts are in EUR, ${lastThreeMonths()}.`)).toBeVisible();
+  // The cookie holds the account's ID and nothing else.
+  const girokonto = await pickAccount(page, GIROKONTO, "EUR");
+  expect(girokonto).toMatch(/^[0-9a-f-]{36}$/);
 
   await page.goto("/");
-  await page.getByRole("link", { name: "Accounts" }).click();
-  await expect(page).toHaveURL(/\/accounts$/);
+  await expect(sidebarAccounts(page)).toHaveAttribute("href", `/accounts?account=${girokonto}`);
+  await sidebarAccounts(page).click();
+  await expect(page).toHaveURL(new RegExp(`/accounts\\?account=${girokonto}$`));
   await expect(picker(page).locator("option:checked")).toHaveText(GIROKONTO);
 
-  // The cookie holds the account's ID and nothing else.
-  const remembered = (await context.cookies()).find(({ name }) => name === "last-account");
-  expect(remembered?.value).toMatch(/^[0-9a-f-]{36}$/);
-
-  // An account that no longer exists opens the first account.
-  await context.addCookies([
-    {
-      name: "last-account",
-      value: "00000000-0000-4000-8000-000000000000",
-      domain: "127.0.0.1",
-      path: "/accounts",
-    },
-  ]);
+  // An account that no longer exists opens the first account, by address and from the sidebar.
+  const missing = "00000000-0000-4000-8000-000000000000";
+  await setLastAccount(context, missing, "/");
   await page.goto("/accounts");
   await expect(picker(page).locator("option:checked")).toHaveText(CARD);
+  await setLastAccount(context, missing, "/");
+  await page.goto("/");
+  await sidebarAccounts(page).click();
+  await expect(picker(page).locator("option:checked")).toHaveText(CARD);
+
+  // A value that isn't an ID never reaches the link.
+  await setLastAccount(context, "not-an-account", "/");
+  await page.goto("/", { waitUntil: "networkidle" });
+  await expect(sidebarAccounts(page)).toHaveAttribute("href", "/accounts");
+  await sidebarAccounts(page).click();
+  await expect(picker(page).locator("option:checked")).toHaveText(CARD);
+});
+
+test("ACC-06: in a new tab, the sidebar names the account viewed last and fetches it ahead", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/accounts");
+  const girokonto = await pickAccount(page, GIROKONTO, "EUR");
+
+  const tab = await context.newPage();
+  await tab.goto("/");
+  await expect(sidebarAccounts(tab)).toHaveAttribute("href", `/accounts?account=${girokonto}`);
+  await hoverAccounts(tab);
+
+  const asked: string[] = [];
+  tab.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/accounts") asked.push(request.url());
+  });
+  await sidebarAccounts(tab).click();
+  await expect(picker(tab).locator("option:checked")).toHaveText(GIROKONTO);
+  await expect(tab.getByText(`Amounts are in EUR, ${lastThreeMonths()}.`)).toBeVisible();
+  // The page was already here, so the click asked the server for nothing.
+  if (FETCHES_AHEAD) expect(asked).toEqual([]);
+});
+
+test("ACC-06: with two tabs, the sidebar follows the account picked in the other one", async ({
+  page,
+  context,
+}) => {
+  // Nothing is remembered yet, so this tab keeps a copy of the bare address, on Sandbox Card.
+  await page.goto("/", { waitUntil: "networkidle" });
+  await expect(sidebarAccounts(page)).toHaveAttribute("href", "/accounts");
+  await hoverAccounts(page);
+
+  const other = await context.newPage();
+  await other.goto("/accounts");
+  await expect(picker(other).locator("option:checked")).toHaveText(CARD);
+  const girokonto = await pickAccount(other, GIROKONTO, "EUR");
+
+  // Playwright treats every tab as focused, so the return to this one is sent by hand.
+  const comeBack = async () => {
+    await page.bringToFront();
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  };
+  await comeBack();
+  await expect(sidebarAccounts(page)).toHaveAttribute("href", `/accounts?account=${girokonto}`);
+  await sidebarAccounts(page).click();
+  await expect(picker(page).locator("option:checked")).toHaveText(GIROKONTO);
+  await expect(page.getByText(`Amounts are in EUR, ${lastThreeMonths()}.`)).toBeVisible();
+
+  // And again, now that this tab has shown an account of its own.
+  const card = await pickAccount(other, CARD, "USD");
+  await comeBack();
+  await expect(sidebarAccounts(page)).toHaveAttribute("href", `/accounts?account=${card}`);
+  await sidebarAccounts(page).click();
+  await expect(picker(page).locator("option:checked")).toHaveText(CARD);
+});
+
+test("ACC-06: an old cookie kept for /accounts alone is used once, then replaced", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/accounts");
+  const girokonto = await pickAccount(page, GIROKONTO, "EUR");
+  const card = await pickAccount(page, CARD, "USD");
+
+  // Alone, as a browser from before this change has it: it still opens its account.
+  await context.clearCookies({ name: "last-account" });
+  await setLastAccount(context, girokonto, "/accounts");
+  await page.goto("/");
+  await sidebarAccounts(page).click();
+  await expect(picker(page).locator("option:checked")).toHaveText(GIROKONTO);
+  await expect
+    .poll(() => lastAccountCookies(context))
+    .toEqual([{ value: girokonto, path: "/" }]);
+
+  // Beside the new one, it loses, and goes.
+  await setLastAccount(context, card, "/accounts");
+  await page.goto("/accounts");
+  await expect(picker(page).locator("option:checked")).toHaveText(GIROKONTO);
+  await expect
+    .poll(() => lastAccountCookies(context))
+    .toEqual([{ value: girokonto, path: "/" }]);
 });
 
 test("ACC-06: within a minute, the sidebar opens the account shown last, not a kept copy of the one before", async ({

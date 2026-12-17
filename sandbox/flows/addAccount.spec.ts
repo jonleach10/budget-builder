@@ -216,7 +216,8 @@ test("ACT-05 a statement imports once its account is added", async () => {
   await page.getByRole("button", { name: "Import", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Add the account on Accounts");
   const goToAccounts = page.getByRole("link", { name: "Go to Accounts" });
-  await expect(goToAccounts).toHaveAttribute("href", "/accounts");
+  // ACT-01 showed an account in this browser, so the link names it.
+  await expect(goToAccounts).toHaveAttribute("href", /^\/accounts\?account=[0-9a-f-]{36}$/);
   await picture("act-05-unknown-account");
 
   await page.getByRole("button", { name: /^Remove / }).click();
