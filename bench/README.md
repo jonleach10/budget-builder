@@ -26,7 +26,7 @@ A full run at scale 1 takes about 25 minutes. Each run:
 | Section | What | Default runs |
 | --- | --- | --- |
 | `pages` | Every route (`bench/routes.ts`), cold (a new browser context each load) and warm (the same context, loaded again): TTFB, DOMContentLoaded, load, content ready, transferred bytes, JS bytes, requests. Also the first hit of each route after the server starts. | `--runs 7` |
-| `nav` | A sidebar click from every main route to every other, as one walk that visits each pair once: click to target content visible. | `--nav-runs 3` |
+| `nav` | A sidebar click from every main route to every other, as one walk that visits each pair once: click to target content visible. Then the first Accounts click in a new tab with an account remembered, straight away and after a hover whose fetch has landed. | `--nav-runs 3` |
 | `interactions` | Save a budget amount, recategorize a row, add a rule, accept a review group, mark a transfer, add a category, change the month, view, period and account: click to settled. The six writes show their result before the server answers, so each has two times: `shownMs`, click to the result on screen, and `settledMs`, click to the server's answer landing (a notice, a dialog closing, a button no longer busy). The others have `settledMs` alone. A run fails only on the app's own error UI, not on Next's route announcer (`bench/appError.ts`). Rows are restored before each run that saves. | `--interaction-runs` (as `--runs`) |
 | `import` | Upload a made-up Chase card CSV and import it: Import click to Import Finished. | `--import-runs 3`, `--import-sizes 2000,10000` |
 | `auth` | Log In to Enter Code, Verify Code to Overview, and Log In to Set Up Authenticator. | `--auth-runs 5` |

@@ -87,7 +87,8 @@ describe("readAccountParams: the account", () => {
   });
 
   it("opens the last account viewed when the address has none", () => {
-    expect(readAccountParams({}, "acc-giro", TODAY).accountId).toBe("acc-giro");
+    const id = "8a6b1c2d-3e4f-4a5b-8c7d-9e0f1a2b3c4d";
+    expect(readAccountParams({}, id, TODAY).accountId).toBe(id);
   });
 
   it.each([
@@ -95,6 +96,7 @@ describe("readAccountParams: the account", () => {
     ["an empty account and an empty cookie", { account: "" }, ""],
     ["an account given twice", { account: ["acc-card", "acc-giro"] }, null],
     ["a cookie that isn't an ID", {}, "acc giro; path=/"],
+    ["a cookie with letters and dashes that isn't a UUID", {}, "acc-giro"],
   ])("gives no account for %s", (_, params, cookie) => {
     expect(readAccountParams(params, cookie, TODAY).accountId).toBeNull();
   });
@@ -142,10 +144,10 @@ describe("accountHref", () => {
 });
 
 describe("lastAccountCookie", () => {
-  it("holds only the account's ID, for the Account page, for a year", () => {
+  it("holds only the account's ID, for every screen, for a year", () => {
     expect(LAST_ACCOUNT_COOKIE).toBe("last-account");
     expect(lastAccountCookie("1f0c2a9e-5b7d-4c3e-9a1b-2d3e4f5a6b7c")).toBe(
-      "last-account=1f0c2a9e-5b7d-4c3e-9a1b-2d3e4f5a6b7c; path=/accounts; max-age=31536000; samesite=lax",
+      "last-account=1f0c2a9e-5b7d-4c3e-9a1b-2d3e4f5a6b7c; path=/; max-age=31536000; samesite=lax",
     );
   });
 
