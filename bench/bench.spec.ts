@@ -42,6 +42,7 @@ import {
   type RouteContext,
 } from "./routes.ts";
 import { BENCH_SESSION_FILE } from "./session.ts";
+import { fetchedAhead } from "../sandbox/fetchedAhead.ts";
 import { navigationTour } from "./tour.ts";
 
 /**
@@ -610,11 +611,7 @@ test("the first Accounts click in a new tab, with an account remembered", async 
         // Idle, so the click comes after the page's scripts have taken over its links.
         await page.goto("/", { timeout: PAGE_TIMEOUT, waitUntil: "networkidle" });
         const link = page.getByRole("link", { name: "Accounts", exact: true }).first();
-        if (hover) {
-          const ahead = page.waitForResponse((response) => new URL(response.url()).pathname === "/accounts");
-          await link.hover();
-          await (await ahead).finished();
-        }
+        if (hover) await fetchedAhead(page, "/accounts", () => link.hover());
         const elapsed = await timeClick(page, await handleOf(link), [
           { path: "/accounts" },
           { visible: READY.accounts },

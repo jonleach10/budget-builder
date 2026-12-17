@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { fetchedAhead } from "../fetchedAhead.ts";
 
 const PHONE = { width: 390, height: 844 };
 
@@ -357,11 +358,9 @@ const FETCHES_AHEAD = process.env.SANDBOX_MODE === "production";
 
 /** Hovers the sidebar's Accounts, and waits for its page to arrive, where Next fetches ahead. */
 async function hoverAccounts(page: Page): Promise<void> {
-  const ahead = FETCHES_AHEAD
-    ? page.waitForResponse((response) => new URL(response.url()).pathname === "/accounts")
-    : null;
-  await sidebarAccounts(page).hover();
-  if (ahead !== null) await (await ahead).finished();
+  const hover = () => sidebarAccounts(page).hover();
+  if (FETCHES_AHEAD) await fetchedAhead(page, "/accounts", hover);
+  else await hover();
 }
 
 test("ACC-06: the page opens on the account viewed last", async ({ page, context }) => {
