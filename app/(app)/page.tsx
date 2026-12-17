@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requireSession } from "@/features/auth/requireSession";
 import { loadOverviewViews } from "@/features/budget/loadScreens";
 import { currentMonth } from "@/features/budget/months";
@@ -8,6 +9,8 @@ import { currentCountries } from "@/features/settings/currentCountries";
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+export const metadata: Metadata = { title: "Overview" };
 
 export default async function OverviewPage({ searchParams }: PageProps) {
   await requireSession();
