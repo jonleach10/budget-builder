@@ -214,7 +214,7 @@ _Avoid_: Category, which is the budget's
 _In code_: `tripCategoryId`, `TripCategory`. A null `tripCategoryId` is a row with no trip category.
 
 **Trip total**:
-The sum of the trip's counted amounts, in USD, for its rows that are Spending, have a category and aren't hidden.
+The sum of the trip's counted amounts, in USD, for its rows that are Spending, have a category and aren't hidden. Rows on accounts US Only hides aren't counted.
 _Avoid_: trip cost, trip budget
 _In code_: `total` from `tripTotals`.
 
