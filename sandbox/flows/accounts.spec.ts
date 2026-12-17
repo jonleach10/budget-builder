@@ -409,9 +409,17 @@ test("ACC-06: in a new tab, the sidebar names the account viewed last and fetche
   const girokonto = await pickAccount(page, GIROKONTO, "EUR");
 
   const tab = await context.newPage();
+  // The server sends the bare address, and the browser then names the account. A
+  // mismatch between the two while the page starts up would be a console error.
+  const problems: string[] = [];
+  tab.on("pageerror", (error) => problems.push(error.message));
+  tab.on("console", (message) => {
+    if (message.type() === "error") problems.push(message.text());
+  });
   await tab.goto("/");
   await expect(sidebarAccounts(tab)).toHaveAttribute("href", `/accounts?account=${girokonto}`);
   await hoverAccounts(tab);
+  await picture(tab, "acc-06-new-tab-hover");
 
   const asked: string[] = [];
   tab.on("request", (request) => {
@@ -422,6 +430,8 @@ test("ACC-06: in a new tab, the sidebar names the account viewed last and fetche
   await expect(tab.getByText(`Amounts are in EUR, ${lastThreeMonths()}.`)).toBeVisible();
   // The page was already here, so the click asked the server for nothing.
   if (FETCHES_AHEAD) expect(asked).toEqual([]);
+  expect(problems).toEqual([]);
+  await picture(tab, "acc-06-new-tab-opened");
 });
 
 test("ACC-06: with two tabs, the sidebar follows the account picked in the other one", async ({
@@ -475,8 +485,14 @@ test("ACC-06: an old cookie kept for /accounts alone is used once, then replaced
     .poll(() => lastAccountCookies(context))
     .toEqual([{ value: girokonto, path: "/" }]);
 
-  // Beside the new one, it loses, and goes.
-  await setLastAccount(context, card, "/accounts");
+  // Beside the new one, it loses, and goes. The browser lists it first, though it was set last.
+  // WebKit lists it only where /accounts was loaded, not reached by a click from another screen.
+  await page.goto("/accounts", { waitUntil: "networkidle" });
+  const listed = await page.evaluate((id) => {
+    document.cookie = `last-account=${id}; path=/accounts; max-age=600; samesite=lax`;
+    return document.cookie.split("; ").filter((cookie) => cookie.startsWith("last-account="));
+  }, card);
+  expect(listed).toEqual([`last-account=${card}`, `last-account=${girokonto}`]);
   await page.goto("/accounts");
   await expect(picker(page).locator("option:checked")).toHaveText(GIROKONTO);
   await expect
