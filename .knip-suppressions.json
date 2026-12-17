@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "suppressions": {
+    "bench/args.ts": {
+      "exports": {
+        "SECTIONS": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      },
+      "types": {
+        "BenchSection": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "bench/compare.ts": {
+      "exports": {
+        "authCheckOf": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "bench/db.ts": {
+      "exports": {
+        "API_CONTAINER": {"reason":"Used only in this file. The clean-up follow-up drops the export."},
+        "DB_CONTAINER": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "bench/importFile.ts": {
+      "exports": {
+        "importRows": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "bench/latencyProxy.ts": {
+      "exports": {
+        "PROXY_HOST": {"reason":"Used only in this file. The clean-up follow-up drops the export."},
+        "UPSTREAM": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "bench/load.ts": {
+      "exports": {
+        "DEFAULT_LOAD_SHARE": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "bench/result.ts": {
+      "exports": {
+        "SECTION_ORDER": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "features/accounts/AccountButtons.tsx": {
+      "exports": {
+        "AccountChangeButtons": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "features/accounts/accountParams.ts": {
+      "exports": {
+        "DEFAULT_SHORTCUT": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "features/accounts/accountScreenData.ts": {
+      "types": {
+        "MonthOption": {"reason":"Used only in this file. The clean-up follow-up drops the export."},
+        "ShortcutLink": {"reason":"Used only in this file. The clean-up follow-up drops the export."},
+        "TotalLine": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "features/auth/routeFor.ts": {
+      "exports": {
+        "MFA_CODE_PATH": {"reason":"Used only in this file. The clean-up follow-up drops the export."},
+        "MFA_SETUP_PATH": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "features/budget/budgetScreenData.ts": {
+      "types": {
+        "MonthSetup": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "features/budget/lineChartLayout.ts": {
+      "types": {
+        "ChartSeries": {"reason":"Used only in this file. The clean-up follow-up drops the export."},
+        "MissingValue": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "features/import/prepareImport.ts": {
+      "types": {
+        "ImportRate": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "features/import/types.ts": {
+      "types": {
+        "AdapterResult": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "features/review/ruleDialogView.ts": {
+      "types": {
+        "PreviewRow": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "features/review/ruleFromCorrection.ts": {
+      "exports": {
+        "NEW_RULE_ID": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "features/rules/RuleDialog.tsx": {
+      "types": {
+        "InboxRule": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "features/settings/countries.ts": {
+      "exports": {
+        "COUNTRIES": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "features/transactions/rowEdits.ts": {
+      "exports": {
+        "EVERY_REVIEW_KIND": {"reason":"Used only in this file. The clean-up follow-up drops the export."},
+        "rowsWere": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      },
+      "types": {
+        "SortWrite": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "sandbox/fakeRates.ts": {
+      "exports": {
+        "EUR_TO_USD": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "sandbox/flowArgs.ts": {
+      "exports": {
+        "FLOW_FLAGS": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "sandbox/generate.ts": {
+      "exports": {
+        "scaledProfile": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "supabase/tests/harness.ts": {
+      "exports": {
+        "migrationFiles": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "supabase/tests/recordingClient.ts": {
+      "types": {
+        "RecordedRequest": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    },
+    "supabase/tests/reviewSeed.ts": {
+      "exports": {
+        "CARD": {"reason":"Used only in this file. The clean-up follow-up drops the export."},
+        "SAVINGS": {"reason":"Used only in this file. The clean-up follow-up drops the export."},
+        "randomFrom": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
+      }
+    }
+  }
+}

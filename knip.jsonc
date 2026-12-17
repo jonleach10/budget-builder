@@ -1,0 +1,19 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // The dead-code gate: unused files, exports and packages fail `npm run gates`.
+  // Dead code that was already here when the gate began is recorded, one entry
+  // per export with its reason, in .knip-suppressions.json. That record only
+  // shrinks: the gate fails when an entry no longer matches anything.
+  "ignore": [
+    // The copied-in UI kit: shadcn components export more parts than any screen uses.
+    "components/ui/**",
+    // Test fixtures: synthetic rows and helpers, kept whole for the tests that pick from them.
+    "**/__fixtures__/**"
+  ],
+  "playwright": {
+    // The sandbox's and the benchmark's browser runs. Their CLIs pass these with
+    // --config, so knip can't find them by name, and through them it finds the
+    // setup and spec files they run.
+    "config": ["sandbox/playwright.config.ts", "bench/playwright.config.ts"]
+  }
+}

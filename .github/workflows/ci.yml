@@ -14,6 +14,9 @@ concurrency:
 
 jobs:
   verify:
+    # The main branch ruleset requires this check by its name. Renaming the job
+    # breaks that: every PR waits on a check that never reports. Add new checks
+    # as steps here, not as a new job.
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -30,6 +33,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      # The structure checks. Needs no secrets: it only reads the code.
+      - run: npm run gates
       - run: npm run test
       - run: npm run build
 
