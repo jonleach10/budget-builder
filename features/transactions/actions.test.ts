@@ -78,6 +78,7 @@ describe("server actions", () => {
       "/accounts",
       "/budget",
       "/review",
+      "/rules",
       "/transactions",
     ]);
   });

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
+import { recordingClient } from "@/lib/__fixtures__/recordingClient";
 import type { RuleRow } from "./rules";
 import { loadRulesScreen, ruleStore } from "./ruleStore";
 
@@ -74,19 +75,46 @@ describe("ruleStore", () => {
   });
 });
 
+const THIS_MONTH = "2026-11";
+
+let nextId = 0;
+
+/** A synthetic transaction, with the columns the share must never read. */
+function transaction(overrides: Record<string, unknown> = {}) {
+  nextId += 1;
+  return {
+    id: `txn-${String(nextId).padStart(5, "0")}`,
+    posted_on: "2026-11-10",
+    type: "spending",
+    category_id: "cat-groceries",
+    category_source: "rule",
+    hidden: false,
+    amount_minor: -1250,
+    description: "SYNTHETIC SHOP",
+    ...overrides,
+  };
+}
+
+function many(count: number, overrides: Record<string, unknown> = {}) {
+  return Array.from({ length: count }, () => transaction(overrides));
+}
+
+const NO_CATEGORY = { category_id: null, category_source: null };
+
+function screenClient(transactions: readonly Record<string, unknown>[] = []) {
+  return recordingClient({
+    rules: [RULE],
+    categories: [
+      { id: "b", name: "Dining", position: 1 },
+      { id: "a", name: "Groceries", position: 0 },
+    ],
+    transactions,
+  });
+}
+
 describe("loadRulesScreen", () => {
   it("lists categories in position order for the rule form", async () => {
-    const client = fakeClient({
-      rules: { data: [RULE] },
-      categories: {
-        data: [
-          { id: "b", name: "Dining", position: 1 },
-          { id: "a", name: "Groceries", position: 0 },
-        ],
-      },
-    });
-
-    const screen = await loadRulesScreen(client);
+    const screen = await loadRulesScreen(screenClient().client, THIS_MONTH);
 
     expect(screen?.idRules.map(({ id }) => id)).toEqual(["rule-1"]);
     expect(screen?.categories.map(({ name }) => name)).toEqual([
@@ -98,13 +126,100 @@ describe("loadRulesScreen", () => {
   it.each(["rules", "categories"])(
     "is null when reading %s fails",
     async (table) => {
-      const client = fakeClient({
-        rules: { data: [] },
-        categories: { data: [] },
-        [table]: { error: { code: "57014" } },
-      });
+      const { client } = recordingClient(
+        { rules: [], categories: [], transactions: [] },
+        { failingTable: table },
+      );
 
-      expect(await loadRulesScreen(client)).toBeNull();
+      expect(await loadRulesScreen(client, THIS_MONTH)).toBeNull();
     },
   );
+
+  it("splits each month's categorized Spending by where the category came from", async () => {
+    const screen = await loadRulesScreen(
+      screenClient([
+        ...many(3, { category_source: "rule" }),
+        ...many(2, { category_source: "history" }),
+        ...many(1, { category_source: "bank-type" }),
+        ...many(2, { category_source: "manual" }),
+        ...many(1, { posted_on: "2026-10-03", category_source: "manual" }),
+      ]).client,
+      THIS_MONTH,
+    );
+
+    expect(screen?.share?.months[0]).toEqual({
+      month: "2026-11",
+      counted: 8,
+      sorted: 6,
+      percents: { sorted: 75, rule: 38, pastCategory: 25, bankType: 13, manual: 25 },
+    });
+    expect(screen?.share?.months[1]).toMatchObject({ counted: 1, sorted: 0 });
+  });
+
+  it("counts only Spending rows with a category, and leaves out hidden rows and rows in review", async () => {
+    const screen = await loadRulesScreen(
+      screenClient([
+        transaction({ category_source: "rule" }),
+        transaction({ hidden: true, category_source: "rule" }),
+        transaction({ type: null, ...NO_CATEGORY }),
+        transaction({ type: "spending", ...NO_CATEGORY }),
+        transaction({ type: "income", ...NO_CATEGORY }),
+        transaction({ type: "transfer", ...NO_CATEGORY }),
+      ]).client,
+      THIS_MONTH,
+    );
+
+    expect(screen?.share?.months[0]).toMatchObject({ counted: 1, sorted: 1 });
+  });
+
+  it("says a month has nothing to count rather than 0%", async () => {
+    const screen = await loadRulesScreen(
+      screenClient([transaction({ posted_on: "2026-10-03" })]).client,
+      THIS_MONTH,
+    );
+
+    expect(screen?.share?.months[0]).toMatchObject({ counted: 0, percents: null });
+    expect(screen?.share?.anyCounted).toBe(true);
+  });
+
+  it("reads only the posted date, type and category source of the 12 months' rows", async () => {
+    const recorder = screenClient([transaction()]);
+
+    await loadRulesScreen(recorder.client, THIS_MONTH);
+
+    const reads = recorder.requests.filter(({ table }) => table === "transactions");
+    expect(reads.length).toBeGreaterThan(0);
+    expect(new Set(reads.map(({ columns }) => columns))).toEqual(
+      new Set(["posted_on, type, category_source"]),
+    );
+    expect(reads[0].filters).toEqual(
+      expect.arrayContaining([
+        "hidden=eq.false",
+        "type=eq.spending",
+        "posted_on=gte.2025-12-01",
+        "posted_on=lt.2026-12-01",
+      ]),
+    );
+  });
+
+  it("reads every page", async () => {
+    const screen = await loadRulesScreen(
+      screenClient(many(2500)).client,
+      THIS_MONTH,
+    );
+
+    expect(screen?.share?.months[0].counted).toBe(2500);
+  });
+
+  it("still shows the rules when the share can't be read", async () => {
+    const { client } = recordingClient(
+      { rules: [RULE], categories: [], transactions: [transaction()] },
+      { failingTable: "transactions" },
+    );
+
+    const screen = await loadRulesScreen(client, THIS_MONTH);
+
+    expect(screen?.idRules).toHaveLength(1);
+    expect(screen?.share).toBeNull();
+  });
 });
