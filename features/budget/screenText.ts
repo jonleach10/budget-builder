@@ -41,3 +41,8 @@ export function currencyNote(currency: string): string {
 export function firstOfMonth(month: string): string {
   return shortDate(`${month}-01`);
 }
+
+/** For an amount typed on Budget before its category was deleted elsewhere. */
+export function deletedCategoryText(name: string, typed: string): string {
+  return `${name} was deleted, so the amount typed for it (${typed.trim()}) isn't saved.`;
+}

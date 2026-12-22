@@ -122,6 +122,21 @@ describe("saveBudget", () => {
     expect(saved[0].map((row) => row.category_id)).toEqual(["cat-b"]);
   });
 
+  it("leaves a category that wasn't sent as it's stored", async () => {
+    const { store, saved } = fakeStore({
+      stored: {
+        "2026-10:US": [
+          { category_id: "cat-a", amount_minor: 45000 },
+          { category_id: "cat-b", amount_minor: 20000 },
+        ],
+      },
+    });
+
+    await saveBudget(store, { ...input, amounts: { "cat-b": "10" } });
+
+    expect(saved[0].map((row) => row.category_id)).toEqual(["cat-b"]);
+  });
+
   it("writes nothing when nothing changed, and still says it's saved", async () => {
     const { store, saved } = fakeStore();
 

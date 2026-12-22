@@ -68,7 +68,18 @@ The rules above, plus:
 
 ## PR policy
 
-Claude works in local sessions only. No Claude workflow, token or bot runs on GitHub, and GitHub Actions holds no secrets. Claude may open PRs from a local session. Claude never approves or merges. Only the owner does.
+Claude works in local sessions only. No Claude workflow, token or bot runs on GitHub, and GitHub Actions holds no secrets. Claude may open PRs from a local session. Claude never approves a PR, and merges one only on the owner's word: the owner names it, or its ticket carries `ready-for-agent`.
+
+The owner puts `ready-for-agent` on a ticket, or tells a session to for that ticket. No agent adds it by itself. The label is the owner's word to build the ticket and to merge its PR. It covers its own ticket only: a follow-up needs its own. The main session, never a lane agent, merges the PR into `main` when all of these hold:
+
+- lint, typecheck, tests, build and gates pass, and CI is green on the head commit
+- the sandbox flows pass in development and production mode, with a flow that drives the new code. A change the browser can't reach merges on its tests, and its PR says so
+- `pr-review` ran on it, every verified finding is fixed, and it meets the review criteria
+- nothing in it waits for the owner
+
+It merges one PR at a time, waits for `main`'s CI after each, and reverts its own merge, through a PR, if that turns `main` red. Merging on the label holds until the app is hosted. From then on a merge to `main` ships to production, so the owner decides again.
+
+These always wait for the owner, whatever label the ticket carries: a one-way door, a declined finding, a new screen whose mockup the owner hasn't approved, a change to `CLAUDE.md`, `.github/`, `.claude/`, `docs/agents/` or a settings file, and an open call that would be hard to undo, changes what the ticket is for, or changes how the owner does a main task. The main session settles any other open call, takes the recommendation when no written source answers it, and gives the reason in the PR.
 
 PRs follow `.github/pull_request_template.md`. Claude opens a PR only with proof of testing to put in its Testing done section.
 
