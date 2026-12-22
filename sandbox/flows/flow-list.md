@@ -34,19 +34,19 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 
 | Route | Screen | Flows |
 | --- | --- | --- |
-| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08 |
-| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08 |
-| `/login/mfa/setup` | Set Up Authenticator | AUTH-05, AUTH-07, AUTH-08 |
-| `/setup` | Choose Your Countries | CTY-01 |
-| `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01 |
-| `/` | Overview | AUTH-01, NAV-01, OVR-01 to OVR-04, EMPTY-01, CTY-02 |
-| `/budget` | Budget | NAV-01, BUD-01 to BUD-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
-| `/accounts` | Accounts | NAV-01, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, ACT-01, ACT-03 to ACT-06, EMPTY-01, CTY-04, CTY-09 |
-| `/transactions` | Transactions | NAV-01, TXN-01 to TXN-09, ACC-30, EMPTY-01, CTY-05, CTY-09 |
-| `/review` | Review Inbox | NAV-01, REV-01 to REV-14, EMPTY-01, CTY-06 |
-| `/import` | Import | NAV-01, IMP-01 to IMP-06, ACT-05, EMPTY-01, CTY-07 |
-| `/rules` | Rules | NAV-01, RUL-01 to RUL-06, EMPTY-01, CTY-06 |
-| `/settings` | Settings | NAV-01, SET-01 to SET-05, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
+| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, NAV-03 |
+| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, NAV-03 |
+| `/login/mfa/setup` | Set Up Authenticator | AUTH-05, AUTH-07, AUTH-08, NAV-03 |
+| `/setup` | Choose Your Countries | CTY-01, NAV-03 |
+| `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, NAV-03 |
+| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02 |
+| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
+| `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, ACT-01, ACT-03 to ACT-06, EMPTY-01, CTY-04, CTY-09 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-09, ACC-30, EMPTY-01, CTY-05, CTY-09 |
+| `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, EMPTY-01, CTY-06 |
+| `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-06, ACT-05, EMPTY-01, CTY-07 |
+| `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-06, EMPTY-01, CTY-06 |
+| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-05, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
 | Any other address | None | NAV-02 |
 
 Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public launch](#before-public-launch).
@@ -182,6 +182,23 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 2. Logged out, go to the same address.
 
 **Result**: step 1 shows a page saying it can't be found. The app has no page of its own for this yet, so it's Next's default. Step 2 opens Log In.
+
+### NAV-03 Every screen names its tab
+
+- **Session**: Fake owner for steps 1 to 3. None, then the second user, for step 4. Setup user for step 5. New owner for step 6.
+- **Release**: Go-live.
+- **Changes**: Nothing, except step 6, which runs as part of CTY-01 and chooses the new owner's countries.
+- **Start**: `/`.
+- **Automated in**: `titles.spec.ts` (steps 1 to 4), `setupUser.spec.ts` (step 5) and `countriesSetup.spec.ts` (step 6).
+
+1. Go to each sidebar screen by its address.
+2. From the Overview, click each sidebar item in turn, ending on Overview. On a phone, open the menu at the top left before each click.
+3. Use the browser's Back button.
+4. Logged out, go to `/login`. Log in with the second user's email and password, and stop at Enter Code.
+5. Log in with the setup user's email and password, and stop at Set Up Authenticator.
+6. Log in as the new owner, choose countries, and stop at Add Your Accounts.
+
+**Result**: the browser's tab reads the screen's name, then the app's, such as "Budget · Budget Builder". The name is the one in the sidebar, or the screen's heading where the sidebar doesn't list it: "Enter Code", "Set Up Authenticator", "Choose Your Countries" and "Add Your Accounts". Log In's tab reads "Log In · Budget Builder". After each click in step 2, a screen reader hears the new screen's name, with or without the app's name after it. Step 3 brings back the title of the screen before. No title names an account, a month or an amount.
 
 ## Overview
 
