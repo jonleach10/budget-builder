@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { flowArgs, playwrightTestArgs } from "./flowArgs.ts";
 import { assertLoopbackPorts, assertNoEnvLocal } from "./guard.ts";
 import {
+  assertCanServe,
   assertServerMode,
+  developmentPidsFrom,
   isProductionServer,
   listenerPidsFrom,
   serverModeFrom,
@@ -80,6 +82,19 @@ function portInUse(): boolean {
   return succeeds("lsof", ["-nP", `-iTCP:${PORT}`, "-sTCP:LISTEN"]);
 }
 
+/** Whether the local Supabase stack answers, which needs colima running too. */
+function sandboxRunning(): boolean {
+  return succeeds("npx", [...SUPABASE, "status"]);
+}
+
+/** The processes listening on the sandbox's own address. */
+function sandboxListeners(): number[] {
+  const listeners = spawnSync("lsof", ["-nP", "-t", `-iTCP@${HOST}:${PORT}`, "-sTCP:LISTEN"], {
+    encoding: "utf8",
+  }).stdout;
+  return listenerPidsFrom(listeners ?? "");
+}
+
 /**
  * The production server's process ID, found through the port itself. The
  * sandbox is shared by every worktree, so a file kept in one worktree can't be
@@ -87,11 +102,7 @@ function portInUse(): boolean {
  * sandbox's own address, that ps shows as a server sandbox:prod started, counts.
  */
 function productionPid(): number | null {
-  const listeners = spawnSync("lsof", ["-nP", "-t", `-iTCP@${HOST}:${PORT}`, "-sTCP:LISTEN"], {
-    encoding: "utf8",
-  }).stdout;
-
-  for (const pid of listenerPidsFrom(listeners ?? "")) {
+  for (const pid of sandboxListeners()) {
     const psLine = spawnSync("ps", ["-p", String(pid), "-o", "pid=,pgid=,command="], {
       encoding: "utf8",
     }).stdout;
@@ -128,10 +139,62 @@ function stopProduction(): void {
   if (stillServing !== null) signalProduction(stillServing, "SIGKILL");
 }
 
-function down(): void {
+/**
+ * The development server's processes, found through the port like the
+ * production server's, so a stop from any worktree reaches it.
+ */
+function developmentPids(): number[] {
+  const psLine = (pid: number | string) =>
+    (spawnSync("ps", ["-p", String(pid), "-o", "pid=,ppid=,command="], { encoding: "utf8" }).stdout ?? "").trim();
+
+  return sandboxListeners().flatMap((pid) => {
+    const listener = psLine(pid);
+    const parentPid = listener.split(/\s+/)[1] ?? "";
+    return developmentPidsFrom(listener, /^\d+$/.test(parentPid) ? psLine(parentPid) : "");
+  });
+}
+
+/** Signals each process by its own ID, as they share their terminal's group. */
+function signalEach(pids: readonly number[], signal: NodeJS.Signals): void {
+  for (const pid of pids) {
+    try {
+      process.kill(pid, signal);
+    } catch {
+      // It has already ended.
+    }
+  }
+}
+
+function stopDevelopment(): void {
+  const pids = developmentPids();
+  if (pids.length === 0) return;
+
+  console.log("Stopping development mode.");
+  signalEach(pids, "SIGTERM");
+
+  const holdsPort = () => sandboxListeners().some((pid) => pids.includes(pid));
+  for (let waited = 0; holdsPort() && waited < 10_000; waited += 250) {
+    pause(250);
+  }
+
+  // A worker whose next dev has ended keeps the port, so it's stopped too.
+  const left = sandboxListeners().filter((pid) => pids.includes(pid));
+  signalEach([...developmentPids(), ...left], "SIGKILL");
+}
+
+function stopServers(): void {
   stopProduction();
+  stopDevelopment();
+}
+
+function down(): void {
+  stopServers();
   run("npx", [...SUPABASE, "stop"]);
   run("colima", ["stop"]);
+  // sandbox:prod can start its server while the sandbox stops, too late for
+  // the search above. It checks the sandbox once its server listens, so a
+  // server that wasn't listening yet stops itself, and one that was is found here.
+  stopServers();
 }
 
 function playwright(
@@ -310,6 +373,8 @@ function prod(): void {
   // The build writes the Supabase settings into the browser code, so it gets them too.
   const env = appEnv();
   run(process.execPath, [NEXT, "build"], env);
+  // sandbox:down finds no server to stop during the build, so check again.
+  assertCanServe({ sandboxRunning: sandboxRunning(), portInUse: portInUse() });
 
   withRatesStandIn((ratesEnv) => {
     const server = spawn(process.execPath, [NEXT, "start", "-H", HOST, "-p", PORT], {
@@ -326,6 +391,28 @@ function prod(): void {
     process.on("SIGINT", stop);
     process.on("SIGTERM", stop);
     process.on("SIGHUP", stop);
+
+    // sandbox:down can stop the sandbox after the check above but before the
+    // server listens, when its search can't see the server. down searches again
+    // once the sandbox has stopped, so one more check once it listens closes the gap.
+    let refused = false;
+    const listening = setInterval(() => {
+      if (productionPid() === null) return;
+      clearInterval(listening);
+      if (sandboxRunning()) return;
+
+      refused = true;
+      console.error(
+        "Refused: the sandbox stopped while the server started, so the server was stopped. Start it with npm run sandbox:up.",
+      );
+      stop();
+    }, 250);
+
+    // Runs before the stand-in's own exit handler, so a refusal exits with 1.
+    server.on("exit", () => {
+      clearInterval(listening);
+      if (refused) process.exit(1);
+    });
     return server;
   });
 }
