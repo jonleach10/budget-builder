@@ -29,3 +29,8 @@ export function totpCode(secret: string, seconds: number): string {
 
   return String(value % CODE_RANGE).padStart(6, "0");
 }
+
+/** Whole seconds until the code shown at a moment changes, from 1 to 30. */
+export function secondsLeft(seconds: number): number {
+  return Math.ceil(STEP_SECONDS - (seconds % STEP_SECONDS));
+}

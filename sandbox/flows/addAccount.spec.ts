@@ -13,8 +13,11 @@ import {
   DESKTOP,
   expectFillsWidth,
   expectNoSidewaysScroll,
+  NARROWEST,
   openFromMenu,
   PHONE,
+  skipUnlessTouchOnly,
+  TOUCH_PHONE,
 } from "./widths.ts";
 
 /**
@@ -310,13 +313,47 @@ test("ACT-02 on a phone: first run lists the accounts so far and adds another", 
   await page.waitForURL(({ pathname }) => pathname === "/");
 });
 
-test("ACT-05 on a phone: Import says it works on a laptop", async () => {
+test("ACT-05 in a narrow laptop window: Import takes a file at any width", async () => {
+  // A phone's width, but a mouse: the window decides nothing.
   await page.setViewportSize(PHONE);
   await openFromMenu(page, "Import");
-  await expect(page.getByText("Import Works on a Laptop")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Choose Files" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Choose Files" })).toBeVisible();
+  await expect(page.getByText("Import Works on a Laptop")).toBeHidden();
   await expectNoSidewaysScroll(page);
 
-  await page.getByRole("link", { name: "Go to Review Inbox" }).click();
-  await page.waitForURL(({ pathname }) => pathname === "/review");
+  await page.setViewportSize(NARROWEST);
+  await expect(page.getByRole("button", { name: "Choose Files" })).toBeVisible();
+  // The file ACT-05 imported on a desktop, so its rows are only skipped.
+  await page.locator('input[type="file"]').setInputFiles(join(STATEMENTS, CHECKING_FILE));
+  await expect(page.getByText(CHECKING_FILE)).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await picture("act-05-import-narrow");
+
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Import Finished" })).toBeVisible();
+  await expect(page.getByText("Imported 1 file. Nothing was overwritten.")).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await picture("act-05-import-narrow-finished");
+});
+
+test("ACT-05 on a touch phone: Import says it works on a laptop", async ({ browser }) => {
+  // The same session in a phone, so it needs no second sign-in.
+  const context = await browser.newContext({
+    ...TOUCH_PHONE,
+    storageState: await page.context().storageState(),
+  });
+  const phone = await context.newPage();
+  try {
+    await phone.goto("/");
+    await skipUnlessTouchOnly(phone);
+    await openFromMenu(phone, "Import");
+    await expect(phone.getByText("Import Works on a Laptop")).toBeVisible();
+    await expect(phone.getByRole("button", { name: "Choose Files" })).toHaveCount(0);
+    await expectNoSidewaysScroll(phone);
+
+    await phone.getByRole("link", { name: "Go to Review Inbox" }).click();
+    await phone.waitForURL(({ pathname }) => pathname === "/review");
+  } finally {
+    await context.close();
+  }
 });

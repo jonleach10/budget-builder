@@ -44,6 +44,53 @@ describe("fetchRates", () => {
     );
   });
 
+  describe("with a rates address set", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("asks the ECB provider when the setting is unset", async () => {
+      vi.stubEnv("FX_RATES_URL", undefined);
+      const fetch = respondWith([]);
+
+      await fetchRates({ ...RANGE, fetch });
+
+      expect(fetch).toHaveBeenCalledWith(
+        "https://api.frankfurter.dev/v2/providers/ecb/rates?from=2026-03-05&to=2026-03-06&base=EUR&quotes=USD",
+        { signal: expect.any(AbortSignal) },
+      );
+    });
+
+    it("asks a loopback address instead, with the same query", async () => {
+      vi.stubEnv("FX_RATES_URL", "http://127.0.0.1:51234/v2/providers/ecb/rates");
+      const fetch = respondWith([row("2026-03-05", 1.08)]);
+
+      await expect(fetchRates({ ...RANGE, fetch })).resolves.toEqual({
+        "2026-03-05": "1.08",
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenCalledWith(
+        "http://127.0.0.1:51234/v2/providers/ecb/rates?from=2026-03-05&to=2026-03-06&base=EUR&quotes=USD",
+        { signal: expect.any(AbortSignal) },
+      );
+    });
+
+    it.each([
+      "https://rates.example.com/v2/providers/ecb/rates",
+      "http://localhost:51234/v2/providers/ecb/rates",
+      "http://10.0.0.5/v2/providers/ecb/rates",
+    ])("refuses %s and sends nothing", async (address) => {
+      vi.stubEnv("FX_RATES_URL", address);
+      const fetch = respondWith([row("2026-03-05", 1.08)]);
+
+      await expect(fetchRates({ ...RANGE, fetch })).rejects.toMatchObject({
+        name: "FxError",
+        reason: "refused-address",
+      });
+      expect(fetch).not.toHaveBeenCalled();
+    });
+  });
+
   it("returns no rates for an empty response", async () => {
     await expect(
       fetchRates({ ...RANGE, fetch: respondWith([]) }),

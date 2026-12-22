@@ -15,4 +15,5 @@ test("the setup user logs in with a password and is sent to Set Up Authenticator
 
   await page.waitForURL("**/login/mfa/setup");
   await expect(page.getByRole("heading", { name: "Set Up Authenticator" })).toBeVisible();
+  await expect(page).toHaveTitle("Set Up Authenticator · Budget Builder");
 });
