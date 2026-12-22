@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { kindOptions } from "@/features/accounts/accountKinds";
 import {
@@ -17,6 +18,8 @@ import { currentCountries } from "@/features/settings/currentCountries";
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+export const metadata: Metadata = { title: "Accounts" };
 
 export default async function AccountsPage({ searchParams }: PageProps) {
   await requireSession();
