@@ -17,6 +17,7 @@
     "sandbox:dev": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts dev",
     "sandbox:prod": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts prod",
     "sandbox:shot": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts shot",
+    "sandbox:code": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts code",
     "sandbox:flows": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts flows",
     "sandbox:start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts start",
     "sandbox:weird": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts weird",
