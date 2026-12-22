@@ -9,6 +9,7 @@ import {
 } from "@playwright/test";
 import { totpCode } from "../totp.ts";
 import { readTotpSecret, SECOND_USER } from "../users.ts";
+import { holdNextSave, letReplySettle } from "./heldSaves.ts";
 import {
   DESKTOP,
   expectFillsWidth,
@@ -301,11 +302,18 @@ test("ACT-02 on a phone: first run lists the accounts so far and adds another", 
   await expectFillsWidth(addForm().getByRole("button", { name: "Add Account" }));
   await expectFillsWidth(page.getByRole("link", { name: "Continue" }));
 
+  // The next account's name, typed while this one is being added, stays.
+  const name = addForm().getByLabel("Name", { exact: true });
+  const save = await holdNextSave(page);
   await fillAccount(addForm(), "Chase Savings", "Phone Savings", "6666");
+  await save.sent;
+  await name.fill("Next Account");
+  await save.send();
 
   await expect(page.getByRole("status")).toContainText("Phone Savings added.");
   await expect(list).toContainText("Chase Savings · Ending 6666");
-  await expect(addForm().getByLabel("Name", { exact: true })).toHaveValue("");
+  await expect(name).toHaveValue("Next Account");
+  await expect(addForm().getByLabel("Last Four Digits")).toHaveValue("");
   await expectNoSidewaysScroll(page);
   await picture("act-02-setup-accounts-phone");
 
@@ -334,6 +342,26 @@ test("ACT-05 in a narrow laptop window: Import takes a file at any width", async
   await expect(page.getByText("Imported 1 file. Nothing was overwritten.")).toBeVisible();
   await expectNoSidewaysScroll(page);
   await picture("act-05-import-narrow-finished");
+});
+
+test("ACT-07 an account added as its page is left doesn't bring the page back", async () => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/budget");
+  await page.getByRole("link", { name: "Accounts", exact: true }).click();
+  const dialog = await openAddDialog();
+
+  const save = await holdNextSave(page);
+  await fillAccount(addForm(dialog), "Chase Credit Card", "Left Card", "7777");
+  await save.sent;
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1, name: "Budget" })).toBeVisible();
+  await save.send();
+  await letReplySettle(page);
+  await expect(page).toHaveURL(/\/budget$/);
+
+  // The save had been sent, so the account is there.
+  await page.goto("/accounts");
+  await expect(picker().locator("option", { hasText: "Left Card · Ending 7777" })).toHaveCount(1);
 });
 
 test("ACT-05 on a touch phone: Import says it works on a laptop", async ({ browser }) => {
