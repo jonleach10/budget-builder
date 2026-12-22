@@ -15,6 +15,7 @@ import { importStatementsAction } from "./actions";
 import { asksForAccount } from "./importMessages";
 import type { ImportResult } from "./importStatements";
 import type { ImportSummary } from "./prepareImport";
+import { HIDDEN_ON_TOUCH, SHOWN_ON_TOUCH } from "./touchGate";
 import {
   addFiles,
   FILES_FIELD,
@@ -211,9 +212,11 @@ export function ImportFinished({
   );
 }
 
+/** On a touch phone, in place of the form. The pointer decides, not the width. */
 function LaptopOnly() {
   return (
-    <div className="-mx-4 flex flex-col gap-8 md:hidden">
+    <div
+      className={`${SHOWN_ON_TOUCH} -mx-4 flex-col gap-8 md:mx-auto md:w-full md:max-w-[760px]`}>
       <h1 className="font-display text-heading font-medium text-ice-highlight">
         Import
       </h1>
@@ -283,7 +286,8 @@ export function ImportScreen({ subtitle }: { subtitle: string }) {
   return (
     <>
       <LaptopOnly />
-      <div className="hidden md:block md:mx-auto md:w-full md:max-w-[760px]">
+      <div
+        className={`${HIDDEN_ON_TOUCH} md:mx-auto md:w-full md:max-w-[760px]`}>
         <PageFrame title="Import" subtitle={subtitle}>
           <Notice
             message={notice}
