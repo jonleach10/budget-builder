@@ -20,3 +20,14 @@ export function keepOpenInPlace(
   const index = Math.min(Math.max(place.index, 0), rest.length);
   return [...rest.slice(0, index), open, ...rest.slice(index)];
 }
+
+/**
+ * The open place once an accept is stored. Undefined opens the largest group
+ * left. A place the owner chose while it saved, or null for none, stays.
+ */
+export function placeAfterAccept(
+  place: OpenPlace | null | undefined,
+  acceptedKey: string,
+): OpenPlace | null | undefined {
+  return place?.key === acceptedKey ? undefined : place;
+}

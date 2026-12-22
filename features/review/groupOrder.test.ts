@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StoredTransaction } from "@/features/import/storedTransactions";
-import { keepOpenInPlace } from "./groupOrder";
+import { keepOpenInPlace, placeAfterAccept } from "./groupOrder";
 import {
   buildReviewInbox,
   reviewSourceFromAllRows,
@@ -104,5 +104,20 @@ describe("the open group's place", () => {
     expect(
       names(keepOpenInPlace(after, { key: loaded[2].key, index: 2 })),
     ).toEqual(["SAMPLE DELI", "SAMPLE BOOKS"]);
+  });
+});
+
+describe("the open group once an accept is stored", () => {
+  it("opens the largest group left while the accepted one still holds the place", () => {
+    expect(placeAfterAccept({ key: "deli", index: 2 }, "deli")).toBeUndefined();
+  });
+
+  it("leaves a group the owner opened meanwhile", () => {
+    const books = { key: "books", index: 1 };
+    expect(placeAfterAccept(books, "deli")).toBe(books);
+  });
+
+  it("leaves every group closed if the owner closed them", () => {
+    expect(placeAfterAccept(null, "deli")).toBeNull();
   });
 });

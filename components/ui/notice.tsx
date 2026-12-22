@@ -15,7 +15,9 @@ export type NoticeMessage = {
 /**
  * A message for the whole screen. Always rendered, so a screen reader announces
  * it, and focused when it appears, because the button that caused it can be a
- * long way down the page. `actions` sit beside the text, or under it on a phone.
+ * long way down the page. A dialog open by then keeps focus, so a late reply
+ * can't take the keyboard from it. `actions` sit beside the text, or under it on
+ * a phone.
  */
 function Notice({
   message,
@@ -27,7 +29,9 @@ function Notice({
   const region = React.useRef<HTMLDivElement>(null)
 
   React.useEffect(() => {
-    if (message !== null) region.current?.focus()
+    // An open dialog hides the page behind it from screen readers.
+    const behindDialog = region.current?.closest("[aria-hidden=true]") != null
+    if (message !== null && !behindDialog) region.current?.focus()
   }, [message])
 
   return (

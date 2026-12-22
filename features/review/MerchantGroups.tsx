@@ -23,7 +23,7 @@ import {
   undoRuleSortAction,
 } from "./actions";
 import { ChangeAllDialog } from "./ChangeAllDialog";
-import type { OpenPlace } from "./groupOrder";
+import { placeAfterAccept, type OpenPlace } from "./groupOrder";
 import {
   groupList,
   withGroupChange,
@@ -530,10 +530,11 @@ export function MerchantGroups({
       () => acceptGroupAction(group.rows.map(({ id }) => id), edit),
       (result) => {
         if (!result.ok) {
-          setMessage({ tone: "error", text: result.message });
+          // Another group can be open by now, so the notice names this one.
+          setMessage({ tone: "error", lead: group.name, text: result.message });
           return;
         }
-        setOpenPlace(undefined);
+        setOpenPlace((place) => placeAfterAccept(place, group.key));
         setMessage(
           "offer" in result
             ? {
