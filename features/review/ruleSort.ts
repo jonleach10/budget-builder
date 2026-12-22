@@ -1,6 +1,6 @@
 import type { TransactionType } from "@/features/categorize/transactionType";
 import type { StoredTransaction } from "@/features/import/storedTransactions";
-import { addRule, type RuleStore } from "@/features/rules/ruleChanges";
+import { addRule, RULE_EXISTS, type RuleStore } from "@/features/rules/ruleChanges";
 import {
   isTransactionType,
   ruleFromForm,
@@ -70,7 +70,6 @@ export type RuleSortDeps = {
 const NOT_SAVED = "The rule wasn't saved. Try again.";
 const NOT_SAVED_OR_SORTED =
   "The rule wasn't saved, so no rows were sorted. Try again.";
-const EXISTS = "This rule already exists, so it wasn't added again.";
 const EARLIER =
   "An earlier rule decides this row first, so this rule wasn't added.";
 const NOTHING_UNDONE = "Nothing was undone. Try again.";
@@ -259,11 +258,12 @@ export async function saveRuleFromInbox(
   if (sourceRow === undefined) return { ok: false, message: NO_SOURCE };
   const conflict = ruleConflict(check.rule, rules, sourceRow);
   if (conflict !== null) {
-    return { ok: false, message: conflict.kind === "exists" ? EXISTS : EARLIER };
+    return { ok: false, message: conflict.kind === "exists" ? RULE_EXISTS : EARLIER };
   }
 
   const added = await addRule(deps.rules, form);
-  if (!added.ok) return failed;
+  // Stored since the check above, so it says the same.
+  if (!added.ok) return added.message === RULE_EXISTS ? added : failed;
 
   const justSaved: SortNotice = {
     tone: "done",
