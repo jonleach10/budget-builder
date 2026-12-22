@@ -12,6 +12,7 @@ import { useServerAction } from "@/hooks/use-server-action";
 import type { ActionResult } from "@/lib/actionResult";
 import { cn } from "@/lib/utils";
 import { copyMonthAction, saveBudgetAction } from "./actions";
+import { type AmountEdits, editAmount, withoutSent } from "./amountEdits";
 import { checkAmount } from "./amountInput";
 import { withSavedAmounts } from "./optimisticBudget";
 import type {
@@ -444,7 +445,7 @@ function ReadyBudget({
   const { country, currency, lines, setup } = screen;
 
   // Only what's been typed, so saved amounts always come from the server.
-  const [edits, setEdits] = useState<Readonly<Record<string, string>>>({});
+  const [edits, setEdits] = useState<AmountEdits>({});
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
   const [showErrors, setShowErrors] = useState(false);
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
@@ -464,8 +465,10 @@ function ReadyBudget({
       const check = checkAmount(textOf(line), currency);
       return check.ok ? null : check.message;
     },
-    setText(line, text) {
-      setEdits({ ...edits, [line.categoryId]: text });
+    setText({ categoryId, amountInput }, text) {
+      const stored = confirmed.lines.find((line) => line.categoryId === categoryId);
+      const shown = [amountInput, stored?.amountInput ?? amountInput];
+      setEdits((current) => editAmount(current, categoryId, text, shown));
     },
     isOpen: (line) => openIds.has(line.categoryId),
     toggle(line) {
@@ -482,26 +485,27 @@ function ReadyBudget({
         ? { tone: "done", text: result.notice ?? "" }
         : { tone: "error", text: result.message },
     );
-    if (result.ok) {
-      setEdits({});
-      setShowErrors(false);
-    }
   }
 
   function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (country === null) return;
 
-    const amounts = Object.fromEntries(
-      lines.map((line) => [line.categoryId, textOf(line)]),
-    );
+    // Only the edits, because another device may have changed the other amounts
+    // since this page loaded.
+    const sent = edits;
     setShowErrors(true);
     setNotice(null);
     setAction("save");
     run(
-      () => saveBudgetAction(month, country, amounts),
-      report,
-      () => showSaved(amounts),
+      () => saveBudgetAction(month, country, sent),
+      (result) => {
+        report(result);
+        if (!result.ok) return;
+        setEdits((current) => withoutSent(current, sent));
+        setShowErrors(false);
+      },
+      () => showSaved(sent),
     );
   }
 

@@ -40,7 +40,7 @@ const NOT_COPIED: ActionResult = {
 export type SaveBudgetInput = {
   month: string;
   country: string;
-  /** What was typed, by category ID. */
+  /** What the owner typed, by category ID. A category left out keeps its amount. */
   amounts: Readonly<Record<string, string>>;
 };
 
