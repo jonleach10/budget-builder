@@ -145,7 +145,7 @@ _Avoid_: history
 _In code_: `category_source`, `CategorySource`, with the values `manual`, `rule`, `history` for a past category, and `bank-type`.
 
 **Sorted automatically**:
-The share of a month's Spending rows with a category whose category came from a rule, a past category or the bank type rather than the owner's choice, with its split by those three sources. Rows in review and hidden rows aren't counted, and a month with no rows to count has no share rather than 0%. Rules shows the current month and the 11 before it.
+The share of a month's Spending rows with a category whose category came from a rule, a past category or the bank type rather than the owner's choice, with its split by those three sources. Rows in review and hidden rows aren't counted, nor are rows on German accounts with US Only, and a month with no rows to count has no share rather than 0%. Rules shows the current month and the 11 before it.
 _Avoid_: auto-categorized, which is the spec's name for it, and history
 _In code_: `autoShare`, `AutoShare`, `MonthShare`.
 

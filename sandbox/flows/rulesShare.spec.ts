@@ -14,6 +14,24 @@ function thisMonth(): string {
   });
 }
 
+/** As the app names a month in an address, such as 2026-11. */
+function lastMonth(): string {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1))
+    .toISOString()
+    .slice(0, 7);
+}
+
+async function switchTo(page: Page, label: "US Only" | "US and Germany"): Promise<void> {
+  await page.goto("/settings");
+  await page.getByRole("button", { name: `Switch to ${label}...` }).click();
+  await page
+    .getByRole("dialog", { name: `Switch to ${label}` })
+    .getByRole("button", { name: `Switch to ${label}`, exact: true })
+    .click();
+  await expect(page.getByText(`Switched to ${label}.`)).toBeVisible();
+}
+
 /** The section alone: it's last on the page, below the fold. */
 async function picture(page: Page, section: Locator, name: string): Promise<void> {
   const folder = process.env.SANDBOX_SHOT_DIR ?? "sandbox/.shots";
@@ -59,3 +77,50 @@ for (const width of WIDTHS) {
     });
   });
 }
+
+// The fake owner's German rows all start in review, so one is sorted by hand first.
+test("with US Only, Sorted Automatically leaves out rows on German accounts", async ({ page }) => {
+  const lastMonthRow = () =>
+    page
+      .getByRole("region", { name: "Sorted Automatically" })
+      .getByRole("table", { name: BY_MONTH })
+      .locator("tbody tr")
+      .nth(1);
+  const counted = async () => {
+    await page.goto("/rules");
+    await expect(lastMonthRow()).toBeVisible();
+    return Number((await lastMonthRow().locator("td").last().innerText()).replaceAll(",", ""));
+  };
+
+  const before = await counted();
+  await page.goto(`/transactions?month=${lastMonth()}`);
+  await page
+    .getByRole("combobox", { name: "Account", exact: true })
+    .selectOption({ label: "Sandbox Girokonto" });
+  await page
+    .getByRole("row")
+    .filter({ hasText: "Needs Review" })
+    .first()
+    .getByRole("button", { name: /^Edit / })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Type").selectOption({ label: "Spending" });
+  await dialog.getByLabel("Category").selectOption({ label: "Groceries" });
+  await dialog.getByRole("button", { name: "Save Row" }).click();
+  await expect(dialog).toBeHidden();
+  expect(await counted()).toBe(before + 1);
+
+  // The other flows need US and Germany, so it's always switched back.
+  await switchTo(page, "US Only");
+  try {
+    expect(await counted()).toBeLessThanOrEqual(before);
+    await picture(
+      page,
+      page.getByRole("region", { name: "Sorted Automatically" }),
+      "rul-07-us-only",
+    );
+  } finally {
+    await switchTo(page, "US and Germany");
+  }
+  expect(await counted()).toBe(before + 1);
+});

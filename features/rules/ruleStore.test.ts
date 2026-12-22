@@ -76,6 +76,12 @@ describe("ruleStore", () => {
 });
 
 const THIS_MONTH = "2026-11";
+const BOTH = "us-and-germany";
+
+const ACCOUNTS = [
+  { id: "acct-us", name: "Sandbox Checking", country: "US" },
+  { id: "acct-de", name: "Sandbox Girokonto", country: "DE" },
+];
 
 let nextId = 0;
 
@@ -84,6 +90,7 @@ function transaction(overrides: Record<string, unknown> = {}) {
   nextId += 1;
   return {
     id: `txn-${String(nextId).padStart(5, "0")}`,
+    account_id: "acct-us",
     posted_on: "2026-11-10",
     type: "spending",
     category_id: "cat-groceries",
@@ -108,13 +115,14 @@ function screenClient(transactions: readonly Record<string, unknown>[] = []) {
       { id: "b", name: "Dining", position: 1 },
       { id: "a", name: "Groceries", position: 0 },
     ],
+    accounts: ACCOUNTS,
     transactions,
   });
 }
 
 describe("loadRulesScreen", () => {
   it("lists categories in position order for the rule form", async () => {
-    const screen = await loadRulesScreen(screenClient().client, THIS_MONTH);
+    const screen = await loadRulesScreen(screenClient().client, THIS_MONTH, BOTH);
 
     expect(screen?.idRules.map(({ id }) => id)).toEqual(["rule-1"]);
     expect(screen?.categories.map(({ name }) => name)).toEqual([
@@ -131,7 +139,7 @@ describe("loadRulesScreen", () => {
         { failingTable: table },
       );
 
-      expect(await loadRulesScreen(client, THIS_MONTH)).toBeNull();
+      expect(await loadRulesScreen(client, THIS_MONTH, BOTH)).toBeNull();
     },
   );
 
@@ -145,6 +153,7 @@ describe("loadRulesScreen", () => {
         ...many(1, { posted_on: "2026-10-03", category_source: "manual" }),
       ]).client,
       THIS_MONTH,
+      BOTH,
     );
 
     expect(screen?.share?.months[0]).toEqual({
@@ -167,6 +176,7 @@ describe("loadRulesScreen", () => {
         transaction({ type: "transfer", ...NO_CATEGORY }),
       ]).client,
       THIS_MONTH,
+      BOTH,
     );
 
     expect(screen?.share?.months[0]).toMatchObject({ counted: 1, sorted: 1 });
@@ -176,21 +186,22 @@ describe("loadRulesScreen", () => {
     const screen = await loadRulesScreen(
       screenClient([transaction({ posted_on: "2026-10-03" })]).client,
       THIS_MONTH,
+      BOTH,
     );
 
     expect(screen?.share?.months[0]).toMatchObject({ counted: 0, percents: null });
     expect(screen?.share?.anyCounted).toBe(true);
   });
 
-  it("reads only the posted date, type and category source of the 12 months' rows", async () => {
+  it("reads only the account, posted date, type and category source of the 12 months' rows", async () => {
     const recorder = screenClient([transaction()]);
 
-    await loadRulesScreen(recorder.client, THIS_MONTH);
+    await loadRulesScreen(recorder.client, THIS_MONTH, BOTH);
 
     const reads = recorder.requests.filter(({ table }) => table === "transactions");
     expect(reads.length).toBeGreaterThan(0);
     expect(new Set(reads.map(({ columns }) => columns))).toEqual(
-      new Set(["posted_on, type, category_source"]),
+      new Set(["account_id, posted_on, type, category_source"]),
     );
     expect(reads[0].filters).toEqual(
       expect.arrayContaining([
@@ -206,20 +217,82 @@ describe("loadRulesScreen", () => {
     const screen = await loadRulesScreen(
       screenClient(many(2500)).client,
       THIS_MONTH,
+      BOTH,
     );
 
     expect(screen?.share?.months[0].counted).toBe(2500);
   });
 
-  it("still shows the rules when the share can't be read", async () => {
-    const { client } = recordingClient(
-      { rules: [RULE], categories: [], transactions: [transaction()] },
-      { failingTable: "transactions" },
+  it.each(["transactions", "accounts"])(
+    "still shows the rules when the share's %s can't be read",
+    async (table) => {
+      const { client } = recordingClient(
+        { rules: [RULE], categories: [], accounts: ACCOUNTS, transactions: [transaction()] },
+        { failingTable: table },
+      );
+
+      const screen = await loadRulesScreen(client, THIS_MONTH, BOTH);
+
+      expect(screen?.idRules).toHaveLength(1);
+      expect(screen?.share).toBeNull();
+    },
+  );
+
+  // 9 of 10 US rows sorted by the app, and 3 of 10 German ones.
+  const BOTH_COUNTRIES = [
+    ...many(9, { category_source: "rule" }),
+    ...many(1, { category_source: "manual" }),
+    ...many(3, { account_id: "acct-de", category_source: "rule" }),
+    ...many(7, { account_id: "acct-de", category_source: "manual" }),
+  ];
+
+  it.each([
+    ["us-only", 9, 10, 90],
+    ["us-and-germany", 12, 20, 60],
+    // Not chosen yet shows everything, as on every other screen.
+    [null, 12, 20, 60],
+  ] as const)(
+    "with %s, counts rows on the shown accounts alone",
+    async (countries, sorted, counted, percent) => {
+      const screen = await loadRulesScreen(
+        screenClient(BOTH_COUNTRIES).client,
+        THIS_MONTH,
+        countries,
+      );
+
+      expect(screen?.share?.months[0]).toMatchObject({
+        sorted,
+        counted,
+        percents: { sorted: percent },
+      });
+    },
+  );
+
+  it("with US Only and rows on German accounts alone, has nothing to count", async () => {
+    const screen = await loadRulesScreen(
+      screenClient([transaction({ account_id: "acct-de" })]).client,
+      THIS_MONTH,
+      "us-only",
     );
 
-    const screen = await loadRulesScreen(client, THIS_MONTH);
+    expect(screen?.share?.anyCounted).toBe(false);
+  });
 
-    expect(screen?.idRules).toHaveLength(1);
-    expect(screen?.share).toBeNull();
+  it("reads the accounts alongside the rows, in one round trip", async () => {
+    const recorder = screenClient(BOTH_COUNTRIES);
+
+    await loadRulesScreen(recorder.client, THIS_MONTH, "us-only");
+
+    expect(recorder.serialRoundTrips()).toBe(1);
+  });
+
+  it("fails on a failed countries read, rather than counting hidden rows", async () => {
+    await expect(
+      loadRulesScreen(
+        screenClient(BOTH_COUNTRIES).client,
+        THIS_MONTH,
+        Promise.reject(new Error("Couldn't read settings.")),
+      ),
+    ).rejects.toThrow("Couldn't read settings.");
   });
 });

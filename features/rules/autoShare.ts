@@ -5,7 +5,7 @@ import type { TransactionType } from "@/features/categorize/transactionType";
 /** The months the share covers: the current month and the 11 before it. */
 export const SHARE_MONTHS = 12;
 
-/** All the share reads of a row: no amount and no bank text. */
+/** All the share works from: no amount and no bank text. */
 export type ShareRow = {
   posted_on: string;
   type: TransactionType | null;

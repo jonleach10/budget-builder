@@ -45,7 +45,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, ACC-30, EMPTY-01, CTY-05, CTY-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-06, ACT-05, EMPTY-01, CTY-07 |
-| `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, EMPTY-01, CTY-06, TXN-10 |
+| `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, EMPTY-01, CTY-06, CTY-10, TXN-10 |
 | `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-05, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
 | Any other address | None | NAV-02 |
 
@@ -1435,6 +1435,21 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 6. Open `/accounts` with the Girokonto's ID in the address, then Budget.
 
 **Result**: step 2's dialog, Switch to US Only, says every screen hides the Germany budget, the Combined view, and Commerzbank accounts with their rows, that nothing is deleted, and that switching back shows them all again. Cancel changes nothing. Step 3 says "Switched to US Only." and Countries shows US Only. In step 4, Accounts opens Sandbox Card, though the cookie remembers the Girokonto, which makes Sandbox Card the account viewed last, and the picker has no German account; the address with the Girokonto opens Sandbox Card too; Budget shows the US view with no switcher; and Transactions has no German account or row. Step 5's dialog says the Germany budget, the Combined view and any Commerzbank accounts with their rows show again, and that nothing was deleted while they were hidden. In step 6, Accounts opens the Girokonto with its rows in EUR, and Budget has its US, Germany and Combined switcher: nothing was deleted. On a phone, both dialogs stack their buttons to fill the width, Switch on top, step 4 opens Accounts from the menu at the top left, and nothing scrolls sideways. The flow runs at a desktop width, then again at a phone width.
+
+### CTY-10 Sorted Automatically with US Only
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: one German row's type and category, and the owner's countries, switched to US Only and back.
+- **Start**: `/rules`.
+- **Automated in**: `rulesShare.spec.ts`.
+
+1. Note last month's Rows Counted under Last 12 Months.
+2. On Transactions, last month, choose Sandbox Girokonto in the Account filter, edit a row in Needs Review, select Spending and Groceries, and click Save Row. Open Rules.
+3. On Settings, switch to US Only. Open Rules.
+4. On Settings, switch to US and Germany. Open Rules.
+
+**Result**: step 2 counts one row more, because the seed's German rows all start in review. Step 3 leaves out every row on a German account, as Transactions does. Step 4 shows step 2's count again: nothing was deleted.
 
 ## A user with no rows
 
