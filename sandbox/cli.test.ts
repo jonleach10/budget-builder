@@ -1,0 +1,269 @@
+import { EventEmitter } from "node:events";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * Runs sandbox/cli.ts as `sandbox:down` and `sandbox:prod` against a fake
+ * machine: a process table, the processes listening on 127.0.0.1:3100, and
+ * whether the local stack runs. lsof, ps, npx and colima are stubbed, and a
+ * signal ends exactly the process it's sent to, so a worker left behind by a
+ * stop that only reached `next dev` keeps the port, as it does for real.
+ */
+
+const child = vi.hoisted(() => ({
+  execFileSync: vi.fn(),
+  spawnSync: vi.fn(),
+  spawn: vi.fn(),
+}));
+vi.mock("node:child_process", () => child);
+
+// Running the tests from a checkout with .env.local mustn't refuse the command.
+vi.mock("node:fs", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:fs")>()),
+  readdirSync: () => [],
+}));
+
+type FakeProcess = { pid: number; ppid: number; pgid: number; command: string };
+
+const SHELL = 11690;
+const DEV_PARENT: FakeProcess = {
+  pid: 11746,
+  ppid: 11703,
+  pgid: SHELL,
+  command: "/usr/local/bin/node /repo/node_modules/.bin/next dev -H 127.0.0.1 -p 3100",
+};
+// next dev forks the worker that listens, and Next titles it like a built server.
+const DEV_WORKER: FakeProcess = { pid: 11759, ppid: 11746, pgid: SHELL, command: "next-server (v16.4.6)" };
+const LAUNCHING_SHELL: FakeProcess = { pid: 11703, ppid: SHELL, pgid: SHELL, command: "npm run sandbox:start" };
+// sandbox:prod starts its server in a process group of its own.
+const PROD_SERVER: FakeProcess = { pid: 95243, ppid: 95240, pgid: 95243, command: "next-server (v16.4.6)" };
+
+const STATUS_ENV = [
+  'API_URL="http://127.0.0.1:54321"',
+  'PUBLISHABLE_KEY="sb_publishable_synthetic"',
+  'SECRET_KEY="sb_secret_synthetic"',
+].join("\n");
+const DOCKER_PORTS = "127.0.0.1:54321->8000/tcp, 127.0.0.1:54322->5432/tcp";
+
+let processes: Map<number, FakeProcess>;
+let listening: number[];
+let stackUp: boolean;
+let signals: [number, string][];
+
+function start(...started: FakeProcess[]): void {
+  for (const fake of started) processes.set(fake.pid, fake);
+}
+
+function listen(pid: number): void {
+  listening.push(pid);
+}
+
+function end(pid: number): void {
+  processes.delete(pid);
+  listening = listening.filter((listener) => listener !== pid);
+}
+
+function psLine(pid: string, format: string): string {
+  const fake = processes.get(Number(pid));
+  if (fake === undefined) return "";
+  const second = format.startsWith("pid=,ppid=") ? fake.ppid : fake.pgid;
+  return `${fake.pid} ${second} ${fake.command}\n`;
+}
+
+function fakeSpawnSync(command: string, args: readonly string[]) {
+  if (command === "lsof" && args.includes("-t")) {
+    return { status: listening.length > 0 ? 0 : 1, stdout: listening.map((pid) => `${pid}\n`).join("") };
+  }
+  if (command === "lsof") return { status: listening.length > 0 ? 0 : 1, stdout: "" };
+  if (command === "ps") return { status: 0, stdout: psLine(args[1], args[3]) };
+  if (command === "npx" && args.includes("status")) return { status: stackUp ? 0 : 1, stdout: "" };
+  return { status: 0, stdout: "" };
+}
+
+let onBuild: () => void;
+
+function fakeExecFileSync(command: string, args: readonly string[]): string {
+  if (command === "npx" && args.includes("stop")) {
+    if (!stackUp) throw new Error("failed to connect to the docker API");
+    stackUp = false;
+    return "";
+  }
+  if (command === "npx" && args.includes("status")) return STATUS_ENV;
+  if (command === "docker") return DOCKER_PORTS;
+  if (args.includes("build")) onBuild();
+  return "";
+}
+
+function fakeKill(pid: number, signal?: string | number): true {
+  signals.push([pid, String(signal)]);
+  const targets = pid < 0 ? [...processes.values()].filter((p) => p.pgid === -pid).map((p) => p.pid) : [pid];
+  if (targets.every((target) => !processes.has(target))) {
+    throw Object.assign(new Error("kill ESRCH"), { code: "ESRCH" });
+  }
+  for (const target of targets) end(target);
+  return true;
+}
+
+const SIGNALS: readonly NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
+
+function dropHandlersAdded<S extends NodeJS.Signals>(name: S, before: readonly unknown[]): void {
+  for (const handler of process.listeners(name)) {
+    if (!before.includes(handler)) process.removeListener(name, handler);
+  }
+}
+let argv: string[];
+let handlersBefore: Map<NodeJS.Signals, unknown[]>;
+let exit: ReturnType<typeof vi.spyOn>;
+let log: ReturnType<typeof vi.spyOn>;
+let error: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  processes = new Map();
+  listening = [];
+  stackUp = true;
+  signals = [];
+  onBuild = () => {};
+  argv = process.argv;
+  handlersBefore = new Map(SIGNALS.map((name) => [name, [...process.listeners(name)]]));
+
+  child.spawnSync.mockImplementation(fakeSpawnSync);
+  child.execFileSync.mockImplementation(fakeExecFileSync);
+  vi.spyOn(process, "kill").mockImplementation(fakeKill as typeof process.kill);
+  exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as typeof process.exit);
+  log = vi.spyOn(console, "log").mockImplementation(() => {});
+  error = vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  process.argv = argv;
+  // sandbox:prod listens for Control-C and stops; leave no handler behind.
+  for (const name of SIGNALS) dropHandlersAdded(name, handlersBefore.get(name) ?? []);
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  child.spawnSync.mockReset();
+  child.execFileSync.mockReset();
+  child.spawn.mockReset();
+});
+
+/** Runs the sandbox command, as `npm run sandbox:<name>` does. */
+async function sandbox(name: string): Promise<void> {
+  process.argv = [argv[0], "sandbox/cli.ts", name];
+  vi.resetModules();
+  await import("./cli.ts");
+}
+
+describe("sandbox:down", () => {
+  it("stops a running dev server and its worker, by their own IDs", async () => {
+    start(LAUNCHING_SHELL, DEV_PARENT, DEV_WORKER);
+    listen(DEV_WORKER.pid);
+
+    await sandbox("down");
+
+    expect(listening).toEqual([]);
+    expect(processes.has(DEV_PARENT.pid)).toBe(false);
+    expect(signals).toEqual([
+      [DEV_PARENT.pid, "SIGTERM"],
+      [DEV_WORKER.pid, "SIGTERM"],
+    ]);
+    expect(log).toHaveBeenCalledWith("Stopping development mode.");
+    // The terminal that started it shares its group, and is left alone.
+    expect(processes.has(LAUNCHING_SHELL.pid)).toBe(true);
+    expect(stackUp).toBe(false);
+    expect(exit).not.toHaveBeenCalled();
+  });
+
+  it("stops a dev server left running after the stack was stopped", async () => {
+    start(LAUNCHING_SHELL, DEV_PARENT, DEV_WORKER);
+    listen(DEV_WORKER.pid);
+    stackUp = false;
+
+    await sandbox("down");
+
+    expect(listening).toEqual([]);
+    expect(processes.has(DEV_PARENT.pid)).toBe(false);
+    expect(log).toHaveBeenCalledWith("Stopping development mode.");
+    // supabase stop still fails on a stopped stack, as it did before.
+    expect(error).toHaveBeenCalledWith("failed to connect to the docker API");
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it("leaves alone a server on the port that isn't the sandbox's", async () => {
+    const foreign: FakeProcess = { pid: 48213, ppid: 1, pgid: 48213, command: "/usr/bin/python3 -m http.server 3100" };
+    start(foreign);
+    listen(foreign.pid);
+
+    await sandbox("down");
+
+    expect(signals).toEqual([]);
+    expect(listening).toEqual([foreign.pid]);
+    expect(log).not.toHaveBeenCalled();
+  });
+});
+
+describe("sandbox:prod", () => {
+  function fakeServer() {
+    const server = Object.assign(new EventEmitter(), { pid: PROD_SERVER.pid });
+    child.spawn.mockReturnValue(server);
+    return server;
+  }
+
+  it("doesn't start the server when the sandbox stopped during the build", async () => {
+    onBuild = () => {
+      stackUp = false;
+    };
+
+    await sandbox("prod");
+
+    // Counted, not matched, so a failure doesn't print the environment it was given.
+    expect(child.spawn.mock.calls.length).toBe(0);
+    expect(error).toHaveBeenCalledWith(
+      "Refused: the sandbox stopped during the build, so the server didn't start. Start it with npm run sandbox:up.",
+    );
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it("stops the server when the sandbox stopped while it started", async () => {
+    vi.useFakeTimers();
+    const server = fakeServer();
+    await sandbox("prod");
+    expect(child.spawn.mock.calls.length).toBe(1);
+
+    // sandbox:down stops the stack after the check, before the server listens,
+    // so neither of its searches finds the server.
+    stackUp = false;
+    vi.advanceTimersByTime(250);
+    expect(signals).toEqual([]);
+
+    start(PROD_SERVER);
+    listen(PROD_SERVER.pid);
+    vi.advanceTimersByTime(250);
+
+    expect(signals).toEqual([[-PROD_SERVER.pid, "SIGTERM"]]);
+    expect(listening).toEqual([]);
+    expect(error).toHaveBeenCalledWith(
+      "Refused: the sandbox stopped while the server started, so the server was stopped. Start it with npm run sandbox:up.",
+    );
+
+    server.emit("exit", 143);
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it("keeps serving when the sandbox still runs once the server listens", async () => {
+    vi.useFakeTimers();
+    const server = fakeServer();
+    await sandbox("prod");
+
+    start(PROD_SERVER);
+    listen(PROD_SERVER.pid);
+    vi.advanceTimersByTime(250);
+    // The check runs once; stopping the sandbox later is sandbox:down's to handle.
+    stackUp = false;
+    vi.advanceTimersByTime(1000);
+
+    expect(signals).toEqual([]);
+    expect(listening).toEqual([PROD_SERVER.pid]);
+    expect(error).not.toHaveBeenCalled();
+
+    server.emit("exit", 143);
+    expect(exit).toHaveBeenCalledWith(0);
+  });
+});

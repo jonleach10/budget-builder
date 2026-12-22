@@ -25,7 +25,7 @@ The first two rules are also review criteria in `CLAUDE.md`, so a review checks 
   - **Go-live**: before the app goes live with the owner's data (#72).
   - **Before public launch**: before the public intro and demo go live (#79). These screens aren't built yet.
 - **Changes**: what the flow stores. A run resets the rows after any flow that changes something. "Nothing" means the flow only reads.
-- **Widths**: every flow runs at a phone width (390 wide) and a desktop width (1280 wide). Where the phone shows something different, the flow says so.
+- **Widths**: every flow runs at a phone width (390 wide) and a desktop width (1280 wide). Where the phone shows something different, the flow says so. The sandbox flows run in desktop Safari, so phone width there is a narrow window with a mouse. Only Import tells the two apart: it decides by the pointer, so a touch phone gets IMP-05 and a narrow laptop window gets IMP-06.
 - **Automated in**: the sandbox flow file that already covers it, if one does.
 
 Months in the sandbox: the seed fills the 12 months up to the current one. "Last month" means the month before the current one, which is complete.
@@ -44,7 +44,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, ACT-01, ACT-03 to ACT-06, EMPTY-01, CTY-04, CTY-09 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-09, ACC-30, EMPTY-01, CTY-05, CTY-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, EMPTY-01, CTY-06 |
-| `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-05, ACT-05, EMPTY-01, CTY-07 |
+| `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-06, ACT-05, EMPTY-01, CTY-07 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-06, EMPTY-01, CTY-06 |
 | `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-05, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
 | Any other address | None | NAV-02 |
@@ -717,7 +717,7 @@ These flows run as the second user, in this order, because each builds on the ac
 2. Remove it, then import the synthetic Chase1111_Activity_20261031.csv.
 3. Open Accounts and select the Chase Checking account ending 1111.
 
-**Result**: step 1 says Budget Builder can't match the file to one account, that nothing was stored, and to add the account on Accounts with its last four digits, with Go to Accounts beside the message. Step 2 shows Import Finished. Step 3 shows the account's Spending by Category, not "No rows in". Import works on a laptop, so on a phone, Import from the menu says "Import Works on a Laptop", with no file picker, as IMP-05 does, and Go to Review Inbox opens the inbox.
+**Result**: step 1 says Budget Builder can't match the file to one account, that nothing was stored, and to add the account on Accounts with its last four digits, with Go to Accounts beside the message. Step 2 shows Import Finished. Step 3 shows the account's Spending by Category, not "No rows in". In a laptop window at phone width, and at 320 wide, Import from the menu shows the file picker, as IMP-06 does: the same file imports again, with its rows skipped, and nothing scrolls sideways. On a touch phone, Import from the menu says "Import Works on a Laptop", with no file picker, as IMP-05 does, and Go to Review Inbox opens the inbox.
 
 ### ACT-06 Add the first account
 
@@ -1121,17 +1121,32 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 
 **Result**: step 2 says the second file isn't a format Budget Builder can read, that nothing was stored, and to export a CSV from Chase or Commerzbank. The good file isn't stored either. Step 3 says how big the upload is, that the limit is 1 MB and that nothing was sent.
 
-### IMP-05 Import on a phone
+### IMP-05 Import on a touch phone
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
 - **Changes**: Nothing.
-- **Start**: `/import`, phone width.
+- **Start**: `/import`, on a touch-only phone, where the main pointer is a finger.
+- **Automated in**: `addAccount.spec.ts` and `countriesUsOnly.spec.ts`, as ACT-05 and CTY-07 on a touch phone. Both skip, and say so in the report, where the sandbox browser can't emulate a touch-only phone.
 
 1. Look at the screen.
 2. Click Go to Review Inbox.
 
-**Result**: the screen says "Import Works on a Laptop", with no file picker. Step 2 opens the Review Inbox.
+**Result**: the screen says "Import Works on a Laptop", with no file picker. Step 2 opens the Review Inbox. Import decides by the pointer, not the width: a phone that's wider than 768, such as one turned sideways, and a tablet, say the same.
+
+### IMP-06 Import in a narrow laptop window
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: adds the file's rows, as IMP-01 does.
+- **Start**: `/import`, with a mouse or trackpad, in a window at phone width, then 320 wide.
+- **Automated in**: `addAccount.spec.ts` and `countriesUsOnly.spec.ts`, as ACT-05 and CTY-07 in a narrow laptop window.
+
+1. Look at the screen at phone width, then at 320 wide.
+2. Choose a synthetic CSV statement.
+3. Click Import.
+
+**Result**: at both widths the screen shows the file picker, as on a desktop, and no "Import Works on a Laptop". Step 2 lists the file with its size. Step 3 shows Import Finished. Nothing scrolls sideways at any step.
 
 ## Rules
 
@@ -1364,7 +1379,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 1. Look at the subtitle.
 2. Choose a synthetic Commerzbank CSV and click Import.
 
-**Result**: the subtitle says "Add Chase CSV files. Rows already stored are skipped, and the files aren't kept." Step 2 says the file "is a Commerzbank statement, and German accounts are off. Nothing was stored. To import it, switch to US and Germany under Countries in Settings, then import the file again." Nothing is stored, whether or not the owner has a German account. Chase files import as in IMP-01. A file that isn't a statement asks for a CSV from Chase alone. On a phone, Import from the menu says "Import Works on a Laptop" with no file picker, as IMP-05 does, and names no bank.
+**Result**: the subtitle says "Add Chase CSV files. Rows already stored are skipped, and the files aren't kept." Step 2 says the file "is a Commerzbank statement, and German accounts are off. Nothing was stored. To import it, switch to US and Germany under Countries in Settings, then import the file again." Nothing is stored, whether or not the owner has a German account. Chase files import as in IMP-01. A file that isn't a statement asks for a CSV from Chase alone. In a laptop window at phone width, Import from the menu shows the file picker and the same subtitle, as IMP-06 does. On a touch phone, Import from the menu says "Import Works on a Laptop" with no file picker, as IMP-05 does, and names no bank.
 
 ### CTY-08 Settings with US Only
 
@@ -1507,7 +1522,7 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 2. Run it again.
 3. Open the demo Review Inbox and accept a group.
 
-**Result**: step 1 reports new and skipped rows. Step 2 reports them all as skipped. There's no way to pick a file of one's own. In step 3, the group's rows move into category totals on the demo Budget. At phone width, Import shows the laptop-only notice.
+**Result**: step 1 reports new and skipped rows. Step 2 reports them all as skipped. There's no way to pick a file of one's own. In step 3, the group's rows move into category totals on the demo Budget. On a touch phone, Import shows the laptop-only notice, as IMP-05 does.
 
 ### DEMO-04 Demo log out
 
