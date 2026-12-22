@@ -34,6 +34,9 @@ async function picture(page: Page, name: string): Promise<void> {
 const dialogOn = (page: Page): Locator =>
   page.getByRole("dialog").or(page.getByRole("alertdialog"));
 
+// Inside the page, because Next's dev badge is a status too while it renders.
+const notice = (page: Page): Locator => page.getByRole("main").getByRole("status");
+
 const merchants = (page: Page): Locator => page.getByRole("region", { name: "Merchants" });
 
 const groupButton = (page: Page, name: string): Locator =>
@@ -256,7 +259,7 @@ test("a late accept leaves another open group, and its choice, alone", async ({ 
   await category.selectOption({ label: "Gas" });
   await save.send();
 
-  await expect(page.getByRole("status")).toContainText(/saved/);
+  await expect(notice(page)).toContainText(/saved/);
   await expect(groupButton(page, "SAMPLE FUEL")).toHaveCount(0);
   await expect(groupButton(page, "Muster Tankstelle")).toHaveAttribute("aria-expanded", "true");
   await expect(category.locator("option:checked")).toHaveText("Gas");
@@ -275,7 +278,7 @@ test("a refused accept names its group, and leaves the open one alone", async ({
   await category.selectOption({ label: "Gas" });
   await save.drop();
 
-  await expect(page.getByRole("status")).toHaveText(new RegExp(`^SAMPLE MARKET.* ${NO_REPLY}$`));
+  await expect(notice(page)).toHaveText(new RegExp(`^SAMPLE MARKET.* ${NO_REPLY}$`));
   await picture(page, "late-accept-refused");
   await expect(groupButton(page, "SAMPLE MARKET")).toBeVisible();
   await expect(groupButton(page, "Muster Tankstelle")).toHaveAttribute("aria-expanded", "true");
@@ -383,7 +386,7 @@ for (const width of WIDTHS) {
       for (const name of [one, three]) {
         await page.getByRole("button", { name: `Delete ${name}`, exact: true }).click();
         await expect(page.getByRole("button", { name: `Delete ${name}`, exact: true })).toHaveCount(0);
-        await expect(page.getByRole("status")).toContainText("deleted");
+        await expect(notice(page)).toContainText("deleted");
       }
     });
   });
