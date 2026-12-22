@@ -19,9 +19,11 @@ export async function editRowAction(
   const result = await editRow(rowEditStore(await serverClient()), id, edit, shown);
   revalidatePath("/transactions");
   revalidatePath("/review");
-  // Budget, Overview and Accounts count these rows, and a failed save can still clear a pair.
+  // Budget, Overview, Accounts and Rules' share count these rows, and a failed
+  // save can still clear a pair.
   revalidatePath("/budget");
   revalidatePath("/");
   revalidatePath("/accounts");
+  revalidatePath("/rules");
   return result;
 }

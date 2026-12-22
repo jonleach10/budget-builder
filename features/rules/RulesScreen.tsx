@@ -11,6 +11,7 @@ import { Notice, type NoticeMessage } from "@/components/ui/notice";
 import { useServerAction } from "@/hooks/use-server-action";
 import type { Direction } from "@/lib/ordering";
 import { moveRuleAction } from "./actions";
+import { AutoShareSection } from "./AutoShareSection";
 import { DeleteRuleDialog } from "./DeleteRuleDialog";
 import {
   withRuleChange,
@@ -272,7 +273,7 @@ export function RulesScreen({ data }: { data: RulesScreenData | null }) {
     );
   }
 
-  const { idRules, textRules, categories } = shown;
+  const { idRules, textRules, categories, share } = shown;
   const hasRules = idRules.length + textRules.length > 0;
 
   const actions: RuleActions = {
@@ -327,6 +328,10 @@ export function RulesScreen({ data }: { data: RulesScreenData | null }) {
       ) : (
         <NoRules onAdd={() => setEditing("new")} />
       )}
+
+      {/* A past category or the bank type sorts rows with no rules, so the
+          share shows under No Rules Yet too. */}
+      <AutoShareSection share={share} />
 
       {/* Each dialog stays open, saving, until the server answers. The list
           behind it changes at once, so it's current when the dialog closes. */}
