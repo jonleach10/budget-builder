@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Notice, type NoticeMessage } from "@/components/ui/notice";
+import { Notice, useNotice, type NoticeMessage } from "@/components/ui/notice";
 import { AmountWithOriginal } from "@/features/budget/ScreenParts";
 import type { TransactionType } from "@/features/categorize/transactionType";
 import { RuleDialog } from "@/features/rules/RuleDialog";
@@ -36,7 +36,6 @@ import { mergeUndo, type SortNotice, type SortUndo } from "./ruleSort";
 import {
   acceptLabel,
   decisionEdit,
-  isUnseenFailure,
   rowSavedNotice,
   showsUse,
   START_DECISION,
@@ -489,10 +488,7 @@ export function MerchantGroups({
   const [changing, setChanging] = useState<TransactionLine | null>(null);
   // The key of the group Change All is open for.
   const [labeling, setLabeling] = useState<string | null>(null);
-  const [message, setMessage] = useState<InboxNotice | null>(null);
-  // What the notice held when Edit Row opened over it. No other dialog can open
-  // while an accept saves, so none can hide its failure.
-  const [messageAtOpen, setMessageAtOpen] = useState<InboxNotice | null>(null);
+  const { message, show: setMessage, region } = useNotice<InboxNotice>();
   const [ruleTarget, setRuleTarget] = useState<RuleDialogTarget>(null);
   const { pending, run } = useServerAction();
   const panelPrefix = useId();
@@ -593,6 +589,7 @@ export function MerchantGroups({
     <>
       <Notice
         message={message}
+        region={region}
         actions={
           <NoticeActions
             notice={message}
@@ -643,7 +640,6 @@ export function MerchantGroups({
                       }}
                       onChange={(line) => {
                         hold(group);
-                        setMessageAtOpen(message);
                         setChanging(line);
                       }}
                     />
@@ -660,11 +656,7 @@ export function MerchantGroups({
         line={changingLine}
         categories={categories}
         onClose={() => setChanging(null)}
-        onSaved={(line) =>
-          setMessage((current) =>
-            isUnseenFailure(current, messageAtOpen) ? current : rowSavedNotice(line),
-          )
-        }
+        onSaved={(line) => setMessage(rowSavedNotice(line))}
         onSaving={({ id, edit }) => change({ kind: "edit", id, edit })}
       />
       <ChangeAllDialog

@@ -72,6 +72,13 @@ function DialogFields({
   );
 }
 
+/** The page's notice, if it's marked as holding an unseen error. Clears the mark. */
+function takeUnseenError(): HTMLElement | null {
+  const unseen = document.querySelector<HTMLElement>("[data-slot=notice][data-unseen]")
+  unseen?.removeAttribute("data-unseen")
+  return unseen
+}
+
 function DialogContent({
   className,
   children,
@@ -90,13 +97,13 @@ function DialogContent({
         data-slot="dialog-content"
         onOpenAutoFocus={() => {
           opener.current = document.activeElement as HTMLElement | null
+          // Seen by now, if it came in behind the phone's menu, which leaves the mark.
+          takeUnseenError()
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           // An error that came in behind the dialog comes first, so it's in view.
-          const unseen = document.querySelector<HTMLElement>("[data-slot=notice][data-unseen]")
-          unseen?.removeAttribute("data-unseen")
-          const next = unseen ?? opener.current
+          const next = takeUnseenError() ?? opener.current
           next?.focus()
         }}
         className={cn(

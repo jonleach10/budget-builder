@@ -5,7 +5,7 @@ import { holdNextSave, letReplySettle } from "./heldSaves.ts";
 import { PHONE, shotName, WIDTHS } from "./widths.ts";
 
 /**
- * LATE-01 to LATE-05: what a slow or failed save does to the form that sent it,
+ * LATE-01 to LATE-05, and LATE-09: what a slow or failed save does to its form,
  * and to whatever is open by then. Each save is held in the browser. A flow
  * drops it, saves what's already stored, or puts back what it changed, except
  * the accepts, which use merchants no other flow does.
@@ -425,6 +425,40 @@ for (const width of WIDTHS) {
         await expect(page.getByRole("button", { name: `Delete ${name}`, exact: true })).toHaveCount(0);
         await expect(notice(page)).toContainText("deleted");
       }
+    });
+
+    // LATE-09. The other flows need US and Germany, so it's always switched back.
+    test("a refused delete behind the Countries dialog shows after the switch", async ({ page }) => {
+      const switchTo = async (label: "US Only" | "US and Germany") => {
+        await dialogOn(page)
+          .getByRole("button", { name: `Switch to ${label}`, exact: true })
+          .click();
+        await expect(dialogOn(page)).toBeHidden();
+      };
+      const refused = /This category can't be deleted/;
+      await page.goto("/settings");
+
+      const save = await holdNextSave(page);
+      await page.getByRole("button", { name: "Delete Dining", exact: true }).click();
+      await save.sent;
+      await page.getByRole("button", { name: "Switch to US Only..." }).click();
+      await expect(dialogOn(page)).toBeVisible();
+      await save.send();
+      await expect(page.locator('[role="status"]').filter({ hasText: refused })).toHaveCount(1);
+
+      await switchTo("US Only");
+      try {
+        await expect(notice(page)).toContainText(refused);
+        await expect(notice(page)).toBeFocused();
+        await expect(notice(page)).toBeInViewport();
+        await expect(page.getByRole("button", { name: "Switch to US and Germany..." })).toBeVisible();
+        await picture(page, shotName("late-refused-delete", width));
+      } finally {
+        await page.getByRole("button", { name: "Switch to US and Germany..." }).click();
+        await switchTo("US and Germany");
+      }
+      // Seen by now, so the next success takes its place.
+      await expect(notice(page)).toHaveText("Switched to US and Germany.");
     });
   });
 }

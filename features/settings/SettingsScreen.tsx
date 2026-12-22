@@ -16,7 +16,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { glassField } from "@/components/ui/native-select";
-import { FieldError, Notice, type NoticeMessage } from "@/components/ui/notice";
+import { FieldError, Notice, useNotice, type NoticeMessage } from "@/components/ui/notice";
 import { useSave } from "@/hooks/use-save";
 import { useServerAction } from "@/hooks/use-server-action";
 import { clearSent } from "@/lib/clearSent";
@@ -40,6 +40,12 @@ import {
 
 /** Fixed, because stored USD amounts are locked at import. */
 const BASE_CURRENCY = "USD";
+
+/** One object, so a re-render behind a dialog doesn't make it a new failure. */
+const NOT_LOADED: NoticeMessage = {
+  tone: "error",
+  text: "The categories can't be loaded. Reload the page to try again.",
+};
 
 type Renaming = { id: string; text: string; error: string | null };
 
@@ -420,7 +426,7 @@ export function SettingsScreen({
   /** Null only before setup, which the layout sends the owner to first. */
   countries: Countries | null;
 }) {
-  const [notice, setNotice] = useState<NoticeMessage | null>(null);
+  const { message: notice, show: setNotice, region } = useNotice();
   const [renaming, setRenaming] = useState<Renaming | null>(null);
   const { pending, run } = useServerAction();
   const rename = useSave();
@@ -436,14 +442,7 @@ export function SettingsScreen({
   if (categories === null) {
     return (
       <PageFrame title="Settings" subtitle={subtitle}>
-        <Notice
-          message={
-            notice ?? {
-              tone: "error",
-              text: "The categories can't be loaded. Reload the page to try again.",
-            }
-          }
-        />
+        <Notice message={notice ?? NOT_LOADED} region={region} />
         <OwnerCards countries={countries} onSwitched={switched} />
       </PageFrame>
     );
@@ -510,7 +509,7 @@ export function SettingsScreen({
 
   return (
     <PageFrame title="Settings" subtitle={subtitle}>
-      <Notice message={notice} />
+      <Notice message={notice} region={region} />
 
       <section
         aria-label="Categories"

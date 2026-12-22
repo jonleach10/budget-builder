@@ -42,11 +42,11 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02 |
 | `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-07, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
 | `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, ACC-30, EMPTY-01, CTY-05, CTY-09 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, CTY-05, CTY-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-06, ACT-05, EMPTY-01, CTY-07 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10 |
-| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-05, LATE-01, LATE-04, LATE-05, LATE-06, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
+| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-05, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
 | Any other address | None | NAV-02 |
 
 Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public launch](#before-public-launch).
@@ -1578,6 +1578,36 @@ What a save does to the form that sent it while it runs, and when its reply is l
 3. Click Cancel and reload.
 
 **Result**: step 1 says the server can't be reached. Step 2 says "This rule already exists, so it wasn't added again." In step 3 the rule is listed once.
+
+### LATE-08 A row edited again before a late reply
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: one row's label and category, then puts them back.
+- **Start**: `/transactions`, last month.
+- **Automated in**: `lostReplies.spec.ts`.
+
+1. Edit a row, type a label and click Save Row, with the connection held. Wait 30 seconds and click Cancel.
+2. Edit the same row again, then let the reply arrive.
+3. Select another category, click Save Row and reload.
+4. Do step 1 again on a row with no label, but don't click Cancel. Let the reply arrive, clear the label, click Save Row and reload.
+
+**Result**: in step 2 the dialog shows the row as it was, and the list behind it shows the label. After step 3 the row has the new category and the label. After step 4 it has no label.
+
+### LATE-09 A failure behind the Countries dialog
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: the countries, then switches them back.
+- **Start**: `/settings`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Delete a category that's in use, with the connection held.
+2. Click Switch to US Only..., and let the reply arrive.
+3. Click Switch to US Only.
+4. Switch back to US and Germany.
+
+**Result**: after step 3 Countries shows US Only, and the notice still says why the category can't be deleted, with focus, so a phone scrolls to it. Step 4 says "Switched to US and Germany."
 
 ## A user with no rows
 

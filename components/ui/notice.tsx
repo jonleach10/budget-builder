@@ -28,16 +28,19 @@ export type NoticeMessage = {
  * it, and focused when it appears, because the button that caused it can be a
  * long way down the page. A dialog open by then keeps focus, so a late reply
  * can't take the keyboard from it. `actions` sit beside the text, or under it on
- * a phone.
+ * a phone. A screen whose message changes gets it, and `region`, from `useNotice`.
  */
 function Notice({
   message,
   actions,
+  region: given,
 }: {
   message: NoticeMessage | null
   actions?: React.ReactNode
+  region?: React.RefObject<HTMLDivElement | null>
 }) {
-  const region = React.useRef<HTMLDivElement>(null)
+  const own = React.useRef<HTMLDivElement>(null)
+  const region = given ?? own
   const reloads = message !== null && asksForReload(message.text)
 
   React.useEffect(() => {
@@ -46,7 +49,7 @@ function Notice({
     // `DialogContent` focuses an unseen error as the dialog closes.
     region.current?.toggleAttribute("data-unseen", behindDialog && message?.tone === "error")
     if (message !== null && !behindDialog) region.current?.focus()
-  }, [message])
+  }, [message, region])
 
   return (
     <div
@@ -86,6 +89,24 @@ function Notice({
   );
 }
 
+/**
+ * The message a screen shows in its `Notice`, and `show` to change it. A failure
+ * that came in behind a dialog stays until the owner has seen it, so a success
+ * doesn't replace it, such as the one from the dialog that hides it.
+ */
+function useNotice<Message extends NoticeMessage = NoticeMessage>() {
+  const [message, setMessage] = React.useState<Message | null>(null)
+  const region = React.useRef<HTMLDivElement>(null)
+
+  function show(next: Message | null) {
+    const unseen = region.current?.hasAttribute("data-unseen") ?? false
+    if (unseen && next?.tone === "done") return
+    setMessage(next)
+  }
+
+  return { message, show, region }
+}
+
 /** A message beside the field or dialog it's about. */
 function FieldError({ id, message }: { id?: string; message: string | null }) {
   // Always rendered, so a screen reader announces a message when it appears.
@@ -102,4 +123,4 @@ function FieldError({ id, message }: { id?: string; message: string | null }) {
   );
 }
 
-export { FieldError, Notice }
+export { FieldError, Notice, useNotice }
