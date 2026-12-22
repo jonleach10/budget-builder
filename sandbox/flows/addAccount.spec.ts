@@ -22,7 +22,7 @@ import {
 } from "./widths.ts";
 
 /**
- * ACT-01 to ACT-06, as the second user, who starts with no settings, accounts or
+ * ACT-01 to ACT-07, as the second user, who starts with no settings, accounts or
  * rows, so adding accounts never changes what the owner's flows count. The tests
  * share one page and one sign-in, because a second sign-in within 30 seconds
  * would reuse the same code, and each builds on the accounts the last one added.
@@ -354,8 +354,9 @@ test("ACT-07 an account added as its page is left doesn't bring the page back", 
   await fillAccount(addForm(dialog), "Chase Credit Card", "Left Card", "7777");
   await save.sent;
   await page.goBack();
-  await expect(page.getByRole("heading", { level: 1, name: "Budget" })).toBeVisible();
+  await expect(page).toHaveURL(/\/budget$/);
   await save.send();
+  await expect(page.getByRole("heading", { level: 1, name: "Budget" })).toBeVisible();
   await letReplySettle(page);
   await expect(page).toHaveURL(/\/budget$/);
 

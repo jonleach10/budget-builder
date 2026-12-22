@@ -40,13 +40,13 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02 |
-| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
-| `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, ACT-01, ACT-03 to ACT-06, EMPTY-01, CTY-04, CTY-09 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, ACC-30, EMPTY-01, CTY-05, CTY-09 |
-| `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, EMPTY-01, CTY-06 |
+| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-07, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
+| `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, EMPTY-01, CTY-04, CTY-09 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, ACC-30, EMPTY-01, CTY-05, CTY-09 |
+| `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-06, ACT-05, EMPTY-01, CTY-07 |
-| `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, EMPTY-01, CTY-06, CTY-10, TXN-10 |
-| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-05, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
+| `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, EMPTY-01, CTY-06, CTY-10, TXN-10 |
+| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-05, LATE-01, LATE-04, LATE-05, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
 | Any other address | None | NAV-02 |
 
 Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public launch](#before-public-launch).
@@ -651,7 +651,7 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 
 The owner adds each bank account in the app: its type, a name and its last four digits. The type sets the statement format, currency and country, which import matches on, so only the name can change later. There's no way to delete an account.
 
-These flows run as the second user, in this order, because each builds on the accounts the one before added. ACT-06 comes first. `addAccount.spec.ts` runs them at a desktop width, then runs ACT-01 to ACT-05 again at a phone width, adding a Chase Credit Card ending 5555 and a Chase Savings account ending 6666 of their own. ACT-06 adds the first account once, so its phone check only looks at the page. The seed gives the second user US and Germany, so they skip the setup step; on an older seed they choose US and Germany at the start. CTY-01 walks the setup step itself, as the new owner.
+These flows run as the second user, in this order, because each builds on the accounts the one before added. ACT-06 comes first. `addAccount.spec.ts` runs them at a desktop width, then runs ACT-01 to ACT-05 again at a phone width, adding a Chase Credit Card ending 5555 and a Chase Savings account ending 6666 of their own. ACT-07 adds a Chase Credit Card ending 7777, at a desktop width only. ACT-06 adds the first account once, so its phone check only looks at the page. The seed gives the second user US and Germany, so they skip the setup step; on an older seed they choose US and Germany at the start. CTY-01 walks the setup step itself, as the new owner.
 
 ### ACT-01 Add an account from Accounts
 
@@ -679,7 +679,7 @@ These flows run as the second user, in this order, because each builds on the ac
 2. Add a Chase Savings account with the last four digits 4444.
 3. Click Continue.
 
-**Result**: Add Your Accounts lists each account added so far, with its type and last four, such as "Chase Checking · Ending 1111", or says "No accounts added yet." Its link says Skip for Now while there are none, and Continue once there's one. Step 2 says the account was added, lists it and empties the form, keeping the type. Step 3 opens the Overview. An owner who hasn't chosen countries is sent to `/setup` instead. On a phone, Add Account and Continue fill the card's width, and nothing scrolls sideways.
+**Result**: Add Your Accounts lists each account added so far, with its type and last four, such as "Chase Checking · Ending 1111", or says "No accounts added yet." Its link says Skip for Now while there are none, and Continue once there's one. Step 2 says the account was added, lists it and empties the form, keeping the type. A name typed for the next account before the reply stays, which the phone run checks. Step 3 opens the Overview. An owner who hasn't chosen countries is sent to `/setup` instead. On a phone, Add Account and Continue fill the card's width, and nothing scrolls sideways.
 
 ### ACT-03 Rename an account
 
@@ -735,6 +735,20 @@ These flows run as the second user, in this order, because each builds on the ac
 2. Select Chase Checking, type a name and the last four digits 1111, then click Add Account.
 
 **Result**: step 1 shows Add Your First Account in place of the page, with no Account picker. It says import matches each statement to its account by the last four digits, and has the Add Account form. Step 2 opens the new account, with "No rows in" its name, and the picker, Rename Account and Add Account at the top. On a phone, the form's Add Account fills its width, and nothing scrolls sideways.
+
+### ACT-07 Leave the page while an account is added
+
+- **Session**: Second user, after ACT-06.
+- **Release**: Go-live.
+- **Changes**: adds one account.
+- **Start**: `/budget`.
+- **Automated in**: `addAccount.spec.ts`.
+
+1. Open Accounts from the sidebar, fill in Add Account and click Add Account, with the connection held.
+2. Click the browser's Back button, then let the reply arrive.
+3. Open Accounts.
+
+**Result**: step 2 shows Budget and stays there. In step 3 the picker lists the new account, because its save had already been sent.
 
 ## Transactions
 
@@ -1454,6 +1468,84 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 4. On Settings, switch to US and Germany. Open Rules.
 
 **Result**: step 2 counts one row more, because the seed's German rows all start in review. Step 3 leaves out every row on a German account, as Transactions does. Step 4 shows step 2's count again: nothing was deleted.
+
+## Slow and failed saves
+
+What a save does to the form that sent it while it runs, and when its reply is late or never comes. `lateReplies.spec.ts` holds each save in the browser, because the sandbox answers too fast to act in between.
+
+### LATE-01 A dialog that's saving
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: in turn, Add Account and Rename Account on `/accounts`, Switch to US Only on `/settings`, Edit Row on `/transactions`, Change All on `/review`, and Add Rule, Edit and delete on `/rules`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Open the dialog, change a field if it has one, and save with the connection held.
+2. Try Cancel, Escape, a click outside the dialog, and every field.
+3. Let the save fail.
+4. Click Cancel, then open the dialog again.
+
+**Result**: in step 2, nothing closes the dialog and nothing in it can be changed. The save button reads "Saving...", "Adding..." or "Deleting...". On a phone, Close is unavailable too. Step 3 says the server can't be reached in the dialog that sent the save, keeps what was typed, and makes Cancel and the fields available again. Focus goes back to the field the save was sent from. In step 4 the dialog opens with no message, and with what's stored, not what was typed.
+
+### LATE-02 A save with no answer
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/accounts`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Click Rename Account, then Save, with the connection held.
+2. Wait 30 seconds.
+3. Click Cancel, open Rename Account again and type a name.
+4. Let the reply arrive.
+
+**Result**: step 2 says "The server hasn't answered, so this change may still be saved. Reload the page to check.", and the dialog can be used and closed again. The dialog in step 3 has no message. In step 4 it stays open and keeps the typed name.
+
+### LATE-03 A merchant group accepted while another is open
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: the type and category of every row in two groups.
+- **Start**: `/review`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Choose a category for a group and click Accept, with the connection held.
+2. Open another group and choose a category there.
+3. Let the reply arrive.
+4. Do the same with a save that fails.
+5. Do the same again, but in step 2 open Change on one of the other group's rows and start typing a label.
+
+**Result**: in step 3 the notice says the rows were saved, and the other group stays open with its category. In step 4 the notice starts with the refused group's name, the group is back in the list, and the other one stays open with its category. In step 5 the notice shows behind the dialog, and typing goes on where it was.
+
+### LATE-04 A category rename that's saving
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/settings`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Click Rename on a category, type a name and press Enter, with the connection held.
+2. Try Cancel, Escape, the field, and Rename on another category.
+3. Let the save fail.
+
+**Result**: in step 2 the field stays open and can't be changed, and no other category can be renamed. Step 3 shows the message under the field that sent it, with the typed name and focus still there, and every Rename button is available again.
+
+### LATE-05 The next category typed while one is added
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: adds two categories, then deletes them.
+- **Start**: `/settings`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Type a name and click Add Category, with the connection held.
+2. Type another name, then let the reply arrive.
+3. Add a third name and leave the field alone.
+
+**Result**: in step 2 the first category is listed and the field keeps the second name. In step 3 the field empties. ACT-02 checks the same on Add Your Accounts.
 
 ## A user with no rows
 

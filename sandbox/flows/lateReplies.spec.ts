@@ -5,7 +5,7 @@ import { holdNextSave, letReplySettle } from "./heldSaves.ts";
 import { shotName, WIDTHS } from "./widths.ts";
 
 /**
- * LATE-01 to LATE-06: what a slow or failed save does to the form that sent it,
+ * LATE-01 to LATE-05: what a slow or failed save does to the form that sent it,
  * and to whatever is open by then. Each save is held in the browser. A flow
  * drops it, saves what's already stored, or puts back what it changed, except
  * the accepts, which use merchants no other flow does.
@@ -338,7 +338,7 @@ for (const width of WIDTHS) {
       await picture(page, shotName("late-rename-category-saving", width));
 
       await failing.drop();
-      await expect(page.getByText(NO_REPLY)).toBeVisible();
+      await expect(page.getByText(NO_REPLY).filter({ visible: true })).toHaveCount(1);
       await expect(field).toHaveValue("Never saved");
       await expect(field).toBeFocused();
       await expect(renameButton(page, "Gas")).toBeEnabled();
