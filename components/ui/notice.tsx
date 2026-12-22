@@ -3,7 +3,18 @@
 import * as React from "react"
 import { CircleAlert, CircleCheck } from "lucide-react"
 
+import { OutlineButton } from "@/components/ui/action-buttons"
+import { asksForReload } from "@/lib/outOfStep"
 import { cn } from "@/lib/utils"
+
+/** Goes with a message that asks for a reload, wherever it shows. */
+function ReloadButton({ className }: { className?: string }) {
+  return (
+    <OutlineButton className={className} onClick={() => window.location.reload()}>
+      Reload
+    </OutlineButton>
+  );
+}
 
 export type NoticeMessage = {
   tone: "error" | "done"
@@ -27,16 +38,20 @@ function Notice({
   actions?: React.ReactNode
 }) {
   const region = React.useRef<HTMLDivElement>(null)
+  const reloads = message !== null && asksForReload(message.text)
 
   React.useEffect(() => {
     // An open dialog hides the page behind it from screen readers.
     const behindDialog = region.current?.closest("[aria-hidden=true]") != null
+    // `DialogContent` focuses an unseen error as the dialog closes.
+    region.current?.toggleAttribute("data-unseen", behindDialog && message?.tone === "error")
     if (message !== null && !behindDialog) region.current?.focus()
   }, [message])
 
   return (
     <div
       ref={region}
+      data-slot="notice"
       role="status"
       tabIndex={-1}
       className="order-first rounded-xl outline-none empty:absolute focus-visible:ring-2 focus-visible:ring-ring">
@@ -59,8 +74,9 @@ function Notice({
               {message.text}
             </span>
           </p>
-          {actions && (
+          {(actions || reloads) && (
             <div className="flex w-full gap-2 md:w-auto [&>*]:flex-1 md:[&>*]:flex-none">
+              {reloads && <ReloadButton />}
               {actions}
             </div>
           )}
@@ -81,6 +97,7 @@ function FieldError({ id, message }: { id?: string; message: string | null }) {
           <span>{message}</span>
         </p>
       )}
+      {message !== null && asksForReload(message) && <ReloadButton className="mt-2" />}
     </div>
   );
 }

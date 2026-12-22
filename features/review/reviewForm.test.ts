@@ -3,6 +3,7 @@ import type { TransactionLine } from "@/features/transactions/transactionsScreen
 import {
   acceptLabel,
   decisionEdit,
+  isUnseenFailure,
   noMerchantEdit,
   noMerchantForm,
   rowSavedNotice,
@@ -78,6 +79,24 @@ describe("the notice after Save Row", () => {
       tone: "done",
       text: "The row from Oct 3 was saved.",
     });
+  });
+});
+
+describe("a failure behind an open dialog", () => {
+  const failed = { tone: "error", text: "The server can't be reached." } as const;
+  const saved = { tone: "done", text: "6 rows were saved." } as const;
+
+  it("is unseen when it came in after the dialog opened", () => {
+    expect(isUnseenFailure(failed, null)).toBe(true);
+    expect(isUnseenFailure(failed, saved)).toBe(true);
+    // The same words again are a new failure.
+    expect(isUnseenFailure({ ...failed }, failed)).toBe(true);
+  });
+
+  it("is seen when it was there first, and a success never counts", () => {
+    expect(isUnseenFailure(failed, failed)).toBe(false);
+    expect(isUnseenFailure(saved, null)).toBe(false);
+    expect(isUnseenFailure(null, failed)).toBe(false);
   });
 });
 

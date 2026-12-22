@@ -36,6 +36,7 @@ import { mergeUndo, type SortNotice, type SortUndo } from "./ruleSort";
 import {
   acceptLabel,
   decisionEdit,
+  isUnseenFailure,
   rowSavedNotice,
   showsUse,
   START_DECISION,
@@ -489,6 +490,9 @@ export function MerchantGroups({
   // The key of the group Change All is open for.
   const [labeling, setLabeling] = useState<string | null>(null);
   const [message, setMessage] = useState<InboxNotice | null>(null);
+  // What the notice held when Edit Row opened over it. No other dialog can open
+  // while an accept saves, so none can hide its failure.
+  const [messageAtOpen, setMessageAtOpen] = useState<InboxNotice | null>(null);
   const [ruleTarget, setRuleTarget] = useState<RuleDialogTarget>(null);
   const { pending, run } = useServerAction();
   const panelPrefix = useId();
@@ -639,6 +643,7 @@ export function MerchantGroups({
                       }}
                       onChange={(line) => {
                         hold(group);
+                        setMessageAtOpen(message);
                         setChanging(line);
                       }}
                     />
@@ -655,7 +660,11 @@ export function MerchantGroups({
         line={changingLine}
         categories={categories}
         onClose={() => setChanging(null)}
-        onSaved={(line) => setMessage(rowSavedNotice(line))}
+        onSaved={(line) =>
+          setMessage((current) =>
+            isUnseenFailure(current, messageAtOpen) ? current : rowSavedNotice(line),
+          )
+        }
         onSaving={({ id, edit }) => change({ kind: "edit", id, edit })}
       />
       <ChangeAllDialog

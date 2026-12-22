@@ -1,3 +1,4 @@
+import type { NoticeMessage } from "@/components/ui/notice";
 import type { TransactionType } from "@/features/categorize/transactionType";
 import { cleanLabel, type RowEdit } from "@/features/transactions/rowEdits";
 import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
@@ -41,6 +42,17 @@ export function rowSavedNotice(line: TransactionLine): {
   text: string;
 } {
   return { tone: "done", text: `The row from ${line.date} was saved.` };
+}
+
+/**
+ * Whether the notice holds a failure that came in behind an open dialog, where
+ * the owner can't see it. `atOpen` is what it held when the dialog opened.
+ */
+export function isUnseenFailure(
+  current: NoticeMessage | null,
+  atOpen: NoticeMessage | null,
+): boolean {
+  return current?.tone === "error" && current !== atOpen;
 }
 
 /** Use fills the category with the suggestion. It's hidden once that's done. */

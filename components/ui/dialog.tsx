@@ -93,7 +93,11 @@ function DialogContent({
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          opener.current?.focus()
+          // An error that came in behind the dialog comes first, so it's in view.
+          const unseen = document.querySelector<HTMLElement>("[data-slot=notice][data-unseen]")
+          unseen?.removeAttribute("data-unseen")
+          const next = unseen ?? opener.current
+          next?.focus()
         }}
         className={cn(
           "data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-2xl bg-popover p-6 text-popover-foreground shadow-modal outline-none",
