@@ -12,7 +12,7 @@ export const CODE_USERS = {
   "new-owner": SIGN_IN_USERS["new-owner"],
 } as const satisfies Record<string, SandboxUser>;
 
-export type CodeName = keyof typeof CODE_USERS;
+type CodeName = keyof typeof CODE_USERS;
 
 export function codeNameFrom(name: string | undefined): CodeName {
   if (name === undefined || !Object.hasOwn(CODE_USERS, name)) {
