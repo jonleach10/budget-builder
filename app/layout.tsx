@@ -17,8 +17,10 @@ const jetbrainsMono = JetBrains_Mono({
   preload: false,
 });
 
+// Each page gives its own name, always fixed text: a title stays in the
+// browser's history, so it never holds an account name, an amount or bank text.
 export const metadata: Metadata = {
-  title: "Budget Builder",
+  title: { template: "%s · Budget Builder", default: "Budget Builder" },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

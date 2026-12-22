@@ -22,6 +22,15 @@ vi.mock("node:fs", async (importOriginal) => ({
   readdirSync: () => [],
 }));
 
+// The server waits for the rates stand-in, which ratesStandIn.test.ts covers.
+vi.mock("./ratesStandIn.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./ratesStandIn.ts")>()),
+  startRatesStandIn: async () => ({
+    url: "http://127.0.0.1:1/v2/providers/ecb/rates",
+    close: async () => {},
+  }),
+}));
+
 type FakeProcess = { pid: number; ppid: number; pgid: number; command: string };
 
 const SHELL = 11690;
@@ -225,6 +234,7 @@ describe("sandbox:prod", () => {
     vi.useFakeTimers();
     const server = fakeServer();
     await sandbox("prod");
+    await vi.advanceTimersByTimeAsync(0);
     expect(child.spawn.mock.calls.length).toBe(1);
 
     // sandbox:down stops the stack after the check, before the server listens,
@@ -243,14 +253,17 @@ describe("sandbox:prod", () => {
       "Refused: the sandbox stopped while the server started, so the server was stopped. Start it with npm run sandbox:up.",
     );
 
+    // The first exit is the one that ends the real process.
     server.emit("exit", 143);
-    expect(exit).toHaveBeenCalledWith(1);
+    expect(exit).toHaveBeenNthCalledWith(1, 1);
   });
 
   it("keeps serving when the sandbox still runs once the server listens", async () => {
     vi.useFakeTimers();
     const server = fakeServer();
     await sandbox("prod");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(child.spawn.mock.calls.length).toBe(1);
 
     start(PROD_SERVER);
     listen(PROD_SERVER.pid);
