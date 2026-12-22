@@ -9,6 +9,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFields,
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -16,7 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { glassField } from "@/components/ui/native-select";
 import { FieldError } from "@/components/ui/notice";
-import { useServerAction } from "@/hooks/use-server-action";
+import { useSave } from "@/hooks/use-save";
 import { renameAccountAction } from "./accountActions";
 import { NAME_LIMIT } from "./accountChanges";
 import type { KindOption } from "./accountKinds";
@@ -25,14 +26,21 @@ import { AccountPicker } from "./AccountPicker";
 import type { AccountPicker as PickerData } from "./accountScreenData";
 import { AddAccountForm, type AddedAccount } from "./AddAccountForm";
 import { withRenamedAccount, type AccountRename } from "./optimisticAccounts";
+import { ACCOUNTS_PATH } from "./rememberedAccount";
 
 const ADD_DESCRIPTION =
   "Import matches each statement to an account by its type and last four digits. Only the name can change later.";
 
-/** Opens the new account, so its page says what to import. */
+/**
+ * Opens the new account, so its page says what to import. An owner who left
+ * Accounts before the reply stays where they went. The address is read, because
+ * Back changes it at once, and the page only after the reply.
+ */
 function useOpenAdded() {
   const router = useRouter();
-  return ({ accountId }: AddedAccount) => router.push(accountHref(accountId));
+  return ({ accountId }: AddedAccount) => {
+    if (window.location.pathname === ACCOUNTS_PATH) router.push(accountHref(accountId));
+  };
 }
 
 function AddAccountDialog({
@@ -79,7 +87,7 @@ function RenameAccountDialog({
 }) {
   const [name, setName] = useState(account.name);
   const [error, setError] = useState<string | null>(null);
-  const { pending, run } = useServerAction();
+  const { saving, run } = useSave();
   const id = useId();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -105,29 +113,31 @@ function RenameAccountDialog({
           The type and last four digits stay the same, so imports still match
           this account.
         </DialogDescription>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div className="space-y-1.5">
-            <Label htmlFor={`${id}-name`} className="text-caption text-moon-mist">
-              Name
-            </Label>
-            <Input
-              id={`${id}-name`}
-              className={glassField}
-              autoComplete="off"
-              maxLength={NAME_LIMIT}
-              value={name}
-              aria-invalid={error !== null}
-              aria-describedby={`${id}-error`}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </div>
-          <FieldError id={`${id}-error`} message={error} />
-          <DialogFooter className="flex-col-reverse md:flex-row">
-            <OutlineButton onClick={() => onOpenChange(false)}>Cancel</OutlineButton>
-            <Button type="submit" className="h-11 md:h-9" disabled={pending}>
-              {pending ? "Saving..." : "Save"}
-            </Button>
-          </DialogFooter>
+        <form onSubmit={handleSubmit}>
+          <DialogFields saving={saving}>
+            <div className="space-y-1.5">
+              <Label htmlFor={`${id}-name`} className="text-caption text-moon-mist">
+                Name
+              </Label>
+              <Input
+                id={`${id}-name`}
+                className={glassField}
+                autoComplete="off"
+                maxLength={NAME_LIMIT}
+                value={name}
+                aria-invalid={error !== null}
+                aria-describedby={`${id}-error`}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </div>
+            <FieldError id={`${id}-error`} message={error} />
+            <DialogFooter className="flex-col-reverse md:flex-row">
+              <OutlineButton onClick={() => onOpenChange(false)}>Cancel</OutlineButton>
+              <Button type="submit" className="h-11 md:h-9">
+                {saving ? "Saving..." : "Save"}
+              </Button>
+            </DialogFooter>
+          </DialogFields>
         </form>
       </DialogContent>
     </Dialog>

@@ -86,12 +86,10 @@ function InfoLine({ children }: { children: ReactNode }) {
 export function RuleSortBox({
   view,
   alsoSort,
-  disabled,
   onAlsoSort,
 }: {
   view: RuleDialogView;
   alsoSort: boolean;
-  disabled: boolean;
   onAlsoSort: (checked: boolean) => void;
 }) {
   const boxId = useId();
@@ -147,9 +145,8 @@ export function RuleSortBox({
           id={boxId}
           type="checkbox"
           checked={alsoSort}
-          disabled={disabled}
           onChange={(event) => onAlsoSort(event.target.checked)}
-          className="size-[22px] shrink-0 accent-primary outline-none focus-visible:ring-2 focus-visible:ring-ring md:mt-px md:size-[18px]"
+          className="size-[22px] shrink-0 accent-primary outline-none disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-ring md:mt-px md:size-[18px]"
         />
         <span className="text-body-sm font-medium tabular-nums text-ice-highlight">
           {view.sort.checkLabel}

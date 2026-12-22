@@ -8,6 +8,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFields,
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -23,7 +24,7 @@ import { ruleDialogView, valueHint } from "@/features/review/ruleDialogView";
 import type { InboxRuleOffer } from "@/features/review/ruleFromCorrection";
 import { RuleSortBox } from "@/features/review/RuleSortBox";
 import type { SortNotice } from "@/features/review/ruleSort";
-import { useServerAction } from "@/hooks/use-server-action";
+import { useSave } from "@/hooks/use-save";
 import { cn } from "@/lib/utils";
 import { addRuleAction, editRuleAction } from "./actions";
 import {
@@ -148,7 +149,7 @@ function RuleEditor({
   const [alsoSort, setAlsoSort] = useState(false);
   const [valueError, setValueError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const { pending, run } = useServerAction();
+  const { saving, run } = useSave();
   const ids = useId();
   const view = useMemo(
     () => (inbox === undefined ? null : ruleDialogView(inbox.offer, form, categories)),
@@ -208,93 +209,92 @@ function RuleEditor({
     : "Save Rule";
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4" aria-busy={pending}>
-      <div className="space-y-1">
-        <DialogTitle>{rule === null ? "Add Rule" : "Edit Rule"}</DialogTitle>
-        {inbox !== undefined && (
-          <DialogDescription className="text-caption text-muted-foreground">
-            Applies to future imports. Rows already sorted don&apos;t change.
-          </DialogDescription>
+    <form onSubmit={handleSubmit}>
+      <DialogFields saving={saving}>
+        <div className="space-y-1">
+          <DialogTitle>{rule === null ? "Add Rule" : "Edit Rule"}</DialogTitle>
+          {inbox !== undefined && (
+            <DialogDescription className="text-caption text-muted-foreground">
+              Applies to future imports. Rows already sorted don&apos;t change.
+            </DialogDescription>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor={`${ids}-match`} className={LABEL}>
+            Match
+          </Label>
+          <NativeSelect
+            id={`${ids}-match`}
+            value={form.matchOn}
+            onChange={(event) =>
+              setForm({ ...form, matchOn: event.target.value })
+            }>
+            {MATCH_OPTIONS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor={`${ids}-value`} className={LABEL}>
+            Value
+          </Label>
+          <Input
+            id={`${ids}-value`}
+            className={cn(glassField, inbox !== undefined && "font-eyebrow")}
+            placeholder="CORNER MARKET"
+            autoComplete="off"
+            value={form.value}
+            aria-invalid={valueError !== null}
+            aria-describedby={`${ids}-value-error${inbox === undefined ? "" : ` ${ids}-value-hint`}`}
+            onChange={(event) => setForm({ ...form, value: event.target.value })}
+          />
+          {inbox !== undefined && (
+            <p id={`${ids}-value-hint`} className="text-caption text-muted-foreground">
+              {valueHint(form.matchOn, inbox.offer.codeInText)}
+            </p>
+          )}
+          <FieldError id={`${ids}-value-error`} message={valueError} />
+        </div>
+
+        {inbox === undefined ? (
+          <OutcomeFields
+            form={form}
+            categories={categories}
+            fieldId={ids}
+            onChange={setForm}
+          />
+        ) : (
+          <Gives offer={inbox.offer} />
         )}
-      </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor={`${ids}-match`} className={LABEL}>
-          Match
-        </Label>
-        <NativeSelect
-          id={`${ids}-match`}
-          value={form.matchOn}
-          disabled={pending}
-          onChange={(event) =>
-            setForm({ ...form, matchOn: event.target.value })
-          }>
-          {MATCH_OPTIONS.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </NativeSelect>
-      </div>
-
-      <div className="space-y-1.5">
-        <Label htmlFor={`${ids}-value`} className={LABEL}>
-          Value
-        </Label>
-        <Input
-          id={`${ids}-value`}
-          className={cn(glassField, inbox !== undefined && "font-eyebrow")}
-          placeholder="CORNER MARKET"
-          autoComplete="off"
-          value={form.value}
-          disabled={pending}
-          aria-invalid={valueError !== null}
-          aria-describedby={`${ids}-value-error${inbox === undefined ? "" : ` ${ids}-value-hint`}`}
-          onChange={(event) => setForm({ ...form, value: event.target.value })}
-        />
-        {inbox !== undefined && (
-          <p id={`${ids}-value-hint`} className="text-caption text-muted-foreground">
-            {valueHint(form.matchOn, inbox.offer.codeInText)}
-          </p>
+        {view !== null && (
+          <RuleSortBox
+            view={view}
+            alsoSort={alsoSort}
+            onAlsoSort={setAlsoSort}
+          />
         )}
-        <FieldError id={`${ids}-value-error`} message={valueError} />
-      </div>
 
-      {inbox === undefined ? (
-        <OutcomeFields
-          form={form}
-          categories={categories}
-          fieldId={ids}
-          onChange={setForm}
-        />
-      ) : (
-        <Gives offer={inbox.offer} />
-      )}
+        <FieldError message={saveError} />
 
-      {view !== null && (
-        <RuleSortBox
-          view={view}
-          alsoSort={alsoSort}
-          disabled={pending}
-          onAlsoSort={setAlsoSort}
-        />
-      )}
-
-      <FieldError message={saveError} />
-
-      <DialogFooter className="flex-wrap [&>*]:flex-1 md:[&>*]:flex-none">
-        <OutlineButton disabled={pending} onClick={onClose}>
-          Cancel
-        </OutlineButton>
-        {view?.kind === "earlier" && inbox !== undefined && (
-          <OutlineButton onClick={() => inbox.onEditEarlier(view.ruleId)}>
-            Edit Earlier Rule
+        <DialogFooter className="flex-wrap [&>*]:flex-1 md:[&>*]:flex-none">
+          <OutlineButton onClick={onClose}>
+            Cancel
           </OutlineButton>
-        )}
-        <Button type="submit" className="h-11 md:h-9" disabled={pending || blocked}>
-          {pending ? "Saving..." : submitLabel}
-        </Button>
-      </DialogFooter>
+          {view?.kind === "earlier" && inbox !== undefined && (
+            <OutlineButton onClick={() => inbox.onEditEarlier(view.ruleId)}>
+              Edit Earlier Rule
+            </OutlineButton>
+          )}
+          <Button type="submit" className="h-11 md:h-9" disabled={blocked}>
+            {saving ? "Saving..." : submitLabel}
+          </Button>
+        </DialogFooter>
+      </DialogFields>
     </form>
   );
 }

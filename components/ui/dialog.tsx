@@ -5,10 +5,71 @@ import * as DialogPrimitive from "@radix-ui/react-dialog"
 
 import { cn } from "@/lib/utils"
 
+/** Whether the dialog's form is saving. Null outside a dialog. */
+const DialogLock = React.createContext<React.RefObject<boolean> | null>(null)
+
+/** Escape and a click outside do nothing while its form saves. */
 function Dialog({
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />;
+  const lockRef = React.useRef(false)
+
+  return (
+    <DialogLock.Provider value={lockRef}>
+      <DialogPrimitive.Root
+        data-slot="dialog"
+        onOpenChange={(open) => {
+          if (open || !lockRef.current) onOpenChange?.(open)
+        }}
+        {...props} />
+    </DialogLock.Provider>
+  );
+}
+
+/**
+ * Holds everything in a dialog that saves: its fields, Cancel and the save
+ * button. While `saving`, none of it can be used and the dialog can't be closed,
+ * so the reply always finds the form that sent it. Outside a dialog it locks
+ * nothing, so one form can be used in both places.
+ */
+function DialogFields({
+  saving,
+  className,
+  ...props
+}: Omit<React.ComponentProps<"fieldset">, "disabled"> & { saving: boolean }) {
+  const lockRef = React.useContext(DialogLock)
+  const fieldsRef = React.useRef<HTMLFieldSetElement>(null)
+  const senderRef = React.useRef<HTMLElement | null>(null)
+
+  React.useLayoutEffect(() => {
+    if (lockRef === null) return
+    lockRef.current = saving
+
+    // A control that becomes unavailable loses focus, and Tab would then reach
+    // the page behind. The dialog holds focus until the form can be used again.
+    const dialog = fieldsRef.current?.closest<HTMLElement>("[data-slot=dialog-content]")
+    if (saving) {
+      senderRef.current = document.activeElement as HTMLElement | null
+      dialog?.focus()
+    } else if (senderRef.current !== null) {
+      if (document.activeElement === dialog) senderRef.current.focus()
+      senderRef.current = null
+    }
+    return () => {
+      lockRef.current = false
+    }
+  }, [saving, lockRef])
+
+  return (
+    <fieldset
+      ref={fieldsRef}
+      data-slot="dialog-fields"
+      disabled={saving && lockRef !== null}
+      aria-busy={saving || undefined}
+      className={cn("flex min-w-0 flex-col gap-4", className)}
+      {...props} />
+  );
 }
 
 function DialogContent({
@@ -78,4 +139,11 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-export { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle }
+export {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFields,
+  DialogFooter,
+  DialogTitle,
+}
