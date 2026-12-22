@@ -7,12 +7,14 @@
 - `npm run typecheck`
 - `npm run test`
 - `npm run build`
+- `npm run gates` runs the structure checks CI requires: lint with its size limits, then knip's dead-code check. When you remove an export recorded in `.knip-suppressions.json`, run `npx knip --prune-suppressions` to drop its entry. When you fix a size break recorded in `eslint-suppressions.json`, run `npx eslint . --prune-suppressions`.
 
 The local sandbox runs the app on local Supabase with synthetic rows. Run it from a worktree with no `.env.local`:
 
 - `npm run sandbox:start` starts everything from cold, and stays running
 - `npm run sandbox:flows [-- --prod]` resets the rows and runs the browser checks
 - `npm run sandbox:shot -- <path> [--phone] [--full] [--prod]` saves a screenshot
+- `npm run sandbox:code -- <user>` copies a seeded user's current sign-in code, for signing in by hand. The users are `owner`, `second-user`, `us-only-owner` and `new-owner`. It reads the key file this worktree's last seed or flows run wrote.
 - `npm run sandbox:prod` builds the app and serves it in production mode, and stays running. Run it from a running sandbox with the dev server stopped, and add `--prod` to flows and shots to use it. Development mode is the default.
 - `npm run sandbox:down` stops it, production mode included, and frees its memory
 
@@ -36,6 +38,7 @@ A budget for joint money across Chase accounts in the US and Commerzbank account
 - Never commit, log or send to analytics any real statement data, account numbers or transaction text. Test fixtures are synthetic.
 - No transaction data goes to AI services. Claude views screens only through the local sandbox, never the app on port 3000 or anything showing real rows.
 - UI work follows the project's `midnight-glass` skill, and interface text follows the `voice` skill.
+- When a size limit trips, split by responsibility, not line count. Don't export a helper only to move it to another file. Consider making the module a folder with private files. Use the deep-module vocabulary in the `codebase-design` skill: keep each module's interface small and its depth behind it. A file may pass the 500-line cap only with `/* eslint-disable max-lines -- <reason> */`, where the reason says why it's one module, such as naming its interface.
 
 ## One-way doors
 
