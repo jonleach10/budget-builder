@@ -33,6 +33,7 @@ test("a new owner chooses US Only once, before any screen", async ({
 
   await expect(page).toHaveURL(/\/setup$/);
   await expect(page.getByRole("heading", { name: "Choose Your Countries" })).toBeVisible();
+  await expect(page).toHaveTitle("Choose Your Countries · Budget Builder");
   await expect(page.getByRole("radio")).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await picture(page, "cty-01-setup-laptop");
@@ -57,6 +58,7 @@ test("a new owner chooses US Only once, before any screen", async ({
   // Next comes Add Your Accounts, offering the Chase types alone, at both widths.
   await page.waitForURL(({ pathname }) => pathname === "/setup/accounts");
   await expect(page.getByRole("heading", { name: "Add Your Accounts" })).toBeVisible();
+  await expect(page).toHaveTitle("Add Your Accounts · Budget Builder");
   for (const viewport of [PHONE, DESKTOP]) {
     await page.setViewportSize(viewport);
     await expect(page.getByLabel("Account Type").locator("option")).toHaveText([
