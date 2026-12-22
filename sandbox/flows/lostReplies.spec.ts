@@ -5,8 +5,8 @@ import { holdNextSave, letReplySettle, loseNextReply } from "./heldSaves.ts";
 import { shotName, WIDTHS } from "./widths.ts";
 
 /**
- * LATE-06 and LATE-07: what the owner can do after a save's reply is late or
- * lost. Each flow saves what's already stored, or deletes what it added.
+ * LATE-06 to LATE-08: what the owner can do after a save's reply is late or
+ * lost. Each flow saves what's already stored, or puts back what it changed.
  */
 
 const NO_ANSWER =
@@ -186,4 +186,79 @@ test("a rule saved again after its reply is lost is stored once", async ({ page 
   await stored.getByRole("button", { name: /^Delete / }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete Rule" }).click();
   await expect(stored).toHaveCount(0);
+});
+
+function lastMonth(): string {
+  const now = new Date();
+  const start = new Date(Date.UTC(now.getFullYear(), now.getMonth() - 1, 1));
+  return start.toISOString().slice(0, 7);
+}
+
+const LATE_LABEL = "Late label";
+
+/** A row no other flow uses, once a month. Not by role, which an open dialog hides. */
+const cinemaRow = (page: Page) => page.locator("tr").filter({ hasText: "SAMPLE CINEMA" });
+
+/** Labels the row in Edit Row, and waits out the limit with the dialog open. */
+async function labelWithNoAnswer(page: Page) {
+  await page.clock.install();
+  await page.goto(`/transactions?month=${lastMonth()}`);
+  const dialog = page.getByRole("dialog");
+  const label = dialog.getByLabel("Label", { exact: true });
+  const saveRow = async () => {
+    await dialog.getByRole("button", { name: "Save Row" }).click();
+  };
+  await cinemaRow(page).getByRole("button", { name: /^Edit / }).click();
+  await label.fill(LATE_LABEL);
+  const held = await holdNextSave(page);
+  await saveRow();
+  await held.sent;
+  await page.clock.runFor(35_000);
+  await expect(dialog.getByText(NO_ANSWER)).toBeVisible();
+  return { held, dialog, label, saveRow };
+}
+
+// LATE-08
+test("a label stored by a late reply stays when the next save changes only the category", async ({
+  page,
+}) => {
+  const { held, dialog, label, saveRow } = await labelWithNoAnswer(page);
+  const category = dialog.getByLabel("Category");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+
+  // Opened again before the reply, so it shows the row as it was.
+  await cinemaRow(page).getByRole("button", { name: /^Edit / }).click();
+  await expect(label).toHaveValue("");
+  await held.send();
+  await expect(cinemaRow(page)).toContainText(LATE_LABEL);
+  await category.selectOption({ label: "Dining" });
+  await saveRow();
+  await expect(dialog).toBeHidden();
+
+  await page.reload();
+  await expect(cinemaRow(page)).toContainText("Dining");
+  await expect(cinemaRow(page)).toContainText(LATE_LABEL);
+
+  // Puts the row back.
+  await cinemaRow(page).getByRole("button", { name: /^Edit / }).click();
+  await label.fill("");
+  await category.selectOption({ label: "Entertainment" });
+  await saveRow();
+  await expect(dialog).toBeHidden();
+});
+
+test("a label stored by a late reply can be taken back in the dialog that sent it", async ({
+  page,
+}) => {
+  const { held, dialog, label, saveRow } = await labelWithNoAnswer(page);
+  await held.send();
+  await expect(cinemaRow(page)).toContainText(LATE_LABEL);
+  await label.fill("");
+  await saveRow();
+  await expect(dialog).toBeHidden();
+
+  await page.reload();
+  await expect(cinemaRow(page)).toBeVisible();
+  await expect(cinemaRow(page)).not.toContainText(LATE_LABEL);
 });

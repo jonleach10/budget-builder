@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CircleAlert, X } from "lucide-react";
 import { IconButton, OutlineButton } from "@/components/ui/action-buttons";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import { editRowAction } from "./actions";
 import { CheckField } from "./CheckField";
 import type { RowEditChange } from "./optimisticRows";
 import {
+  comparedWith,
   editFrom,
   pairWarning,
   rowForm,
@@ -30,7 +31,7 @@ import {
   type PairWarningText,
   type RowForm,
 } from "./rowEditForm";
-import { LABEL_LIMIT } from "./rowEdits";
+import { LABEL_LIMIT, type RowEdit } from "./rowEdits";
 import type {
   TransactionLine,
   TransactionsScreenData,
@@ -222,7 +223,10 @@ export function EditRowForm({
   onSaved,
   onSaving,
 }: EditRowProps) {
-  const [form, setForm] = useState(() => rowForm(line));
+  const [opened] = useState(() => rowForm(line));
+  const [form, setForm] = useState(opened);
+  // Every field a save from this dialog has sent, stored or not.
+  const sentRef = useRef<RowEdit>({});
   const [saveError, setSaveError] = useState<string | null>(null);
   const { saving, run } = useSave();
   const fieldId = useId();
@@ -230,10 +234,13 @@ export function EditRowForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaveError(null);
-    const edit = editFrom(line, form);
+    const edit = editFrom(comparedWith(opened, line, sentRef.current), form);
 
     run(
-      () => editRowAction(line.id, edit, shownRow(line)),
+      () => {
+        sentRef.current = { ...sentRef.current, ...edit };
+        return editRowAction(line.id, edit, shownRow(line));
+      },
       (result) => {
         if (!result.ok) {
           setSaveError(result.message);
