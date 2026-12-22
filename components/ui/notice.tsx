@@ -44,9 +44,9 @@ function Notice({
   const reloads = message !== null && asksForReload(message.text)
 
   React.useEffect(() => {
-    // An open dialog hides the page behind it from screen readers.
+    // An open dialog, or a phone's menu, hides the page behind it from screen readers.
     const behindDialog = region.current?.closest("[aria-hidden=true]") != null
-    // `DialogContent` focuses an unseen error as the dialog closes.
+    // What hid it focuses an unseen error as it closes, with `takeUnseenError`.
     region.current?.toggleAttribute("data-unseen", behindDialog && message?.tone === "error")
     if (message !== null && !behindDialog) region.current?.focus()
   }, [message, region])
@@ -107,6 +107,17 @@ function useNotice<Message extends NoticeMessage = NoticeMessage>() {
   return { message, show, region }
 }
 
+/**
+ * The notice holding an error that came in while the page was hidden, for
+ * whatever hid it to focus as it closes. The owner can see the page from then
+ * on, so no notice stays marked, and a later result can replace the error.
+ */
+function takeUnseenError(): HTMLElement | null {
+  const unseen = document.querySelectorAll<HTMLElement>("[data-slot=notice][data-unseen]")
+  for (const notice of unseen) notice.removeAttribute("data-unseen")
+  return unseen[0] ?? null
+}
+
 /** A message beside the field or dialog it's about. */
 function FieldError({ id, message }: { id?: string; message: string | null }) {
   // Always rendered, so a screen reader announces a message when it appears.
@@ -123,4 +134,4 @@ function FieldError({ id, message }: { id?: string; message: string | null }) {
   );
 }
 
-export { FieldError, Notice, useNotice }
+export { FieldError, Notice, takeUnseenError, useNotice }

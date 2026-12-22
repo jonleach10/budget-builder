@@ -43,10 +43,10 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-07, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
 | `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, CTY-05, CTY-09 |
-| `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, EMPTY-01, CTY-06 |
+| `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-06, ACT-05, EMPTY-01, CTY-07 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10 |
-| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-05, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
+| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-05, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
 | Any other address | None | NAV-02 |
 
 Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public launch](#before-public-launch).
@@ -1471,7 +1471,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 
 ## Slow and failed saves
 
-What a save does to the form that sent it while it runs, and when its reply is late or never comes. `lateReplies.spec.ts` and `lostReplies.spec.ts` hold each save in the browser, because the sandbox answers too fast to act in between.
+What a save does to the form that sent it while it runs, and when its reply is late or never comes. `lateReplies.spec.ts`, `lostReplies.spec.ts` and `behindTheMenu.spec.ts` hold each save in the browser, because the sandbox answers too fast to act in between.
 
 ### LATE-01 A dialog that's saving
 
@@ -1608,6 +1608,22 @@ What a save does to the form that sent it while it runs, and when its reply is l
 4. Switch back to US and Germany.
 
 **Result**: after step 3 Countries shows US Only, and the notice still says why the category can't be deleted, with focus, so a phone scrolls to it. Step 4 says "Switched to US and Germany."
+
+### LATE-10 A failure behind the phone's menu
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: the category of one row each time. Adds one rule and sorts the rows it matches, then Undo removes both.
+- **Start**: `/review`, then `/settings`, phone width.
+- **Automated in**: `behindTheMenu.spec.ts`.
+
+1. Accept a PARCELPOINT group, then add a rule that sorts the matching rows, as in REV-05.
+2. Click Undo with the connection held, open the menu at the top left, and let the save fail.
+3. Close the menu, then click Undo again.
+4. Do the same with Sort the Rest, after a rule that was saved without sorting its rows.
+5. On Settings, delete a category with the connection held. Open the menu, let the save fail, and close the menu.
+
+**Result**: once the menu closes in step 3, the notice says the server can't be reached, with Undo still beside it. After Undo works, the notice says the rule was deleted and the rows are back in review, and the failure is gone. In step 4 the notice says how many more rows were sorted, and Sort the Rest is gone. In step 5 the notice says the server can't be reached, in view and with focus.
 
 ## A user with no rows
 

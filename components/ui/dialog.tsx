@@ -3,6 +3,7 @@
 import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 
+import { takeUnseenError } from "@/components/ui/notice"
 import { cn } from "@/lib/utils"
 
 /** Whether the dialog's form is saving. Null outside a dialog. */
@@ -72,13 +73,6 @@ function DialogFields({
   );
 }
 
-/** The page's notice, if it's marked as holding an unseen error. Clears the mark. */
-function takeUnseenError(): HTMLElement | null {
-  const unseen = document.querySelector<HTMLElement>("[data-slot=notice][data-unseen]")
-  unseen?.removeAttribute("data-unseen")
-  return unseen
-}
-
 function DialogContent({
   className,
   children,
@@ -97,8 +91,6 @@ function DialogContent({
         data-slot="dialog-content"
         onOpenAutoFocus={() => {
           opener.current = document.activeElement as HTMLElement | null
-          // Seen by now, if it came in behind the phone's menu, which leaves the mark.
-          takeUnseenError()
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()

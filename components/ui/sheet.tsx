@@ -4,6 +4,7 @@ import * as React from "react"
 import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 
+import { takeUnseenError } from "@/components/ui/notice"
 import { cn } from "@/lib/utils"
 
 function Sheet({
@@ -58,6 +59,14 @@ function SheetContent({
       <SheetOverlay />
       <SheetPrimitive.Content
         data-slot="sheet-content"
+        onCloseAutoFocus={(event) => {
+          // An error that came in behind the sheet, such as the phone's menu, is
+          // put in view. With none, focus goes where Radix sends it.
+          const unseen = takeUnseenError()
+          if (unseen === null) return
+          event.preventDefault()
+          unseen.focus()
+        }}
         className={cn(
           "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out fixed z-50 flex flex-col gap-4 shadow-lg transition ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500",
           side === "right" &&
