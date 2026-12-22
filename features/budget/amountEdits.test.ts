@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editAmount, withoutSent } from "./amountEdits";
+import { editAmount, editsToSend, goneEdits, withoutSent, withoutUnchanged } from "./amountEdits";
 
 describe("editAmount", () => {
   it("keeps only the categories the owner typed in", () => {
@@ -55,5 +55,50 @@ describe("withoutSent", () => {
     expect(
       withoutSent({ "cat-dining": "110" }, { "cat-dining": "100" }),
     ).toEqual({ "cat-dining": "110" });
+  });
+});
+
+describe("withoutUnchanged", () => {
+  // While 100 was saving, each field was put back to what's stored.
+  it.each([
+    ["a blank field emptied again", "", ""],
+    ["a blank field left with a space", " ", ""],
+    ["an amount typed back as it was", "200.00", "200.00"],
+  ])("drops %s, once the save has failed", (_, text, stored) => {
+    expect(
+      withoutUnchanged(
+        { "cat-dining": text, "cat-gas": "90" },
+        { "cat-dining": stored, "cat-gas": "150.00" },
+      ),
+    ).toEqual({ "cat-gas": "90" });
+  });
+
+  it("keeps a stored amount that was cleared, so the next save stores 0", () => {
+    const edits = { "cat-dining": "" };
+
+    expect(withoutUnchanged(edits, { "cat-dining": "200.00" })).toEqual(edits);
+  });
+
+  it("keeps an edit for a category that's gone, so the screen can say so", () => {
+    const edits = { "cat-pets": "50" };
+
+    expect(withoutUnchanged(edits, { "cat-dining": "" })).toEqual(edits);
+  });
+});
+
+describe("a category that's gone from the screen", () => {
+  const edits = { "cat-dining": "100", "cat-pets": "50" };
+  const stored = { "cat-dining": "" };
+
+  it("isn't sent", () => {
+    expect(editsToSend(edits, stored)).toEqual({ "cat-dining": "100" });
+  });
+
+  it("is listed with what was typed for it", () => {
+    expect(goneEdits(edits, stored)).toEqual({ "cat-pets": "50" });
+  });
+
+  it("isn't listed when its field was left blank", () => {
+    expect(goneEdits({ "cat-pets": " " }, stored)).toEqual({});
   });
 });

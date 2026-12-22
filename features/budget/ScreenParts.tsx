@@ -18,7 +18,7 @@ export function InfoNotice({
         aria-hidden="true"
       />
       {href === null ? (
-        <span>{text}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{text}</span>
       ) : (
         <IntentLink
           href={href}

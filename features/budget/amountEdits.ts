@@ -28,3 +28,26 @@ export function editAmount(
 export function withoutSent(edits: AmountEdits, sent: AmountEdits): AmountEdits {
   return without(edits, (id, text) => sent[id] === text);
 }
+
+/**
+ * The edits left after a save that failed. Text typed while it ran may match
+ * what's stored, which is all the field shows again now, so it isn't an edit.
+ * `stored` is each amount as the screen had it when the save was sent, blank
+ * for none.
+ */
+export function withoutUnchanged(edits: AmountEdits, stored: AmountEdits): AmountEdits {
+  return without(edits, (id, text) => stored[id] === text.trim());
+}
+
+/**
+ * The edits a save sends. One for a category that has left the screen, such as
+ * one deleted on another device, would make the database refuse them all.
+ */
+export function editsToSend(edits: AmountEdits, stored: AmountEdits): AmountEdits {
+  return without(edits, (id) => !Object.hasOwn(stored, id));
+}
+
+/** What was typed for categories that have left the screen, so it can say so. */
+export function goneEdits(edits: AmountEdits, stored: AmountEdits): AmountEdits {
+  return without(edits, (id, text) => Object.hasOwn(stored, id) || text.trim() === "");
+}
