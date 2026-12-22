@@ -17,6 +17,12 @@ This repo is public. Never put real statement data, account numbers or transacti
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
+## The ready-for-agent label
+
+`ready-for-agent` is the owner's word that agents can build the ticket and merge its PR without asking (`CLAUDE.md`, "PR policy"). The owner adds it, or tells a session to for that ticket. No agent adds it by itself, even when a skill such as `to-spec` or `to-tickets` says to: publish without it, and say so.
+
+A ticket carries it only when the owner opened it or it was filed from the owner's session, its design is settled, nothing blocks its design, and it opens no one-way door. If one of those stops being true, take the label off and say why in a comment.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
