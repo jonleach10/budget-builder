@@ -1,55 +1,59 @@
 import { useSyncExternalStore } from "react";
-import { accountHref, lastAccountCookie } from "./accountParams";
+import {
+  accountHref,
+  EXPIRE_OLD_LAST_ACCOUNT_COOKIE,
+  lastAccountCookie,
+  lastAccountIn,
+} from "./accountParams";
 
 /** The bare Accounts address, which shows the account in the last-account cookie. */
 export const ACCOUNTS_PATH = "/accounts";
 
 /**
- * Where a link to Accounts goes: the account shown last, by name, once the tab
- * knows it. The browser keeps pages by address, so a named address can't show
- * an account picked since, as the bare one could. The tab can't read the cookie
- * itself off Accounts (its path is /accounts), so until Accounts has shown an
- * account in this tab, the link is the bare address and the server reads it.
+ * Where a link to Accounts goes: the remembered account, by name. The browser
+ * keeps pages by address, so a named address can't show an account picked
+ * since, as the bare one could. The bare address is only for when no account
+ * is remembered.
  */
 export function accountsHref(remembered: string | null): string {
   return remembered === null ? ACCOUNTS_PATH : accountHref(remembered);
 }
 
-/** The account Accounts showed last in this tab: the one the last-account cookie holds. */
+/** The account any tab showed last, as the last-account cookie holds it. */
 export type RememberedAccount = {
   current(): string | null;
-  /** Called as Accounts shows an account: writes the cookie, then tells listeners of a change. */
+  /** Called as Accounts shows an account: writes the cookie, then tells listeners. */
   remember(accountId: string): void;
   subscribe(onChange: () => void): () => void;
 };
 
-export function createRememberedAccount(
-  writeCookie: (cookie: string) => void,
-): RememberedAccount {
-  let shown: string | null = null;
+export function createRememberedAccount(): RememberedAccount {
   const listeners = new Set<() => void>();
 
   return {
-    current: () => shown,
+    current: () => lastAccountIn(document.cookie),
     remember(accountId) {
-      writeCookie(lastAccountCookie(accountId));
-      if (accountId === shown) return;
-      shown = accountId;
+      document.cookie = EXPIRE_OLD_LAST_ACCOUNT_COOKIE;
+      document.cookie = lastAccountCookie(accountId);
       for (const listener of listeners) listener();
     },
     subscribe(onChange) {
       listeners.add(onChange);
+      // Another tab may have shown another account. The owner has to come back
+      // to this one to click here, so its links read the cookie again then.
+      window.addEventListener("focus", onChange);
+      document.addEventListener("visibilitychange", onChange);
       return () => {
         listeners.delete(onChange);
+        window.removeEventListener("focus", onChange);
+        document.removeEventListener("visibilitychange", onChange);
       };
     },
   };
 }
 
-/** The browser's one copy. Only effects call `remember`, so a server never holds an account. */
-export const rememberedAccount = createRememberedAccount((cookie) => {
-  document.cookie = cookie;
-});
+/** The tab's one copy. It holds no account itself, so a server never does either. */
+export const rememberedAccount = createRememberedAccount();
 
 /** The address for a link to Accounts. A server render has no account, so it's the bare one. */
 export function useAccountsHref(): string {

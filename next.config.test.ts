@@ -27,7 +27,7 @@ describe("the browser's cache of screens", () => {
   it("keeps Accounts like any screen, since no link in the app goes to its bare address", () => {
     // The bare /accounts follows the last-account cookie, so a kept copy of it
     // could be an account picked before. Links name the account instead, through
-    // accountsHref, which gives the bare address only before the tab has shown one.
+    // accountsHref, which gives the bare address only while none is remembered.
     const page = readFileSync("app/(app)/accounts/page.tsx", "utf8");
     expect(page).not.toContain("unstable_dynamicStaleTime");
 
