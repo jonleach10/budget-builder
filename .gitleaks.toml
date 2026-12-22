@@ -10,3 +10,10 @@ condition = "AND"
 targetRules = ["generic-api-key"]
 paths = ['''^sandbox/totp\.test\.ts$''']
 regexes = ['''^GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ$''']
+
+[[allowlists]]
+description = "The same RFC 6238 test seed, in the test of sandbox:code, which copies a sandbox user's sign-in code. It's a published test vector, not a credential."
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^sandbox/code\.test\.ts$''']
+regexes = ['''^GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ$''']
