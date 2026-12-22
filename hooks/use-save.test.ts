@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActionResult } from "@/lib/actionResult";
-import { answerInTime, NO_ANSWER } from "./use-save";
+import { NO_ANSWER } from "@/lib/outOfStep";
+import { answerInTime } from "./use-save";
 
 const saved: ActionResult = { ok: true, notice: "The row was saved." };
 
