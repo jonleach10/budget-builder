@@ -1,0 +1,214 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+
+/**
+ * Saving and copying amounts on Budget, with a second page standing in for the
+ * owner's other device. Each test has a month or a view of its own, and none changes
+ * an amount that another one copies and reads, so their order doesn't matter.
+ */
+
+/** Such as "2026-10", this many months from now, in UTC as the app reads it. */
+function monthKey(offset: number): string {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offset, 1))
+    .toISOString()
+    .slice(0, 7);
+}
+
+const budgetPage = (offset: number, view: "us" | "germany") =>
+  `/budget?month=${monthKey(offset)}&view=${view}`;
+const usBudget = (offset: number) => budgetPage(offset, "us");
+
+const amountFor = (page: Page, category: string) =>
+  page.getByRole("textbox", { name: `Budget for ${category}` });
+
+async function picture(page: Page, name: string): Promise<void> {
+  const folder = process.env.SANDBOX_SHOT_DIR ?? "sandbox/.shots";
+  mkdirSync(folder, { recursive: true });
+  // Next's dev badge floats over rows, and it isn't part of the app.
+  await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
+  await page.screenshot({
+    path: join(folder, `${name}.png`),
+    animations: "disabled",
+  });
+}
+
+/** Waits for the page to go quiet, because text typed before React attaches is lost. */
+async function open(page: Page, address: string): Promise<void> {
+  await page.goto(address, { waitUntil: "networkidle" });
+}
+
+async function save(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Save Budget" }).click();
+  await expect(page.getByText("Budget saved.")).toBeVisible();
+}
+
+async function copyOnAnotherDevice(context: BrowserContext, address: string): Promise<void> {
+  const other = await context.newPage();
+  await open(other, address);
+  await other.getByRole("button", { name: /^Copy / }).click();
+  await expect(other.getByText(/^Amounts copied from /)).toBeVisible();
+  await expect(amountFor(other, "Groceries")).toHaveValue("600.00");
+  await other.close();
+}
+
+/** Keeps the page's next save in the browser until the test lets it go. */
+async function holdSave(page: Page): Promise<{ sent: Promise<unknown>; letGo: () => void }> {
+  let letGo = () => {};
+  const released = new Promise<void>((done) => {
+    letGo = done;
+  });
+  await page.route("**/budget?*", async (route) => {
+    if (route.request().method() === "POST") await released;
+    await route.continue();
+  });
+  const sent = page.waitForRequest((request) => request.method() === "POST");
+  return { sent, letGo };
+}
+
+test("a page opened before another device copied the month keeps every copied amount", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, usBudget(1));
+  await expect(amountFor(page, "Groceries")).toHaveValue("");
+
+  await copyOnAnotherDevice(context, usBudget(1));
+
+  await amountFor(page, "Dining").fill("100");
+  await save(page);
+
+  await page.reload();
+  await expect(amountFor(page, "Dining")).toHaveValue("100.00");
+  await expect(amountFor(page, "Groceries")).toHaveValue("600.00");
+  await expect(amountFor(page, "Shopping")).toHaveValue("250.00");
+  await expect(amountFor(page, "Gas")).toHaveValue("150.00");
+  await expect(amountFor(page, "Housing")).toHaveValue("1850.00");
+  // Never budgeted, so nothing was stored for it.
+  await expect(amountFor(page, "Health")).toHaveValue("");
+});
+
+test("an amount typed and deleted again isn't saved over another device's", async ({
+  page,
+  context,
+}) => {
+  await open(page, usBudget(-5));
+  await expect(amountFor(page, "Groceries")).toHaveValue("");
+
+  await copyOnAnotherDevice(context, usBudget(-5));
+
+  // Typed in the wrong field, then put back as it was.
+  await amountFor(page, "Groceries").pressSequentially("1");
+  await amountFor(page, "Groceries").press("Backspace");
+  await amountFor(page, "Dining").fill("100");
+  await save(page);
+
+  await page.reload();
+  await expect(amountFor(page, "Dining")).toHaveValue("100.00");
+  await expect(amountFor(page, "Groceries")).toHaveValue("600.00");
+});
+
+test("a page opened before another device changed an amount keeps that change", async ({
+  page,
+  context,
+}) => {
+  await open(page, usBudget(-2));
+  await expect(amountFor(page, "Groceries")).toHaveValue("600.00");
+
+  const other = await context.newPage();
+  await open(other, usBudget(-2));
+  await amountFor(other, "Groceries").fill("700");
+  await save(other);
+  await other.close();
+
+  await amountFor(page, "Dining").fill("100");
+  await save(page);
+
+  await page.reload();
+  await expect(amountFor(page, "Dining")).toHaveValue("100.00");
+  await expect(amountFor(page, "Groceries")).toHaveValue("700.00");
+});
+
+test("two devices changing the same amount keep the last one saved", async ({
+  page,
+  context,
+}) => {
+  await open(page, usBudget(-3));
+  await expect(amountFor(page, "Groceries")).toHaveValue("600.00");
+
+  const other = await context.newPage();
+  await open(other, usBudget(-3));
+  await amountFor(other, "Groceries").fill("700");
+  await save(other);
+  await other.close();
+
+  await amountFor(page, "Groceries").fill("650");
+  await save(page);
+
+  await page.reload();
+  await expect(amountFor(page, "Groceries")).toHaveValue("650.00");
+});
+
+test("a cleared amount is saved as 0", async ({ page }) => {
+  await open(page, usBudget(-4));
+  await expect(amountFor(page, "Gas")).toHaveValue("150.00");
+
+  await amountFor(page, "Gas").fill("");
+  await save(page);
+  await expect(amountFor(page, "Gas")).toHaveValue("0.00");
+
+  await page.reload();
+  await expect(amountFor(page, "Gas")).toHaveValue("0.00");
+  await expect(amountFor(page, "Dining")).toHaveValue("200.00");
+});
+
+test("amounts typed during a save stay in their fields, for the next save", async ({ page }) => {
+  await open(page, usBudget(-1));
+  await expect(amountFor(page, "Groceries")).toHaveValue("600.00");
+  const { sent, letGo } = await holdSave(page);
+
+  await amountFor(page, "Dining").fill("100");
+  await amountFor(page, "Gas").fill("90");
+  await page.getByRole("button", { name: "Save Budget" }).click();
+  await sent;
+  await expect(page.getByRole("button", { name: "Saving..." })).toBeVisible();
+  // One field the save didn't send, and one it did, changed again since.
+  await amountFor(page, "Groceries").fill("123.45");
+  await amountFor(page, "Dining").fill("110");
+  letGo();
+
+  await expect(page.getByText("Budget saved.")).toBeVisible();
+  await expect(amountFor(page, "Groceries")).toHaveValue("123.45");
+  await expect(amountFor(page, "Dining")).toHaveValue("110");
+  // Sent and left alone, so it shows the saved amount.
+  await expect(amountFor(page, "Gas")).toHaveValue("90.00");
+  // Budgeted is still what's stored, so the typed amounts aren't saved yet.
+  await expect(page.getByRole("row", { name: /^Total/ })).toContainText("$2,890.00");
+  await picture(page, "budget-typed-during-save");
+
+  await save(page);
+  await page.reload();
+  await expect(amountFor(page, "Groceries")).toHaveValue("123.45");
+  await expect(amountFor(page, "Dining")).toHaveValue("110.00");
+  await expect(amountFor(page, "Gas")).toHaveValue("90.00");
+});
+
+test("an amount typed before a copy stays in its field, for the next save", async ({ page }) => {
+  await open(page, budgetPage(1, "germany"));
+  await expect(amountFor(page, "Groceries")).toHaveValue("");
+
+  await amountFor(page, "Groceries").fill("500");
+  await page.getByRole("button", { name: /^Copy / }).click();
+
+  await expect(page.getByText(/^Amounts copied from /)).toBeVisible();
+  await expect(amountFor(page, "Insurance")).toHaveValue("45.00");
+  await expect(amountFor(page, "Groceries")).toHaveValue("500");
+  await picture(page, "budget-typed-before-copy");
+
+  await save(page);
+  await page.reload();
+  await expect(amountFor(page, "Groceries")).toHaveValue("500.00");
+  await expect(amountFor(page, "Insurance")).toHaveValue("45.00");
+});

@@ -40,7 +40,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02 |
-| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
+| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
 | `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, ACT-01, ACT-03 to ACT-06, EMPTY-01, CTY-04, CTY-09 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, ACC-30, EMPTY-01, CTY-05, CTY-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, EMPTY-01, CTY-06 |
@@ -299,7 +299,7 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 1. Click Next month.
 2. A panel says there's no budget for that month and offers to copy the current month. Click its Copy button.
 
-**Result**: a notice says the amounts were copied from the current month. The table shows the copied amounts. Germany for next month still offers its own copy.
+**Result**: a notice says the amounts were copied from the current month. The table shows the copied amounts. Germany for next month still offers its own copy. An amount typed before clicking Copy is in BUD-09.
 
 ### BUD-05 Germany and Combined
 
@@ -335,6 +335,37 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 1. Open Combined for that month.
 
 **Result**: a panel says Combined figures need a saved EUR rate for that month. The month and view controls still work.
+
+### BUD-08 Save from a page left open on another device
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: adds the US budget amounts for next month, and changes US amounts for Dining, Groceries and Gas in months before the current one.
+- **Start**: `/budget`, US view, open in two windows on the same month. The second window stands in for the other device.
+- **Automated in**: `budgetSaves.spec.ts`. The first step runs at phone width and the others at desktop width.
+
+1. On next month, copy the amounts in the second window. In the first, still blank, enter an amount for Dining and click Save Budget. Reload it.
+2. On another month with no budget, do the same, but first type a digit in Groceries in the first window and delete it.
+3. On a month with a budget, change Groceries and save in the second window. In the first, change Dining and save. Reload it.
+4. On another month with a budget, change Groceries and save in the second window. In the first, change Groceries to a different amount and save. Reload it.
+5. On another month with a budget, clear Gas and save. Reload the page.
+
+**Result**: a save changes only the amounts edited on that page. Steps 1 and 2 keep every copied amount and store the new one for Dining. Step 3 keeps both changes. Step 4 keeps the amount saved last, with no warning. Step 5 shows Gas as 0.00.
+
+### BUD-09 Type during a save or before a copy
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: three US budget amounts for last month, and the Germany budget amounts for next month.
+- **Start**: `/budget`, last month, US view, on a connection slow enough to type while the button says "Saving...".
+- **Automated in**: `budgetSaves.spec.ts`, at desktop width.
+
+1. Change Dining and Gas and click Save Budget. While it saves, change Groceries, and change Dining again.
+2. Click Save Budget again and reload the page.
+3. Open next month in the Germany view. Enter an amount for Groceries, then click the panel's Copy button.
+4. Click Save Budget and reload the page.
+
+**Result**: after step 1's notice says "Budget saved.", Groceries and Dining still show what was typed last, Gas shows its saved amount, and the Total counts only what was saved. Step 2 stores the rest. After step 3, Groceries still shows the typed amount, and the other categories show the copied ones. Step 4 stores the typed amount.
 
 ## Accounts
 
