@@ -111,7 +111,7 @@ describe("AppSidebar", () => {
       }
     });
 
-    it("is the bare address before the tab has shown an account", () => {
+    it("is the bare address while no account is remembered", () => {
       expect(accountsLink(html)).toBe("/accounts");
     });
 
