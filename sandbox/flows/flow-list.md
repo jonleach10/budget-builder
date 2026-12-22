@@ -340,23 +340,24 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
-- **Changes**: adds the US budget amounts for next month, and changes US amounts for Dining, Groceries and Gas in months before the current one.
+- **Changes**: adds every US budget amount for next month and for an earlier month that had none, and changes US amounts for Dining, Groceries and Gas in other months before the current one. Step 6 adds a category and deletes it, and changes Germany's Groceries for last month.
 - **Start**: `/budget`, US view, open in two windows on the same month. The second window stands in for the other device.
-- **Automated in**: `budgetSaves.spec.ts`. The first step runs at phone width and the others at desktop width.
+- **Automated in**: `budgetSaves.spec.ts`. The first step runs at phone width and the others at desktop width. Step 6's message is checked at both.
 
 1. On next month, copy the amounts in the second window. In the first, still blank, enter an amount for Dining and click Save Budget. Reload it.
 2. On another month with no budget, do the same, but first type a digit in Groceries in the first window and delete it.
 3. On a month with a budget, change Groceries and save in the second window. In the first, change Dining and save. Reload it.
 4. On another month with a budget, change Groceries and save in the second window. In the first, change Groceries to a different amount and save. Reload it.
 5. On another month with a budget, clear Gas and save. Reload the page.
+6. Add a category, Pets, in Settings in the second window. In the first, open last month in the Germany view and enter 50 for Pets. Delete Pets in the second window. In the first, change Groceries and click Save Budget, then click it again. Reload the page.
 
-**Result**: a save changes only the amounts edited on that page. Steps 1 and 2 keep every copied amount and store the new one for Dining. Step 3 keeps both changes. Step 4 keeps the amount saved last, with no warning. Step 5 shows Gas as 0.00.
+**Result**: a save changes only the amounts edited on that page. Steps 1 and 2 keep every copied amount and store the new one for Dining. Step 3 keeps both changes. Step 4 keeps the amount saved last, with no warning. Step 5 shows Gas as 0.00. In step 6, the first save says "The budget wasn't saved. Try again.", Pets leaves the page, and a message says "Pets was deleted, so the amount typed for it (50) isn't saved." The second save stores Groceries, and the message goes.
 
 ### BUD-09 Type during a save or before a copy
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
-- **Changes**: three US budget amounts for last month, and the Germany budget amounts for next month.
+- **Changes**: three US budget amounts for last month, the Germany budget amounts for next month, and every US budget amount for two months that had none.
 - **Start**: `/budget`, last month, US view, on a connection slow enough to type while the button says "Saving...".
 - **Automated in**: `budgetSaves.spec.ts`, at desktop width.
 
@@ -364,8 +365,10 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 2. Click Save Budget again and reload the page.
 3. Open next month in the Germany view. Enter an amount for Groceries, then click the panel's Copy button.
 4. Click Save Budget and reload the page.
+5. On a US month with no budget, enter an amount for Groceries and click Save Budget. While it saves, empty Groceries again, then cut the connection so the save fails. Reconnect. Copy the month's amounts in a second window. In the first, enter an amount for Dining and save. Reload it.
+6. On another US month with no budget, enter an amount for Dining and click Save Budget. While it saves, copy the month's amounts in a second window. In the first, type a digit in Groceries and delete it, and change Shopping. When the save is done, save again and reload.
 
-**Result**: after step 1's notice says "Budget saved.", Groceries and Dining still show what was typed last, Gas shows its saved amount, and the Total counts only what was saved. Step 2 stores the rest. After step 3, Groceries still shows the typed amount, and the other categories show the copied ones. Step 4 stores the typed amount.
+**Result**: after step 1's notice says "Budget saved.", Groceries and Dining still show what was typed last, Gas shows its saved amount, and the Total counts only what was saved. Step 2 stores the rest. After step 3, Groceries still shows the typed amount, and the other categories show the copied ones. Step 4 stores the typed amount. Steps 5 and 6 keep the copied Groceries amount and store Dining. Step 6 also stores the typed Shopping amount. In step 6, the Copy button is gone while the save runs.
 
 ## Accounts
 
@@ -1382,14 +1385,15 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 
 - **Session**: US Only owner.
 - **Release**: Go-live.
-- **Changes**: Nothing.
+- **Changes**: adds the budget amounts for next month.
 - **Start**: `/budget`.
-- **Automated in**: `countriesUsOnly.spec.ts`.
+- **Automated in**: `countriesUsOnly.spec.ts`, and `budgetSaves.spec.ts` for step 3, at desktop width.
 
 1. Look at the current month.
 2. Go to `/budget?view=germany`, then `/budget?view=combined`.
+3. Open next month in two windows and copy the amounts in the second. In the first, still blank, enter an amount for Dining and click Save Budget. While it saves, enter an amount for Gas. When it's done, save again and reload.
 
-**Result**: Budget shows the US budget in USD, which can be edited and saved as in BUD-02, with the month control and no view switcher. Step 2 shows the US budget too. There's no panel about a missing EUR rate. On a phone, the same, with the menu as in CTY-02.
+**Result**: Budget shows the US budget in USD, which can be edited and saved as in BUD-02, with the month control and no view switcher. Step 2 shows the US budget too. There's no panel about a missing EUR rate. Step 3 keeps every copied amount and stores Dining and Gas, as in BUD-08 and BUD-09. On a phone, the same, with the menu as in CTY-02.
 
 ### CTY-04 Accounts with US Only
 
