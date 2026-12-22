@@ -47,6 +47,21 @@ export async function holdNextSave(page: Page): Promise<HeldSave> {
 }
 
 /**
+ * Lets the next save reach the server and be stored, then loses its reply. The
+ * promise it gives resolves once it's lost, and later saves go straight through.
+ */
+export async function loseNextReply(page: Page): Promise<{ lost: Promise<unknown> }> {
+  let held = false;
+  await page.route("**/*", async (route) => {
+    if (held || !isSave(route.request())) return route.fallback();
+    held = true;
+    await route.fetch();
+    await route.abort();
+  });
+  return { lost: page.waitForEvent("requestfailed", isSave) };
+}
+
+/**
  * Waits for a reply's effects where the right result is that nothing changes,
  * so the page has nothing to wait for.
  */

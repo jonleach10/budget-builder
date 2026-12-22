@@ -41,12 +41,12 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02 |
 | `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-07, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
-| `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, EMPTY-01, CTY-04, CTY-09 |
+| `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, ACC-30, EMPTY-01, CTY-05, CTY-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-06, ACT-05, EMPTY-01, CTY-07 |
-| `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, EMPTY-01, CTY-06, CTY-10, TXN-10 |
-| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-05, LATE-01, LATE-04, LATE-05, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
+| `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10 |
+| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-05, LATE-01, LATE-04, LATE-05, LATE-06, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
 | Any other address | None | NAV-02 |
 
 Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public launch](#before-public-launch).
@@ -1471,7 +1471,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 
 ## Slow and failed saves
 
-What a save does to the form that sent it while it runs, and when its reply is late or never comes. `lateReplies.spec.ts` holds each save in the browser, because the sandbox answers too fast to act in between.
+What a save does to the form that sent it while it runs, and when its reply is late or never comes. `lateReplies.spec.ts` and `lostReplies.spec.ts` hold each save in the browser, because the sandbox answers too fast to act in between.
 
 ### LATE-01 A dialog that's saving
 
@@ -1501,7 +1501,7 @@ What a save does to the form that sent it while it runs, and when its reply is l
 3. Click Cancel, open Rename Account again and type a name.
 4. Let the reply arrive.
 
-**Result**: step 2 says "The server hasn't answered, so this change may still be saved. Reload the page to check.", and the dialog can be used and closed again. The dialog in step 3 has no message. In step 4 it stays open and keeps the typed name.
+**Result**: step 2 says "The server hasn't answered, so this change may still be saved. Reload the page to check.", with a Reload button, and the dialog can be used and closed again. The dialog in step 3 has no message. In step 4 it stays open and keeps the typed name.
 
 ### LATE-03 A merchant group accepted while another is open
 
@@ -1516,8 +1516,9 @@ What a save does to the form that sent it while it runs, and when its reply is l
 3. Let the reply arrive.
 4. Do the same with a save that fails.
 5. Do the same again, but in step 2 open Change on one of the other group's rows and start typing a label.
+6. On a phone, open Change on one of the other group's rows, let the accept fail behind it, then click Save Row. Do it again with Cancel.
 
-**Result**: in step 3 the notice says the rows were saved, and the other group stays open with its category. In step 4 the notice starts with the refused group's name, the group is back in the list, and the other one stays open with its category. In step 5 the notice shows behind the dialog, and typing goes on where it was.
+**Result**: in step 3 the notice says the rows were saved, and the other group stays open with its category. In step 4 the notice starts with the refused group's name, the group is back in the list, and the other one stays open with its category. In step 5 the notice shows behind the dialog, and typing goes on where it was. In step 6 the page shows the refused group's message once the dialog closes, not that the row was saved. The next row saved replaces it.
 
 ### LATE-04 A category rename that's saving
 
@@ -1546,6 +1547,37 @@ What a save does to the form that sent it while it runs, and when its reply is l
 3. Add a third name and leave the field alone.
 
 **Result**: in step 2 the first category is listed and the field keeps the second name. In step 3 the field empties. ACT-02 checks the same on Add Your Accounts.
+
+### LATE-06 Saving again after a save with no answer
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/accounts`, then `/settings`.
+- **Automated in**: `lostReplies.spec.ts`.
+
+1. Click Rename Account, then Save, with the connection held. Wait 30 seconds and click Cancel.
+2. Open Rename Account again, type a name and click Save.
+3. Click Cancel. Do step 2 again, and click Reload.
+4. Do steps 1 and 2 again, and let the first reply arrive. Click Save.
+5. Do step 1 again, open Settings from the sidebar, and rename a category.
+6. On Settings, do step 1 with a category's rename. Then add a category, and delete one.
+
+**Result**: step 2 says at once "This change wasn't saved, because the server hasn't answered an earlier one. Reload the page, then try again.", with a Reload button. Nothing is sent, and the typed name stays. In step 3 the dialog closes, and after Reload a save works. In step 4 the save works with no reload. In step 5 the rename is saved, because only the page with the lost save stops. In step 6 both say the same as step 2, Add Category under its field and the delete in the page's notice, and nothing is sent.
+
+### LATE-07 The same rule saved twice
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: adds one rule, then deletes it.
+- **Start**: `/rules`.
+- **Automated in**: `lostReplies.spec.ts`.
+
+1. Click Add Rule, type a value and click Save Rule. Let the rule be saved, but lose the reply.
+2. Click Save Rule again.
+3. Click Cancel and reload.
+
+**Result**: step 1 says the server can't be reached. Step 2 says "This rule already exists, so it wasn't added again." In step 3 the rule is listed once.
 
 ## A user with no rows
 

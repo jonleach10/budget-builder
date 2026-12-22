@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { holdNextSave, letReplySettle } from "./heldSaves.ts";
-import { shotName, WIDTHS } from "./widths.ts";
+import { PHONE, shotName, WIDTHS } from "./widths.ts";
 
 /**
  * LATE-01 to LATE-05: what a slow or failed save does to the form that sent it,
@@ -285,6 +285,43 @@ test("a refused accept names its group, and leaves the open one alone", async ({
   await expect(category.locator("option:checked")).toHaveText("Gas");
 });
 
+test.describe("on a phone, where Edit Row covers the notice", () => {
+  test.use({ viewport: PHONE });
+
+  for (const close of ["Save Row", "Cancel"]) {
+    test(`an accept refused behind Edit Row shows after ${close}`, async ({ page }) => {
+      await page.goto("/review");
+      await groupButton(page, "SAMPLE MARKET").click();
+      await merchants(page)
+        .getByLabel("Category")
+        .filter({ visible: true })
+        .selectOption({ label: "Dining" });
+
+      const save = await holdNextSave(page);
+      await page.getByRole("button", { name: /^Accept \d+ Rows?$/ }).click();
+      await save.sent;
+      await groupButton(page, "Muster Tankstelle").click();
+      const change = merchants(page).getByRole("button", { name: /^Change Muster Tankstelle/ });
+      await change.first().click();
+      await expect(dialogOn(page)).toBeVisible();
+      await save.drop();
+      await expect(page.locator('[role="status"]').filter({ hasText: NO_REPLY })).toHaveCount(1);
+
+      await dialogOn(page).getByRole("button", { name: close, exact: true }).click();
+      await expect(dialogOn(page)).toBeHidden();
+      await expect(notice(page)).toHaveText(new RegExp(`^SAMPLE MARKET.* ${NO_REPLY}$`));
+      await expect(notice(page)).toBeInViewport();
+      if (close === "Save Row") await picture(page, "late-accept-refused-phone");
+
+      // Seen by now, so the next save's own message takes its place.
+      await change.first().click();
+      await dialogOn(page).getByRole("button", { name: "Save Row" }).click();
+      await expect(notice(page)).toHaveText(/^The row from .* was saved\.$/);
+    });
+  }
+});
+
+// Accepts SAMPLE MARKET, so the flows that need the group come first.
 test("a late accept doesn't take the keyboard from a dialog opened since", async ({ page }) => {
   await page.goto("/review");
   await groupButton(page, "SAMPLE MARKET").click();
