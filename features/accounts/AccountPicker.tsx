@@ -24,8 +24,9 @@ export function otherAccountHrefs(
 
 /**
  * A native select, as on Transactions. Choosing an account opens its page for the
- * same period. Once its page shows, the account is remembered, by its ID only, for the next visit:
- * in the last-account cookie, where links to Accounts on every screen find it.
+ * same period. Once its page shows, the account is remembered, by its ID only, for
+ * the next visit: in the last-account cookie, where links to Accounts on every
+ * screen find it.
  * Once the owner reaches for the select, every other account's page is fetched
  * ahead, so the one they choose opens at once.
  */
