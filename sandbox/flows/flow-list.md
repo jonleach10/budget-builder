@@ -46,7 +46,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-06, ACT-05, EMPTY-01, CTY-07 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10 |
-| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-05, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
+| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-07, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
 | Any other address | None | NAV-02 |
 
 Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public launch](#before-public-launch).
@@ -1362,6 +1362,34 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 
 **Result**: it shows USD, with no way to change it. On a phone, it comes first.
 
+### SET-06 Back up all data
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing stored. Downloads one file.
+- **Start**: `/settings`. On a phone, open it from the menu at the top left.
+- **Automated in**: `backup.spec.ts`.
+
+1. Look at Data, the last section.
+2. Click Back Up.
+3. Open the zip.
+
+**Result**: Data holds one card, Backup, which says what the file holds and to keep it in a folder that isn't synced. Step 2 downloads one zip named by the date and time in UTC, such as `budget-builder-backup-2026-12-24-0815-utc.zip`. A message at the top says "Backup made. Look for the file in your downloads, then move it to a folder that isn't synced." The zip holds a CSV for each of the seven tables and `data.json`, each with every stored row. The CSVs show amounts as decimals beside their currency. The browser only reads from the database, and sends nothing anywhere else. On a phone, Back Up fills the card's width, and nothing scrolls sideways.
+
+### SET-07 A backup that comes back short
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing stored. Step 3 downloads one file.
+- **Start**: `/settings`. On a phone, open it from the menu at the top left.
+- **Automated in**: `backup.spec.ts`, which drops one row from the database's reply.
+
+1. Click Back Up with the reply for transactions held.
+2. Let a reply through with a row missing.
+3. Click Back Up again, with nothing held.
+
+**Result**: in step 1 the button says "Backing Up..." and is unavailable. Step 2 says "The transactions table came back incomplete, so no file was made. Try the backup again.", and nothing downloads. Step 3 downloads the file, as in SET-06.
+
 ## Countries
 
 An owner budgets in the US alone or in the US and Germany, and chooses once, at first log in. US Only hides every trace of Germany and deletes nothing. The fake owner has chosen US and Germany, so every flow above runs as before.
@@ -1680,7 +1708,7 @@ What a save does to the form that sent it while it runs, and when its reply is l
 - Review Inbox says "Nothing to review yet", with Go to Import.
 - Import shows the file picker, as for the owner.
 - Rules says "No Rules Yet", and Sorted Automatically says there's nothing to count yet.
-- Settings says "No categories yet.", shows US and Germany under Countries, and shows USD.
+- Settings says "No categories yet.", shows US and Germany under Countries, shows USD, and still offers Back Up.
 
 ### EMPTY-02 A first budget
 
@@ -1805,7 +1833,6 @@ These go-live features aren't built yet. Each ticket adds its flows here when it
 
 | Ticket | What it adds | Flows it adds |
 | --- | --- | --- |
-| #63 | Backup in Settings' Data section | Back up all data, and a backup that fails |
 | #64 | Last backup dates on Settings | When a backup was last tried, and when one last worked |
 | #66 | Delete All Data on Settings | Delete all with `DELETE` and a fresh code, a wrong code, and the empty screens after |
 | #77 | Error pages and the test-error trigger | A crash shows the app's error page and Try Again, and the trigger's routing for each log-in stage |
