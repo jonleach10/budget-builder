@@ -145,7 +145,7 @@ test("ACT-02 first run lists the accounts so far and adds another", async () => 
 
   await fillAccount(addForm(), "Chase Savings", "First Savings", "4444");
 
-  await expect(page.getByRole("status")).toContainText("First Savings added.");
+  await expect(page.getByRole("status").filter({ hasText: "First Savings added." })).toBeVisible();
   await expect(list).toContainText("Chase Savings · Ending 4444");
   await expect(addForm().getByLabel("Name", { exact: true })).toHaveValue("");
   await picture("act-02-setup-accounts");
@@ -219,7 +219,7 @@ test("ACT-05 a statement imports once its account is added", async () => {
     buffer: text,
   });
   await page.getByRole("button", { name: "Import", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Add the account on Accounts");
+  await expect(page.getByRole("main").getByRole("status")).toContainText("Add the account on Accounts");
   const goToAccounts = page.getByRole("link", { name: "Go to Accounts" });
   // ACT-01 showed an account in this browser, so the link names it.
   await expect(goToAccounts).toHaveAttribute("href", /^\/accounts\?account=[0-9a-f-]{36}$/);
@@ -311,7 +311,7 @@ test("ACT-02 on a phone: first run lists the accounts so far and adds another", 
   await name.fill("Next Account");
   await save.send();
 
-  await expect(page.getByRole("status")).toContainText("Phone Savings added.");
+  await expect(page.getByRole("status").filter({ hasText: "Phone Savings added." })).toBeVisible();
   await expect(list).toContainText("Chase Savings · Ending 6666");
   await expect(name).toHaveValue("Next Account");
   await expect(addForm().getByLabel("Last Four Digits")).toHaveValue("");
