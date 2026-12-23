@@ -3,7 +3,8 @@ import { authErrorMessage } from "./authErrorMessage";
 import type { AuthResult, MfaClient } from "./mfa";
 import { supabaseEnv } from "./supabaseEnv";
 
-function browserClient() {
+/** Reads as the signed-in session, so row-level security applies. */
+export function browserClient() {
   const { url, key } = supabaseEnv();
   return createBrowserClient(url, key);
 }
