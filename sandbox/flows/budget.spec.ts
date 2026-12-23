@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { expectNoSidewaysScroll, PHONE, shotName, WIDTHS } from "./widths.ts";
+import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
 /** The seed labels last month's newest SAMPLE GROCER row, in Groceries. */
 const LABEL = "Weekly shop";
@@ -117,20 +117,24 @@ for (const width of WIDTHS) {
         await expect(amountFor(page, category)).toHaveValue(before[index]);
       }
     });
+
+    // A year back, so no month another flow copies from is nearest to it.
+    test("BUD-03: a month at the largest amounts still opens", async ({ page }) => {
+      await openBudget(page, monthsAgo(12));
+      await amountFor(page, "Groceries").fill("10,000,000.00");
+      await amountFor(page, "Dining").fill("10,000,000.00");
+      await page.getByRole("button", { name: "Save Budget" }).click();
+      await expect(page.getByText("Budget saved.")).toBeVisible();
+
+      await page.reload();
+      await expect(amountFor(page, "Groceries")).toHaveValue("10000000.00");
+      const totals =
+        width.name === "phone"
+          ? page.getByRole("region", { name: "Totals" })
+          : page.getByRole("row", { name: /^Total/ });
+      await expect(totals).toContainText("$20,000,000.00");
+      await expectNoSidewaysScroll(page);
+      await picture(page, shotName("bud-03-largest", width));
+    });
   });
 }
-
-// A year back, so no month another flow copies from is nearest to it.
-test("BUD-03: a month at the largest amounts still opens", async ({ page }) => {
-  await openBudget(page, monthsAgo(12));
-  await amountFor(page, "Groceries").fill("10,000,000.00");
-  await amountFor(page, "Dining").fill("10,000,000.00");
-  await page.getByRole("button", { name: "Save Budget" }).click();
-  await expect(page.getByText("Budget saved.")).toBeVisible();
-
-  await page.reload();
-  await expect(amountFor(page, "Groceries")).toHaveValue("10000000.00");
-  await expect(page.getByRole("row", { name: /^Total/ })).toContainText("$20,000,000.00");
-  await page.setViewportSize(PHONE);
-  await expectNoSidewaysScroll(page);
-});

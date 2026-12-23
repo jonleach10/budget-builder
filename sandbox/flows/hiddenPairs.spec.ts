@@ -7,6 +7,7 @@ import {
   type BankRow,
   type SandboxFile,
 } from "../generate.ts";
+import { DESKTOP, expectNoSidewaysScroll, PHONE } from "./widths.ts";
 
 /**
  * IMP-07: import doesn't pair a new row with a hidden one. The rows are in a
@@ -85,7 +86,8 @@ async function picture(page: Page, name: string): Promise<void> {
 }
 
 async function importFiles(page: Page, files: readonly SandboxFile[]): Promise<void> {
-  await page.goto("/import");
+  // Waits for the page to go quiet, because a file chosen before React attaches is lost.
+  await page.goto("/import", { waitUntil: "networkidle" });
   await page.locator('input[type="file"]').setInputFiles(
     files.map(({ name, text }) => ({ name, mimeType: "text/csv", buffer: Buffer.from(text) })),
   );
@@ -106,14 +108,14 @@ async function edit(page: Page, text: string, change: (dialog: Locator) => Promi
 
 test("IMP-07: a hidden row is never a new row's other side", async ({ page }) => {
   await importFiles(page, [CHECKING]);
-  await page.goto(`/transactions?month=${MONTH}`);
+  await page.goto(`/transactions?month=${MONTH}`, { waitUntil: "networkidle" });
   for (const text of ["Online Transfer to", "SAMPLE HIDDEN COPY"]) {
     await edit(page, text, (dialog) => dialog.getByLabel("Hide this row from totals").check());
     await expect(row(page, text)).toHaveCount(0);
   }
 
   await importFiles(page, OTHER_SIDES);
-  await page.goto(`/transactions?month=${MONTH}`);
+  await page.goto(`/transactions?month=${MONTH}`, { waitUntil: "networkidle" });
   await page.getByLabel("Show Hidden").check();
 
   // The transfer's only other side is hidden, so the new row waits for the owner.
@@ -128,6 +130,17 @@ test("IMP-07: a hidden row is never a new row's other side", async ({ page }) =>
   await expect(row(page, "SAMPLE HIDDEN COPY")).toContainText("Hidden");
   await expect(row(page, "SAMPLE HIDDEN COPY")).not.toContainText("Paired");
   await picture(page, "imp-07-hidden-rows");
+
+  // A phone shows the same rows as cards.
+  await page.setViewportSize(PHONE);
+  const card = (text: string) => page.getByRole("listitem").filter({ hasText: text });
+  await expect(card("Online Transfer from")).toContainText("Needs Review");
+  await expect(card("Online Transfer to")).not.toContainText("Paired");
+  await expect(card("SAMPLE HIDDEN CARD PAYMENT")).toContainText("Paired");
+  await expect(card("SAMPLE HIDDEN COPY")).not.toContainText("Paired");
+  await expectNoSidewaysScroll(page);
+  await picture(page, "imp-07-hidden-rows-phone");
+  await page.setViewportSize(DESKTOP);
 
   // Decided, so it isn't in the inbox for the flows after this one.
   await edit(page, "Online Transfer from", async (dialog) => {

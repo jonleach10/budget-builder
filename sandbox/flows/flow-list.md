@@ -283,7 +283,7 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 - **Release**: Go-live.
 - **Changes**: two US budget amounts for the month a year back, in step 3.
 - **Start**: `/budget`, last month, US view.
-- **Automated in**: `budget.spec.ts`, with step 3 at desktop width.
+- **Automated in**: `budget.spec.ts`.
 
 1. Enter `abc` for one category, `-5` for another and `10,000,000.01` for a third.
 2. Click Save Budget, then reload.
@@ -1229,7 +1229,7 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 3. Import a savings statement and a card statement with the other side of each.
 4. On Transactions, for the same month, select Show Hidden.
 
-**Result**: the savings row shows Needs Review, because its only other side is hidden. The card's payment and the payment that isn't hidden both show Paired. Neither hidden row shows Paired.
+**Result**: the savings row shows Needs Review, because its only other side is hidden. The card's payment and the payment that isn't hidden both show Paired. Neither hidden row shows Paired. On a phone, the rows are cards with the same facts, and nothing scrolls sideways.
 
 ## Rules
 
