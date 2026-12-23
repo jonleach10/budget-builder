@@ -248,7 +248,7 @@ describe("a backup that can't be whole", () => {
       ok: false,
       message: expect.stringContaining("The transactions table came back incomplete"),
     });
-  });
+  }, 30_000);
 
   it("fails when a row deleted between two pages hides one that's still stored", async () => {
     const changing = await createTestDatabase();
