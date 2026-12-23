@@ -7,6 +7,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { openLogIn } from "../signIn.ts";
 import { totpCode } from "../totp.ts";
 import { readTotpSecret, SECOND_USER } from "../users.ts";
 import { holdNextSave, letReplySettle } from "./heldSaves.ts";
@@ -44,12 +45,12 @@ async function signInAsSecondUser(browser: Browser): Promise<Page> {
     storageState: { cookies: [], origins: [] },
   });
   const opened = await context.newPage();
-  await opened.goto("/login");
+  await openLogIn(opened);
   await opened.getByLabel("Email").fill(SECOND_USER.email);
   await opened.getByLabel("Password").fill(SECOND_USER.password);
   await opened.getByRole("button", { name: "Log In" }).click();
 
-  await opened.waitForURL("**/login/mfa");
+  await opened.waitForURL("**/login/mfa", { waitUntil: "networkidle" });
   await opened
     .getByLabel("Code")
     .fill(totpCode(readTotpSecret(SECOND_USER), Date.now() / 1000));
