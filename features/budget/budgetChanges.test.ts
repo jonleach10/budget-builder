@@ -161,7 +161,7 @@ describe("saveBudget", () => {
     expect(saved[0][0]).toMatchObject({ country: "DE", amount_minor: 123400 });
   });
 
-  it.each(["-5", "abc", "1.234"])(
+  it.each(["-5", "abc", "1.234", "60000000000000.00"])(
     "refuses the whole budget for the bad amount %j",
     async (text) => {
       const { store, saved } = fakeStore();
