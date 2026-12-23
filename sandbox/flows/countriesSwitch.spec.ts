@@ -101,6 +101,14 @@ for (const width of WIDTHS) {
         await page.goto("/transactions");
         const accounts = page.getByRole("combobox", { name: "Account", exact: true });
         await expect(accounts.locator("option", { hasText: "Girokonto" })).toHaveCount(0);
+
+        // First run's page still opens by its address, and hides them too.
+        await page.goto("/setup/accounts");
+        const added = page.getByRole("list", { name: "Your accounts" });
+        await expect(added).toContainText("Chase Checking · Ending 1111");
+        await expect(page.locator("body")).not.toContainText(/Commerzbank|Girokonto|German/);
+        await expectNoSidewaysScroll(page);
+        await picture(page, shotName("cty-09-setup-accounts-us-only", width));
       } finally {
         await switchTo(page, "US and Germany", width);
       }
@@ -112,6 +120,10 @@ for (const width of WIDTHS) {
       await expect(page.getByText(/Amounts are in EUR/)).toBeVisible();
       await page.goto("/budget");
       await expect(page.getByRole("navigation", { name: "Budget view" })).toBeVisible();
+      await page.goto("/setup/accounts");
+      await expect(page.getByRole("list", { name: "Your accounts" })).toContainText(
+        "Commerzbank Girokonto · Ending 3333",
+      );
     });
   });
 }
