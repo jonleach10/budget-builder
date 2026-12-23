@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openLogIn } from "../signIn.ts";
 import { SECOND_USER } from "../users.ts";
 import { openFromMenu, WIDTHS } from "./widths.ts";
 
@@ -66,7 +67,7 @@ test.describe("logged out", () => {
 
   // Stops at Enter Code, so it uses up no code another flow needs.
   test("NAV-03 Log In and Enter Code name their tabs", async ({ page }) => {
-    await page.goto("/login");
+    await openLogIn(page);
     await expectTab(page, "Log In");
 
     await page.getByLabel("Email").fill(SECOND_USER.email);
