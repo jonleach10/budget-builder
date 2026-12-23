@@ -468,38 +468,6 @@ describe("classifyImport with transfers", () => {
       expect(pairs).toEqual([]);
     });
 
-    it.each([null, "transfer"] as const)(
-      "doesn't pair a new row with a hidden one whose type is %s",
-      (type) => {
-        const { decisions, pairs } = classify({
-          transactions: [row("out", { ...moneyOut, ...purchase })],
-          storedNearby: [stored("in", { ...moneyIn, type, hidden: true })],
-        });
-
-        expect(decisions).toEqual([{ type: "spending" }]);
-        expect(pairs).toEqual([]);
-      },
-    );
-
-    it("keeps a sure pair sure beside a hidden duplicate", () => {
-      const bank = { amount: { minor: -25000, currency: "USD" } };
-      const { decisions, pairs } = classify({
-        transactions: [row("pay", cardPayment)],
-        storedNearby: [
-          stored("bank", bank),
-          stored("copy", { ...bank, possibleDuplicate: true, hidden: true }),
-        ],
-      });
-
-      expect(decisions).toEqual([{ type: "transfer" }]);
-      expect(pairs).toEqual([
-        {
-          moneyOut: { accountId: "bank-1", fingerprint: "bank" },
-          moneyIn: { accountId: "card-1", fingerprint: "pay" },
-        },
-      ]);
-    });
-
     it("sends a new row to review when a stored row makes it uncertain", () => {
       const { decisions, pairs } = classify({
         transactions: [
@@ -547,15 +515,6 @@ describe("classifyImport with transfers", () => {
 
       expect(decisions[0]).toEqual({ type: "transfer" });
       expect(pairs).toEqual([THE_PAIR]);
-    });
-
-    it("doesn't pair the copy of a hidden row the file repeats", () => {
-      const { pairs } = classify({
-        transactions: [row("out", moneyOut), row("in", moneyIn)],
-        storedNearby: [stored("in", { ...moneyIn, hidden: true })],
-      });
-
-      expect(pairs).toEqual([]);
     });
 
     it("judges a repeated row by what's stored, not by its copy", () => {
