@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { monthFields } from "./accountChoice";
 import {
   buildAccountScreen,
   type AccountRecord,
@@ -221,6 +222,7 @@ describe("buildAccountScreen", () => {
 
     expect(screen.picker).toEqual({
       selected: SAVINGS.id,
+      period: range("2026-08", "2026-10"),
       options: [
         expect.objectContaining({ id: CARD.id, label: "Sample Card · Ending 2222" }),
         expect.objectContaining({
@@ -237,28 +239,14 @@ describe("buildAccountScreen", () => {
     });
   });
 
-  it("keeps the period when the picker opens another account", () => {
-    const screen = buildAccountScreen(
-      source({
-        accounts: [CARD, GIROKONTO],
-        period: range("2026-10", "2026-10"),
-      }),
-    );
-
-    expect(screen.picker?.options.map(({ href }) => href)).toEqual([
-      "/accounts?account=acc-card&from=2026-10&to=2026-10",
-      "/accounts?account=acc-giro&from=2026-10&to=2026-10",
-    ]);
-  });
-
-  it("keeps All Months when the picker opens another account", () => {
-    const screen = buildAccountScreen(
-      source({ accounts: [CARD, GIROKONTO], period: { kind: "all" } }),
-    );
-
-    expect(screen.picker?.options[1].href).toBe(
-      "/accounts?account=acc-giro&period=all",
-    );
+  it.each([
+    ["a range", range("2026-10", "2026-10")],
+    ["All Months, not its dates", { kind: "all" } as const],
+  ])("gives the picker the period to keep for another account: %s", (_, period) => {
+    // With no rows and with some, since an empty account's picker keeps it too.
+    for (const rows of [[], [row()]]) {
+      expect(buildAccountScreen(source({ rows, period })).picker?.period).toEqual(period);
+    }
   });
 
   it.each([
@@ -365,34 +353,22 @@ function lit(screen: ReadyAccount): string[] {
   return screen.period.shortcuts.filter((s) => s.lit).map((s) => s.label);
 }
 
+/** From and To as the page shows them. */
+function fields(screen: ReadyAccount) {
+  return monthFields(screen.period, screen.picker.period);
+}
+
 describe("buildAccountScreen: the period", () => {
-  it("offers the four shortcuts, each a link, with Last 3 Months lit by default", () => {
+  it("offers the four shortcuts, with Last 3 Months lit by default", () => {
     const screen = ready({ rows: SPREAD() });
 
     expect(screen.period.shortcuts).toEqual([
-      {
-        label: "This Month",
-        href: "/accounts?account=acc-card&from=2026-11&to=2026-11",
-        lit: false,
-      },
-      {
-        label: "Last 3 Months",
-        href: "/accounts?account=acc-card&from=2026-08&to=2026-10",
-        lit: true,
-      },
-      {
-        label: "Last 12 Months",
-        href: "/accounts?account=acc-card&from=2025-11&to=2026-10",
-        lit: false,
-      },
-      {
-        label: "All Months",
-        href: "/accounts?account=acc-card&period=all",
-        lit: false,
-      },
+      { label: "This Month", period: range("2026-11", "2026-11"), lit: false },
+      { label: "Last 3 Months", period: range("2026-08", "2026-10"), lit: true },
+      { label: "Last 12 Months", period: range("2025-11", "2026-10"), lit: false },
+      { label: "All Months", period: { kind: "all" }, lit: false },
     ]);
-    expect(screen.period.from.selected).toBe("2026-08");
-    expect(screen.period.to.selected).toBe("2026-10");
+    expect(fields(screen).range).toEqual({ from: "2026-08", to: "2026-10" });
   });
 
   it("covers This Month, the month in progress, up to today", () => {
@@ -451,8 +427,7 @@ describe("buildAccountScreen: the period", () => {
     const screen = ready({ rows: SPREAD(), period: { kind: "all" } });
 
     expect(lit(screen)).toEqual(["All Months"]);
-    expect(screen.period.from.selected).toBe("2025-03");
-    expect(screen.period.to.selected).toBe("2026-11");
+    expect(fields(screen).range).toEqual({ from: "2025-03", to: "2026-11" });
     expect(screen.total.amount).toBe("$70.00");
     expect(screen.subtitle).toBe(
       "Amounts are in USD, from March 1, 2025, to November 8, 2026.",
@@ -494,34 +469,13 @@ describe("buildAccountScreen: the period", () => {
       period: range("2026-08", "2026-10"),
     });
 
-    expect(screen.period.from.options.map(({ month }) => month)).toEqual([
+    expect(fields(screen).months.map(({ month }) => month)).toEqual([
       "2026-07",
       "2026-08",
       "2026-09",
       "2026-10",
       "2026-11",
     ]);
-    expect(screen.period.to.options.map(({ month }) => month)).toEqual(
-      screen.period.from.options.map(({ month }) => month),
-    );
-    expect(screen.period.from.options[0]).toEqual({
-      month: "2026-07",
-      label: "July 2026",
-      shortLabel: "Jul 2026",
-      href: "/accounts?account=acc-card&from=2026-07&to=2026-10",
-    });
-  });
-
-  it("moves To up when From is chosen after it, and From back when To is before it", () => {
-    const screen = ready({
-      rows: [row({ posted_on: "2026-07-10" })],
-      period: range("2026-08", "2026-10"),
-    });
-    const from = screen.period.from.options.find((o) => o.month === "2026-11");
-    const to = screen.period.to.options.find((o) => o.month === "2026-07");
-
-    expect(from?.href).toBe("/accounts?account=acc-card&from=2026-11&to=2026-11");
-    expect(to?.href).toBe("/accounts?account=acc-card&from=2026-07&to=2026-07");
   });
 
   it("changes every figure with the period", () => {
@@ -545,7 +499,7 @@ describe("buildAccountScreen: the period", () => {
       period: range("2024-01", "2024-02"),
     });
 
-    expect(screen.period.from.options.map(({ month }) => month)).toEqual([
+    expect(fields(screen).months.map(({ month }) => month)).toEqual([
       "2024-01",
       "2024-02",
       "2026-09",
