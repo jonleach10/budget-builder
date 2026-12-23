@@ -7,7 +7,7 @@ export type AmountCheck =
 /**
  * The most one category can budget for a month: 10,000,000.00, in USD or EUR
  * cents. Adding up throws past `Number.MAX_SAFE_INTEGER`, which stops a month
- * from opening. At this limit, that takes over nine million categories.
+ * from opening. At this limit, that takes millions of categories in any view.
  */
 const MAX_AMOUNT_MINOR = 1_000_000_000;
 
