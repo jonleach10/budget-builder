@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { PGlite } from "@electric-sql/pglite";
+import { createClient } from "@supabase/supabase-js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { BACKUP_TABLES, type BackupData } from "@/features/data/backupFormat";
 import { makeBackup } from "@/features/data/makeBackup";
@@ -29,6 +30,9 @@ const ROW_COUNT = 1205;
 
 const START_AGAIN =
   "Don't use it. The backup file is unchanged. Delete this project in the Supabase dashboard, then start again from step 1 with a new one.";
+
+const NOT_REACHED =
+  "The project didn't answer this URL and secret key, so nothing was restored. Check both, and your connection.";
 
 /** What the owner reads when the restore stops at `where`, such as "rules (code 23514)". */
 function stoppedAt(where: string): string {
@@ -223,6 +227,8 @@ describe("a restore that's refused", () => {
     ["accounts", `insert into public.accounts (user_id, name, last_four, format, currency, country)
       values ('${NEW_LOGIN.id}', 'Checking', '1111', 'chase-bank', 'USD', 'US')`],
     ["categories", `insert into public.categories (user_id, name) values ('${NEW_LOGIN.id}', 'Gas')`],
+    ["rules", `insert into public.rules (user_id, match_on, value, type)
+      values ('${NEW_LOGIN.id}', 'descriptionContains', 'SYNTHETIC', 'income')`],
     ["fx_rates", `insert into public.fx_rates (user_id, rate_date, base, quote, rate)
       values ('${NEW_LOGIN.id}', '2026-10-01', 'EUR', 'USD', '1.08')`],
     ["settings", `insert into public.settings (user_id) values ('${NEW_LOGIN.id}')`],
@@ -247,6 +253,34 @@ describe("a restore that's refused", () => {
 
     expect(result).toEqual({ ok: false, message: HOLDS_ROWS });
     expect(writes()).toEqual([]);
+  });
+
+  it("leaves every stored row as it was, even if both checks wrongly found the project empty", async () => {
+    await restore();
+    await project.exec("update public.transactions set note = 'Changed since the backup'");
+    const before = await allRows(project, NEW_LOGIN);
+    const client = secretKeyClient(project);
+    const wrong = {
+      auth: client.auth,
+      from: (table: string) => ({
+        ...client.from(table),
+        select: () => ({ limit: async () => ({ count: 0, error: null }) }),
+      }),
+    } as unknown as typeof client;
+
+    expect(await restoreBackup(wrong, data, yes)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("accounts (code 23505)"),
+    });
+    expect(await allRows(project, NEW_LOGIN)).toEqual(before);
+  });
+
+  it("says to check the URL, key and connection when nothing answers, with Supabase's real client", async () => {
+    // A port on this machine that nothing listens on.
+    const client = createClient("http://127.0.0.1:59999", "sb_secret_SYNTHETIC", {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    expect(await restoreBackup(client, data, yes)).toEqual({ ok: false, message: NOT_REACHED });
   });
 
   it("writes nothing when the owner doesn't confirm", async () => {

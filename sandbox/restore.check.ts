@@ -143,19 +143,19 @@ async function backUp(client: SupabaseClient): Promise<{ bytes: Uint8Array; data
 }
 
 /** Runs the script as the owner does, with what they'd type at its question. */
-function restore(path: string, typed: string) {
+function restore(path: string, typed: string, secretKey = required("SANDBOX_SECRET_KEY")) {
   const { status, stdout, stderr } = spawnSync("npm", ["run", "restore", "--", path], {
     encoding: "utf8",
     input: typed,
     env: {
       ...process.env,
       RESTORE_PROJECT_URL: required("SANDBOX_URL"),
-      RESTORE_SECRET_KEY: required("SANDBOX_SECRET_KEY"),
+      RESTORE_SECRET_KEY: secretKey,
     },
   });
   const said = stdout + stderr;
   // Whatever happens, it never says the key, the address or a merchant.
-  expect(said).not.toContain(required("SANDBOX_SECRET_KEY"));
+  expect(said).not.toContain(secretKey);
   expect(said).not.toContain(required("SANDBOX_URL"));
   expect(said).not.toMatch(/SAMPLE|Muster|Beispiel/);
   return { status, said };
@@ -225,7 +225,7 @@ async function followSteps(file: string): Promise<string> {
 }
 
 test("a backup restores into a new project through the real API", async ({ page }, testInfo) => {
-  // It runs the script ten times, each a new process.
+  // It runs the script eleven times, each a new process.
   test.setTimeout(240_000);
   assertLocalSupabase(required("SANDBOX_URL"));
   const original = await backUp(await signIn(OWNER, readTotpSecret(OWNER)));
@@ -236,6 +236,11 @@ test("a backup restores into a new project through the real API", async ({ page 
   const live = restore(file, "restore\n");
   expect(live.said).toContain("This project already holds rows, so nothing was restored.");
   expect(live.status).toBe(1);
+
+  // A secret key the project doesn't know, such as one from another project.
+  const wrongKey = restore(file, "restore\n", "sb_secret_of_another_project");
+  expect(wrongKey.said).toContain("The project didn't answer this URL and secret key");
+  expect(wrongKey.status).toBe(1);
 
   try {
     psql(`truncate ${TABLES}; delete from auth.users;`);
