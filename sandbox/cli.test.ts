@@ -2,9 +2,10 @@ import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Runs sandbox/cli.ts as `sandbox:down` and `sandbox:prod` against a fake
- * machine: a process table, the processes listening on 127.0.0.1:3100, and
- * whether the local stack runs. lsof, ps, npx and colima are stubbed, and a
+ * Runs sandbox/cli.ts as `sandbox:down`, `sandbox:prod` and `sandbox:guard`
+ * against a fake machine: a process table, the processes listening on
+ * 127.0.0.1:3100, whether the local stack runs, its published ports, and the
+ * checkout's files and changes. lsof, ps, npx, git and colima are stubbed, and a
  * signal ends exactly the process it's sent to, so a worker left behind by a
  * stop that only reached `next dev` keeps the port, as it does for real.
  */
@@ -17,9 +18,10 @@ const child = vi.hoisted(() => ({
 vi.mock("node:child_process", () => child);
 
 // Running the tests from a checkout with .env.local mustn't refuse the command.
+const folder = vi.hoisted(() => ({ files: [] as string[] }));
 vi.mock("node:fs", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:fs")>()),
-  readdirSync: () => [],
+  readdirSync: () => folder.files,
 }));
 
 // The server waits for the rates stand-in, which ratesStandIn.test.ts covers.
@@ -59,10 +61,13 @@ const STATUS_ENV = [
   'SECRET_KEY="sb_secret_synthetic"',
 ].join("\n");
 const DOCKER_PORTS = "127.0.0.1:54321->8000/tcp, 127.0.0.1:54322->5432/tcp";
+const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 
 let processes: Map<number, FakeProcess>;
 let listening: number[];
 let stackUp: boolean;
+let dockerPorts: string;
+let changedFiles: string;
 let signals: [number, string][];
 
 function start(...started: FakeProcess[]): void {
@@ -103,8 +108,13 @@ function fakeExecFileSync(command: string, args: readonly string[]): string {
     stackUp = false;
     return "";
   }
-  if (command === "npx" && args.includes("status")) return STATUS_ENV;
-  if (command === "docker") return DOCKER_PORTS;
+  if (command === "npx" && args.includes("status")) {
+    if (!stackUp) throw new Error("supabase start is not running.");
+    return STATUS_ENV;
+  }
+  if (command === "docker") return dockerPorts;
+  if (command === "git" && args[0] === "status") return changedFiles;
+  if (command === "git" && args[0] === "rev-parse") return `${COMMIT}\n`;
   if (args.includes("build")) onBuild();
   return "";
 }
@@ -136,6 +146,9 @@ beforeEach(() => {
   processes = new Map();
   listening = [];
   stackUp = true;
+  dockerPorts = DOCKER_PORTS;
+  changedFiles = "";
+  folder.files = [];
   signals = [];
   onBuild = () => {};
   argv = process.argv;
@@ -212,6 +225,84 @@ describe("sandbox:down", () => {
     expect(signals).toEqual([]);
     expect(listening).toEqual([foreign.pid]);
     expect(log).not.toHaveBeenCalled();
+  });
+});
+
+describe("sandbox:guard", () => {
+  it("prints one line, with the app's address and the commit, when every check passes", async () => {
+    await sandbox("guard");
+
+    expect(log.mock.calls).toEqual([
+      [JSON.stringify({ result: "passed", app: "http://127.0.0.1:3100", commit: COMMIT })],
+    ]);
+    expect(error).not.toHaveBeenCalled();
+    expect(exit).not.toHaveBeenCalled();
+  });
+
+  it("starts, stops and seeds nothing", async () => {
+    await sandbox("guard");
+
+    const ran = child.execFileSync.mock.calls.map(([command, args]) => `${command} ${args[0]} ${args.at(-1)}`);
+    expect(ran).toEqual([
+      "docker ps {{.Ports}}",
+      "npx supabase@2.122.0 env",
+      "git status --untracked-files=no",
+      "git rev-parse HEAD",
+    ]);
+    expect(child.spawn.mock.calls.length).toBe(0);
+    expect(signals).toEqual([]);
+  });
+
+  type Fault = { name: string; address?: string; set?: () => void; says: RegExp };
+  const faults: Fault[] = [
+    { name: "a hosted address", address: "https://budget-builder.example.com", says: /sandbox's app/ },
+    { name: "the port that shows real rows", address: "http://127.0.0.1:3000", says: /sandbox's app/ },
+    {
+      name: "a server already on the port",
+      set: () => {
+        start(PROD_SERVER);
+        listen(PROD_SERVER.pid);
+      },
+      says: /port 3100 is in use/,
+    },
+    {
+      name: "changes that aren't committed",
+      set: () => {
+        changedFiles = " M app/layout.tsx\n";
+      },
+      says: /aren't committed/,
+    },
+    {
+      name: "a database open to the network",
+      set: () => {
+        dockerPorts = "127.0.0.1:54321->8000/tcp, 0.0.0.0:54322->5432/tcp";
+      },
+      says: /54322/,
+    },
+    {
+      name: "a sandbox that isn't running",
+      set: () => {
+        stackUp = false;
+      },
+      says: /not running/,
+    },
+    {
+      name: "a folder with .env.local",
+      set: () => {
+        folder.files = ["package.json", ".env.local"];
+      },
+      says: /\.env\.local/,
+    },
+  ];
+
+  it.each(faults)("refuses $name, and prints no line to pass on", async ({ address, set, says }) => {
+    set?.();
+
+    await sandbox("guard", ...(address === undefined ? [] : [address]));
+
+    expect(log).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(says));
+    expect(exit).toHaveBeenCalledWith(1);
   });
 });
 

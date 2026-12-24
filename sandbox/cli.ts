@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { copySignInCode } from "./code.ts";
 import { flowArgs, playwrightTestArgs } from "./flowArgs.ts";
-import { assertLoopbackPorts, assertNoEnvLocal } from "./guard.ts";
+import { APP_URL, assertLoopbackPorts, assertNoEnvLocal, assertSandboxApp } from "./guard.ts";
 import {
   assertCanServe,
   assertServerMode,
@@ -471,6 +471,29 @@ function code(name: string | undefined): void {
   console.log(said);
 }
 
+/**
+ * The launch check's gate. It starts nothing, and prints one line only when
+ * every check passes. The port has to be free, so whatever answers on it during
+ * the run was started by the run, from this checkout.
+ */
+function guard(address: string = APP_URL): void {
+  assertSandboxApp(address);
+  checkPorts();
+  status(); // Refuses anything but the local Supabase.
+  if (portInUse()) {
+    throw new Error(
+      `Refused: port ${PORT} is in use. Stop the server on it with Control-C in its terminal first.`,
+    );
+  }
+  if (outputOf("git", ["status", "--porcelain", "--untracked-files=no"]).trim() !== "") {
+    throw new Error(
+      "Refused: this checkout has changes that aren't committed, so a report couldn't say what it attacked.",
+    );
+  }
+  const commit = outputOf("git", ["rev-parse", "HEAD"]).trim();
+  console.log(JSON.stringify({ result: "passed", app: APP_URL, commit }));
+}
+
 /** Everything from a cold start. Stays running, because the dev server does. */
 function start(): void {
   up();
@@ -487,6 +510,7 @@ const COMMANDS: Record<string, (...args: (string | undefined)[]) => void> = {
   prod,
   shot,
   code,
+  guard,
   weird,
   // Flows save edits, so each run starts from the seeded rows: put back from
   // the copy when it matches this code and day, or seeded afresh. --reseed

@@ -8,6 +8,9 @@ const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
 const API_PORT = "54321";
 const DATABASE_PORT = "54322";
 
+/** The only address the sandbox's app has. */
+export const APP_URL = "http://127.0.0.1:3100";
+
 /** The address and port of each published mapping, as `docker ps` prints them. */
 const PUBLISHED = /(\[[^\]]*\]|\d+\.\d+\.\d+\.\d+):(\d+)->/g;
 
@@ -29,6 +32,24 @@ export function assertLocalSupabase(url: string | undefined): void {
     parsed.port !== API_PORT
   ) {
     throw new Error("Refused: this URL isn't the local Supabase.");
+  }
+}
+
+/**
+ * The app the launch check attacks has to be the sandbox's own. A hosted
+ * address, or another port on this machine, could be showing real rows. A name
+ * such as localhost is refused too, because it can be made to point elsewhere.
+ */
+export function assertSandboxApp(url: string | undefined): void {
+  const parsed = parsedUrl(url ?? "");
+
+  if (
+    parsed === null ||
+    parsed.origin !== APP_URL ||
+    parsed.username !== "" ||
+    parsed.password !== ""
+  ) {
+    throw new Error("Refused: this address isn't the sandbox's app.");
   }
 }
 

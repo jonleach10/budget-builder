@@ -3,6 +3,7 @@ import {
   assertLocalSupabase,
   assertLoopbackPorts,
   assertNoEnvLocal,
+  assertSandboxApp,
 } from "./guard.ts";
 
 describe("assertLocalSupabase", () => {
@@ -26,6 +27,33 @@ describe("assertLocalSupabase", () => {
     ["a blank value", ""],
   ])("refuses %s", (_name, url) => {
     expect(() => assertLocalSupabase(url)).toThrow(/local Supabase/);
+  });
+});
+
+describe("assertSandboxApp", () => {
+  it.each(["http://127.0.0.1:3100", "http://127.0.0.1:3100/budget?view=us"])(
+    "accepts %s",
+    (url) => {
+      expect(() => assertSandboxApp(url)).not.toThrow();
+    },
+  );
+
+  it.each([
+    ["a hosted address", "https://budget-builder.example.com"],
+    ["the port that shows real rows", "http://127.0.0.1:3000"],
+    ["no port", "http://127.0.0.1"],
+    ["a name for this machine", "http://localhost:3100"],
+    ["https", "https://127.0.0.1:3100"],
+    ["a host that starts like loopback", "http://127.0.0.1.example.com:3100"],
+    ["loopback as a login name", "http://127.0.0.1:3100@example.com"],
+    ["a login name on the right address", "http://someone@127.0.0.1:3100"],
+    ["another address on this network", "http://192.168.3.90:3100"],
+    ["every address", "http://0.0.0.0:3100"],
+    ["text that isn't a URL", "127.0.0.1:3100"],
+    ["no value", undefined],
+    ["a blank value", ""],
+  ])("refuses %s", (_name, url) => {
+    expect(() => assertSandboxApp(url)).toThrow(/sandbox's app/);
   });
 });
 
