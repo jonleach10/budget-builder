@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { checkSession } from "./checkSession";
 import { HOME_PATH, LOGIN_PATH, routeFor } from "./routeFor";
 import { supabaseEnv } from "./supabaseEnv";
@@ -34,16 +35,23 @@ export async function serverClient() {
 }
 
 /**
+ * One check, and one time limit, for a page and its layout. Next shares equal
+ * calls within a render, but not ones that can be stopped, as these can. React
+ * keeps the answer for one render only, and an action checks every time.
+ */
+const checkThisRender = cache(async () => {
+  const cookieStore = await cookies();
+  return checkSession((limitedFetch) => clientFor(cookieStore, limitedFetch).auth);
+});
+
+/**
  * Next treats the proxy as a routing step, not an access check, so app pages
  * call this as well. Row-level security stays the final check. With no answer
  * from the login service it goes to Log In, where the proxy checks again and
  * shows the outage page.
  */
 export async function requireSession(): Promise<void> {
-  const cookieStore = await cookies();
-  const stage = await checkSession(
-    (limitedFetch) => clientFor(cookieStore, limitedFetch).auth,
-  );
+  const stage = await checkThisRender();
   const target =
     stage === "unchecked" ? LOGIN_PATH : routeFor(HOME_PATH, stage);
   if (target !== null) redirect(target);
