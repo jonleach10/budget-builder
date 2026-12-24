@@ -16,10 +16,13 @@ import {
   type ConfirmedRow,
   type StoredTransaction,
 } from "@/features/import/storedTransactions";
+import { reportFrom } from "@/features/monitoring/report";
 import type { Countries } from "@/features/settings/countries";
 import { settle, unsettle } from "@/lib/settled";
 import { shownAccounts, withShownAccounts } from "@/features/settings/shownCountries";
 import { buildReviewInbox, type ReviewInbox, type ReviewSource } from "./reviewInbox";
+
+const report = reportFrom("/review");
 
 /** The countries setting, or its read still running, so it can run with the rest. */
 export type CountriesRead = Countries | null | PromiseLike<Countries | null>;
@@ -183,9 +186,11 @@ export async function loadReviewInbox(
   thisMonth: string,
   countries: CountriesRead,
 ): Promise<ReviewInbox | null> {
-  return orNull(async () =>
-    buildReviewInbox(
-      await readReviewSource(await serverClient(), thisMonth, countries),
-    ),
+  return orNull(
+    async () =>
+      buildReviewInbox(
+        await readReviewSource(await serverClient(), thisMonth, countries),
+      ),
+    report,
   );
 }

@@ -1,14 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import { COLLECTOR_URL, type CollectedReport } from "../reportsCollector.ts";
 import { weirdStatements } from "../weird.ts";
-import { allow, refuse } from "./databaseFaults.ts";
+import { allowAll, refuse } from "./databaseFaults.ts";
 import { WIDTHS } from "./widths.ts";
 
 /**
- * ERR-01 to ERR-03, and ERR-10: what leaves the app when something crashes or an
- * import breaks. Run with --reports against a server started with it, the build
- * has a made-up key and the collector on this machine gets the reports. Run
- * without it, the build has no key, and nothing may be sent.
+ * ERR-01 to ERR-03, and ERR-10 to ERR-13: what leaves the app when something
+ * crashes, or an import, a save, a screen or a backup breaks. Run with --reports
+ * against a server started with it, the build has a made-up key and the collector
+ * on this machine gets the reports. Run without it, the build has no key, and
+ * nothing may be sent.
  */
 
 const REPORTS = process.env.SANDBOX_REPORTS === "yes";
@@ -148,9 +149,45 @@ async function importWithAWriteThatFails(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
+/** Adds a category on Settings, and waits for what the form says about it. */
+async function addCategory(page: Page, name: string, said: string): Promise<void> {
+  await page.getByRole("textbox", { name: "New Category" }).fill(name);
+  await page.getByRole("button", { name: "Add Category" }).click();
+  await expect(page.getByRole("main").getByRole("alert").filter({ hasText: said })).toBeVisible();
+}
+
+/** A new category, and a database that refuses the write. Nothing is stored. */
+async function addACategoryThatFails(page: Page): Promise<void> {
+  refuse("adding a category");
+  await addCategory(page, "SAMPLE Pets", "The category wasn't saved. Try again.");
+}
+
+/** Back Up with one row dropped from every read of the transactions. */
+async function backUpComesBackShort(page: Page): Promise<void> {
+  await page.route("**/rest/v1/transactions*", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({ response, json: ((await response.json()) as unknown[]).slice(1) });
+  });
+  await page.getByRole("region", { name: "Data", exact: true }).getByRole("button", { name: "Back Up" }).click();
+  await expect(page.getByRole("main").getByRole("status")).toContainText(
+    "The transactions table came back incomplete, so no file was made. Try the backup again.",
+  );
+}
+
+/** The one report an act sent, checked as every report is, and its body. */
+async function onlyReportAfter(page: Page, act: () => Promise<void>): Promise<{ event: SentEvent; body: string }> {
+  await reportsAfter(act);
+  // Time for a second one to arrive, if there were one.
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(3_000);
+  const all = await collected();
+  expect(all).toHaveLength(1);
+  return { event: eventIn(all[0]), body: all[0].body };
+}
+
 test.afterEach(() => {
-  // Harmless when nothing was refused.
-  allow("import function");
+  allowAll();
 });
 
 for (const width of WIDTHS) {
@@ -180,6 +217,63 @@ for (const width of WIDTHS) {
       for (const text of ["Chase", "DE3333", "FRESH", "permission denied", "42501"]) {
         expect(all[0].body, `holds ${text}`).not.toContain(text);
       }
+    });
+
+    test("ERR-11 a save the database refuses sends one report, and a taken name sends none", async ({ page }) => {
+      test.skip(!REPORTS, "The server has no key. ERR-03 covers that.");
+      await page.goto("/settings", { waitUntil: "networkidle" });
+
+      const { event, body } = await onlyReportAfter(page, async () => {
+        await addCategory(page, "Groceries", "A category with this name already exists.");
+        await addACategoryThatFails(page);
+      });
+
+      expect(event).toMatchObject({
+        platform: "node",
+        transaction: "/settings",
+        tags: { code: "add-category" },
+        exception: { values: [{ type: "DatabaseError" }] },
+      });
+      for (const text of ["Groceries", "Pets", "permission denied", "42501"]) {
+        expect(body, `holds ${text}`).not.toContain(text);
+      }
+    });
+
+    test("ERR-12 a screen that can't be read sends one report", async ({ page }) => {
+      test.skip(!REPORTS, "The server has no key. ERR-03 covers that.");
+
+      // Opened by its address, because hovering its link first can read it twice.
+      const { event, body } = await onlyReportAfter(page, async () => {
+        refuse("reading the rules");
+        await page.goto("/rules", { waitUntil: "networkidle" });
+        await expect(page.getByRole("main").getByRole("status")).toContainText(
+          "The rules can't be loaded. Reload the page to try again.",
+        );
+      });
+
+      expect(event).toMatchObject({
+        platform: "node",
+        transaction: "/rules",
+        tags: { code: "read-rules" },
+        exception: { values: [{ type: "DatabaseError" }] },
+      });
+      for (const text of ["permission denied", "42501"]) expect(body, `holds ${text}`).not.toContain(text);
+    });
+
+    test("ERR-13 a backup that comes back short sends one report from the browser", async ({ page }) => {
+      test.skip(!REPORTS, "The server has no key. ERR-03 covers that.");
+      await page.goto("/settings", { waitUntil: "networkidle" });
+
+      const { event, body } = await onlyReportAfter(page, () => backUpComesBackShort(page));
+
+      expect(event).toMatchObject({
+        platform: "javascript",
+        transaction: "/settings",
+        tags: { code: "table-incomplete" },
+        exception: { values: [{ type: "BackupError" }] },
+      });
+      // The seed's merchants, and the table's name.
+      for (const text of ["Muster", "Beispiel", "transactions"]) expect(body, `holds ${text}`).not.toContain(text);
     });
 
     test("ERR-01 a crash in the browser sends a scrubbed report", async ({ page }) => {
@@ -213,8 +307,8 @@ test("ERR-02 a crash on the server sends a scrubbed report", async ({ page }) =>
   expect(files.every((file) => file === "other" || file.startsWith(".next/server/")), files.join()).toBe(true);
 });
 
-test("ERR-03 without a key, a crash or a broken import sends nothing anywhere", async ({ page }) => {
-  test.skip(REPORTS, "The server has a key. ERR-01, ERR-02 and ERR-10 cover that.");
+test("ERR-03 without a key, a crash, a broken import or a failed save sends nothing anywhere", async ({ page }) => {
+  test.skip(REPORTS, "The server has a key. The other flows cover that.");
   const hosts = watchHosts(page);
   await openBudget(page);
   const crashed = page.waitForEvent("pageerror");
@@ -223,6 +317,8 @@ test("ERR-03 without a key, a crash or a broken import sends nothing anywhere", 
   await openBudget(page);
   await crashOnTheServer(page);
   await importWithAWriteThatFails(page);
+  await page.goto("/settings", { waitUntil: "networkidle" });
+  await addACategoryThatFails(page);
   await page.waitForLoadState("networkidle");
 
   expect(LOCAL).toEqual(expect.arrayContaining([...hosts]));

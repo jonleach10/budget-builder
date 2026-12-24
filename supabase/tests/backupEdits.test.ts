@@ -8,6 +8,7 @@ import {
 } from "@/features/data/backupFormat";
 import { makeBackup, type BackupResult } from "@/features/data/makeBackup";
 import { moveWithin, type Positioned } from "@/lib/ordering";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { apiReads } from "./apiReads";
 import { createTestDatabase, insertTransaction, OWNER, withMfa } from "./harness";
 
@@ -49,7 +50,7 @@ async function backUpWithEdit(db: PGlite, moment: Moment, edit: string) {
       await db.exec(edit);
     },
   });
-  const result = await makeBackup(client, new Date("2026-12-24T08:15:30.000Z"));
+  const result = await makeBackup(client, new Date("2026-12-24T08:15:30.000Z"), ignoreReports);
   expect(edits, "the edit ran once").toBe(1);
   return result;
 }
@@ -193,7 +194,7 @@ describe("an edit while a backup runs", () => {
           }
         },
       });
-      const result = await makeBackup(client, new Date("2026-12-24T08:15:30.000Z"));
+      const result = await makeBackup(client, new Date("2026-12-24T08:15:30.000Z"), ignoreReports);
 
       expect(reads, "two pages in each pass").toBe(4);
       const kept = dataIn(result).rows[table].map(({ id }) => String(id));

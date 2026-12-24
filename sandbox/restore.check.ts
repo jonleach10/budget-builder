@@ -6,6 +6,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { BACKUP_TABLES, type BackupData } from "@/features/data/backupFormat";
 import { makeBackup } from "@/features/data/makeBackup";
 import { readBackup } from "@/features/data/readBackup";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { assertLocalSupabase } from "./guard.ts";
 import { openLogIn } from "./signIn.ts";
 import { psql } from "./snapshot.ts";
@@ -135,7 +136,7 @@ async function inTerminal(turns: readonly Turn[]): Promise<string> {
 }
 
 async function backUp(client: SupabaseClient): Promise<{ bytes: Uint8Array; data: BackupData }> {
-  const made = await makeBackup(client, new Date());
+  const made = await makeBackup(client, new Date(), ignoreReports);
   if (!made.ok) throw new Error(made.message);
   const read = readBackup(made.file.bytes);
   if (!read.ok) throw new Error(read.message);

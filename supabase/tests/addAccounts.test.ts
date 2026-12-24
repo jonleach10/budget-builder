@@ -6,6 +6,7 @@ import {
   type AccountStore,
 } from "@/features/accounts/accountChanges";
 import { accountStore } from "@/features/accounts/accountStore";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { databaseClient } from "./databaseClient";
 import {
   createTestDatabase,
@@ -100,7 +101,7 @@ describe("accountStore against the database", () => {
   /** The real store, with the countries read fixed, since that's the settings' own test. */
   function store(session: Session = withMfa(OWNER)): AccountStore {
     return {
-      ...accountStore(databaseClient(db, session)),
+      ...accountStore(databaseClient(db, session), ignoreReports),
       countries: async () => "us-and-germany",
     };
   }
