@@ -53,6 +53,15 @@ Statements: `semicolon-purpose`, `leap-day`, `long-transfer-number`, `zero-rate`
 
 For the import flows: `seeded` writes the seed's own statements, which import as all skipped, and `fresh` writes new rows from last month, which import as new without asking the rates service.
 
+### Launch check
+
+Agents attack the whole app in the sandbox: features, bugs, security and performance. A second agent then has to reproduce each finding. It runs only when the owner asks Claude for it, one agent at a time, and it takes the sandbox for hours. From a clean worktree with the sandbox up (`npm run sandbox:up`) and no app server running:
+
+1. Run `npm run sandbox:guard`. It prints one line if this is the sandbox, and refuses otherwise.
+2. Ask Claude to run the `launch-check` workflow with that line. To run some of it only, name the parts, such as security. Ask for a dry run to try a small piece of each.
+
+Claude writes the report outside this repo. Findings never go in an issue, a pull request or a commit.
+
 History
 - January 20th, 2026 => 0.1: first working version
 
