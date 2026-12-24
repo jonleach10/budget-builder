@@ -109,7 +109,7 @@ async function crashOnTheServer(page: Page): Promise<void> {
   await page.route("**/budget*", (route) =>
     route.request().method() === "POST"
       ? route.continue({
-          postData: `["${PLANTED_TEXT}`,
+          postData: `[${PLANTED_TEXT}]`,
           headers: { ...route.request().headers(), "content-type": "text/plain;charset=UTF-8" },
         })
       : route.fallback(),
