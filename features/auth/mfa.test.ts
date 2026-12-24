@@ -1,4 +1,7 @@
+import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
+import { expectReports } from "@/features/monitoring/__fixtures__/expectReports";
+import { fakeReporter, ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import {
   confirmMfaCode,
   startMfaSetup,
@@ -27,7 +30,7 @@ describe("startMfaSetup", () => {
   it("enrolls an authenticator app and returns what the screen shows", async () => {
     const mfa = fakeMfa();
 
-    expect(await startMfaSetup(mfa)).toEqual({
+    expect(await startMfaSetup(mfa, ignoreReports)).toEqual({
       ok: true,
       factorId: "new-factor",
       qrCode: ENROLLED.totp.qr_code,
@@ -49,7 +52,7 @@ describe("startMfaSetup", () => {
       error: null,
     });
 
-    const setup = await startMfaSetup(mfa);
+    const setup = await startMfaSetup(mfa, ignoreReports);
 
     expect(setup).toMatchObject({ qrCode: ENROLLED.totp.qr_code });
   });
@@ -57,7 +60,7 @@ describe("startMfaSetup", () => {
   it("removes an abandoned setup first, so setup can restart", async () => {
     const mfa = fakeMfa([{ id: "abandoned", status: "unverified" }]);
 
-    await startMfaSetup(mfa);
+    await startMfaSetup(mfa, ignoreReports);
 
     expect(mfa.unenroll).toHaveBeenCalledWith({ factorId: "abandoned" });
     expect(mfa.unenroll.mock.invocationCallOrder[0]).toBeLessThan(
@@ -71,7 +74,7 @@ describe("startMfaSetup", () => {
       { id: "in-use", status: "verified" },
     ]);
 
-    expect(await startMfaSetup(mfa)).toEqual({
+    expect(await startMfaSetup(mfa, ignoreReports)).toEqual({
       ok: false,
       message: "An authenticator is already set up. Reload this page to continue.",
     });
@@ -86,7 +89,7 @@ describe("startMfaSetup", () => {
       error: new Error("failed"),
     });
 
-    expect((await startMfaSetup(mfa)).ok).toBe(false);
+    expect((await startMfaSetup(mfa, ignoreReports)).ok).toBe(false);
     expect(mfa.enroll).not.toHaveBeenCalled();
   });
 
@@ -94,7 +97,7 @@ describe("startMfaSetup", () => {
     const mfa = fakeMfa([{ id: "abandoned", status: "unverified" }]);
     mfa.unenroll.mockResolvedValue({ error: new Error("failed") });
 
-    expect((await startMfaSetup(mfa)).ok).toBe(false);
+    expect((await startMfaSetup(mfa, ignoreReports)).ok).toBe(false);
     expect(mfa.enroll).not.toHaveBeenCalled();
   });
 
@@ -102,7 +105,7 @@ describe("startMfaSetup", () => {
     const mfa = fakeMfa();
     mfa.enroll.mockResolvedValue({ data: ENROLLED, error: new Error("failed") });
 
-    expect((await startMfaSetup(mfa)).ok).toBe(false);
+    expect((await startMfaSetup(mfa, ignoreReports)).ok).toBe(false);
   });
 });
 
@@ -110,7 +113,7 @@ describe("confirmMfaCode", () => {
   it("checks the code against the new factor", async () => {
     const mfa = fakeMfa();
 
-    expect(await confirmMfaCode(mfa, "new-factor", "123456")).toEqual({
+    expect(await confirmMfaCode(mfa, "new-factor", "123456", ignoreReports)).toEqual({
       ok: true,
     });
     expect(mfa.challengeAndVerify).toHaveBeenCalledWith({
@@ -122,7 +125,7 @@ describe("confirmMfaCode", () => {
   it("removes spaces, which authenticator apps often show in a code", async () => {
     const mfa = fakeMfa();
 
-    await confirmMfaCode(mfa, "new-factor", " 123 456 ");
+    await confirmMfaCode(mfa, "new-factor", " 123 456 ", ignoreReports);
 
     expect(mfa.challengeAndVerify).toHaveBeenCalledWith({
       factorId: "new-factor",
@@ -134,7 +137,7 @@ describe("confirmMfaCode", () => {
     const mfa = fakeMfa();
     mfa.challengeAndVerify.mockResolvedValue({ error: new Error("failed") });
 
-    expect((await confirmMfaCode(mfa, "new-factor", "000000")).ok).toBe(false);
+    expect((await confirmMfaCode(mfa, "new-factor", "000000", ignoreReports)).ok).toBe(false);
   });
 });
 
@@ -145,7 +148,7 @@ describe("verifyMfaCode", () => {
       { id: "in-use", status: "verified" },
     ]);
 
-    expect(await verifyMfaCode(mfa, "123456")).toEqual({ ok: true });
+    expect(await verifyMfaCode(mfa, "123456", ignoreReports)).toEqual({ ok: true });
     expect(mfa.challengeAndVerify).toHaveBeenCalledWith({
       factorId: "in-use",
       code: "123456",
@@ -155,7 +158,7 @@ describe("verifyMfaCode", () => {
   it("reports having no verified factor", async () => {
     const mfa = fakeMfa([{ id: "abandoned", status: "unverified" }]);
 
-    expect((await verifyMfaCode(mfa, "123456")).ok).toBe(false);
+    expect((await verifyMfaCode(mfa, "123456", ignoreReports)).ok).toBe(false);
     expect(mfa.challengeAndVerify).not.toHaveBeenCalled();
   });
 
@@ -166,6 +169,94 @@ describe("verifyMfaCode", () => {
       error: new Error("failed"),
     });
 
-    expect((await verifyMfaCode(mfa, "123456")).ok).toBe(false);
+    expect((await verifyMfaCode(mfa, "123456", ignoreReports)).ok).toBe(false);
+  });
+});
+
+describe("what's reported", () => {
+  const VERIFIED = [{ id: "in-use", status: "verified" }];
+  const ABANDONED = [{ id: "abandoned", status: "unverified" }];
+  const UNREACHABLE = new AuthRetryableFetchError("SAMPLE text", 0);
+
+  function setup(factors?: { id: string; status: string }[]) {
+    return { mfa: fakeMfa(factors), ...fakeReporter() };
+  }
+
+  it("is nothing when setup and a code work", async () => {
+    const { mfa, report, reported } = setup();
+    await startMfaSetup(mfa, report);
+    await confirmMfaCode(mfa, "new-factor", "123456", report);
+    const inUse = setup(VERIFIED);
+    await verifyMfaCode(inUse.mfa, "123456", inUse.report);
+
+    expectReports([...reported, ...inUse.reported], []);
+  });
+
+  it.each([
+    ["the login service refuses", UNREACHABLE],
+    ["it answers with nothing", null],
+  ])("is the list of authenticators, when %s", async (_name, error) => {
+    const { mfa, report, reported } = setup();
+    mfa.listFactors.mockResolvedValue({ data: null as never, error });
+    await startMfaSetup(mfa, report);
+    await verifyMfaCode(mfa, "123456", report);
+
+    expectReports(reported, ["list-authenticators", "list-authenticators"]);
+  });
+
+  it("is an abandoned setup that can't be removed", async () => {
+    const { mfa, report, reported } = setup(ABANDONED);
+    mfa.unenroll.mockResolvedValue({ error: UNREACHABLE });
+    await startMfaSetup(mfa, report);
+
+    expectReports(reported, ["remove-authenticator"]);
+  });
+
+  it("is an authenticator that can't be added, without its key", async () => {
+    const { mfa, report, reported } = setup();
+    mfa.enroll.mockResolvedValue({ data: ENROLLED, error: UNREACHABLE });
+    await startMfaSetup(mfa, report);
+
+    expectReports(reported, ["add-authenticator"]);
+  });
+
+  it("is a code check with no authenticator to check, which the proxy shouldn't allow", async () => {
+    const { mfa, report, reported } = setup(ABANDONED);
+    await verifyMfaCode(mfa, "123456", report);
+
+    expectReports(reported, ["no-authenticator"]);
+  });
+
+  it("isn't an authenticator that's already set up", async () => {
+    const { mfa, report, reported } = setup(VERIFIED);
+    await startMfaSetup(mfa, report);
+
+    expectReports(reported, []);
+  });
+
+  it.each([
+    ["a wrong code", new AuthApiError("SAMPLE 123456", 422, "mfa_verification_failed")],
+    ["an expired code", new AuthApiError("SAMPLE 123456", 422, "mfa_challenge_expired")],
+    ["too many tries", new AuthApiError("SAMPLE 123456", 429, "over_request_rate_limit")],
+  ])("isn't %s", async (_name, error) => {
+    const { mfa, report, reported } = setup(VERIFIED);
+    mfa.challengeAndVerify.mockResolvedValue({ error });
+    await verifyMfaCode(mfa, "123456", report);
+    await confirmMfaCode(mfa, "new-factor", "123456", report);
+
+    expectReports(reported, []);
+  });
+
+  it.each([
+    ["the service can't be reached", UNREACHABLE],
+    ["the service breaks", new AuthApiError("SAMPLE 123456", 500, "unexpected_failure")],
+    ["something nobody expected goes wrong", new TypeError("SAMPLE 123456")],
+  ])("is a code that can't be checked because %s, without the code", async (_name, error) => {
+    const { mfa, report, reported } = setup(VERIFIED);
+    mfa.challengeAndVerify.mockResolvedValue({ error });
+    await verifyMfaCode(mfa, "123456", report);
+
+    expectReports(reported, ["check-code"]);
+    expect(JSON.stringify(reported)).not.toContain("123456");
   });
 });

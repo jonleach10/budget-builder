@@ -1,6 +1,6 @@
 import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
-import { authErrorMessage } from "./authErrorMessage";
+import { authErrorMessage, refusedWhatWasTyped } from "./authErrorMessage";
 
 function apiError(code: string): AuthApiError {
   return new AuthApiError("raw server text", 400, code);
@@ -63,5 +63,19 @@ describe("authErrorMessage", () => {
     expect(authErrorMessage(apiError("constructor"))).toBe(
       "The request didn't complete. Try again.",
     );
+  });
+});
+
+describe("refusedWhatWasTyped", () => {
+  it.each([
+    ["a wrong password", apiError("invalid_credentials"), true],
+    ["too many tries", new AuthApiError("raw server text", 429, "over_request_rate_limit"), true],
+    ["a refusal with a code nobody listed", new AuthApiError("raw server text", 422, "user_banned"), true],
+    ["a service that breaks", new AuthApiError("raw server text", 500, "unexpected_failure"), false],
+    ["a service that can't be reached", new AuthRetryableFetchError("raw server text", 503), false],
+    ["an error from anywhere else", new Error("raw server text"), false],
+    ["nothing", undefined, false],
+  ])("for %s", (_name, error, refused) => {
+    expect(refusedWhatWasTyped(error)).toBe(refused);
   });
 });

@@ -1,3 +1,4 @@
+import type { LoginErrorCode } from "@/features/auth/loginError";
 import type { BudgetErrorCode } from "@/features/budget/errors";
 import type { BackupErrorCode } from "@/features/data/backupError";
 import type { FxErrorReason } from "@/features/fx/errors";
@@ -114,6 +115,19 @@ const BACKUP: Record<BackupErrorCode, boolean> = {
   "table-incomplete": true,
 };
 
+/** The login service broke, or the browser couldn't reach it. What was typed never becomes one. */
+const LOGIN: Record<LoginErrorCode, boolean> = {
+  "add-authenticator": true,
+  "check-code": true,
+  "list-authenticators": true,
+  "load-log-out": true,
+  "log-in": true,
+  "log-out": true,
+  // The proxy only sends someone to Enter Code who has one.
+  "no-authenticator": true,
+  "remove-authenticator": true,
+};
+
 /** Each typed error's codes, by the name it gives itself. */
 const TABLES = new Map<unknown, Readonly<Record<string, boolean>>>([
   ["FxError", FX],
@@ -123,6 +137,7 @@ const TABLES = new Map<unknown, Readonly<Record<string, boolean>>>([
   ["DatabaseError", DATABASE],
   ["ReadRowsError", DATABASE],
   ["BackupError", BACKUP],
+  ["LoginError", LOGIN],
 ]);
 
 /** Whether the code is one the app gives this class of error. */

@@ -22,6 +22,15 @@ const CONNECTION_FAILED =
   "The login service can't be reached. Check your connection and try again.";
 const FALLBACK = "The request didn't complete. Try again.";
 
+/**
+ * The login service answered, and refused what was typed: a wrong password or
+ * code, or too many tries. It goes by the status, not by a list of codes, so an
+ * address in the wrong form counts too.
+ */
+export function refusedWhatWasTyped(error: unknown): boolean {
+  return isAuthApiError(error) && error.status < 500;
+}
+
 /** Never returns the server's own text, which isn't written for this screen. */
 export function authErrorMessage(error: unknown): string {
   if (isAuthRetryableFetchError(error)) return CONNECTION_FAILED;
