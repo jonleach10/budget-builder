@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { redirect } from "next/navigation";
 import type { TransitionFunction } from "react";
 import type { ActionResult } from "@/lib/actionResult";
+import { markOutOfStep, RELOAD_FIRST } from "@/lib/outOfStep";
 import { NO_REPLY, runServerAction } from "./use-server-action";
 
 /** Runs the transition at once, as React does, and keeps its promise to await. */
@@ -79,6 +80,35 @@ describe("runServerAction", () => {
     expect(NO_REPLY.message).toBe(
       "The server can't be reached. Check your connection and try again.",
     );
+  });
+
+  it("sends nothing from a page that's out of step, and says to reload at once", async () => {
+    vi.stubGlobal("window", { location: { pathname: "/rules" } });
+    let arrive: () => void = () => {};
+    const lateReply = new Promise<void>((resolve) => (arrive = resolve));
+    markOutOfStep("/rules", lateReply);
+    const steps: string[] = [];
+    const transition = fakeTransition();
+    const save = () =>
+      runServerAction(
+        transition.start,
+        async () => {
+          steps.push("action");
+          return { ok: true } as ActionResult;
+        },
+        (result) => steps.push(result.ok ? "saved" : result.message),
+        () => steps.push("optimistic"),
+      );
+
+    expect(save()).toBe(false);
+    expect(steps).toEqual([RELOAD_FIRST.message]);
+
+    arrive();
+    await lateReply;
+    expect(save()).toBe(true);
+    await transition.settled();
+    expect(steps).toEqual([RELOAD_FIRST.message, "optimistic", "action", "saved"]);
+    vi.unstubAllGlobals();
   });
 
   it("lets a redirect through for Next, with no result", async () => {

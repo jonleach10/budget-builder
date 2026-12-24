@@ -3,6 +3,7 @@ import { isDirection, moveWithin, nextPosition } from "@/lib/ordering";
 import {
   isIdRule,
   ruleFromForm,
+  sameRule,
   validateRule,
   type RuleForm,
   type RuleRow,
@@ -56,6 +57,12 @@ export type AddRuleResult =
   | { ok: true; id: string }
   | { ok: false; message: string };
 
+export const RULE_EXISTS = "This rule already exists, so it wasn't added again.";
+
+/**
+ * Refuses a rule already stored, so one saved again after its reply was lost
+ * isn't added twice. Two saves running at the same moment can both pass.
+ */
 export async function addRule(
   store: RuleStore,
   form: RuleForm,
@@ -65,6 +72,9 @@ export async function addRule(
 
   const rows = await store.list();
   if (rows === null) return NOT_SAVED;
+  if (rows.some((row) => sameRule(row, check.rule))) {
+    return { ok: false, message: RULE_EXISTS };
+  }
 
   const position = positionFor(rows, check.rule);
   const inserted = await store.insert({ ...check.rule, position });

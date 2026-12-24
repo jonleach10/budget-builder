@@ -353,6 +353,29 @@ describe("saveRuleFromInbox", () => {
     expect(stored.row("a").type).toBeNull();
   });
 
+  it("says the same when the rule is stored while this one is checked", async () => {
+    const stored = world([accepted()], []);
+    const deps = stored.deps();
+    const same: RuleRow = {
+      id: "rule-0",
+      match_on: "descriptionStartsWith",
+      value: "PARCELPOINT MKTPL",
+      position: 0,
+      type: null,
+      category_id: "cat-shopping",
+    };
+    const reads: RuleRow[][] = [[], [same]];
+    const rules = { ...deps.rules, list: async () => reads.shift() ?? [same] };
+
+    expect(
+      await saveRuleFromInbox({ ...deps, rules }, SHOPPING_FORM, "source", true),
+    ).toEqual({
+      ok: false,
+      message: "This rule already exists, so it wasn't added again.",
+    });
+    expect(stored.rules()).toEqual([]);
+  });
+
   it("refuses a rule an earlier rule would never let run", async () => {
     const earlier: RuleRow = {
       id: "rule-0",

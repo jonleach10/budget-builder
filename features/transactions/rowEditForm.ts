@@ -25,12 +25,31 @@ export function withFormType(form: RowForm, type: RowForm["type"]): RowForm {
 }
 
 /**
+ * What to compare the fields with when saving: `opened`, what they showed when
+ * the dialog opened. A late reply can change `line` since, and a field the owner
+ * left alone must not undo that. A field this dialog has already `sent` may be
+ * stored by now, so it's compared with the row, and can be put back.
+ */
+export function comparedWith(
+  opened: RowForm,
+  line: TransactionLine,
+  sent: RowEdit,
+): RowForm {
+  const now = rowForm(line);
+  return {
+    label: "label" in sent ? now.label : opened.label,
+    type: "type" in sent ? now.type : opened.type,
+    categoryId: "categoryId" in sent ? now.categoryId : opened.categoryId,
+    hidden: "hidden" in sent ? now.hidden : opened.hidden,
+  };
+}
+
+/**
  * Only what the owner changed, because the write path treats every field it's
  * given as a decision. Saving a label on a row a rule categorized leaves the
  * category out, so the row doesn't start counting as confirmed.
  */
-export function editFrom(line: TransactionLine, form: RowForm): RowEdit {
-  const start = rowForm(line);
+export function editFrom(start: RowForm, form: RowForm): RowEdit {
   const { label, type, categoryId, hidden } = form;
 
   return {

@@ -6,11 +6,12 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFields,
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/notice";
-import { useServerAction } from "@/hooks/use-server-action";
+import { useSave } from "@/hooks/use-save";
 import { deleteRuleAction } from "./actions";
 
 type DeleteRuleDialogProps = {
@@ -30,7 +31,7 @@ export function DeleteRuleDialog({
   onDeleting,
 }: DeleteRuleDialogProps) {
   const [error, setError] = useState<string | null>(null);
-  const { pending, run } = useServerAction();
+  const { saving, run } = useSave();
 
   function close() {
     setError(null);
@@ -63,13 +64,15 @@ export function DeleteRuleDialog({
           Future imports won&apos;t use this rule. Rows it already sorted
           don&apos;t change.
         </DialogDescription>
-        <FieldError message={error} />
-        <DialogFooter>
-          <OutlineButton onClick={close}>Cancel</OutlineButton>
-          <DangerButton disabled={pending} onClick={handleDelete}>
-            {pending ? "Deleting..." : "Delete Rule"}
-          </DangerButton>
-        </DialogFooter>
+        <DialogFields saving={saving}>
+          <FieldError message={error} />
+          <DialogFooter>
+            <OutlineButton onClick={close}>Cancel</OutlineButton>
+            <DangerButton onClick={handleDelete}>
+              {saving ? "Deleting..." : "Delete Rule"}
+            </DangerButton>
+          </DialogFooter>
+        </DialogFields>
       </DialogContent>
     </Dialog>
   );

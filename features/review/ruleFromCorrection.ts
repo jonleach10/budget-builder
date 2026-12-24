@@ -9,12 +9,12 @@ import {
   merchantKey,
   mixedMerchants,
 } from "@/features/categorize/pastCategories";
-import { forTextMatch, hasText } from "@/features/categorize/text";
+import { hasText } from "@/features/categorize/text";
 import type { TransactionType } from "@/features/categorize/transactionType";
 import { positionFor } from "@/features/rules/ruleChanges";
 import {
-  isIdRule,
   isTransactionType,
+  sameRule,
   TYPE_OPTIONS,
   type RuleForm,
   type RuleRow,
@@ -123,19 +123,6 @@ function rulesInOrder(
       value,
     })),
   };
-}
-
-/** Compared as `validateRule` stores a value and a text rule matches it. */
-function sameRule(a: ValidRule, b: ValidRule): boolean {
-  const sameValue = isIdRule(a)
-    ? a.value === b.value
-    : forTextMatch(a.value) === forTextMatch(b.value);
-  return (
-    a.match_on === b.match_on &&
-    sameValue &&
-    a.type === b.type &&
-    a.category_id === b.category_id
-  );
 }
 
 export type RuleConflict = { kind: "exists" | "earlier"; rule: RuleRow };

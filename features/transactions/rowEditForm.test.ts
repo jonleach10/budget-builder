@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  comparedWith,
   editFrom,
   pairWarning,
   rowForm,
@@ -44,7 +45,7 @@ const PAIRED = line({
 });
 
 function edited(row: TransactionLine, changes: Partial<RowForm>) {
-  return editFrom(row, { ...rowForm(row), ...changes });
+  return editFrom(rowForm(row), { ...rowForm(row), ...changes });
 }
 
 describe("shownRow", () => {
@@ -102,7 +103,7 @@ describe("withFormType", () => {
 
 describe("editFrom", () => {
   it("sends nothing when nothing changed", () => {
-    expect(editFrom(line(), rowForm(line()))).toEqual({});
+    expect(editFrom(rowForm(line()), rowForm(line()))).toEqual({});
   });
 
   it("sends only the label when only the label changed", () => {
@@ -140,7 +141,7 @@ describe("editFrom", () => {
   it("sends a new type and its cleared category together", () => {
     const form = withFormType(rowForm(line()), "income");
 
-    expect(editFrom(line(), form)).toEqual({
+    expect(editFrom(rowForm(line()), form)).toEqual({
       type: "income",
       categoryId: null,
     });
@@ -149,7 +150,7 @@ describe("editFrom", () => {
   it("sends No Type as null", () => {
     const form = withFormType(rowForm(line()), "");
 
-    expect(editFrom(line(), form)).toEqual({ type: null, categoryId: null });
+    expect(editFrom(rowForm(line()), form)).toEqual({ type: null, categoryId: null });
   });
 
   it("sends a type and category chosen on a row with neither", () => {
@@ -163,6 +164,51 @@ describe("editFrom", () => {
     expect(edited(open, { type: "spending", categoryId: "cat-dining" })).toEqual(
       { type: "spending", categoryId: "cat-dining" },
     );
+  });
+});
+
+describe("what Edit Row compares with", () => {
+  const opened = rowForm(line());
+  const labelled = line({ title: "Corner shop", bankText: "CORNER MARKET" });
+
+  it("leaves out a field the owner left alone, when a late reply changed it since", () => {
+    const start = comparedWith(opened, labelled, {});
+
+    expect(editFrom(start, { ...opened, categoryId: "cat-dining" })).toEqual({
+      categoryId: "cat-dining",
+    });
+  });
+
+  it("sends every field the owner changed, whatever the row holds now", () => {
+    const now = line({ type: "income", categoryId: null, category: null, hidden: true });
+    const start = comparedWith(opened, now, {});
+
+    expect(editFrom(start, { ...opened, label: "Corner shop" })).toEqual({
+      label: "Corner shop",
+    });
+    expect(editFrom(start, withFormType(opened, "transfer"))).toEqual({
+      type: "transfer",
+      categoryId: null,
+    });
+  });
+
+  it("sends a label put back after this dialog's own save stored it", () => {
+    const start = comparedWith(opened, labelled, { label: "Corner shop" });
+
+    expect(editFrom(start, opened)).toEqual({ label: "" });
+  });
+
+  it("sends nothing for a field put back after a save that stored nothing", () => {
+    const start = comparedWith(opened, line(), { label: "Corner shop" });
+
+    expect(editFrom(start, opened)).toEqual({});
+  });
+
+  it("sends the type again after a save that only removed the pair", () => {
+    const inReview = line({ type: null, typeLabel: null, categoryId: null, category: null });
+    const start = comparedWith(rowForm(PAIRED), inReview, { type: "income", categoryId: null });
+
+    expect(editFrom(start, rowForm(PAIRED))).toEqual({ type: "transfer" });
   });
 });
 

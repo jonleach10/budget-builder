@@ -3,7 +3,18 @@
 import * as React from "react"
 import { CircleAlert, CircleCheck } from "lucide-react"
 
+import { OutlineButton } from "@/components/ui/action-buttons"
+import { asksForReload } from "@/lib/outOfStep"
 import { cn } from "@/lib/utils"
+
+/** Goes with a message that asks for a reload, wherever it shows. */
+function ReloadButton({ className }: { className?: string }) {
+  return (
+    <OutlineButton className={className} onClick={() => window.location.reload()}>
+      Reload
+    </OutlineButton>
+  );
+}
 
 export type NoticeMessage = {
   tone: "error" | "done"
@@ -15,24 +26,35 @@ export type NoticeMessage = {
 /**
  * A message for the whole screen. Always rendered, so a screen reader announces
  * it, and focused when it appears, because the button that caused it can be a
- * long way down the page. `actions` sit beside the text, or under it on a phone.
+ * long way down the page. A dialog open by then keeps focus, so a late reply
+ * can't take the keyboard from it. `actions` sit beside the text, or under it on
+ * a phone. A screen whose message changes gets it, and `region`, from `useNotice`.
  */
 function Notice({
   message,
   actions,
+  region: given,
 }: {
   message: NoticeMessage | null
   actions?: React.ReactNode
+  region?: React.RefObject<HTMLDivElement | null>
 }) {
-  const region = React.useRef<HTMLDivElement>(null)
+  const own = React.useRef<HTMLDivElement>(null)
+  const region = given ?? own
+  const reloads = message !== null && asksForReload(message.text)
 
   React.useEffect(() => {
-    if (message !== null) region.current?.focus()
-  }, [message])
+    // An open dialog, or a phone's menu, hides the page behind it from screen readers.
+    const behindDialog = region.current?.closest("[aria-hidden=true]") != null
+    // What hid it focuses an unseen error as it closes, with `takeUnseenError`.
+    region.current?.toggleAttribute("data-unseen", behindDialog && message?.tone === "error")
+    if (message !== null && !behindDialog) region.current?.focus()
+  }, [message, region])
 
   return (
     <div
       ref={region}
+      data-slot="notice"
       role="status"
       tabIndex={-1}
       className="order-first rounded-xl outline-none empty:absolute focus-visible:ring-2 focus-visible:ring-ring">
@@ -55,8 +77,9 @@ function Notice({
               {message.text}
             </span>
           </p>
-          {actions && (
+          {(actions || reloads) && (
             <div className="flex w-full gap-2 md:w-auto [&>*]:flex-1 md:[&>*]:flex-none">
+              {reloads && <ReloadButton />}
               {actions}
             </div>
           )}
@@ -64,6 +87,35 @@ function Notice({
       )}
     </div>
   );
+}
+
+/**
+ * The message a screen shows in its `Notice`, and `show` to change it. A failure
+ * that came in behind a dialog stays until the owner has seen it, so a success
+ * doesn't replace it, such as the one from the dialog that hides it.
+ */
+function useNotice<Message extends NoticeMessage = NoticeMessage>() {
+  const [message, setMessage] = React.useState<Message | null>(null)
+  const region = React.useRef<HTMLDivElement>(null)
+
+  function show(next: Message | null) {
+    const unseen = region.current?.hasAttribute("data-unseen") ?? false
+    if (unseen && next?.tone === "done") return
+    setMessage(next)
+  }
+
+  return { message, show, region }
+}
+
+/**
+ * The notice holding an error that came in while the page was hidden, for
+ * whatever hid it to focus as it closes. The owner can see the page from then
+ * on, so no notice stays marked, and a later result can replace the error.
+ */
+function takeUnseenError(): HTMLElement | null {
+  const unseen = document.querySelectorAll<HTMLElement>("[data-slot=notice][data-unseen]")
+  for (const notice of unseen) notice.removeAttribute("data-unseen")
+  return unseen[0] ?? null
 }
 
 /** A message beside the field or dialog it's about. */
@@ -77,8 +129,9 @@ function FieldError({ id, message }: { id?: string; message: string | null }) {
           <span>{message}</span>
         </p>
       )}
+      {message !== null && asksForReload(message) && <ReloadButton className="mt-2" />}
     </div>
   );
 }
 
-export { FieldError, Notice }
+export { FieldError, Notice, takeUnseenError, useNotice }

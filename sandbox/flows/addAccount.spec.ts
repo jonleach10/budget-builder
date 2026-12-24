@@ -7,8 +7,10 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { openLogIn } from "../signIn.ts";
 import { totpCode } from "../totp.ts";
 import { readTotpSecret, SECOND_USER } from "../users.ts";
+import { holdNextSave, letReplySettle } from "./heldSaves.ts";
 import {
   DESKTOP,
   expectFillsWidth,
@@ -21,7 +23,7 @@ import {
 } from "./widths.ts";
 
 /**
- * ACT-01 to ACT-06, as the second user, who starts with no settings, accounts or
+ * ACT-01 to ACT-07, as the second user, who starts with no settings, accounts or
  * rows, so adding accounts never changes what the owner's flows count. The tests
  * share one page and one sign-in, because a second sign-in within 30 seconds
  * would reuse the same code, and each builds on the accounts the last one added.
@@ -43,12 +45,12 @@ async function signInAsSecondUser(browser: Browser): Promise<Page> {
     storageState: { cookies: [], origins: [] },
   });
   const opened = await context.newPage();
-  await opened.goto("/login");
+  await openLogIn(opened);
   await opened.getByLabel("Email").fill(SECOND_USER.email);
   await opened.getByLabel("Password").fill(SECOND_USER.password);
   await opened.getByRole("button", { name: "Log In" }).click();
 
-  await opened.waitForURL("**/login/mfa");
+  await opened.waitForURL("**/login/mfa", { waitUntil: "networkidle" });
   await opened
     .getByLabel("Code")
     .fill(totpCode(readTotpSecret(SECOND_USER), Date.now() / 1000));
@@ -143,7 +145,7 @@ test("ACT-02 first run lists the accounts so far and adds another", async () => 
 
   await fillAccount(addForm(), "Chase Savings", "First Savings", "4444");
 
-  await expect(page.getByRole("status")).toContainText("First Savings added.");
+  await expect(page.getByRole("status").filter({ hasText: "First Savings added." })).toBeVisible();
   await expect(list).toContainText("Chase Savings · Ending 4444");
   await expect(addForm().getByLabel("Name", { exact: true })).toHaveValue("");
   await picture("act-02-setup-accounts");
@@ -217,7 +219,7 @@ test("ACT-05 a statement imports once its account is added", async () => {
     buffer: text,
   });
   await page.getByRole("button", { name: "Import", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Add the account on Accounts");
+  await expect(page.getByRole("main").getByRole("status")).toContainText("Add the account on Accounts");
   const goToAccounts = page.getByRole("link", { name: "Go to Accounts" });
   // ACT-01 showed an account in this browser, so the link names it.
   await expect(goToAccounts).toHaveAttribute("href", /^\/accounts\?account=[0-9a-f-]{36}$/);
@@ -301,11 +303,18 @@ test("ACT-02 on a phone: first run lists the accounts so far and adds another", 
   await expectFillsWidth(addForm().getByRole("button", { name: "Add Account" }));
   await expectFillsWidth(page.getByRole("link", { name: "Continue" }));
 
+  // The next account's name, typed while this one is being added, stays.
+  const name = addForm().getByLabel("Name", { exact: true });
+  const save = await holdNextSave(page);
   await fillAccount(addForm(), "Chase Savings", "Phone Savings", "6666");
+  await save.sent;
+  await name.fill("Next Account");
+  await save.send();
 
-  await expect(page.getByRole("status")).toContainText("Phone Savings added.");
+  await expect(page.getByRole("status").filter({ hasText: "Phone Savings added." })).toBeVisible();
   await expect(list).toContainText("Chase Savings · Ending 6666");
-  await expect(addForm().getByLabel("Name", { exact: true })).toHaveValue("");
+  await expect(name).toHaveValue("Next Account");
+  await expect(addForm().getByLabel("Last Four Digits")).toHaveValue("");
   await expectNoSidewaysScroll(page);
   await picture("act-02-setup-accounts-phone");
 
@@ -334,6 +343,27 @@ test("ACT-05 in a narrow laptop window: Import takes a file at any width", async
   await expect(page.getByText("Imported 1 file. Nothing was overwritten.")).toBeVisible();
   await expectNoSidewaysScroll(page);
   await picture("act-05-import-narrow-finished");
+});
+
+test("ACT-07 an account added as its page is left doesn't bring the page back", async () => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/budget");
+  await page.getByRole("link", { name: "Accounts", exact: true }).click();
+  const dialog = await openAddDialog();
+
+  const save = await holdNextSave(page);
+  await fillAccount(addForm(dialog), "Chase Credit Card", "Left Card", "7777");
+  await save.sent;
+  await page.goBack();
+  await expect(page).toHaveURL(/\/budget$/);
+  await save.send();
+  await expect(page.getByRole("heading", { level: 1, name: "Budget" })).toBeVisible();
+  await letReplySettle(page);
+  await expect(page).toHaveURL(/\/budget$/);
+
+  // The save had been sent, so the account is there.
+  await page.goto("/accounts");
+  await expect(picker().locator("option", { hasText: "Left Card · Ending 7777" })).toHaveCount(1);
 });
 
 test("ACT-05 on a touch phone: Import says it works on a laptop", async ({ browser }) => {

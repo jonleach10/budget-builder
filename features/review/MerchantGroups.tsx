@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Notice, type NoticeMessage } from "@/components/ui/notice";
+import { Notice, useNotice, type NoticeMessage } from "@/components/ui/notice";
 import { AmountWithOriginal } from "@/features/budget/ScreenParts";
 import type { TransactionType } from "@/features/categorize/transactionType";
 import { RuleDialog } from "@/features/rules/RuleDialog";
@@ -23,7 +23,7 @@ import {
   undoRuleSortAction,
 } from "./actions";
 import { ChangeAllDialog } from "./ChangeAllDialog";
-import type { OpenPlace } from "./groupOrder";
+import { placeAfterAccept, type OpenPlace } from "./groupOrder";
 import {
   groupList,
   withGroupChange,
@@ -488,7 +488,7 @@ export function MerchantGroups({
   const [changing, setChanging] = useState<TransactionLine | null>(null);
   // The key of the group Change All is open for.
   const [labeling, setLabeling] = useState<string | null>(null);
-  const [message, setMessage] = useState<InboxNotice | null>(null);
+  const { message, show: setMessage, region } = useNotice<InboxNotice>();
   const [ruleTarget, setRuleTarget] = useState<RuleDialogTarget>(null);
   const { pending, run } = useServerAction();
   const panelPrefix = useId();
@@ -530,10 +530,11 @@ export function MerchantGroups({
       () => acceptGroupAction(group.rows.map(({ id }) => id), edit),
       (result) => {
         if (!result.ok) {
-          setMessage({ tone: "error", text: result.message });
+          // Another group can be open by now, so the notice names this one.
+          setMessage({ tone: "error", lead: group.name, text: result.message });
           return;
         }
-        setOpenPlace(undefined);
+        setOpenPlace((place) => placeAfterAccept(place, group.key));
         setMessage(
           "offer" in result
             ? {
@@ -588,6 +589,7 @@ export function MerchantGroups({
     <>
       <Notice
         message={message}
+        region={region}
         actions={
           <NoticeActions
             notice={message}

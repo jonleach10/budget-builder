@@ -16,9 +16,12 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { glassField } from "@/components/ui/native-select";
-import { FieldError, Notice, type NoticeMessage } from "@/components/ui/notice";
+import { FieldError, Notice, useNotice, type NoticeMessage } from "@/components/ui/notice";
+import { useSave } from "@/hooks/use-save";
 import { useServerAction } from "@/hooks/use-server-action";
+import { clearSent } from "@/lib/clearSent";
 import type { Direction } from "@/lib/ordering";
+import { cn } from "@/lib/utils";
 import {
   addCategoryAction,
   deleteCategoryAction,
@@ -38,11 +41,19 @@ import {
 /** Fixed, because stored USD amounts are locked at import. */
 const BASE_CURRENCY = "USD";
 
+/** One object, so a re-render behind a dialog doesn't make it a new failure. */
+const NOT_LOADED: NoticeMessage = {
+  tone: "error",
+  text: "The categories can't be loaded. Reload the page to try again.",
+};
+
 type Renaming = { id: string; text: string; error: string | null };
 
 type CategoryActions = {
   busy: boolean;
   renaming: Renaming | null;
+  /** While a rename saves, its field can't change or close, and no other opens. */
+  savingRename: boolean;
   move: (id: string, direction: Direction) => void;
   remove: (id: string) => void;
   startRename: (category: CategoryRow) => void;
@@ -76,7 +87,7 @@ function AddCategoryForm({
     run(
       () => addCategoryAction(name),
       (result) => {
-        if (result.ok) setName("");
+        if (result.ok) setName(clearSent(name));
         else setError(result.message);
       },
       () => onAdding(name),
@@ -119,7 +130,7 @@ function RenameField({
   formId: string;
   actions: CategoryActions;
 }) {
-  const { renaming, changeRename, cancelRename, saveRename } = actions;
+  const { renaming, savingRename, changeRename, cancelRename, saveRename } = actions;
   if (renaming === null) return null;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -131,7 +142,9 @@ function RenameField({
     <form id={formId} onSubmit={handleSubmit} className="space-y-1.5">
       <Input
         autoFocus
-        className={glassField}
+        // Read-only, not disabled, so it keeps the keyboard if the save fails.
+        readOnly={savingRename}
+        className={cn(glassField, "read-only:cursor-not-allowed read-only:opacity-50")}
         aria-label={`New name for ${category.name}`}
         autoComplete="off"
         value={renaming.text}
@@ -139,7 +152,7 @@ function RenameField({
         aria-describedby={`${formId}-error`}
         onChange={(event) => changeRename(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Escape") cancelRename();
+          if (event.key === "Escape" && !savingRename) cancelRename();
         }}
       />
       <FieldError id={`${formId}-error`} message={renaming.error} />
@@ -156,7 +169,9 @@ function RenameButtons({
 }) {
   return (
     <>
-      <OutlineButton onClick={actions.cancelRename}>Cancel</OutlineButton>
+      <OutlineButton disabled={actions.savingRename} onClick={actions.cancelRename}>
+        Cancel
+      </OutlineButton>
       <Button
         type="submit"
         form={formId}
@@ -209,7 +224,7 @@ function RenameButton({
   actions: CategoryActions;
   phone: boolean;
 }) {
-  const disabled = category.pending === true;
+  const disabled = actions.savingRename || category.pending === true;
   return phone ? (
     <IconButton
       label={`Rename ${category.name}`}
@@ -411,9 +426,10 @@ export function SettingsScreen({
   /** Null only before setup, which the layout sends the owner to first. */
   countries: Countries | null;
 }) {
-  const [notice, setNotice] = useState<NoticeMessage | null>(null);
+  const { message: notice, show: setNotice, region } = useNotice();
   const [renaming, setRenaming] = useState<Renaming | null>(null);
   const { pending, run } = useServerAction();
+  const rename = useSave();
   // A change shows at once and lasts until the server's list arrives. If the
   // server refuses it, React drops it and the stored list shows again.
   const [shown, change] = useOptimistic<readonly ShownCategory[], CategoryChange>(
@@ -426,22 +442,16 @@ export function SettingsScreen({
   if (categories === null) {
     return (
       <PageFrame title="Settings" subtitle={subtitle}>
-        <Notice
-          message={
-            notice ?? {
-              tone: "error",
-              text: "The categories can't be loaded. Reload the page to try again.",
-            }
-          }
-        />
+        <Notice message={notice ?? NOT_LOADED} region={region} />
         <OwnerCards countries={countries} onSwitched={switched} />
       </PageFrame>
     );
   }
 
   const actions: CategoryActions = {
-    busy: pending,
+    busy: pending || rename.saving,
     renaming,
+    savingRename: rename.saving,
     move(id, direction) {
       setNotice(null);
       run(
@@ -481,20 +491,16 @@ export function SettingsScreen({
     saveRename() {
       if (renaming === null) return;
       const { id, text } = renaming;
+      setRenaming({ id, text, error: null });
 
       // The field stays open, saving, until the server answers, so closing it
-      // still means the name is stored. The new name is already in the list
-      // behind it, so the old one doesn't show while the screen catches up.
-      run(
+      // still means the name is stored, and the reply finds the field that sent
+      // it. The new name is already in the list behind it, so the old one
+      // doesn't show while the screen catches up.
+      rename.run(
         () => renameCategoryAction(id, text),
-        (result) => {
-          if (result.ok) setRenaming(null);
-          else {
-            setRenaming(
-              (current) => current && { ...current, error: result.message },
-            );
-          }
-        },
+        (result) =>
+          setRenaming(result.ok ? null : { id, text, error: result.message }),
         () => change({ kind: "rename", id, name: text }),
       );
     },
@@ -503,7 +509,7 @@ export function SettingsScreen({
 
   return (
     <PageFrame title="Settings" subtitle={subtitle}>
-      <Notice message={notice} />
+      <Notice message={notice} region={region} />
 
       <section
         aria-label="Categories"

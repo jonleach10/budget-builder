@@ -36,7 +36,8 @@ const groupButtons = (page: Page) =>
     .getByRole("region", { name: "Merchants" })
     .getByRole("button", { name: new RegExp(`^${PARCEL}`) });
 
-const notice = (page: Page) => page.getByRole("status");
+// Inside the page, because Next's dev badge is a status too while it renders.
+const notice = (page: Page) => page.getByRole("main").getByRole("status");
 
 /** Accepts the first PARCELPOINT group as Shopping, which offers a rule. */
 async function acceptFirstParcel(page: Page): Promise<void> {

@@ -16,7 +16,7 @@ export function CheckField({
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="size-[18px] accent-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="size-[18px] accent-primary outline-none disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-ring"
       />
       {label}
     </label>
