@@ -28,8 +28,11 @@ const ACCOUNT_DIGITS = /\d{4}/;
 /** One of the app's built files, from its build folder on. No query or fragment. */
 const BUILT_FILE = /^(?:[^?#]*\/)?((?:\.next\/(?:dev\/)?server|_next\/static)\/[\w.@~+()[\]/-]+\.[cm]?js)$/;
 
-/** Text the SDK could read as a frame in a built file, encoded or not. */
-const COULD_NAME_A_BUILT_FILE = /next\/|%[0-9a-f]{2}/i;
+/**
+ * Text the SDK could read as a frame in a built file, encoded or not. Its parser
+ * drops "(error: " and joins what's around it.
+ */
+const COULD_NAME_A_BUILT_FILE = /next\/|%[0-9a-f]{2}|\(error: /i;
 
 type Fields = Record<string, unknown>;
 
