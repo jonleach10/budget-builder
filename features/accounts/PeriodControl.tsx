@@ -1,11 +1,11 @@
 "use client";
 
 import { IntentLink } from "@/components/intent-link";
-import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import { choiceHref, monthFields, withFrom, withTo } from "./accountChoice";
 import { useAccountChoice } from "./AccountChoices";
 import type { PeriodControl as PeriodData } from "./accountScreenData";
+import { ChoiceSelect } from "./ChoiceSelect";
 
 /**
  * A native select of months. The phone one uses short months, such as "Sep 2026",
@@ -29,7 +29,7 @@ function MonthField({
         className="text-caption font-medium text-moon-mist md:text-body-sm md:font-normal">
         {label}
       </span>
-      <NativeSelect
+      <ChoiceSelect
         aria-label={label}
         value={selected}
         className="md:hidden"
@@ -39,8 +39,8 @@ function MonthField({
             {shortLabel}
           </option>
         ))}
-      </NativeSelect>
-      <NativeSelect
+      </ChoiceSelect>
+      <ChoiceSelect
         aria-label={label}
         value={selected}
         className="hidden md:block md:w-[168px]"
@@ -50,7 +50,7 @@ function MonthField({
             {name}
           </option>
         ))}
-      </NativeSelect>
+      </ChoiceSelect>
     </div>
   );
 }

@@ -694,8 +694,9 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 3. Still before it arrives, click This Month.
 4. Once the page has settled, click Rename Account, then Cancel.
 5. Go to `/accounts?account=` and Sandbox Card's ID. Click This Month and, before its page arrives, select Sandbox Girokonto.
+6. Go to `/accounts?account=` and Sandbox Card's ID again. As soon as the picker shows, before the page has finished loading, select Sandbox Girokonto.
 
-**Result**: while Girokonto's page is on its way, the picker already shows it, but Sandbox Card's figures still show, so step 2 offers to rename Sandbox Card. Step 3 opens Sandbox Girokonto for This Month: the picker, From, To, the lit shortcut, the address, the subtitle and the figures all agree, just as when that address is opened on its own. Step 4 offers to rename Sandbox Girokonto. Step 5 opens the same page as step 3. A page chosen first that arrives late changes nothing.
+**Result**: while Girokonto's page is on its way, the picker already shows it, but Sandbox Card's figures still show, so step 2 offers to rename Sandbox Card. Step 3 opens Sandbox Girokonto for This Month: the picker, From, To, the lit shortcut, the address, the subtitle and the figures all agree, just as when that address is opened on its own. Step 4 offers to rename Sandbox Girokonto. Step 5 opens the same page as step 3. A page chosen first that arrives late changes nothing. In step 6, the page can't act on the choice yet, so once it has loaded the picker goes back to Sandbox Card, whose figures show. Selecting Sandbox Girokonto then opens it.
 
 ### ACC-32 Choose From and To quickly
 

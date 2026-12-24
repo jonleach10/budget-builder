@@ -80,7 +80,8 @@ async function everything(page: Page) {
     account: await picker(page).inputValue(),
     from: await monthSelect(page, "From").inputValue(),
     to: await monthSelect(page, "To").inputValue(),
-    page: await page.getByRole("main").innerText(),
+    // The app's frame is a main too, around the page's own.
+    page: await page.getByRole("main").last().innerText(),
   };
 }
 
@@ -170,6 +171,33 @@ for (const width of WIDTHS) {
       await expect(page.getByText(/^Amounts are in EUR, /)).toBeVisible();
       first.letGo();
       await letReplySettle(page);
+      await expectAsOpenedAlone(page);
+    });
+
+    test("ACC-31: a choice made before the page's code loads is undone, never shown over other figures", async ({
+      page,
+    }) => {
+      let letGo: () => void = () => {};
+      const released = new Promise<void>((done) => {
+        letGo = done;
+      });
+      await page.route("**/_next/static/**/*.js*", async (route) => {
+        await released;
+        await route.continue().catch(() => undefined);
+      });
+      await page.goto("/accounts", { waitUntil: "commit" });
+      const card = await accountId(page, CARD);
+      await picker(page).selectOption({ label: GIROKONTO });
+      await monthSelect(page, "From").selectOption(monthKey(-2));
+      letGo();
+
+      await expect(picker(page)).toHaveValue(card);
+      await expect(monthSelect(page, "From")).toHaveValue(monthKey(-3));
+      await expect(page.getByText(/^Amounts are in USD, /)).toBeVisible();
+
+      // Now that the code is here, the same choice opens its page.
+      await picker(page).selectOption({ label: GIROKONTO });
+      await expect(page.getByText(/^Amounts are in EUR, /)).toBeVisible();
       await expectAsOpenedAlone(page);
     });
 

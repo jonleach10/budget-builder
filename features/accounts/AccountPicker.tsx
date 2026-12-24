@@ -3,10 +3,10 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import type { PrefetchKind } from "next/dist/client/components/router-reducer/router-reducer-types";
-import { NativeSelect } from "@/components/ui/native-select";
 import { choiceHref, type AccountChoice } from "./accountChoice";
 import { useAccountChoice } from "./AccountChoices";
 import type { AccountPicker as PickerData } from "./accountScreenData";
+import { ChoiceSelect } from "./ChoiceSelect";
 import { rememberedAccount } from "./rememberedAccount";
 
 /** The router's word for fetching a page's data ahead, as well as its shell. */
@@ -50,7 +50,7 @@ export function AccountPicker({ picker }: { picker: PickerData }) {
   return (
     <label className="flex w-full flex-col gap-1.5 md:w-[300px]">
       <span className="text-caption font-medium text-moon-mist">Account</span>
-      <NativeSelect
+      <ChoiceSelect
         aria-label="Account"
         value={choice.accountId}
         onFocus={fetchAhead}
@@ -61,7 +61,7 @@ export function AccountPicker({ picker }: { picker: PickerData }) {
             {label}
           </option>
         ))}
-      </NativeSelect>
+      </ChoiceSelect>
     </label>
   );
 }
