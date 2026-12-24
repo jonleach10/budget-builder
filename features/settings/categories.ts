@@ -46,7 +46,14 @@ function counted(count: number, noun: string): string {
   return `${count.toLocaleString("en-US")} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-/** Gives the reason a category can't be deleted, or null if it can be. */
+/**
+ * Gives the reason a category can't be deleted, or null if it can be.
+ *
+ * A stored budget amount comes first, because it's final: clearing one stores 0
+ * and keeps the row, so changing the rows and rules wouldn't help. The count
+ * holds amounts of 0, and German amounts that US Only hides, so the message
+ * gives no count, amount or country.
+ */
 export function deleteRefusal({
   transactions,
   rules,
@@ -54,10 +61,17 @@ export function deleteRefusal({
 }: CategoryUsage): string | null {
   if (transactions + rules + budgetAmounts === 0) return null;
 
+  if (budgetAmounts > 0) {
+    return (
+      "This category can't be deleted because it's been used in a budget. " +
+      "Budgets keep every category they've used, even at 0.00. " +
+      "You can rename it instead."
+    );
+  }
+
   return (
     "This category can't be deleted because it has " +
-    `${counted(transactions, "transaction")}, ${counted(rules, "rule")} and ` +
-    `${counted(budgetAmounts, "budget amount")}. ` +
+    `${counted(transactions, "transaction")} and ${counted(rules, "rule")}. ` +
     "Change those first, then try again."
   );
 }

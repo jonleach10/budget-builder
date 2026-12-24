@@ -101,22 +101,29 @@ describe("deleteRefusal", () => {
     expect(deleteRefusal(UNUSED)).toBeNull();
   });
 
-  it("names every count, and no stored text, when a category is in use", () => {
+  it("names both counts, and no stored text, when a category is in use", () => {
     expect(
-      deleteRefusal({
-        transactions: 214,
-        rules: 2,
-        budgetAmounts: 8,
-      }),
+      deleteRefusal({ ...UNUSED, transactions: 214, rules: 2 }),
     ).toBe(
-      "This category can't be deleted because it has 214 transactions, 2 rules and 8 budget amounts. Change those first, then try again.",
+      "This category can't be deleted because it has 214 transactions and 2 rules. Change those first, then try again.",
+    );
+  });
+
+  // The app can clear a budget amount but never remove it, so nothing the owner
+  // changes would let the delete go ahead. The count holds amounts of 0, and
+  // German amounts that US Only hides, so the message names no amount or count.
+  it.each([
+    ["alone", { ...UNUSED, budgetAmounts: 1 }],
+    ["with rows and rules", { transactions: 214, rules: 2, budgetAmounts: 8 }],
+  ])("asks for no change when a budget amount is stored, %s", (_use, usage) => {
+    expect(deleteRefusal(usage)).toBe(
+      "This category can't be deleted because it's been used in a budget. Budgets keep every category they've used, even at 0.00. You can rename it instead.",
     );
   });
 
   it.each([
-    ["a transaction", { ...UNUSED, transactions: 1 }, "1 transaction, 0 rules and 0 budget amounts"],
-    ["a rule", { ...UNUSED, rules: 1 }, "0 transactions, 1 rule and 0 budget amounts"],
-    ["a budget amount", { ...UNUSED, budgetAmounts: 1 }, "0 transactions, 0 rules and 1 budget amount"],
+    ["a transaction", { ...UNUSED, transactions: 1 }, "1 transaction and 0 rules"],
+    ["a rule", { ...UNUSED, rules: 1 }, "0 transactions and 1 rule"],
   ])("refuses when the only use is %s", (_use, usage, counts) => {
     expect(deleteRefusal(usage)).toContain(counts);
   });

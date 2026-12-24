@@ -38,13 +38,13 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, NAV-03 |
 | `/login/mfa/setup` | Set Up Authenticator | AUTH-05, AUTH-07, AUTH-08, NAV-03 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
-| `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, NAV-03 |
+| `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02 |
 | `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
 | `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, CTY-05, CTY-09 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
-| `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-06, ACT-05, EMPTY-01, CTY-07 |
+| `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10 |
 | `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
 | Any other address | None | NAV-02 |
@@ -281,13 +281,15 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
-- **Changes**: Nothing.
-- **Start**: `/budget`, current month, US view.
+- **Changes**: two US budget amounts for the month a year back, in step 3.
+- **Start**: `/budget`, last month, US view.
+- **Automated in**: `budget.spec.ts`.
 
-1. Enter `abc` for one category and `-5` for another.
-2. Click Save Budget.
+1. Enter `abc` for one category, `-5` for another and `10,000,000.01` for a third.
+2. Click Save Budget, then reload.
+3. Go back to the month a year ago, enter `10,000,000.00` for two categories and click Save Budget. Reload.
 
-**Result**: under each field, an error asks for a valid amount: "Enter an amount such as 450.00." and "Enter an amount of 0.00 or more." Nothing is saved. A reload shows the old amounts.
+**Result**: under each field, an error asks for a valid amount: "Enter an amount such as 450.00.", "Enter an amount of 0.00 or more." and "Enter 10,000,000.00 or less." Nothing is saved, and the reload shows the old amounts. Step 3 saves both, because 10,000,000.00 is the largest amount a category can have. After its reload the month still opens, with a Budgeted total of $20,000,000.00. On a phone, nothing scrolls sideways.
 
 ### BUD-04 Copy a month's amounts
 
@@ -1214,6 +1216,21 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 
 **Result**: at both widths the screen shows the file picker, as on a desktop, and no "Import Works on a Laptop". Step 2 lists the file with its size. Step 3 shows Import Finished. Nothing scrolls sideways at any step.
 
+### IMP-07 A hidden row isn't paired
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: adds five rows in a month before the seed's, hides two, and makes one a Transfer.
+- **Start**: `/import`, desktop width.
+- **Automated in**: `hiddenPairs.spec.ts`.
+
+1. Import a synthetic checking statement with one transfer to savings, and one payment entered twice.
+2. On Transactions, for that month, hide the transfer and one of the two payments.
+3. Import a savings statement and a card statement with the other side of each.
+4. On Transactions, for the same month, select Show Hidden.
+
+**Result**: the savings row shows Needs Review, because its only other side is hidden. The card's payment and the payment that isn't hidden both show Paired. Neither hidden row shows Paired. On a phone, the rows are cards with the same facts, and nothing scrolls sideways.
+
 ## Rules
 
 ### RUL-01 Read the rules
@@ -1343,13 +1360,16 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
-- **Changes**: removes one unused category.
+- **Changes**: adds two categories that then can't be deleted, each with a budget amount for the current month, one US and one German. Switches the owner's countries to US Only and back. Adds an unused category and removes it.
 - **Start**: `/settings`.
+- **Automated in**: `categoryDelete.spec.ts` for steps 1 to 3, and `lateReplies.spec.ts` for step 4.
 
-1. Click the delete button on Groceries, which has rows, a rule and budget amounts.
-2. Add a new category, then click its delete button.
+1. Click the delete button on Health, which has rows and a rule and no budget amount.
+2. Add a category. On Budget, US view, save an amount for it, then clear the amount and save again. On Settings, click its delete button.
+3. Add another category and save an amount for it in the Germany view. Switch to US Only, then click its delete button. Switch back.
+4. Add a new category, then click its delete button.
 
-**Result**: step 1 says the category can't be deleted, how many transactions, rules and budget amounts it has, and to change those first. Nothing is deleted. Step 2 says the category was deleted, and it leaves the list.
+**Result**: step 1 says the category can't be deleted, how many transactions and rules it has, and to change those first. Step 2 says "This category can't be deleted because it's been used in a budget. Budgets keep every category they've used, even at 0.00. You can rename it instead." A category with rows, rules and a budget amount says the same. Step 3 says the same too, and nothing on the screen but the switch button names Germany. Nothing is deleted in steps 1 to 3. Step 4 says the category was deleted, and it leaves the list.
 
 ### SET-05 Base currency
 
@@ -1526,11 +1546,11 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 1. Select Sandbox Girokonto · Ending 3333 in the Account picker.
 2. On Settings, click Switch to US Only..., then Cancel.
 3. Click Switch to US Only... again, then Switch to US Only.
-4. Open Accounts, then `/accounts` with the Girokonto's ID in the address, then `/budget?view=germany` and Transactions.
+4. Open Accounts, then `/accounts` with the Girokonto's ID in the address, then `/budget?view=germany`, Transactions and `/setup/accounts`.
 5. On Settings, click Switch to US and Germany..., then Switch to US and Germany.
-6. Open `/accounts` with the Girokonto's ID in the address, then Budget.
+6. Open `/accounts` with the Girokonto's ID in the address, then Budget and `/setup/accounts`.
 
-**Result**: step 2's dialog, Switch to US Only, says every screen hides the Germany budget, the Combined view, and Commerzbank accounts with their rows, that nothing is deleted, and that switching back shows them all again. Cancel changes nothing. Step 3 says "Switched to US Only." and Countries shows US Only. In step 4, Accounts opens Sandbox Card, though the cookie remembers the Girokonto, which makes Sandbox Card the account viewed last, and the picker has no German account; the address with the Girokonto opens Sandbox Card too; Budget shows the US view with no switcher; and Transactions has no German account or row. Step 5's dialog says the Germany budget, the Combined view and any Commerzbank accounts with their rows show again, and that nothing was deleted while they were hidden. In step 6, Accounts opens the Girokonto with its rows in EUR, and Budget has its US, Germany and Combined switcher: nothing was deleted. On a phone, both dialogs stack their buttons to fill the width, Switch on top, step 4 opens Accounts from the menu at the top left, and nothing scrolls sideways. The flow runs at a desktop width, then again at a phone width.
+**Result**: step 2's dialog, Switch to US Only, says every screen hides the Germany budget, the Combined view, and Commerzbank accounts with their rows, that nothing is deleted, and that switching back shows them all again. Cancel changes nothing. Step 3 says "Switched to US Only." and Countries shows US Only. In step 4, Accounts opens Sandbox Card, though the cookie remembers the Girokonto, which makes Sandbox Card the account viewed last, and the picker has no German account; the address with the Girokonto opens Sandbox Card too; Budget shows the US view with no switcher; Transactions has no German account or row; and Add Your Accounts lists the Chase accounts alone. Step 5's dialog says the Germany budget, the Combined view and any Commerzbank accounts with their rows show again, and that nothing was deleted while they were hidden. In step 6, Accounts opens the Girokonto with its rows in EUR, Budget has its US, Germany and Combined switcher, and Add Your Accounts lists the Girokonto again: nothing was deleted. On a phone, both dialogs stack their buttons to fill the width, Switch on top, step 4 opens Accounts from the menu at the top left, and nothing scrolls sideways. The flow runs at a desktop width, then again at a phone width.
 
 ### CTY-10 Sorted Automatically with US Only
 
