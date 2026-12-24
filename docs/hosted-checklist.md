@@ -163,7 +163,7 @@ Run this part during go-live (#72), straight after the deploy steps create the V
 
 - **Where:** Vercel project, Settings, then **Security**.
 - **Pass:** **Build Logs and Source Protection** is enabled.
-- **On a fail:** enable it and click **Save**. If the setting isn't on that page, check it by hand once the site is public: in a Safari private window, open your app's address followed by `/_src`, then by `/_logs`. Pass: neither shows code or build logs. If one does, use off switch A below, then file a fix ticket that blocks #72.
+- **On a fail:** enable it and click **Save**. If the setting isn't on that page, carry on, and check it by hand once the site is public: in a Safari private window, open your app's address followed by `/_src`, then by `/_logs`. Pass: neither shows code or build logs. If one does, use off switch A below, then file a fix ticket that blocks #72.
 
 ### G7. Forks can't deploy
 

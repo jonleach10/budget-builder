@@ -96,7 +96,7 @@ git switch main
 git branch -D chore/no-deploy-check
 ```
 
-Now run Part 2 of the [hosted checklist](hosted-checklist.md#part-2-supabase-and-vercel-at-go-live). The site is still private, so leave G5, G9 and G10 for last. When every other check passes, open Settings, then **Deployment Protection**, set **Vercel Authentication** to **Standard Protection** and click **Save**. The app is public from that moment. Run G9 straight away, then G5 and G10.
+Now run Part 2 of the [hosted checklist](hosted-checklist.md#part-2-supabase-and-vercel-at-go-live). The site is still private, so leave G5, G9 and G10 for last. When every other check passes, open Settings, then **Deployment Protection**, set **Vercel Authentication** to **Standard Protection** and click **Save**. The app is public from that moment. Run G9 straight away, then G5 and G10. If G6 needs its check by hand, do that now too.
 
 Then run the smoke test in #72.
 
