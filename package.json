@@ -21,6 +21,8 @@
     "sandbox:flows": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts flows",
     "sandbox:start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts start",
     "sandbox:weird": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts weird",
+    "sandbox:restore": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts restore",
+    "restore": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/restore.ts",
     "bench": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON bench/cli.ts",
     "bench:compare": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON bench/compareCli.ts"
   },
