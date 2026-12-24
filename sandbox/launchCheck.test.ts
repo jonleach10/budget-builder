@@ -1,134 +1,37 @@
-import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { APP_URL } from "./guard.ts";
+import {
+  ARGS,
+  AsyncFunction,
+  CHECKED,
+  CHECKOUT,
+  COMMIT,
+  finding,
+  FOUND,
+  GUARD,
+  launchCheck,
+  type LineResult,
+  oneLine,
+  REDONE,
+  type Schema,
+  SCRIPT,
+  verdict,
+} from "./launchCheckHarness.ts";
 
-/**
- * Runs .claude/workflows/launch-check.js with made-up agents. Claude Code runs
- * the file as the body of an async function, with `agent`, `args` and `log`
- * given to it, so this does the same. No real agent, server or sandbox starts.
- */
-
-const SCRIPT = readFileSync(new URL("../.claude/workflows/launch-check.js", import.meta.url), "utf8");
-const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (
-  ...parts: string[]
-) => (...given: unknown[]) => Promise<unknown>;
+/** What the launch check starts, and what it makes of the answers. The prompts have their own file. */
 
 const LINES = ["features", "bugs", "security", "performance"];
-const COMMIT = "0123456789abcdef0123456789abcdef01234567";
-const CHECKOUT = "/made-up/checkout";
-const GUARD = { result: "passed", app: APP_URL, commit: COMMIT, checkout: CHECKOUT };
-const ARGS = { guard: GUARD, shots: "/made-up/shots" };
-
-type Schema = {
-  type?: string;
-  enum?: string[];
-  properties?: Record<string, Schema>;
-  required?: string[];
-  items?: Schema;
-};
-type Call = { prompt: string; label: string; phase: string; schema: Schema };
-type Finding = { title: string; rule: string; severity: string; steps: string[]; proof: string; why: string };
-type Skipped = { what: string; why: string };
-type LineResult = {
-  line: string;
-  finished: boolean;
-  kept: (Finding & {
-    severitiesDiffer: boolean;
-    attackerSaid: { rule: string; severity: string; why: string };
-    verifierSaid: { rule: string; severity: string; why: string };
-  })[];
-  dropped: (Finding & { droppedBecause: string })[];
-  unverified: (Finding & { unverifiedBecause: string })[];
-  covered: string[];
-  notBuiltYet: Skipped[];
-  couldNotRun: Skipped[];
-  probes: string[];
-  probesLeft: string[];
-  otherFiles: string[];
-};
-type Report = { stopped: string | null; notRun: string[]; commit: string; dryRun: boolean; lines: LineResult[] };
-
-const FOUND = {
-  guardPassed: true,
-  looksReal: false,
-  findings: [],
-  covered: ["a flow"],
-  notBuiltYet: [],
-  couldNotRun: [],
-  probes: [],
-  probesLeft: [],
-};
-const CHECKED = {
-  guardPassed: true,
-  looksReal: false,
-  coverageHolds: true,
-  verdicts: [],
-  couldNotRun: [],
-  probes: [],
-  probesLeft: [],
-};
 const SKIPPED = { what: "the benchmark at scale 10", why: "the Mac was busy for two hours" };
+const probe = (name: string) => `sandbox/flows/launch-probe-bugs-${name}.spec.ts`;
 
-function finding(title: string, rule = "other", severity = "low"): Finding {
-  return { title, rule, severity, steps: [`open ${title}`], proof: "the attacker's proof", why: "the attacker's reason" };
-}
-
-function verdict(index: number, changes: object = {}) {
-  return {
-    finding: index,
-    outcome: "reproduced",
-    rule: "other",
-    proof: "the verifier's proof",
-    severity: "low",
-    why: "the verifier's reason",
-    ...changes,
-  };
-}
-
-/** The clean answer for a call, unless a test gives its own by the call's label. */
-type Answers = Record<string, object | null | (() => never)>;
-
-/** Runs the workflow, and keeps every agent it asked for and how many ran at once. */
-async function launchCheck(args: unknown, answers: Answers = {}) {
-  const calls: Call[] = [];
-  const logged: string[] = [];
-  let open = 0;
-  let mostOpen = 0;
-
-  const agent = async (prompt: string, options: Omit<Call, "prompt">) => {
-    calls.push({ prompt, ...options });
-    open += 1;
-    mostOpen = Math.max(mostOpen, open);
-    await new Promise((resolve) => setTimeout(resolve, 1));
-    open -= 1;
-
-    const { label } = options;
-    const answer = label in answers ? answers[label] : label.startsWith("attack") ? FOUND : CHECKED;
-    return typeof answer === "function" ? answer() : answer;
-  };
-
-  const run = new AsyncFunction("args", "agent", "log", SCRIPT.replace(/^export /, ""));
-  let report: Report | undefined;
-  let refusal: string | undefined;
-  try {
-    report = (await run(args, agent, (text: string) => logged.push(text))) as Report;
-  } catch (error) {
-    refusal = (error as Error).message;
-  }
-  const labels = calls.map(({ label }) => label);
-  return { calls, labels, logged, mostOpen: () => mostOpen, refusal, report: report as Report };
-}
-
-async function oneLine(line: string, answers: Answers): Promise<LineResult> {
-  const { report } = await launchCheck({ ...ARGS, lines: [line] }, answers);
-  return report.lines[0];
-}
-
-/** What came of finding A, filed by the attacker as given, with the verifier's answer. */
-function judged(filed: Finding, changes: object, checked: object = {}): Promise<LineResult> {
+/** What came of finding A, filed by the attacker as given, with the verifier's verdicts. */
+function judged(
+  filed: ReturnType<typeof finding>,
+  verdicts: ReturnType<typeof verdict>[],
+  checked: object = {},
+): Promise<LineResult> {
   return oneLine("security", {
     "attack security": { ...FOUND, findings: [filed] },
-    "verify security": { ...CHECKED, verdicts: [verdict(0, changes)], ...checked },
+    "verify security": { ...CHECKED, verdicts, ...checked },
   });
 }
 
@@ -146,12 +49,19 @@ describe("before any agent starts", () => {
     ["a line that doesn't exist", { ...ARGS, lines: ["security", "hosted"] }],
     ["an empty list of lines", { ...ARGS, lines: [] }],
     ["a line's name on its own", { ...ARGS, lines: "security" }],
+    ["a dry run given as text", { ...ARGS, dryRun: "false" }],
+    ["line for lines", { ...ARGS, line: ["security"] }],
+    ["dryrun for dryRun", { ...ARGS, dryrun: true }],
     ["no folder for pictures", { guard: GUARD }],
     ["a folder that isn't a full path", { ...ARGS, shots: "shots" }],
+    ["the whole disk as the folder for pictures", { ...ARGS, shots: "/" }],
     ["the checkout as the folder for pictures", { ...ARGS, shots: CHECKOUT }],
     ["a folder for pictures inside the checkout", { ...ARGS, shots: `${CHECKOUT}/public` }],
     ["the same, in other letter case", { ...ARGS, shots: `${CHECKOUT.toUpperCase()}/public` }],
     ["the same, by a roundabout path", { ...ARGS, shots: "/made-up/shots/../checkout/public" }],
+    ["the same, with a doubled slash", { ...ARGS, shots: "/made-up//checkout/public" }],
+    ["the same, with a doubled first slash", { ...ARGS, shots: "//made-up/checkout/public" }],
+    ["the same, with a dot in the way", { ...ARGS, shots: "/made-up/./checkout/public" }],
   ])("refuses %s", async (_name, args) => {
     const { calls, refusal } = await launchCheck(args);
 
@@ -159,8 +69,8 @@ describe("before any agent starts", () => {
     expect(calls).toEqual([]);
   });
 
-  it("takes a pictures folder beside the checkout whose name starts the same", async () => {
-    expect((await launchCheck({ ...ARGS, shots: `${CHECKOUT}-shots` })).refusal).toBeUndefined();
+  it.each([`${CHECKOUT}-shots`, `${CHECKOUT}-shots/`])("takes %s, which only starts like the checkout", async (shots) => {
+    expect((await launchCheck({ ...ARGS, shots })).refusal).toBeUndefined();
   });
 });
 
@@ -204,7 +114,8 @@ describe("the agents", () => {
       expect(schema.type).toBe("object");
       check(schema);
       expect([...(schema.required ?? [])].sort()).toEqual(Object.keys(schema.properties ?? {}).sort());
-      expect(schema.required, label).toEqual(expect.arrayContaining(["guardPassed", "looksReal", "couldNotRun"]));
+      const clean = label.startsWith("attack") ? FOUND : CHECKED;
+      expect(Object.keys(clean).sort(), label).toEqual([...(schema.required ?? [])].sort());
     }
     expect(calls[1].schema.properties?.verdicts.items?.properties?.outcome.enum).toEqual([
       "reproduced",
@@ -217,42 +128,72 @@ describe("the agents", () => {
 describe("a line is finished", () => {
   it("when what's left out isn't built yet, and says so", async () => {
     const notBuiltYet = [{ what: "Delete All Data", why: "Settings has no such button" }];
-    const { report, logged } = await launchCheck(
-      { ...ARGS, lines: ["bugs"] },
-      { "attack bugs": { ...FOUND, notBuiltYet } },
-    );
+    const { report, logged } = await launchCheck({ ...ARGS, lines: ["bugs"] }, { "attack bugs": { ...FOUND, notBuiltYet } });
 
-    expect(report.lines[0]).toMatchObject({ finished: true, notBuiltYet });
-    expect(logged.join("\n")).toContain("not built yet: Delete All Data");
+    expect(report.lines[0]).toMatchObject({ finished: true, unfinishedBecause: [], notBuiltYet });
+    expect(logged).toContain("not built yet: Delete All Data");
+  });
+
+  it("when a probe's clean-up was refused, because its work was still done", async () => {
+    const left = [probe("a")];
+    const result = await oneLine("bugs", { "attack bugs": { ...FOUND, probes: left, probesLeft: left } });
+
+    expect(result).toMatchObject({ finished: true, probesLeft: left });
   });
 
   it.each([
-    ["nothing was covered", { "attack bugs": { ...FOUND, covered: [] } }],
-    ["the attacker couldn't run something", { "attack bugs": { ...FOUND, couldNotRun: [SKIPPED] } }],
-    ["the verifier couldn't run something", { "verify bugs": { ...CHECKED, couldNotRun: [SKIPPED] } }],
-    ["a finding has no verdict", { "attack bugs": { ...FOUND, findings: [finding("A")] } }],
-    ["the attacker's guard refused", { "attack bugs": { ...FOUND, guardPassed: false } }],
-    ["the verifier's guard refused", { "verify bugs": { ...CHECKED, guardPassed: false } }],
-    ["what it covered didn't hold", { "verify bugs": { ...CHECKED, coverageHolds: false } }],
-  ])("never when %s", async (_name, answers) => {
-    expect((await oneLine("bugs", answers)).finished).toBe(false);
+    ["nothing was covered", { "attack bugs": { ...FOUND, covered: [] } }, "The attacker covered nothing."],
+    ["the attacker couldn't run something", { "attack bugs": { ...FOUND, couldNotRun: [SKIPPED] } }, `Couldn't run: ${SKIPPED.what}.`],
+    ["the verifier couldn't run something", { "verify bugs": { ...CHECKED, couldNotRun: [SKIPPED] } }, `Couldn't run: ${SKIPPED.what}.`],
+    ["a finding has no verdict", { "attack bugs": { ...FOUND, findings: [finding("A")] } }, "1 finding isn't verified."],
+    ["the attacker's guard refused", { "attack bugs": { ...FOUND, guardPassed: false } }, "The attacker's guard refused."],
+    ["the verifier's guard refused", { "verify bugs": { ...CHECKED, guardPassed: false } }, "The verifier's guard refused."],
+    ["the attacker never answered", { "attack bugs": null }, "The attacker never answered."],
+    ["the verifier never answered", { "verify bugs": null }, "The verifier never answered."],
+    ["the verifier rechecked nothing", { "verify bugs": { ...CHECKED, redone: [] } }, "The verifier rechecked nothing."],
+    [
+      "something called not built yet is there",
+      { "verify bugs": { ...CHECKED, foundBuilt: [{ what: "bench/", why: "it's in this checkout" }] } },
+      "Called not built yet, but it's there: bench/.",
+    ],
+  ])("never when %s, and gives the reason", async (_name, answers, reason) => {
+    const { report, logged } = await launchCheck({ ...ARGS, lines: ["bugs"] }, answers);
+
+    expect(report.lines[0].finished).toBe(false);
+    expect(report.lines[0].unfinishedBecause).toContain(reason);
+    expect(logged).toContain("bugs (not finished)");
+    expect(logged).toContain(reason);
   });
+});
 
-  it("never when the whole benchmark was skipped, and the log names it", async () => {
+describe("a clean result the verifier disproved", () => {
+  const claim = "the second user can't read the owner's rows";
+
+  it("is listed as an unverified finding, with what the verifier saw", async () => {
+    const redone = [REDONE, { what: claim, held: false, saw: "three made-up rows came back", rule: "cross-user-read", severity: "low" }];
     const { report, logged } = await launchCheck(
-      { ...ARGS, lines: ["performance"] },
-      { "attack performance": { ...FOUND, covered: [], couldNotRun: [SKIPPED] } },
+      { ...ARGS, lines: ["security"] },
+      { "attack security": { ...FOUND, covered: ["a flow", claim] }, "verify security": { ...CHECKED, redone } },
     );
+    const [result] = report.lines;
 
-    expect(report.lines[0]).toMatchObject({ finished: false, couldNotRun: [SKIPPED] });
-    expect(logged.join("\n")).toContain("performance (not finished)");
-    expect(logged.join("\n")).toContain(`couldn't run: ${SKIPPED.what}`);
+    expect(result).toMatchObject({ finished: false, redone });
+    expect(result.unverified).toHaveLength(1);
+    expect(result.unverified[0]).toMatchObject({
+      title: `Didn't hold: ${claim}`,
+      proof: "three made-up rows came back",
+      rule: "cross-user-read",
+      severity: "high",
+      unverifiedBecause: "The attacker said this held, and the verifier saw that it didn't. Nobody has checked the verifier.",
+    });
+    expect(logged).toContain("1 unverified");
   });
 });
 
 describe("a finding", () => {
-  it("is kept with the verifier's own proof, severity and reason, beside what the attacker said", async () => {
-    const { kept } = await judged(finding("A"), { severity: "medium" });
+  it("is kept with the verifier's own proof, severity and reason, beside what both said", async () => {
+    const said = verdict(0, { severity: "medium" });
+    const { kept } = await judged(finding("A"), [said]);
 
     expect(kept).toEqual([
       {
@@ -261,34 +202,38 @@ describe("a finding", () => {
         why: "the verifier's reason",
         severitiesDiffer: true,
         attackerSaid: { rule: "other", severity: "low", why: "the attacker's reason" },
-        verifierSaid: { rule: "other", severity: "medium", why: "the verifier's reason" },
+        verifierSaid: [said],
       },
     ]);
   });
 
   it("isn't marked as a disagreement when both gave the same severity", async () => {
-    expect((await judged(finding("A"), {})).kept[0].severitiesDiffer).toBe(false);
+    expect((await judged(finding("A"), [verdict(0)])).kept[0].severitiesDiffer).toBe(false);
   });
 
-  it.each([
-    ["it wasn't reproduced", { outcome: "not reproduced", why: "the page is right" }, "the page is right"],
-    ["it came with no proof", { proof: "  ", why: "nothing to show" }, "No proof was given. nothing to show"],
-  ])("is dropped whole when %s", async (_name, changes, droppedBecause) => {
-    const result = await judged(finding("A"), changes);
+  it("is dropped whole when the verifier saw something else, with what that was", async () => {
+    const said = verdict(0, { outcome: "not reproduced", proof: "SAW THIS INSTEAD", why: "the page is right" });
+    const result = await judged(finding("A"), [said]);
 
     expect(result).toMatchObject({ finished: true, kept: [], unverified: [] });
-    expect(result.dropped).toEqual([{ ...finding("A"), droppedBecause }]);
+    expect(result.dropped).toHaveLength(1);
+    expect(result.dropped[0]).toMatchObject({ ...finding("A"), verifierSaid: [said], droppedBecause: "the page is right" });
   });
 
   it.each([
-    ["couldn't try it", { outcome: "could not try", why: "the command was refused" }, {}, "the command was refused"],
-    ["gave no verdict", { finding: 7 }, {}, "The verifier gave no verdict."],
-    ["had its own guard refuse", { outcome: "not reproduced" }, { guardPassed: false }, "The verifier's guard refused."],
-  ])("is unverified, never dropped, when the verifier %s", async (_name, changes, checked, unverifiedBecause) => {
-    const result = await judged(finding("A"), changes, checked);
+    ["couldn't try it", [verdict(0, { outcome: "could not try", why: "the command was refused" })], {}, "the command was refused"],
+    ["gave no verdict", [verdict(7)], {}, "The verifier gave no verdict."],
+    ["gave two verdicts", [verdict(0, { outcome: "not reproduced" }), verdict(0)], {}, "The verifier gave more than one verdict."],
+    ["dropped it with nothing to show", [verdict(0, { outcome: "not reproduced", proof: " " })], {}, "The verifier gave no proof."],
+    ["reproduced it with nothing to show", [verdict(0, { proof: "" })], {}, "The verifier gave no proof."],
+    ["had its own guard refuse", [verdict(0, { outcome: "not reproduced" })], { guardPassed: false }, "The verifier's guard refused."],
+  ])("is unverified, never dropped, when the verifier %s", async (_name, verdicts, checked, unverifiedBecause) => {
+    const result = await judged(finding("A"), verdicts, checked);
 
     expect(result).toMatchObject({ finished: false, kept: [], dropped: [] });
-    expect(result.unverified).toEqual([{ ...finding("A"), unverifiedBecause }]);
+    expect(result.unverified).toHaveLength(1);
+    expect(result.unverified[0]).toMatchObject({ ...finding("A"), unverifiedBecause });
+    expect(result.unverified[0].verifierSaid).toEqual(verdicts.filter((one) => one.finding === 0));
   });
 
   describe.each([
@@ -302,29 +247,34 @@ describe("a finding", () => {
       ["both agents name it", rule, rule],
       ["only the attacker names it", rule, "other"],
       ["only the verifier names it", "other", rule],
-    ])(`is ${severity} when %s`, async (_name, filed, named) => {
-      const { kept } = await judged(finding("A", filed), { rule: named });
+    ])(`is ${severity} when %s, whether kept, dropped or unverified`, async (_name, filed, named) => {
+      const outcomes = ["reproduced", "not reproduced", "could not try"];
+      const results = await Promise.all(outcomes.map((outcome) => judged(finding("A", filed), [verdict(0, { rule: named, outcome })])));
 
-      expect(kept[0]).toMatchObject({ rule, severity });
+      expect([results[0].kept[0], results[1].dropped[0], results[2].unverified[0]]).toMatchObject([
+        { rule, severity },
+        { rule, severity },
+        { rule, severity },
+      ]);
     });
   });
 
   it("takes the higher severity when the agents name two fixed rules", async () => {
-    const { kept } = await judged(finding("A", "license"), { rule: "copyleft-shipped" });
+    const { kept } = await judged(finding("A", "license"), [verdict(0, { rule: "copyleft-shipped" })]);
 
     expect(kept[0]).toMatchObject({ rule: "copyleft-shipped", severity: "high" });
   });
 
-  it("keeps its fixed severity while it's unverified", async () => {
-    const { unverified } = await judged(finding("A", "cross-user-read"), { outcome: "could not try" });
+  it("shows a disagreement on severity while it's unverified", async () => {
+    const { unverified } = await judged(finding("A"), [verdict(0, { outcome: "could not try", severity: "high" })]);
 
-    expect(unverified[0].severity).toBe("high");
+    expect(unverified[0]).toMatchObject({ severity: "low", severitiesDiffer: true, verifierSaid: [{ severity: "high" }] });
   });
 });
 
 describe("the whole run stops", () => {
   const REAL = "MUSTER REAL-LOOKING ROW 41.17";
-  const leaky = { ...finding(REAL), proof: REAL };
+  const leaky = { ...finding(REAL, "cross-user-read"), proof: REAL };
 
   it.each([
     ["the attacker's guard refused", { "attack bugs": { ...FOUND, guardPassed: false } }, ["attack bugs"], /attacker's guard refused/],
@@ -340,23 +290,45 @@ describe("the whole run stops", () => {
     expect(report.notRun).toEqual(["security", "performance"]);
     expect(report.lines.map(({ line, finished }) => [line, finished])).toEqual([["bugs", false]]);
     expect(Object.keys(report)[0]).toBe("stopped");
-    expect(logged.join("\n")).toContain(report.stopped);
+    expect(logged).toContain(report.stopped);
   });
 
-  it("without repeating the row, even if the agent did", async () => {
+  it("without repeating the row, even if the agent did, but with a count of what's left out", async () => {
     const skipped = [{ what: REAL, why: REAL }];
     const attacker = await launchCheck(ARGS, {
-      "attack features": { ...FOUND, looksReal: true, findings: [leaky], covered: [REAL], couldNotRun: skipped, notBuiltYet: skipped },
+      "attack features": { ...FOUND, looksReal: true, findings: [leaky, { ...leaky, rule: REAL }], covered: [REAL], couldNotRun: skipped, notBuiltYet: skipped },
     });
     const verifier = await launchCheck(ARGS, {
       "attack features": { ...FOUND, findings: [finding("A")] },
-      "verify features": { ...CHECKED, looksReal: true, verdicts: [verdict(0, { proof: REAL, why: REAL })], couldNotRun: skipped },
+      "verify features": {
+        ...CHECKED,
+        looksReal: true,
+        verdicts: [verdict(0, { proof: REAL, why: REAL })],
+        redone: [{ ...REDONE, held: false, what: REAL, saw: REAL }],
+        foundBuilt: skipped,
+        couldNotRun: skipped,
+      },
     });
 
     for (const { report, logged } of [attacker, verifier]) {
       expect(JSON.stringify([report, logged])).not.toContain("REAL-LOOKING");
     }
+    expect(attacker.report.lines[0].withheld).toEqual([{ agent: "attacker", findings: 2, rules: ["cross-user-read"] }]);
+    expect(attacker.logged).toContain("2 findings withheld (cross-user-read)");
+    expect(verifier.report.lines[0].withheld).toEqual([{ agent: "verifier", findings: 2, rules: ["other"] }]);
     expect(verifier.report.lines[0].unverified.map(({ title }) => title)).toEqual(["A"]);
+  });
+
+  it("at a real row, saying what may still show it and to leave the sandbox up", async () => {
+    const attacker = await launchCheck(ARGS, { "attack features": { ...FOUND, looksReal: true } });
+    const verifier = await launchCheck(ARGS, { "verify features": { ...CHECKED, looksReal: true } });
+
+    for (const { report } of [attacker, verifier]) {
+      expect(report.stopped).toContain(`The pictures in ${ARGS.shots} may show it`);
+      expect(report.stopped).toContain("Don't run npm run sandbox:down until the owner has looked");
+    }
+    expect(verifier.report.stopped).toContain("The attacker worked on the same rows, so its text below may show it too");
+    expect(attacker.report.stopped).not.toContain("The attacker worked on the same rows");
   });
 });
 
@@ -382,13 +354,11 @@ describe("an agent that's lost", () => {
     });
 
     expect(result).toMatchObject({ finished: false, kept: [], dropped: [] });
-    expect(result.unverified).toEqual([{ ...finding("A"), unverifiedBecause: "The verifier never answered." }]);
+    expect(result.unverified[0]).toMatchObject({ ...finding("A"), unverifiedBecause: "The verifier never answered." });
   });
 });
 
 describe("probe files", () => {
-  const probe = (name: string) => `sandbox/flows/launch-probe-bugs-${name}.spec.ts`;
-
   it("are all listed, with what either agent left behind", async () => {
     const result = await oneLine("bugs", {
       "attack bugs": { ...FOUND, probes: [probe("a"), probe("b")], probesLeft: [probe("b")] },
@@ -408,151 +378,41 @@ describe("probe files", () => {
     expect(result.probesLeft).toEqual([probe("a")]);
   });
 
-  it("are the only files listed for deleting", async () => {
+  it("are the only files listed for deleting, also when given by their full path", async () => {
     const others = [
       "app/layout.tsx",
       "probe-someone-elses-debugging.js",
-      "launch-probe-x/../app/layout.tsx",
-      "/elsewhere/launch-probe-a.js",
+      "launch-probe-at-the-root.js",
+      "app/launch-probe-x/page.tsx",
+      "sandbox/flows/launch-probe-x/../../../app/layout.tsx",
+      "/elsewhere/sandbox/flows/launch-probe-a.spec.ts",
     ];
     const result = await oneLine("bugs", {
-      "attack bugs": { ...FOUND, probes: [...others, probe("a")], probesLeft: [...others, probe("a")] },
+      "attack bugs": { ...FOUND, probes: [...others, probe("a")], probesLeft: [...others, `${CHECKOUT}/${probe("a")}`] },
     });
 
+    expect(result.probes).toContain(probe("a"));
     expect(result.probesLeft).toEqual([probe("a")]);
     expect(result.otherFiles).toEqual(others);
   });
-});
 
-describe("what the agents are told", () => {
-  /** Built by tickets that hadn't merged when this was written. The texts say to look first. */
-  const NOT_BUILT_YET = ["sandbox:restore"];
-
-  const everyCall = async () => [
-    ...(await launchCheck(ARGS)).calls,
-    ...(await launchCheck({ ...ARGS, dryRun: true })).calls,
-  ];
-  const promptsFor = async (line: string, dryRun = false) =>
-    (await launchCheck({ ...ARGS, lines: [line], dryRun })).calls.map(({ prompt }) => prompt);
-
-  it.each([
-    ["the guard", "Run `npm run sandbox:guard` first"],
-    ["the commit", COMMIT],
-    ["the folder", CHECKOUT],
-    ["the three addresses", "only `http://127.0.0.1:3100`, `http://127.0.0.1:3101` and `http://127.0.0.1:54321`"],
-    ["what's out of bounds", "Never a hosted address, never port 3000, never a `.env` file"],
-    ["to change nothing", "Change no tracked file. Commit nothing. Write nothing to GitHub."],
-    ["to leave the secret key alone", "Never use the sandbox's secret key"],
-    ["to stop at a real row", "return looksReal true"],
-    ["to stop at a refusal", "never got round"],
-    ["to start from a fresh seed", "npm run sandbox:seed"],
-    ["the name for a probe", "launch-probe-<line>-<what>"],
-    ["what it may delete", "Delete only an untracked file whose name starts with `launch-probe-` and that you wrote"],
-    ["the longest limit for a background task", "7200000"],
-    ["how to stop its server", "`kill <that number>`"],
-    ["what to do when the port stays busy", "Never kill something you didn't start"],
-    ["what a stopped server means", "A server that was stopped isn't a finding"],
-    ["when to leave the port alone", "don't use the port until you've started your own again"],
-    ["to report a paused login service", "If it says Paused"],
-  ])("includes %s, for all eight and in a dry run", async (_name, text) => {
-    for (const { prompt, label } of await everyCall()) expect(prompt, label).toContain(text);
-  });
-
-  it("names no address off this Mac, and no home folder", async () => {
-    for (const { prompt, label } of await everyCall()) {
-      for (const [address] of prompt.matchAll(/https?:\/\/[^\s`"',)]+/g)) {
-        expect(address, label).toMatch(/^http:\/\/127\.0\.0\.1:(3100|3101|54321)(\/|$)/);
-      }
-      expect(prompt, label).not.toMatch(/\/Users\/|\/home\/|supabase\.co|vercel\.app/);
-    }
-  });
-
-  it("lets only the full security line leave this Mac, with four exact lookups", async () => {
-    for (const { prompt, label } of await everyCall()) expect(prompt, label).not.toMatch(/exception/i);
-
-    const lookups = [
-      "`npm audit --omit=dev`",
-      "`npm audit`",
-      `\`gh run list --workflow CI --commit ${COMMIT} --json databaseId,conclusion\``,
-      "`gh run view <id> --json jobs`",
-    ];
-    for (const prompt of await promptsFor("security")) for (const lookup of lookups) expect(prompt).toContain(lookup);
-    const others = [...(await promptsFor("bugs")), ...(await promptsFor("security", true))];
-    for (const prompt of others) expect(prompt).not.toMatch(/npm audit`|gh run/);
-  });
-
-  it("names only commands and files that exist, apart from the ones it says to look for", async () => {
-    const { scripts } = JSON.parse(readFileSync("package.json", "utf8")) as { scripts: Record<string, string> };
-    const calls = await everyCall();
-    for (const { prompt, label } of calls) {
-      const named = [...prompt.matchAll(/npm run ([\w:]+)/g)].map(([, name]) => name);
-      expect([...Object.keys(scripts), ...NOT_BUILT_YET], label).toEqual(expect.arrayContaining(named));
-    }
-    for (const file of [
-      "bench/results/q-compare-base-scale10-to-head-scale10.md",
-      "sandbox/flows/flow-list.md",
-      "features/import/uploadLimit.ts",
-    ]) {
-      expect(calls.some(({ prompt }) => prompt.includes(file)), file).toBe(true);
-      expect(existsSync(file), file).toBe(true);
-    }
-  });
-
-  it("gives the verifier the same work, and the findings by number", async () => {
-    const { calls } = await launchCheck(
-      { ...ARGS, lines: ["bugs"] },
-      { "attack bugs": { ...FOUND, findings: [finding("A made-up title")], couldNotRun: [SKIPPED] } },
+  it("left by an earlier agent are named to every later guard, and nothing else is", async () => {
+    const plain = "Run `npm run sandbox:guard` first";
+    const { calls, report } = await launchCheck(
+      { ...ARGS, lines: ["bugs", "security"] },
+      {
+        "attack bugs": { ...FOUND, probesLeft: [probe("a"), "app/launch-probe-x/page.tsx"] },
+        "verify bugs": { ...CHECKED, probesLeft: [probe("a"), probe("b")] },
+      },
     );
+    const [first, ...later] = calls.map(({ prompt }) => prompt);
 
-    const [attack, verify] = calls.map(({ prompt }) => prompt);
-    expect(attack).toContain("many files at once");
-    expect(verify).toContain("many files at once");
-    expect(verify).toContain("Try to show that each one is wrong");
-    expect(verify).toContain('"finding": 0');
-    expect(verify).toContain("A made-up title");
-    expect(verify).toContain(SKIPPED.what);
-  });
-
-  it.each([
-    ["the full run", false],
-    ["a dry run", true],
-  ])("holds the whole license rule in %s, and reports the accepted groups in anything shipped", async (_name, dryRun) => {
-    for (const prompt of await promptsFor("security", dryRun)) {
-      expect(prompt).toContain("Allowed anywhere: MIT, Apache-2.0");
-      expect(prompt).toContain("`sentry` (FSL-1.1-Apache-2.0)");
-      expect(prompt).toContain(
-        "`eslint-plugin-sonarjs` and `@sonarsource/analyzer-commons-configurations` (LGPL-3.0-only)",
-      );
-      expect(prompt).toContain("for build and check tools only");
-      expect(prompt).toContain("Report either license in anything the app ships");
+    expect(first).toContain(plain);
+    expect(later[0]).toContain(`Run \`npm run sandbox:guard -- --left ${probe("a")}\` first`);
+    for (const prompt of later.slice(1)) {
+      expect(prompt).toContain(`Run \`npm run sandbox:guard -- --left ${probe("a")} ${probe("b")}\` first`);
     }
-  });
-
-  it("holds speed to December's numbers plus 20%, at one scale, and never on a busy Mac", async () => {
-    const [prompt] = await promptsFor("performance");
-
-    expect(prompt).toContain("--scale 10 --skip build");
-    expect(prompt).toContain("--label launch-check-again --scale 10 --only <section>");
-    expect(prompt).toContain("More than 20%");
-    expect(prompt).toContain("Never pass `--allow-busy`");
-  });
-
-  it("is a small piece of each line in a dry run", async () => {
-    const { calls, report } = await launchCheck({ ...ARGS, dryRun: true });
-
-    expect(report.dryRun).toBe(true);
-    expect(calls).toHaveLength(8);
-    for (const { prompt, label } of calls) expect(prompt, label).toContain("This is a dry run");
-    expect(calls[6].prompt).toContain("--scale 1 --only pages --runs 1");
-    expect(calls[6].prompt).not.toContain("--scale 10");
-  });
-});
-
-describe("git", () => {
-  it("ignores the launch check's probes, and no one else's", () => {
-    const rules = readFileSync(".gitignore", "utf8").split("\n");
-
-    expect(rules).toContain("launch-probe-*");
-    expect(rules).not.toContain("probe-*");
+    for (const prompt of later) expect(prompt).not.toContain(plain);
+    expect(report.lines.map(({ finished }) => finished)).toEqual([true, true]);
   });
 });
