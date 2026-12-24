@@ -36,7 +36,8 @@ for (const { name: width, viewport } of WIDTHS) {
     page,
   }) => {
     await page.setViewportSize(viewport);
-    await page.goto("/");
+    // A click before React attaches is a full page load, which Next never announces.
+    await page.goto("/", { waitUntil: "networkidle" });
     await expectTab(page, "Overview");
 
     // Ends on Overview, which is already open at the start.
