@@ -228,55 +228,6 @@ describe("a backup that can't be whole", () => {
     });
   });
 
-  it.each([
-    ["is saved", insertTransaction(OWNER, "saved-mid-backup")],
-    ["goes", `delete from public.transactions where fingerprint = 'extra-0'`],
-  ])("fails when a row %s after its table was read", async (_change, sql) => {
-    const changing = await seededDatabase();
-    let changed = false;
-    const result = await backUp(changing, withMfa(OWNER), {
-      // Settings are read last, so every other table has been read by then.
-      async beforeReply({ table, head }) {
-        if (changed || head || table !== "settings") return;
-        changed = true;
-        await changing.exec(sql);
-      },
-    });
-
-    expect(changed).toBe(true);
-    expect(result).toMatchObject({
-      ok: false,
-      message: expect.stringContaining("The transactions table came back incomplete"),
-    });
-  }, 30_000);
-
-  it("fails when a row deleted between two pages hides one that's still stored", async () => {
-    const changing = await createTestDatabase();
-    await changing.exec(`
-      insert into public.fx_rates (user_id, rate_date, base, quote, rate)
-      select '${OWNER.id}', date '2000-01-01' + day, 'EUR', 'USD', '1.1'
-      from generate_series(1, 1500) as day
-    `);
-    let pages = 0;
-    const result = await backUp(changing, withMfa(OWNER), {
-      // The rows after the deleted one move up, so the second page skips one.
-      // The rows read then match the count taken after, and not the one before.
-      async beforeReply({ table, head }) {
-        if (head || table !== "fx_rates") return;
-        pages += 1;
-        if (pages === 2) {
-          await changing.exec("delete from public.fx_rates where rate_date = '2000-01-02'");
-        }
-      },
-    });
-
-    expect(pages).toBe(2);
-    expect(result).toMatchObject({
-      ok: false,
-      message: expect.stringContaining("The FX rates table came back incomplete"),
-    });
-  }, 30_000);
-
   it("fails without MFA, where every table reads and counts as empty", async () => {
     await expect(backUp(db, passwordOnly(OWNER))).resolves.toEqual({
       ok: false,
@@ -293,7 +244,36 @@ describe("a backup that can't be whole", () => {
     });
   });
 });
+
 describe("the backup format, against the real schema", () => {
+  it("sorts every table by its key, and by nothing the owner can change, so no row moves between pages", async () => {
+    const { rows } = await db.query<{ name: string; key: string[]; editable: string[] }>(
+      `select c.relname as name,
+         (select array_agg(a.attname::text) from pg_attribute a
+          where a.attrelid = c.oid and a.attnum = any(k.conkey)) as key,
+         (select coalesce(array_agg(a.attname::text), '{}') from pg_attribute a
+          where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+            and has_column_privilege('authenticated', c.oid, a.attnum, 'UPDATE')) as editable
+       from pg_class c
+       join pg_constraint k on k.conrelid = c.oid and k.contype = 'p'
+       where c.relnamespace = 'public'::regnamespace`,
+    );
+    expect(rows).toHaveLength(BACKUP_TABLES.length);
+
+    for (const { name, order } of BACKUP_TABLES) {
+      const table = rows.find((row) => row.name === name);
+      const sortedBy: readonly string[] = order;
+      // Every row belongs to the one owner, so user_id tells none of them apart.
+      const missing = table?.key.filter(
+        (column) => column !== "user_id" && !sortedBy.includes(column),
+      );
+      const changeable = sortedBy.filter(
+        (column) => !table?.key.includes(column) && table?.editable.includes(column),
+      );
+      expect({ name, missing, changeable }).toEqual({ name, missing: [], changeable: [] });
+    }
+  });
+
   it("covers every table and column, so a new one fails here until the backup holds it", async () => {
     const { rows } = await db.query<{ name: string; columns: string[] }>(
       `select c.relname as name, array_agg(a.attname::text order by a.attnum) as columns

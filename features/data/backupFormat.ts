@@ -21,7 +21,11 @@ type BackupTable = {
   columns: readonly string[];
   /** Columns Postgres works out itself. They're in the file, and a restore leaves them out. */
   generated: readonly string[];
-  /** The columns the rows are sorted by. For one owner's rows, they identify a row. */
+  /**
+   * The columns the rows are sorted by. For one owner's rows, they identify a
+   * row, and none is one the owner can change, such as `position`, because a row
+   * that moves while its table is read could be missed.
+   */
   order: readonly [string, ...string[]];
 };
 
@@ -47,7 +51,7 @@ export const BACKUP_TABLES = [
     name: "categories",
     columns: ["id", "user_id", "name", "position"],
     generated: [],
-    order: ["position", "id"],
+    order: ["id"],
   },
   {
     name: "transactions",
@@ -91,7 +95,7 @@ export const BACKUP_TABLES = [
     name: "rules",
     columns: ["id", "user_id", "match_on", "value", "position", "type", "category_id"],
     generated: [],
-    order: ["position", "id"],
+    order: ["id"],
   },
   {
     name: "budget_amounts",

@@ -34,6 +34,9 @@ const TABLE_NAMES: Record<BackupTableName, string> = {
 const NOT_FINISHED =
   "The backup didn't finish, so no file was made. Check your connection and try again.";
 
+const CHANGED =
+  "Something changed while the backup was being made, so no file was made. Try the backup again.";
+
 const NOTHING_READABLE =
   "Your saved data can't be read, so no file was made. Log out, log in again, then try the backup.";
 
@@ -78,6 +81,13 @@ async function readRows(client: SupabaseClient): Promise<Rows> {
   return rows;
 }
 
+/** Whether both passes hold the same rows in the same order, with every value the same. */
+function sameRows(first: Rows, second: Rows): boolean {
+  return BACKUP_TABLES.every(
+    ({ name }) => JSON.stringify(first[name]) === JSON.stringify(second[name]),
+  );
+}
+
 /** Such as "budget-builder-backup-2026-12-24-0815-utc.zip". */
 function fileName(madeAt: string): string {
   const [date, time] = madeAt.split("T");
@@ -96,9 +106,9 @@ function zipOf(data: BackupData, madeAt: Date): BackupFile {
 }
 
 async function readBackup(client: SupabaseClient, madeAt: Date): Promise<BackupResult> {
-  // Counted on both sides of the read. The shared reader takes a short page as
-  // the last one, and a row deleted mid-read can hide another it never reached.
-  const before = await countRows(client);
+  // The tables are read one after another, so an edit could land in one and not
+  // in another. Everything is read twice, one full pass after the other. If both
+  // passes hold the same, every value was there between them, at one moment.
   const rows = await readRows(client);
   const counts = await countRows(client);
 
@@ -106,9 +116,11 @@ async function readBackup(client: SupabaseClient, madeAt: Date): Promise<BackupR
   // every owner a settings row before it opens Settings, so none means that.
   if (counts.settings === 0) return { ok: false, message: NOTHING_READABLE };
 
-  const short = BACKUP_TABLES.find(
-    ({ name }) => rows[name].length !== before[name] || rows[name].length !== counts[name],
-  );
+  if (!sameRows(rows, await readRows(client))) return { ok: false, message: CHANGED };
+
+  // The shared reader takes a short page as the last one, so an API that caps a
+  // reply below a page cuts both passes short alike. Only the count shows it.
+  const short = BACKUP_TABLES.find(({ name }) => rows[name].length !== counts[name]);
   if (short !== undefined) return { ok: false, message: incomplete(short.name) };
 
   const data: BackupData = {
@@ -123,7 +135,7 @@ async function readBackup(client: SupabaseClient, madeAt: Date): Promise<BackupR
 /**
  * Reads every table as this session, so row-level security stays in force, and
  * builds the zip: one CSV per table to read, and `data.json` to restore from.
- * Gives a file only when every table came back whole.
+ * Gives a file only when every table came back whole and nothing changed meanwhile.
  */
 export async function makeBackup(
   client: SupabaseClient,
