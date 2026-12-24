@@ -119,6 +119,8 @@ If the app isn't online yet, do items 1 to 5 before step 1 of this page. Part 1 
 
 Merging to `main` ships. So a pull request with a migration waits until you've run that migration on hosted. Each migration must also work with the code that's already live.
 
+Take a backup from Settings before you start, if you want one. Don't take one between the migration and the new deployment. The app is older than its database then, and a backup usually gives no file.
+
 From the pull request's branch, in your own terminal. First make sure your copy is the one on GitHub, so hosted gets the same migration that merges:
 
 ```sh

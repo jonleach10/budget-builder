@@ -1543,6 +1543,20 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 
 **Result**: a backup reads everything twice, so step 3 says "Something changed while the backup was being made, so no file was made. Try the backup again." at the top, scrolled into view, and nothing downloads. Step 4 downloads the file, with Groceries in its new place.
 
+### SET-09 A backup when the app and its database are out of step
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing stored. Step 3 downloads one file.
+- **Start**: `/settings`. On a phone, open it from the menu at the top left.
+- **Automated in**: `backup.spec.ts`, which changes the columns in the database's reply.
+
+1. Click Back Up when the database has a column the app doesn't know, as between a migration and its deployment.
+2. Click Back Up when the database is missing a column the app knows.
+3. Click Back Up when the two are in step.
+
+**Result**: step 1 says "The app is older than its database, so no file was made. Update the app, then try the backup again." at the top, scrolled into view. Step 2 says "The app is newer than its database, so no file was made. Run the new migrations, then try the backup again." Neither downloads anything. Step 3 downloads the file, as in SET-06.
+
 ## Countries
 
 An owner budgets in the US alone or in the US and Germany, and chooses once, at first log in. US Only hides every trace of Germany and deletes nothing. The fake owner has chosen US and Germany, so every flow above runs as before.
