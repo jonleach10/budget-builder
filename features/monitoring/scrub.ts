@@ -81,11 +81,11 @@ function cleanException(exception: unknown): Exception {
   const { type, value, stacktrace } = fieldsOf(exception);
   const errorClass = nameInCode(type, ERROR_CLASS) ?? "Error";
 
-  // The message itself never leaves. It's read here only to tell whether one of
-  // the frames could be a line of it.
+  // The message itself never leaves. It's read here, with the name before it,
+  // only to tell whether one of the frames could be a line of them.
   const frames = listOf(fieldsOf(stacktrace).frames);
-  const messageHasFrames = typeof value === "string" && COULD_NAME_A_BUILT_FILE.test(value);
-  if (frames.length === 0 || messageHasFrames) return { type: errorClass };
+  const textHasFrames = [type, value].some((text) => matching(text, COULD_NAME_A_BUILT_FILE));
+  if (frames.length === 0 || textHasFrames) return { type: errorClass };
 
   return { type: errorClass, stacktrace: { frames: frames.map(cleanFrame) } };
 }

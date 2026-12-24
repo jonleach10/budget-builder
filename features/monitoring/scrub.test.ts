@@ -334,6 +334,8 @@ describe("stack frames", () => {
     const frames = [{ filename: "/_next/static/chunks/a.js", function: "SAMPLE", lineno: 12, colno: 50 }];
 
     expect(sentException({ type: "Error", value, stacktrace: { frames } })).toEqual({ type: "Error" });
+    // The error's name comes before the message in that text.
+    expect(sentException({ type: value, stacktrace: { frames } })).toEqual({ type: "Error" });
   });
 
   it.each([["SAMPLE"], [null], [{ frames: "SAMPLE" }]])("leaves out a stack that isn't one: %j", (stacktrace) => {
