@@ -44,7 +44,7 @@ const FIRST_WRITE_FAILED =
 const START_AGAIN =
   "Don't use it. The backup file is unchanged. Delete this project in the Supabase dashboard, then start again from step 1 with a new one.";
 
-const PARTWAY = `The restore stopped partway, so this project holds only part of the backup. ${START_AGAIN}`;
+const PARTWAY = `The restore didn't finish, so this project may hold only part of the backup. ${START_AGAIN}`;
 
 /** What Supabase's API and Postgres answer for a table or a column that isn't there. */
 const MISSING = new Set(["PGRST205", "42P01", "42703"]);
@@ -138,15 +138,32 @@ function differences(counts: Counts, expected: Counts): string[] {
   );
 }
 
+/** Writes everything, then checks each table holds as many rows as the file says. */
+async function writeAndCount(
+  client: SupabaseClient,
+  data: BackupData,
+  userId: string,
+): Promise<RestoreResult> {
+  if (!(await writeRows(client, data, userId))) return failedWrite(client);
+
+  const counts = await countRows(client);
+  if (isRefusal(counts)) return refused(PARTWAY);
+  const different = differences(counts, data.counts);
+  if (different.length === 0) return { ok: true, counts };
+  return refused(
+    `The project's rows don't match the backup: ${different.join(", ")}. ${START_AGAIN}`,
+  );
+}
+
 /**
  * Loads a backup into a new, empty project, under its one login. `client` holds
  * the project's secret key. Nothing is written until the project has been found
  * empty, `confirm` has said yes, and it has been found empty again.
  *
  * Each request is its own transaction, so a failure can leave part of the
- * backup behind. Nothing here deletes it: code that can delete rows could one
- * day be pointed at the live project. The owner deletes the new project instead,
- * and until then a second run refuses it, because it holds rows.
+ * backup behind. Nothing here deletes it, on purpose (see docs/adr/0017): the
+ * owner deletes the new project instead. Until then a second run refuses it,
+ * because it holds rows.
  */
 export async function restoreBackup(
   client: SupabaseClient,
@@ -159,13 +176,10 @@ export async function restoreBackup(
 
   const login = await emptyProjectsLogin(client);
   if (isRefusal(login)) return login;
-  if (!(await writeRows(client, data, login.userId))) return failedWrite(client);
-
-  const counts = await countRows(client);
-  if (isRefusal(counts)) return refused(PARTWAY);
-  const different = differences(counts, data.counts);
-  if (different.length === 0) return { ok: true, counts };
-  return refused(
-    `The project's rows don't match the backup: ${different.join(", ")}. ${START_AGAIN}`,
-  );
+  try {
+    return await writeAndCount(client, data, login.userId);
+  } catch {
+    // Rows may already be in, and the error can quote one, so it goes no further.
+    return refused(PARTWAY);
+  }
 }

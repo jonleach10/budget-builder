@@ -38,7 +38,7 @@ function isZip(bytes: Uint8Array): boolean {
 /** The checksum the zip's own list of files holds for the exact copy, or null. */
 function listedChecksum(zip: Buffer): number | null {
   // The record at the end says how many files the list holds, and where it starts.
-  const end = zip.lastIndexOf("PK\x05\x06", undefined, "latin1");
+  const end = zip.lastIndexOf("PK\x05\x06");
   const count = zip.readUInt16LE(end + 10);
   let at = zip.readUInt32LE(end + 16);
   for (let index = 0; index < count; index += 1) {

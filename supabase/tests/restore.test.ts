@@ -27,7 +27,7 @@ const PAIR = "00000000-0000-4000-8000-0000000000aa";
 const ROW_COUNT = 1205;
 
 const PARTWAY =
-  "The restore stopped partway, so this project holds only part of the backup. Don't use it. The backup file is unchanged. Delete this project in the Supabase dashboard, then start again from step 1 with a new one.";
+  "The restore didn't finish, so this project may hold only part of the backup. Don't use it. The backup file is unchanged. Delete this project in the Supabase dashboard, then start again from step 1 with a new one.";
 
 const yes = async () => true;
 
@@ -287,6 +287,26 @@ describe("a restore that fails partway", () => {
     const { transactions } = await countsIn(project);
     expect(transactions).toBeGreaterThan(0);
     expect(transactions).toBeLessThan(ROW_COUNT);
+  });
+
+  it("says the same when the connection throws instead of answering", async () => {
+    const project = await newProject();
+    const client = secretKeyClient(project);
+    const throwing = {
+      auth: client.auth,
+      from: (table: string) => {
+        if (table === "rules" && written) throw new Error("SYNTHETIC SHOP");
+        const query = client.from(table);
+        const insert = (rows: never) => {
+          written = true;
+          return query.insert(rows);
+        };
+        return { ...query, insert };
+      },
+    } as unknown as typeof client;
+    let written = false;
+
+    expect(await restoreBackup(throwing, data, yes)).toEqual({ ok: false, message: PARTWAY });
   });
 
   it("says nothing was written when the first write fails, and a second run then works", async () => {

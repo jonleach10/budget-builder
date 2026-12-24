@@ -132,7 +132,7 @@ You should see "Success. No rows returned". It's safe to run twice.
 
 ### 6. Create your login
 
-1. In the new project, open Authentication, then **Users**, and create your user with your email and a password. Leave **Auto confirm user?** on.
+In the new project, open Authentication, then **Users**, and create your user with your email and a password. Leave **Auto confirm user?** on.
 
 You should see exactly one user.
 
@@ -179,7 +179,7 @@ If you see anything else, the message says what to do:
 
 - **"Nothing was restored"**, or a message that ends in what to fix: the project is unchanged. Fix that one thing and run this step again.
 - **"This project already holds rows"**: check step 1's four letters, in case this is your live project. Nothing in it was changed. If it's the new project, something was added to it early: delete it and start again from step 1.
-- **"Don't use it"**: part of the backup is in the new project, and part isn't. Delete the new project, as in "Finish a test restore" below, and start again from step 1. Your backup file is fine.
+- **"Don't use it"**, or the window closed or the Mac slept before "Restore finished": part of the backup may be in the new project, and part not. Nothing cleans that up for you. Delete the new project, as in "Finish a test restore" below, and start again from step 1. Your backup file is fine.
 
 ### 9. Clear the key
 

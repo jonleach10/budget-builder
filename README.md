@@ -24,6 +24,7 @@ npm run sandbox:flows   # resets the rows and runs the browser checks
 npm run sandbox:flows -- budget.spec.ts   # runs one spec file, after the sign-in step
 npm run sandbox:shot -- "/transactions?month=2026-10" --phone
 npm run sandbox:code -- owner   # copies the owner's current sign-in code, for signing in by hand
+npm run sandbox:restore # checks the restore script against the local API, with made-up rows
 npm run sandbox:down    # stops it and frees its memory
 ```
 
@@ -43,6 +44,10 @@ npm run sandbox:weird -- missing-rate            # reseeds, then changes stored 
 Statements: `semicolon-purpose`, `leap-day`, `long-transfer-number`, `zero-rate`, `decomposed-unicode`, `empty-month`, `rows-today`. Stored rows: `missing-rate`, `half-failed-move`. `SANDBOX_WEIRD_DIR` changes where statements go.
 
 For the import flows: `seeded` writes the seed's own statements, which import as all skipped, and `fresh` writes new rows from last month, which import as new without asking the rates service.
+
+## Backups
+
+Back Up on Settings downloads one zip. `npm run restore` loads it into a new, empty Supabase project. The steps are in [docs/restore.md](docs/restore.md). A backup holds real bank text, so it never goes in this repo, in a folder Claude works in, or in an issue or a pull request.
 
 History
 - January 20th, 2026 => 0.1: first working version
