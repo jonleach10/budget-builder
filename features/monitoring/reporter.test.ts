@@ -28,4 +28,14 @@ describe("reporterTo", () => {
 
     expect(() => report(new FxError("request-failed"))).not.toThrow();
   });
+
+  it("never throws for a failure that can't even be read", () => {
+    const unreadable = Object.defineProperty(new Error("x"), "code", {
+      get() {
+        throw new Error("can't be read");
+      },
+    });
+
+    expect(() => reporterTo(vi.fn())(unreadable)).not.toThrow();
+  });
 });

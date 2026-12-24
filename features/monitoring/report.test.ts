@@ -1,10 +1,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { StatementError } from "@/features/import/errors";
-import { FxError } from "@/features/fx/errors";
 import { DatabaseError } from "@/lib/databaseError";
-import { MoneyError } from "@/lib/money";
-import { ReadRowsError } from "@/lib/readAllRows";
+import { EVERY_CODE } from "./__fixtures__/everyCode";
 import { fakeSender, linesOf, PLANTED, plantedError } from "./__fixtures__/plantedError";
 import { reportFrom } from "./report";
 import { startServerReports } from "./server";
@@ -52,31 +49,31 @@ async function replySent(): Promise<void> {
 }
 
 describe("reportFrom", () => {
-  it.each([
-    [new DatabaseError("import-transactions"), "DatabaseError", "import-transactions"],
-    [new ReadRowsError("read-rules"), "ReadRowsError", "read-rules"],
-    [new FxError("request-failed"), "FxError", "request-failed"],
-    [new MoneyError("out-of-range"), "MoneyError", "out-of-range"],
-  ])("sends one report of %s with its class, code and screen", async (failure, type, code) => {
-    reportFrom("/import")(failure);
-    await replySent();
+  it.each(EVERY_CODE.filter(([, , , reported]) => reported))(
+    "sends one report of %s %s, with its class, code and screen",
+    async (type, code, failure) => {
+      reportFrom("/import")(failure);
+      await replySent();
 
-    expect(sender.bodies).toHaveLength(1);
-    expect(linesOf(sender.bodies[0])[2]).toMatchObject({
-      platform: "node",
-      transaction: "/import",
-      tags: { code },
-      exception: { values: [{ type }] },
-    });
-  });
+      expect(sender.bodies).toHaveLength(1);
+      expect(linesOf(sender.bodies[0])[2]).toMatchObject({
+        platform: "node",
+        transaction: "/import",
+        tags: { code },
+        exception: { values: [{ type }] },
+      });
+    },
+  );
 
-  it("sends nothing for a failure the owner can put right", async () => {
-    reportFrom("/import")(new StatementError("balance-mismatch", 12));
+  it.each(EVERY_CODE.filter(([, , , reported]) => !reported))(
+    "sends nothing for %s %s, which the owner can put right",
+    async (_type, _code, failure) => {
+      reportFrom("/import")(failure);
 
-    expect(afterReply).toEqual([]);
-    await replySent();
-    expect(sender.bodies).toEqual([]);
-  });
+      expect(afterReply).toEqual([]);
+      expect(sender.bodies).toEqual([]);
+    },
+  );
 
   it("waits for the reply before it sends, and has sent it when it's done", async () => {
     reportFrom("/import")(new DatabaseError("import-transactions"));

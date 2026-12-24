@@ -21,8 +21,9 @@ const FX: Record<FxErrorReason, boolean> = {
 };
 
 /**
- * What the owner types or a file holds is caught where it's read (amountInput.ts
- * and adapters/fields.ts), so one that gets this far is the app's own arithmetic.
+ * An amount that can't be read is caught where it's typed or read (amountInput.ts
+ * and adapters/fields.ts), so this is the app's own arithmetic, or a readable
+ * amount too large to convert, which no real statement has.
  */
 const MONEY: Record<MoneyErrorReason, boolean> = {
   malformed: true,
