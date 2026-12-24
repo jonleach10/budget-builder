@@ -53,8 +53,6 @@
     },
     "features/accounts/accountScreenData.ts": {
       "types": {
-        "MonthOption": {"reason":"Used only in this file. The clean-up follow-up drops the export."},
-        "ShortcutLink": {"reason":"Used only in this file. The clean-up follow-up drops the export."},
         "TotalLine": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
       }
     },

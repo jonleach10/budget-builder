@@ -1,10 +1,6 @@
 import type { Country } from "@/features/budget/budget";
 import { BudgetError } from "@/features/budget/errors";
-import {
-  addMonths,
-  monthName,
-  shortMonthName,
-} from "@/features/budget/months";
+import { addMonths } from "@/features/budget/months";
 import {
   toLedger,
   type CategoryRow,
@@ -21,14 +17,12 @@ import { merchantKey } from "@/features/categorize/pastCategories";
 import { countsAgainstBudget } from "@/features/categorize/transactionType";
 import { transactionsHref } from "@/features/transactions/transactionsParams";
 import { formatMoney, sumMinor } from "@/lib/money";
-import { accountHref } from "./accountParams";
 import { layoutDonut, type DonutLayout, type SliceColor } from "./donutLayout";
 import {
   comparisonRange,
   comparisonText,
   inRange,
   monthCount,
-  monthsBetween,
   periodText,
   shortcutPeriod,
   SHORTCUT_LABELS,
@@ -79,28 +73,24 @@ export type AccountSource = {
   today: string;
 };
 
+/**
+ * The controls hold no addresses, because a link built from this page would be
+ * wrong once the owner has chosen another. `AccountChoices` builds them.
+ */
 export type AccountPicker = {
+  /** The account this page shows. */
   selected: string;
+  /** The period this page shows, which choosing another account keeps. */
+  period: PeriodChoice;
   /** Each account, with its name alone for Rename Account. */
-  options: { id: string; label: string; href: string; name: string }[];
+  options: { id: string; label: string; name: string }[];
 };
-
-export type ShortcutLink = { label: string; href: string; lit: boolean };
-
-export type MonthOption = {
-  month: string;
-  label: string;
-  /** Such as "Sep 2026", for a phone. */
-  shortLabel: string;
-  href: string;
-};
-
-export type MonthSelect = { selected: string; options: MonthOption[] };
 
 export type PeriodControl = {
-  shortcuts: ShortcutLink[];
-  from: MonthSelect;
-  to: MonthSelect;
+  shortcuts: { label: string; period: PeriodChoice; lit: boolean }[];
+  /** The first and last months the account has rows in. */
+  span: MonthRange;
+  thisMonth: string;
 };
 
 /** A category grouped into Other, listed under it. */
@@ -244,7 +234,6 @@ export function chooseAccount(
   return sorted.find(({ id }) => id === accountId) ?? sorted[0] ?? null;
 }
 
-/** Each account links to its page for the same period. */
 function pickerFor(
   accounts: readonly AccountRecord[],
   selected: AccountRecord,
@@ -252,10 +241,10 @@ function pickerFor(
 ): AccountPicker {
   return {
     selected: selected.id,
+    period,
     options: [...accounts].sort(byName).map(({ id, name, last_four }) => ({
       id,
       label: `${name} · Ending ${last_four}`,
-      href: accountHref(id, period),
       name,
     })),
   };
@@ -485,54 +474,19 @@ function litShortcut(
   return range.from === span.from && range.to === span.to ? "all-months" : null;
 }
 
-/**
- * From and To offer every month from the account's first with rows to this month,
- * plus the months asked for if they're outside that. Choosing a From after To moves
- * To up to it, and a To before From moves From back, so a range is never reversed.
- */
 function periodControl(
-  accountId: string,
-  range: MonthRange,
   span: MonthRange,
   lit: Shortcut | null,
   today: string,
 ): PeriodControl {
-  const thisMonth = today.slice(0, 7);
-  const months = [
-    ...new Set([
-      ...monthsBetween({
-        from: span.from,
-        to: span.to > thisMonth ? span.to : thisMonth,
-      }),
-      range.from,
-      range.to,
-    ]),
-  ].sort();
-  const option = (month: string, to: MonthRange): MonthOption => ({
-    month,
-    label: monthName(month),
-    shortLabel: `${shortMonthName(month)} ${month.slice(0, 4)}`,
-    href: accountHref(accountId, { kind: "range", ...to }),
-  });
-
   return {
     shortcuts: SHORTCUTS.map((shortcut) => ({
       label: SHORTCUT_LABELS[shortcut],
-      href: accountHref(accountId, shortcutPeriod(shortcut, today)),
+      period: shortcutPeriod(shortcut, today),
       lit: shortcut === lit,
     })),
-    from: {
-      selected: range.from,
-      options: months.map((month) =>
-        option(month, { from: month, to: month > range.to ? month : range.to }),
-      ),
-    },
-    to: {
-      selected: range.to,
-      options: months.map((month) =>
-        option(month, { from: month < range.from ? month : range.from, to: month }),
-      ),
-    },
+    span,
+    thisMonth: today.slice(0, 7),
   };
 }
 
@@ -665,7 +619,7 @@ export function buildAccountScreen({
     status: "ready",
     picker,
     subtitle: `Amounts are in ${currency}, ${periodText(range, today)}.`,
-    period: periodControl(account.id, range, span, lit, today),
+    period: periodControl(span, lit, today),
     hint: showChange
       ? comparisonText(range)
       : "All Months has no earlier period to compare with, so there's no Change column.",
