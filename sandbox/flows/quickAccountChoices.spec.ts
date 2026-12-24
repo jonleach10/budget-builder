@@ -21,6 +21,11 @@ function monthKey(offset: number): string {
     .slice(0, 7);
 }
 
+/** Waits for the page to go quiet, because a choice made before React attaches is lost. */
+async function openAccounts(page: Page): Promise<void> {
+  await page.goto("/accounts", { waitUntil: "networkidle" });
+}
+
 const picker = (page: Page): Locator => page.getByRole("combobox", { name: "Account" });
 
 /** Each width has its own selects, and the other width's are hidden. */
@@ -112,7 +117,7 @@ for (const width of WIDTHS) {
     test("ACC-31: an account, then a shortcut, opens that account for that period", async ({
       page,
     }) => {
-      await page.goto("/accounts");
+      await openAccounts(page);
       const girokonto = await accountId(page, GIROKONTO);
       const first = await holdPage(page, {
         account: girokonto,
@@ -150,7 +155,7 @@ for (const width of WIDTHS) {
     test("ACC-31: a period, then an account, opens that account for that period", async ({
       page,
     }) => {
-      await page.goto("/accounts");
+      await openAccounts(page);
       const card = await accountId(page, CARD);
       const girokonto = await accountId(page, GIROKONTO);
       const first = await holdPage(page, { account: card, from: monthKey(0), to: monthKey(0) });
@@ -169,7 +174,7 @@ for (const width of WIDTHS) {
     });
 
     test("ACC-32: From, then To, opens the range the two selects show", async ({ page }) => {
-      await page.goto("/accounts");
+      await openAccounts(page);
       const card = await accountId(page, CARD);
       const first = await holdPage(page, {
         account: card,
@@ -198,7 +203,7 @@ for (const width of WIDTHS) {
     test("ACC-32: a From later than To moves To at once, and the next choice starts there", async ({
       page,
     }) => {
-      await page.goto("/accounts");
+      await openAccounts(page);
       const card = await accountId(page, CARD);
       const first = await holdPage(page, { account: card, from: monthKey(0), to: monthKey(0) });
 
@@ -219,7 +224,7 @@ for (const width of WIDTHS) {
     test("ACC-33: Back before a chosen page arrives, then Forward, show the page they open", async ({
       page,
     }) => {
-      await page.goto("/accounts");
+      await openAccounts(page);
       const card = await accountId(page, CARD);
       const girokonto = await accountId(page, GIROKONTO);
       await shortcut(page, "This Month").click();
@@ -258,7 +263,7 @@ for (const width of WIDTHS) {
     test("ACC-33: Back and Forward after two quick choices skip the page that never opened", async ({
       page,
     }) => {
-      await page.goto("/accounts");
+      await openAccounts(page);
       const card = await accountId(page, CARD);
       const girokonto = await accountId(page, GIROKONTO);
       const first = await holdPage(page, {
