@@ -227,6 +227,8 @@ Start here only once step 8 said "Restore finished" and step 10 showed your rows
    ```
 
 5. If the app is online, switch it too, with [step 10 of the deploy steps](deploy-steps.md#10-switch-the-app-to-another-supabase-project). If it isn't, log in to the app on your Mac and set up your authenticator app when it asks. You should see the rows you expect on Overview.
+
+   Step 10 ends with Part 1 of the hosted checklist. S8 there can fail on a new project, because Supabase may give the secret key's role fewer rights than your old project had. The app doesn't use that right, so note it and carry on.
 6. Keep the old project until the app shows the rows you expect from the new one. Anything you changed after the backup was made is only in the old project.
 7. Take a new backup from Settings.
 

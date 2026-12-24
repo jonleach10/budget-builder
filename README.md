@@ -24,7 +24,7 @@ npm run sandbox:flows   # resets the rows and runs the browser checks
 npm run sandbox:flows -- budget.spec.ts   # runs one spec file, after the sign-in step
 npm run sandbox:shot -- "/transactions?month=2026-10" --phone
 npm run sandbox:code -- owner   # copies the owner's current sign-in code, for signing in by hand
-npm run sandbox:restore # checks the restore script against the local API, with made-up rows
+npm run sandbox:restore # from a running sandbox: restores made-up rows as docs/restore.md says, then logs in
 npm run sandbox:down    # stops it and frees its memory
 ```
 

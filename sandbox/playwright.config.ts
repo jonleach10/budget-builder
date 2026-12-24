@@ -20,7 +20,11 @@ export default defineConfig({
   use: { baseURL: "http://127.0.0.1:3100" },
   projects: [
     { name: "seed", testMatch: "seed.setup.ts" },
-    { name: "restore", testMatch: "restore.check.ts" },
+    {
+      name: "restore",
+      testMatch: "restore.check.ts",
+      use: { ...devices["Desktop Safari"] },
+    },
     {
       name: "sign-in",
       testMatch: "signIn.setup.ts",
