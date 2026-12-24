@@ -160,6 +160,79 @@ async function sandbox(name: string): Promise<void> {
   await import("./cli.ts");
 }
 
+// A Mac runs Docker inside colima. GitHub's Linux machines have Docker itself.
+describe("the machine", () => {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform") as PropertyDescriptor;
+
+  /** Runs the command as on this platform, and gives the first arguments of each call to a tool. */
+  async function callsOn(name: NodeJS.Platform, command: string) {
+    Object.defineProperty(process, "platform", { ...platform, value: name });
+    await sandbox(command);
+    return (tool: string) =>
+      [...child.spawnSync.mock.calls, ...child.execFileSync.mock.calls]
+        .filter(([called]) => called === tool)
+        .map(([, args]) => args.slice(0, 2).join(" "));
+  }
+
+  /** Nothing has run yet: colima is stopped, and the network isn't there. */
+  function coldMachine(): void {
+    child.spawnSync.mockImplementation((command: string, args: readonly string[]) =>
+      command === "colima" || command === "docker" ? { status: 1, stdout: "" } : fakeSpawnSync(command, args),
+    );
+  }
+
+  afterEach(() => {
+    Object.defineProperty(process, "platform", platform);
+  });
+
+  it("starts colima on a Mac, and stops it", async () => {
+    coldMachine();
+    expect((await callsOn("darwin", "up"))("colima")).toEqual(["status", "start --vm-type"]);
+
+    child.spawnSync.mockClear();
+    child.execFileSync.mockClear();
+    expect((await callsOn("darwin", "down"))("colima")).toEqual(["stop"]);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("never calls colima on Linux", async () => {
+    coldMachine();
+    expect((await callsOn("linux", "up"))("colima")).toEqual([]);
+    expect((await callsOn("linux", "down"))("colima")).toEqual([]);
+    expect(stackUp).toBe(false);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it.each(["darwin", "linux"] as const)("puts the sandbox on its own loopback network on %s", async (name) => {
+    coldMachine();
+    await callsOn(name, "up");
+
+    expect(child.execFileSync).toHaveBeenCalledWith(
+      "docker",
+      [
+        "network",
+        "create",
+        "--opt",
+        "com.docker.network.bridge.host_binding_ipv4=127.0.0.1",
+        "budget-builder-sandbox",
+      ],
+      expect.anything(),
+    );
+  });
+
+  it.each(["darwin", "linux"] as const)("refuses a port open to other machines on %s", async (name) => {
+    child.execFileSync.mockImplementation((command: string, args: readonly string[]) =>
+      command === "docker"
+        ? "127.0.0.1:54321->8000/tcp, 0.0.0.0:54322->5432/tcp"
+        : fakeExecFileSync(command, args),
+    );
+    await callsOn(name, "up");
+
+    expect(error).toHaveBeenCalledWith("Refused: port 54322 isn't on loopback only.");
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+});
+
 describe("sandbox:down", () => {
   it("stops a running dev server and its worker, by their own IDs", async () => {
     start(LAUNCHING_SHELL, DEV_PARENT, DEV_WORKER);
