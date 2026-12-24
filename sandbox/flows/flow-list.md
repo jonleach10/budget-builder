@@ -289,7 +289,7 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 2. Click Save Budget, then reload.
 3. Go back to the month a year ago, enter `10,000,000.00` for two categories and click Save Budget. Reload.
 
-**Result**: under each field, an error asks for a valid amount: "Enter an amount such as 450.00.", "Enter an amount of 0.00 or more." and "Enter an amount of 10,000,000.00 or less." Nothing is saved, and the reload shows the old amounts. Step 3 saves both, because 10,000,000.00 is the largest amount a category can have. After its reload the month still opens, with a Budgeted total of $20,000,000.00. On a phone, nothing scrolls sideways.
+**Result**: under each field, an error asks for a valid amount: "Enter an amount such as 450.00.", "Enter an amount of 0.00 or more." and "Enter 10,000,000.00 or less." Nothing is saved, and the reload shows the old amounts. Step 3 saves both, because 10,000,000.00 is the largest amount a category can have. After its reload the month still opens, with a Budgeted total of $20,000,000.00. On a phone, nothing scrolls sideways.
 
 ### BUD-04 Copy a month's amounts
 

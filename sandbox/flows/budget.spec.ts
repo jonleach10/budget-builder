@@ -91,7 +91,7 @@ for (const width of WIDTHS) {
     }) => {
       await openBudget(page, lastMonth());
       const refused = [
-        ["Groceries", "10,000,000.01", "Enter an amount of 10,000,000.00 or less."],
+        ["Groceries", "10,000,000.01", "Enter 10,000,000.00 or less."],
         ["Dining", "abc", "Enter an amount such as 450.00."],
         ["Shopping", "-5", "Enter an amount of 0.00 or more."],
       ] as const;
@@ -111,6 +111,9 @@ for (const width of WIDTHS) {
       }
       await expectNoSidewaysScroll(page);
       await picture(page, shotName("bud-03-refused", width));
+      // The message leaves the category's name room for one line, 44 high on a phone.
+      const name = await page.getByRole("button", { name: "Groceries transactions" }).boundingBox();
+      expect(name?.height, "Groceries fits on one line").toBeLessThanOrEqual(44);
 
       await page.reload();
       for (const [index, [category]] of refused.entries()) {

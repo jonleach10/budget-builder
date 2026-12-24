@@ -45,7 +45,7 @@ describe("checkAmount", () => {
     (text) => {
       expect(checkAmount(text, "USD")).toEqual({
         ok: false,
-        message: "Enter an amount of 10,000,000.00 or less.",
+        message: "Enter 10,000,000.00 or less.",
       });
     },
   );
