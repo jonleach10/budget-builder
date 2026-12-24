@@ -97,9 +97,9 @@ Skip this if your accounts and categories are already there. You need it only fo
 
 1. Run the migrations, as in step 7.
 2. In Supabase, create your user under Authentication, then **Users**. Signups stay closed.
-3. Copy the [setup template](../supabase/setup-template.sql) to a folder outside this repo, and fill in the copy.
-4. In the **SQL Editor**, paste the copy and click **Run**, once.
-5. Delete the copy.
+3. Open the [setup template](../supabase/setup-template.sql) and copy the whole file. There's nothing to fill in.
+4. In the **SQL Editor**, start a new query, paste, and click **Run**. Pass: no error, and the `categories` table holds sixteen rows. If it stops with an error, nothing was added, and the message says why.
+5. Log in to the app. It asks for your countries, then you add your accounts there.
 
 ## After go-live
 
