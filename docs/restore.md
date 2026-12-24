@@ -179,7 +179,12 @@ If you see anything else, find it here:
 
 - **"This project already holds rows"**: check step 1's four letters, in case this is your live project. Nothing in it was changed. If it's the new project, something was added to it early: delete it and start again from step 1.
 - **"Don't use it"**, or the window closed or the Mac slept before "Restore finished": part of the backup may be in the new project, and part not. Nothing cleans that up for you. Delete the new project, as in "Finish a test restore" below, and start again from step 1. Your backup file is fine.
+- **"This backup is in format"** and two numbers: the app's data has changed since the backup was made. Your backup file is fine, and the project is unchanged. If the message names "Restore an older backup", follow [that part](#restore-an-older-backup) below.
 - **Any other message:** the project is unchanged. Do the one thing the message asks, then run this step again.
+
+If you gave it `data.json` and not the zip, it also says the file has no checksum. That isn't an error. Press Return to stop if you still have the zip, and use that.
+
+**If it stops at the same table twice, don't start a third time.** The message names the table, and often a code, such as "transactions (code 23514)". Trying again won't help. Note the table and the code, and ask for help with those two only.
 
 ### 9. Clear the key
 
@@ -205,7 +210,54 @@ If you report the result, such as in #67, give only the counts and pass or fail.
 
 ## Finish a real restore
 
-1. In the new project, open Project Settings, then **API Keys**, and delete the secret key you used. The app doesn't need one.
-2. Point the app at the new project with [step 10 of the deploy steps](deploy-steps.md#10-switch-the-app-to-another-supabase-project).
-3. Keep the old project until the app shows the rows you expect from the new one. Anything you changed after the backup was made is only in the old project.
-4. Take a new backup from Settings.
+Start here only once step 8 said "Restore finished" and step 10 showed your rows.
+
+1. Take back what step 5 gave the secret key. The app never uses it, so it loses nothing. In the new project's **SQL Editor**, start a new query, paste this and click **Run**. You should see "Success. No rows returned":
+
+   ```sql
+   revoke select, insert on all tables in schema public from service_role;
+   ```
+
+2. Open Project Settings, then **API Keys**, and delete the secret key you used.
+3. On your Mac, open `.env.local` in your checkout. Change `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the new project's, from its **Connect** button. Change them together. The key starts with `sb_publishable_`, never `sb_secret_`.
+4. If the app is running on your Mac, stop it with Control-C. Start it in a new terminal window, so nothing from the old one is left:
+
+   ```sh
+   npm run dev
+   ```
+
+5. If the app is online, switch it too, with [step 10 of the deploy steps](deploy-steps.md#10-switch-the-app-to-another-supabase-project). If it isn't, log in to the app on your Mac and set up your authenticator app when it asks. You should see the rows you expect on Overview.
+6. Keep the old project until the app shows the rows you expect from the new one. Anything you changed after the backup was made is only in the old project.
+7. Take a new backup from Settings.
+
+## Restore an older backup
+
+Only for a backup that step 8 refused because its format is older than the script's. The last code that could read it is in this repo's history, so you use that code for one run. Stay in the same terminal window, so the address and the key are still set.
+
+Put the backup's format number, the first of the two in the message, in place of the `1`:
+
+```sh
+git log -1 --first-parent --format="%h^" -S"BACKUP_FORMAT_VERSION = 1;" main -- features/data/backupFormat.ts
+```
+
+You should see one short code that ends in `^`. If you see nothing, stop. Put that code in place of `CODE^`, and keep the quotes:
+
+```sh
+git switch --detach "CODE^"
+```
+
+```sh
+npm ci
+```
+
+Now run step 8 again, and finish the restore as usual. Anything the app has learned to store since the backup was made starts out empty.
+
+Afterward, go back to today's code:
+
+```sh
+git switch main
+```
+
+```sh
+npm ci
+```

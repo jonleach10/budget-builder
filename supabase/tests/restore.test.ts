@@ -52,7 +52,8 @@ let empty: PGlite;
 /** The one grant or revoke the owner runs, from the written steps, so the two can't differ. */
 function sqlInSteps(verb: "grant" | "revoke"): string {
   const blocks = [...readFileSync(STEPS, "utf8").matchAll(/```sql\n([^`]+)```/g)]
-    .map((match) => match[1])
+    // A block inside a numbered step is indented.
+    .map((match) => match[1].trim())
     .filter((sql) => sql.startsWith(`${verb} `));
   expect(blocks).toHaveLength(1);
   return blocks[0];

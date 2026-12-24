@@ -99,7 +99,8 @@ function rowsIn(table: string): number {
 /** The grant or revoke the owner runs, from the written steps themselves. */
 function sqlInSteps(verb: "grant" | "revoke"): string {
   const sql = [...readFileSync("docs/restore.md", "utf8").matchAll(/```sql\n([^`]+)```/g)]
-    .map((match) => match[1])
+    // A block inside a numbered step is indented.
+    .map((match) => match[1].trim())
     .find((block) => block.startsWith(`${verb} `));
   if (sql === undefined) throw new Error(`docs/restore.md has no ${verb}.`);
   return sql;
