@@ -15,7 +15,7 @@ This file is public. Your answers aren't.
 
 Dashboard page names change. If a setting isn't where a check says, search the dashboard for the setting's name.
 
-The deploy steps are written in #71: [deploy steps](https://github.com/jonleach10/budget-builder/issues/71). This list links to them and doesn't repeat them.
+The deploy steps are in [deploy-steps.md](deploy-steps.md). This list links to them and doesn't repeat them.
 
 ## Part 1: Supabase, before go-live
 
