@@ -127,7 +127,7 @@ select not exists (select 1 from public.accounts where name like 'Sandbox %') an
 
 ## Part 2: Supabase and Vercel, at go-live
 
-Run this part during go-live (#72), straight after the deploy steps create the Vercel project and before you rely on the live app. Where a check says "your app's address", that's the `.vercel.app` address the deploy steps gave you.
+Run this part during go-live (#72), straight after the deploy steps create the Vercel project and before you rely on the live app. Where a check says "your app's address", that's the `.vercel.app` address the deploy steps gave you. The deploy steps keep the site private at first, so leave G5, G9 and G10 for last, as they say.
 
 ### G1. Site URL and redirects
 
@@ -163,7 +163,7 @@ Run this part during go-live (#72), straight after the deploy steps create the V
 
 - **Where:** Vercel project, Settings, then **Security**.
 - **Pass:** **Build Logs and Source Protection** is enabled.
-- **On a fail:** enable it and click **Save**.
+- **On a fail:** enable it and click **Save**. If the setting isn't on that page, count it as a pass: Vercel's docs no longer list it as something you can turn off.
 
 ### G7. Forks can't deploy
 
@@ -198,8 +198,8 @@ curl -sI https://YOUR-APP.vercel.app/login | grep -ciE '^(strict-transport-secur
 ### G11. Off switch A is available
 
 - **Where:** Vercel project, **Firewall**, then **Configure**.
-- **Pass:** a **New Rule** button is there. Don't create a rule.
-- **On a fail:** your plan has no custom firewall rules. Off switch A isn't available, so use off switch B for every case below.
+- **Pass:** a way to add a custom rule is there: a **New Rule** button, or **Add New**, then **Rule**. Don't create a rule.
+- **On a fail:** look for **Configure** in the Firewall page's menu first. If there's still no way to add a rule, off switch A isn't available, so use off switch B for every case below.
 
 ## Off switch
 
@@ -215,7 +215,7 @@ When in doubt, use both.
 This needs custom firewall rules, which G11 checks. If G11 failed, use B instead.
 
 1. In the Vercel project, select **Firewall**, then **Configure**.
-2. Click **New Rule**. Name it "Off switch".
+2. Click **New Rule**, or **Add New**, then **Rule**. Name it "Off switch".
 3. Set the condition to **Request Path**, **Starts with**, `/`. Set the action to **Deny**.
 4. Click **Save Rule**, then **Review Changes**, then **Publish**.
 5. Open your app's address in a Safari private window. Pass: the page is refused.
@@ -282,7 +282,7 @@ Supabase Free keeps no backups, so your own backup file is the only copy.
 
 1. Use off switch A so nothing else changes.
 2. If the app still loads, take a backup from Settings first. It records the state you're about to fix.
-3. Restore your last good backup into a new project, following the restore steps from #65, then point Vercel at it with the deploy steps.
+3. Restore your last good backup into a new project, following the restore steps from #65, then [switch the app to it](deploy-steps.md#10-switch-the-app-to-another-supabase-project).
 
 ## Paused project
 
@@ -303,4 +303,4 @@ The project keeps its address and keys, so Vercel needs no change.
 If restoring fails:
 
 - **Too many active projects.** Free allows only 2 active projects. Delete the spare project from the restore test (#67), or pause another Free project, then try again.
-- **No Restore project button.** After 90 days paused, the dashboard can't restore it. Restore your last backup into a new project with the restore steps from #65, then point Vercel at the new project with the deploy steps.
+- **No Restore project button.** After 90 days paused, the dashboard can't restore it. Restore your last backup into a new project with the restore steps from #65, then [switch the app to it](deploy-steps.md#10-switch-the-app-to-another-supabase-project).

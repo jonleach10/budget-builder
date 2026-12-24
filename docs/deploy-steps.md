@@ -15,11 +15,11 @@ Use Safari and your own terminal. Each command sits in its own block, so copy on
 
 ### 1. Open the Vercel project page
 
-1. On GitHub, delete every branch you no longer need. Update the rest from `main`, so each one has `vercel.json`.
+1. On GitHub, delete every branch you no longer need. Update the rest from `main`, so each one has `vercel.json`. Before you first push a branch that's only on your Mac, update it from `main` too.
 2. In Vercel, on the Hobby plan, click **Add New**, then **Project**.
 3. Import the `budget-builder` repo. Give Vercel access to this repo only.
 4. Leave the framework and build settings as they are.
-5. Don't click **Deploy** yet. The app is public as soon as you do.
+5. Don't click **Deploy** yet. The address goes online as soon as you do.
 
 ### 2. Find the region
 
@@ -30,15 +30,16 @@ You set it in step 3, because Vercel shows the setting only once the project exi
 
 ### 3. Set the two keys, then deploy
 
-1. In Supabase, open Project Settings, then **API Keys**. You need the project's URL and its **publishable** key.
-2. On the Vercel project page, under **Environment Variables**, add both:
+1. In Supabase, open the project and click **Connect**. You need the project's URL and its **publishable** key, which starts with `sb_publishable_`. If there's no publishable key yet, create one under Project Settings, then **API Keys**.
+2. On the Vercel project page, under **Environment Variables**, add both. If it asks for a type, choose **Config**, because both values are public:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 3. Never add a secret key, a service role key or the database password.
 4. Click **Deploy** and wait for it to finish. Your app's address is now `https://YOUR-APP.vercel.app`.
-5. Open Settings, then **Environment Variables**. Set both variables to **Production** only.
-6. Open Settings, then **Functions**. Set **Function Region** to the region from step 2 and click **Save**.
-7. Open **Deployments**, open the newest one's menu and select **Redeploy**. A region or variable change applies only to a new deployment.
+5. Make the whole site private while you check it. Open Settings, then **Deployment Protection**. Set **Vercel Authentication** to **All Deployments** and click **Save**. Pass: in a Safari private window, your app's address asks for a Vercel login.
+6. Open Settings, then **Environment Variables**. Set both variables to **Production** only.
+7. Open Settings, then **Functions**. Set the function region to the one from step 2 and click **Save**.
+8. Open **Deployments**, open the newest one's menu and select **Redeploy**. A region or variable change applies only to a new deployment.
 
 The keys go in before the first build, because the build writes them into the app.
 
@@ -46,7 +47,7 @@ The keys go in before the first build, because the build writes them into the ap
 
 1. In Supabase, open Authentication, then **URL Configuration**.
 2. Set **Site URL** to `https://YOUR-APP.vercel.app`.
-3. Under **Redirect URLs**, keep only that address. Remove any `localhost` entry and any entry with `*`.
+3. **Redirect URLs** holds only that address: add it if it's missing. Remove any `localhost` entry and any entry with `*`.
 4. Click **Save**.
 
 ### 5. Check that a branch doesn't deploy
@@ -89,17 +90,24 @@ git switch main
 git branch -D chore/no-deploy-check
 ```
 
-Now run Part 2 of the [hosted checklist](hosted-checklist.md#part-2-supabase-and-vercel-at-go-live), then the smoke test in #72.
+Now run Part 2 of the [hosted checklist](hosted-checklist.md#part-2-supabase-and-vercel-at-go-live). The site is still private, so leave G5, G9 and G10 for last. When every other check passes, open Settings, then **Deployment Protection**, set **Vercel Authentication** to **Standard Protection** and click **Save**. The app is public from that moment. Run G9 straight away, then G5 and G10.
+
+Then run the smoke test in #72.
+
+Never click Vercel's authorize link on someone else's pull request. The repo is public, so anyone can open one, and that link would build their code in your project.
 
 ### 6. Only for an empty Supabase project
 
 Skip this if your accounts and categories are already there. You need it only for a new project with no data and no backup to restore.
 
-1. Run the migrations, as in step 7.
-2. In Supabase, create your user under Authentication, then **Users**. Signups stay closed.
-3. Open the [setup template](../supabase/setup-template.sql) and copy the whole file. There's nothing to fill in.
-4. In the **SQL Editor**, start a new query, paste, and click **Run**. Pass: no error, and the `categories` table holds sixteen rows. If it stops with an error, nothing was added, and the message says why.
-5. Log in to the app. It asks for your countries, then you add your accounts there.
+1. Close signups first, because a new project starts with them open. Do S3 and S4 of the [hosted checklist](hosted-checklist.md#s3-signups-closed) on this project.
+2. Run the migrations with the commands in step 7, from `main`, with this project's ID. The dry run lists every migration, not only one. Skip step 7's last line.
+3. In Supabase, open Authentication, then **Users**, and create your user. Leave **Auto confirm user?** on.
+4. Open the [setup template](../supabase/setup-template.sql) and copy the whole file. There's nothing to fill in.
+5. In the **SQL Editor**, start a new query, paste, and click **Run**. Pass: no error, and the `categories` table holds sixteen rows. If it stops with an error, nothing was added, and the message says why.
+6. If the app already runs on another project, follow step 10 to switch it over.
+7. Log in to the app. It has you set up an authenticator app, then asks for your countries. Then you add your accounts there.
+8. Run Part 1 of the [hosted checklist](hosted-checklist.md#part-1-supabase-before-go-live) on this project.
 
 ## After go-live
 
@@ -148,3 +156,17 @@ Follow [Paused project](hosted-checklist.md#paused-project) in the hosted checkl
 ### 9. Roll back a bad deploy
 
 Follow [Roll back a bad deploy](hosted-checklist.md#roll-back-a-bad-deploy) in the hosted checklist.
+
+### 10. Switch the app to another Supabase project
+
+You need this after restoring a backup into a new project, or after step 6. Until you finish, the live app still uses the old project.
+
+1. On the new project, do S3 and S4 of the [hosted checklist](hosted-checklist.md#s3-signups-closed), so signups are closed.
+2. In Vercel, open Settings, then **Environment Variables**. Change both variables to the new project's URL and publishable key, from its **Connect** button. Change them together, for **Production** only.
+3. If the new project is in another region, find the closest Vercel region as in step 2, and set it as in step 3.
+4. Open **Deployments**, open the newest one's menu and select **Redeploy**. The old deployment keeps the old keys.
+5. On the new project, do step 4, so Supabase knows the app's address.
+6. Log in to the app and set up your authenticator app when it asks. Pass: Overview shows the rows you expect.
+7. Run Part 1 of the [hosted checklist](hosted-checklist.md#part-1-supabase-before-go-live) on the new project, then G1, G4 and G8.
+
+Don't roll back to a deployment from before the switch: it would use the old project again.
