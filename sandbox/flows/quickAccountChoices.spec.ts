@@ -136,7 +136,8 @@ const option = (page: Page, account: string): Locator =>
 /** Next fetches pages ahead only in production mode. */
 const FETCHES_AHEAD = process.env.SANDBOX_MODE === "production";
 
-// A phone has no Command key, so this one runs at desktop width alone.
+// A phone has no Command key, so this one runs at desktop width alone. On Linux,
+// as on GitHub's machines, the key that opens a new tab is Control.
 test("ACC-34: Command-click on a shortcut opens a new tab for the account just chosen", async ({
   page,
 }) => {
@@ -149,7 +150,7 @@ test("ACC-34: Command-click on a shortcut opens a new tab for the account just c
   const before = await everything(page);
 
   const opened = page.context().waitForEvent("page");
-  await shortcut(page, "This Month").click({ modifiers: ["Meta"] });
+  await shortcut(page, "This Month").click({ modifiers: ["ControlOrMeta"] });
   const tab = await opened;
   await expect(tab).toHaveURL((url) =>
     isAt(url, { account: girokonto, from: monthKey(0), to: monthKey(0) }),
