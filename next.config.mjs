@@ -1,3 +1,5 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   logging: {
@@ -25,4 +27,38 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+// Source maps go up through Sentry's command-line tool, which reports its own
+// use to Sentry unless this is set. `telemetry` below only covers the plugin.
+process.env.SENTRY_CLI_NO_TELEMETRY = "1";
+
+/**
+ * What the build tells Sentry: the source maps and the commit's code, and only
+ * when SENTRY_AUTH_TOKEN is set. See docs/adr/0015.
+ * @type {import('@sentry/nextjs/config').SentryBuildOptions}
+ */
+const sentryBuild = {
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  telemetry: false,
+  silent: true,
+  // Removes every source map the browser could fetch, uploaded or not.
+  sourcemaps: { delete: true },
+  release: {
+    // Without a name the plugin finds the commit itself, and ignores the rest
+    // of these. The scrubber leaves out a release that isn't a commit.
+    name: process.env.VERCEL_GIT_COMMIT_SHA || "unknown",
+    create: false,
+    finalize: false,
+    // On Vercel, these two would send the commits and the deploy's address.
+    setCommits: false,
+    deploy: false,
+  },
+  buildTimeInstrumentation: false,
+  routeManifestInjection: false,
+  bundleSizeOptimizations: { excludeTracing: true, excludeDebugStatements: true },
+  suppressOnRouterTransitionStartWarning: true,
+  // The error isn't printed, and Sentry being down can't stop a deploy.
+  errorHandler: () => console.warn("Source maps weren't uploaded to Sentry. The build continues."),
+};
+
+export default withSentryConfig(nextConfig, sentryBuild);
