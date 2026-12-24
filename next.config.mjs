@@ -55,6 +55,8 @@ const sentryBuild = {
   },
   buildTimeInstrumentation: false,
   routeManifestInjection: false,
+  // Left out, a Vercel build adds a route that anyone can send reports through.
+  tunnelRoute: false,
   bundleSizeOptimizations: { excludeTracing: true, excludeDebugStatements: true },
   suppressOnRouterTransitionStartWarning: true,
   // The error isn't printed, and Sentry being down can't stop a deploy.

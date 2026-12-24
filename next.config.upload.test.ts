@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -7,9 +7,10 @@ import type { NextConfig } from "next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The step `next build` runs once it has compiled, from the real config in
- * next.config.mjs, with @sentry/nextjs's own uploader. Its Sentry is a server on
- * this machine that refuses everything, and the build folder is a small copy.
+ * What the real config in next.config.mjs makes a build do. The step `next build`
+ * runs once it has compiled runs here with @sentry/nextjs's own uploader. Its
+ * Sentry is a server on this machine that refuses everything, and the build
+ * folder is a small copy.
  */
 
 const COMMIT = "a1b2c3d4e5f60718293a4b5c6d7e8f9001122334";
@@ -21,6 +22,7 @@ let sentry: Server;
 let sentryUrl: string;
 let asked: string[];
 let warn: ReturnType<typeof vi.spyOn>;
+const argv = process.argv;
 
 function write(file: string, text: string): void {
   mkdirSync(dirname(join(distDir, file)), { recursive: true });
@@ -40,12 +42,17 @@ function madeUpToken(): string {
   return ["sntrys", Buffer.from(JSON.stringify(claims)).toString("base64"), "madeup"].join("_");
 }
 
-/** Runs the step with these settings, as the build on Vercel has them. */
-async function afterCompile(settings: Record<string, string | undefined>): Promise<void> {
+/** The config, made afresh with these settings, as a build has them. */
+async function configWith(settings: Record<string, string | undefined>): Promise<NextConfig> {
   for (const [name, value] of Object.entries(settings)) vi.stubEnv(name, value);
   vi.resetModules();
   // @ts-expect-error -- The config is plain JavaScript, with no types to import.
-  const { default: config } = (await import("./next.config.mjs")) as { default: NextConfig };
+  return ((await import("./next.config.mjs")) as { default: NextConfig }).default;
+}
+
+/** Runs the step with these settings, as the build on Vercel has them. */
+async function afterCompile(settings: Record<string, string | undefined>): Promise<void> {
+  const config = await configWith(settings);
   await config.compiler?.runAfterProductionCompile?.({ distDir, projectDir: process.cwd() });
 }
 
@@ -67,10 +74,13 @@ beforeEach(async () => {
   sentryUrl = `http://127.0.0.1:${(sentry.address() as AddressInfo).port}`;
   warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.stubEnv("TURBOPACK", "1");
+  // The config sets the first and the plugin the second, so both are put back.
   vi.stubEnv("SENTRY_CLI_NO_TELEMETRY", undefined);
+  vi.stubEnv("SENTRY_PIPELINE", undefined);
 });
 
 afterEach(() => {
+  process.argv = argv;
   sentry.closeAllConnections();
   sentry.close();
   rmSync(distDir, { recursive: true });
@@ -128,5 +138,23 @@ describe("the source map step of a build", () => {
     await afterCompile({ SENTRY_AUTH_TOKEN: undefined });
 
     expect(process.env.SENTRY_CLI_NO_TELEMETRY).toBe("1");
+  });
+});
+
+describe("the config on Vercel", () => {
+  it("adds no route and no rewrite that relays reports to Sentry", async () => {
+    // The plugin writes the route into the working folder, so that's a copy.
+    const project = join(distDir, "project");
+    mkdirSync(join(project, "app"), { recursive: true });
+    writeFileSync(join(project, "instrumentation.ts"), "");
+    vi.spyOn(process, "cwd").mockReturnValue(project);
+    // Stops here if that didn't hold, before anything can write to the repo.
+    expect(process.cwd()).toBe(project);
+    process.argv = [argv[0], "next", "build"];
+
+    const config = await configWith({ VERCEL: "1", VERCEL_ENV: "production", SENTRY_AUTH_TOKEN: undefined });
+
+    expect(readdirSync(join(project, "app"))).toEqual([]);
+    expect(config.rewrites).toBeUndefined();
   });
 });
