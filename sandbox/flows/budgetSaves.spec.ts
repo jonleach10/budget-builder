@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { type BrowserContext, expect, type Page, test } from "./test.ts";
 import { sessionFile } from "../users.ts";
 import { expectNoSidewaysScroll, PHONE } from "./widths.ts";
 

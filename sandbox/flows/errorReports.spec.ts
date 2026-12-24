@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test.ts";
 import { COLLECTOR_URL, type CollectedReport } from "../reportsCollector.ts";
 import { WIDTHS } from "./widths.ts";
 
