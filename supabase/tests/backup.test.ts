@@ -257,6 +257,8 @@ describe("a backup when the app and its database are out of step", () => {
     const changed = await createTestDatabase();
     await changed.exec(sql);
     const result = await backUp(changed);
+    // Left open, it holds about 200 MB for as long as the worker runs.
+    await changed.close();
     if (!result.ok) return result.message;
     return readBackup(result.file.bytes).ok ? "a file a restore takes" : "a file a restore refuses";
   }

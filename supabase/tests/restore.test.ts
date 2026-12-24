@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { PGlite } from "@electric-sql/pglite";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { BACKUP_TABLES, type BackupData } from "@/features/data/backupFormat";
 import { makeBackup } from "@/features/data/makeBackup";
 import { readBackup } from "@/features/data/readBackup";
@@ -94,10 +94,27 @@ async function countsIn(db: PGlite): Promise<Record<string, number>> {
 
 const NO_ROWS = Object.fromEntries(BACKUP_TABLES.map(({ name }) => [name, 0]));
 
+/**
+ * The projects a test opened. Each holds about 200 MB until it's closed, even
+ * once nothing uses it, and this file's worker goes on to run other files. Left
+ * open, they took 8 GB, and CI's runner stopped the whole run.
+ */
+const opened: PGlite[] = [];
+
 /** A copy of a new project the owner has prepared: migrations, their login and the grant. */
 async function newProject(): Promise<PGlite> {
-  return (await empty.clone()) as PGlite;
+  const project = (await empty.clone()) as PGlite;
+  opened.push(project);
+  return project;
 }
+
+afterEach(async () => {
+  await Promise.all(opened.splice(0).map((project) => project.close()));
+});
+
+afterAll(async () => {
+  await Promise.all([source.close(), empty.close()]);
+});
 
 beforeAll(async () => {
   source = await createTestDatabase();
