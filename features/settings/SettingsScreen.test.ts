@@ -91,9 +91,27 @@ describe("SettingsScreen", () => {
     expect(html).not.toMatch(/aria-label="Delete Dining" disabled=""/);
   });
 
+  it.each([
+    ["with the categories", CATEGORIES],
+    ["when the categories can't be read", null],
+  ])("offers a backup in a Data section, last on the screen, %s", (_when, categories) => {
+    const html = render(categories);
+    const section = html.slice(html.indexOf('<section aria-label="Data"'));
+
+    expect(html.indexOf("Base Currency")).toBeLessThan(html.indexOf(section));
+    expect(section).toContain(">Data</h2>");
+    expect(section).toContain(">Backup</h3>");
+    expect(section).toMatch(/<button[^>]*>.*Back Up<\/button>/);
+    // Neither is built yet: the dates are #64, and deleting is #66.
+    expect(section).not.toMatch(/Last attempted|Last succeeded|Delete All Data/);
+  });
+
   it("shows the base currency without a control to change it", () => {
     const html = render(CATEGORIES);
-    const card = html.slice(html.indexOf("Base Currency"));
+    const card = html.slice(
+      html.indexOf("Base Currency"),
+      html.indexOf('<section aria-label="Data"'),
+    );
 
     expect(card).toContain(">USD</span>");
     expect(card).not.toMatch(/<(input|select|button)/);

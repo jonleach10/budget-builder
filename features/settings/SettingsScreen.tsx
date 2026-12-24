@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { glassField } from "@/components/ui/native-select";
 import { FieldError, Notice, useNotice, type NoticeMessage } from "@/components/ui/notice";
+import { DataSection } from "@/features/data/DataSection";
 import { useSave } from "@/hooks/use-save";
 import { useServerAction } from "@/hooks/use-server-action";
 import { clearSent } from "@/lib/clearSent";
@@ -403,17 +404,21 @@ function BaseCurrencyCard({ countries }: { countries: Countries | null }) {
 /** The cards after the categories, shown even when the categories can't be read. */
 function OwnerCards({
   countries,
-  onSwitched,
+  show,
 }: {
   countries: Countries | null;
-  onSwitched: (text: string) => void;
+  show: (message: NoticeMessage | null) => void;
 }) {
   return (
     <>
       {countries !== null && (
-        <CountriesCard countries={countries} onSwitched={onSwitched} />
+        <CountriesCard
+          countries={countries}
+          onSwitched={(text) => show({ tone: "done", text })}
+        />
       )}
       <BaseCurrencyCard countries={countries} />
+      <DataSection show={show} />
     </>
   );
 }
@@ -437,13 +442,12 @@ export function SettingsScreen({
     withCategoryChange,
   );
   const subtitle = settingsSubtitle(countries);
-  const switched = (text: string) => setNotice({ tone: "done", text });
 
   if (categories === null) {
     return (
       <PageFrame title="Settings" subtitle={subtitle}>
         <Notice message={notice ?? NOT_LOADED} region={region} />
-        <OwnerCards countries={countries} onSwitched={switched} />
+        <OwnerCards countries={countries} show={setNotice} />
       </PageFrame>
     );
   }
@@ -536,7 +540,7 @@ export function SettingsScreen({
         </ListOrEmpty>
       </section>
 
-      <OwnerCards countries={countries} onSwitched={switched} />
+      <OwnerCards countries={countries} show={setNotice} />
     </PageFrame>
   );
 }
