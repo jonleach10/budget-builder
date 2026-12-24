@@ -1,10 +1,12 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 
-/** What proxy.ts leaves to Next: files, never screens. Keep it in step with its matcher. */
+/**
+ * What proxy.ts leaves to Next: files, never screens. Its matcher skips whatever
+ * starts with the first two, so these do as well. Keep the two in step.
+ */
 const FILES = [
-  "/_next/static/:path*",
-  "/_next/image",
-  "/favicon.ico",
+  "/_next/:file((?:static|image).*)",
+  "/:file(favicon\\.ico.*)",
   "/:file(.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico))",
 ];
 

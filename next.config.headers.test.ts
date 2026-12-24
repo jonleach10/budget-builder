@@ -1,4 +1,10 @@
+import type { NextConfig } from "next";
+import {
+  unstable_doesMiddlewareMatch as doesProxyMatch,
+  unstable_getResponseFromNextConfig as responseFromConfig,
+} from "next/experimental/testing/server";
 import { describe, expect, it } from "vitest";
+import { ROUTES } from "./features/monitoring/routes";
 import { config as proxyConfig } from "./proxy";
 
 /**
@@ -8,13 +14,28 @@ import { config as proxyConfig } from "./proxy";
 
 type HeaderRule = { source: string; headers: { key: string; value: string }[] };
 
-async function rules(): Promise<HeaderRule[]> {
+const POLICY = "content-security-policy";
+
+async function nextConfig(): Promise<NextConfig> {
   // @ts-expect-error -- The config is plain JavaScript, with no types.
-  const { default: config } = await import("./next.config.mjs");
-  return config.headers();
+  return (await import("./next.config.mjs")).default;
 }
 
-const POLICY = "content-security-policy";
+async function rules(): Promise<HeaderRule[]> {
+  return (await (await nextConfig()).headers?.()) ?? [];
+}
+
+async function proxySees(address: string): Promise<boolean> {
+  return doesProxyMatch({ config: proxyConfig, nextConfig: await nextConfig(), url: address });
+}
+
+async function policyFromConfig(address: string): Promise<string | null> {
+  const response = await responseFromConfig({
+    url: `https://budget.example.com${address}`,
+    nextConfig: await nextConfig(),
+  });
+  return response.headers.get(POLICY);
+}
 
 describe("the config's headers", () => {
   it("are on every address", async () => {
@@ -30,32 +51,35 @@ describe("the config's headers", () => {
     });
   });
 
-  it("give files a policy of their own, since the proxy never sees them", async () => {
-    const files = (await rules()).slice(1);
-
-    expect(files.map(({ source }) => source)).toEqual([
-      "/_next/static/:path*",
-      "/_next/image",
-      "/favicon.ico",
-      "/:file(.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico))",
-    ]);
-    for (const { source, headers } of files) {
-      expect(headers, source).toEqual([
-        { key: POLICY, value: "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'" },
-      ]);
-    }
-  });
-
-  it("cover just what the proxy leaves out, and no screen", async () => {
-    const files = (await rules()).slice(1).map(({ source }) => source);
-    const [matcher] = proxyConfig.matcher;
-
-    // The list in the proxy's matcher, which a file type added there would change.
-    expect(matcher).toBe(
-      "/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+  // Matched as Next does it. An address in neither list would have no policy.
+  it.each([
+    "/_next/static/chunks/a.js",
+    "/_next/static",
+    "/_next/staticfoo",
+    "/_next/image",
+    "/_next/image?url=%2Fa.png&w=64&q=75",
+    "/_next/image/foo",
+    "/_next/imagefoo",
+    "/favicon.ico",
+    "/favicon.ico/budget",
+    "/favicon.icofoo",
+    "/a.png",
+    "/budget/a.svg",
+    "/deep/down/a.webp",
+  ])("give %s the policy for files, since the proxy never sees it", async (address) => {
+    expect(await proxySees(address)).toBe(false);
+    expect(await policyFromConfig(address)).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
     );
-    expect(files).not.toContain("/:path*");
   });
+
+  it.each([...ROUTES, "/no-such-page", "/_next", "/_next/data", "/a.png/b", "/a.pdf", "/favicon"])(
+    "leave the policy for %s to the proxy",
+    async (address) => {
+      expect(await proxySees(address)).toBe(true);
+      expect(await policyFromConfig(address)).toBeNull();
+    },
+  );
 
   it("are lowercase, so the proxy's policy replaces one here instead of joining it", async () => {
     for (const { headers } of await rules()) {
