@@ -12,6 +12,7 @@ import { TrendTable } from "@/features/budget/TrendCard";
 import { kindOptions, type KindOption } from "./accountKinds";
 import { AccountScreen } from "./AccountScreen";
 import { layoutDonut, type SliceColor } from "./donutLayout";
+import type { PeriodChoice } from "./period";
 import type { SpendingTrend } from "./spendingTrend";
 
 /** Each Link the screen renders, with what it asks Next to fetch ahead. */
@@ -33,35 +34,26 @@ vi.mock("@/features/auth/requireSession", () => ({
   serverClient: vi.fn(),
 }));
 
+function range(from: string, to: string): PeriodChoice {
+  return { kind: "range", from, to };
+}
+
 const PICKER = {
   selected: "acc-card",
+  period: range("2026-08", "2026-10"),
   options: [
     {
       id: "acc-card",
       label: "Sample Card · Ending 2222",
-      href: "/accounts?account=acc-card",
       name: "Sample Card",
     },
     {
       id: "acc-giro",
       label: "Sample Girokonto · Ending 3333",
-      href: "/accounts?account=acc-giro",
       name: "Sample Girokonto",
     },
   ],
 };
-
-function monthSelect(selected: string) {
-  return {
-    selected,
-    options: ["2026-08", "2026-09", "2026-10"].map((month) => ({
-      month,
-      label: `Month ${month}`,
-      shortLabel: `Short ${month}`,
-      href: `/accounts?account=acc-card&from=${month}&to=${month}`,
-    })),
-  };
-}
 
 function line(
   name: string,
@@ -89,13 +81,13 @@ const READY: ReadyAccount = {
   subtitle: "Amounts are in USD, from August 1 to October 31, 2026.",
   period: {
     shortcuts: [
-      { label: "This Month", href: "/accounts?this", lit: false },
-      { label: "Last 3 Months", href: "/accounts?last3", lit: true },
-      { label: "Last 12 Months", href: "/accounts?last12", lit: false },
-      { label: "All Months", href: "/accounts?all", lit: false },
+      { label: "This Month", period: range("2026-11", "2026-11"), lit: false },
+      { label: "Last 3 Months", period: range("2026-08", "2026-10"), lit: true },
+      { label: "Last 12 Months", period: range("2025-11", "2026-10"), lit: false },
+      { label: "All Months", period: { kind: "all" }, lit: false },
     ],
-    from: monthSelect("2026-08"),
-    to: monthSelect("2026-10"),
+    span: { from: "2026-08", to: "2026-11" },
+    thisMonth: "2026-11",
   },
   hint: "Change is against May to July 2026, the 3 months before.",
   showChange: true,
@@ -335,10 +327,22 @@ describe("AccountScreen", () => {
     const html = render(READY);
 
     expect(html).toMatch(/<nav[^>]*aria-label="Period"/);
-    expect(html).toMatch(/<a aria-current="page"[^>]*href="\/accounts\?last3">Last 3 Months</);
+    expect(html).toMatch(
+      /<a aria-current="page"[^>]*href="\/accounts\?account=acc-card&amp;from=2026-08&amp;to=2026-10">Last 3 Months</,
+    );
+    expect(html).toMatch(/href="\/accounts\?account=acc-card&amp;period=all">All Months</);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(html).toMatch(/<select[^>]*aria-label="From"/);
-    expect(html).toMatch(/<select[^>]*aria-label="To"/);
+  });
+
+  it("selects the period's first and last months in From and To, at both widths", () => {
+    const html = render(READY);
+    const shown = (label: string) =>
+      [...html.matchAll(new RegExp(`<select[^>]*aria-label="${label}"[^]*?</select>`, "g"))].map(
+        ([select]) => /<option value="[^"]*" selected="">([^<]*)</.exec(select)?.[1],
+      );
+
+    expect(shown("From")).toEqual(["Aug 2026", "August 2026"]);
+    expect(shown("To")).toEqual(["Oct 2026", "October 2026"]);
   });
 
   it("shows Change for each row and the total, and names what it's against", () => {
