@@ -95,10 +95,14 @@ jobs:
           done < .github/sandbox-images.txt
       - run: npm run sandbox:up
       - run: npm run sandbox:seed
+      # Compares image IDs, which Docker computes from what's in an image, so
+      # another image under the same name doesn't pass.
       - name: Check that the sandbox runs those images and no others
         run: |
-          cut -d ' ' -f 1 .github/sandbox-images.txt | sort > "$RUNNER_TEMP/pinned.txt"
-          docker ps --all --format '{{.Image}}' | sort --unique | diff "$RUNNER_TEMP/pinned.txt" -
+          while read -r image digest; do
+            docker image inspect --format '{{.Id}}' "${image%:*}@${digest}"
+          done < .github/sandbox-images.txt | sort > "$RUNNER_TEMP/pinned.txt"
+          docker ps --all --quiet | xargs docker container inspect --format '{{.Image}}' | sort --unique | diff "$RUNNER_TEMP/pinned.txt" -
       - name: Start the development server
         if: ${{ matrix.mode == 'development' }}
         run: npm run sandbox:dev > "$RUNNER_TEMP/server.log" 2>&1 &
@@ -111,6 +115,9 @@ jobs:
       # take longer than a flow waits. Reading each one once gets that done.
       - name: Open every screen once
         if: ${{ matrix.mode == 'development' }}
+        env:
+          # Keeps a picture of a failure. sandbox:shard deletes this step's report.
+          SANDBOX_REPORT: "yes"
         run: npm run sandbox:flows -- flows/screens.spec.ts
       # No retries: a flow that fails once fails the job.
       - name: Run the flows

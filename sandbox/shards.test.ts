@@ -140,6 +140,18 @@ describe("problemsIn", () => {
     ]);
   });
 
+  // ci.yml opens every screen once before a shard runs. sandbox:shard deletes
+  // that step's report, and it wouldn't pass for any shard's own if it stayed.
+  it.each(Object.keys(SHARDS))("finds that a run of the screens alone isn't the %s shard", (shard) => {
+    const screens = report({
+      "signIn.setup.ts": [PASSED, PASSED],
+      "flows/screens.spec.ts": Array<Outcome>(22).fill(PASSED),
+    });
+    expect(problemsIn(screens, filesIn(shard), "development")).toContain(
+      "flows/serverMode.spec.ts: 0 tests, and sandbox/shards.ts lists 1.",
+    );
+  });
+
   it("passes on an error outside any test", () => {
     const broken = { ...report(ALL_PASSED), errors: [{ message: "No tests found" }] };
     expect(problemsIn(broken, FILES, "development")).toEqual(["Playwright: No tests found"]);

@@ -6,7 +6,7 @@ const SHOT_SESSION = sessionFile(
   signInNameFrom(process.env.SANDBOX_AS ? ["--as", process.env.SANDBOX_AS] : []),
 );
 
-/** Set by sandbox:shard, which reads the report, and keeps a picture of each failure. */
+/** Set by sandbox:shard, which reads the report, and in ci.yml. Keeps a picture of each failure. */
 const REPORTED = process.env.SANDBOX_REPORT === "yes";
 
 const signedIn = (device: keyof typeof devices, session: string) => ({
