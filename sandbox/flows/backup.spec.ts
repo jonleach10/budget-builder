@@ -125,7 +125,7 @@ for (const width of WIDTHS) {
       );
 
       const data = JSON.parse(files["data.json"]) as Data;
-      const reads = requests.filter(({ url }) => url().includes("/rest/v1/"));
+      const reads = requests.filter((request) => request.url().includes("/rest/v1/"));
       expect(data.formatVersion).toBe(1);
       expect(Object.keys(data.rows).sort()).toEqual([...TABLES].sort());
       for (const table of TABLES) {
@@ -146,7 +146,7 @@ for (const width of WIDTHS) {
       );
 
       // Every request only read, and none left this Mac or carried anything.
-      expect(new Set(reads.map(({ url }) => new URL(url()).pathname))).toEqual(
+      expect(new Set(reads.map((read) => new URL(read.url()).pathname))).toEqual(
         new Set(TABLES.map((table) => `/rest/v1/${table}`)),
       );
       for (const request of requests) {
