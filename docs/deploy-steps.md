@@ -52,18 +52,14 @@ The keys go in before the first build, because the build writes them into the ap
 
 ### 5. Check that a branch doesn't deploy
 
-The name has a slash on purpose, because that's what the setting has to cover.
+The name has a slash on purpose, because that's what the setting has to cover. The branch starts from what's already on GitHub, so a commit that's only on your Mac can't go public with it.
 
 ```sh
-git switch main
+git fetch origin
 ```
 
 ```sh
-git pull
-```
-
-```sh
-git switch -c chore/no-deploy-check
+git switch --no-track -c chore/no-deploy-check origin/main
 ```
 
 The next commit must be empty, because this repo is public. Check that nothing is waiting to be committed. Pass: this prints nothing. If it prints a file name, stop here.
@@ -123,7 +119,17 @@ If the app isn't online yet, do items 1 to 5 before step 1 of this page. Part 1 
 
 Merging to `main` ships. So a pull request with a migration waits until you've run that migration on hosted. Each migration must also work with the code that's already live.
 
-From the pull request's branch, in your own terminal:
+From the pull request's branch, in your own terminal. First make sure your copy is the one on GitHub, so hosted gets the same migration that merges:
+
+```sh
+git pull --ff-only
+```
+
+```sh
+git status
+```
+
+Pass: it says your branch is up to date, and lists nothing under `supabase/`. Then:
 
 ```sh
 npx supabase@2.122.0 login
