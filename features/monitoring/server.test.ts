@@ -183,6 +183,31 @@ describe("a server crash", () => {
     });
     for (const value of ["SAMPLE", "Musterfrau", "12.50"]) expect(bodies[0]).not.toContain(value);
   });
+
+  // The SDK's parser reads "(error: x)" as x, which joins the two halves of a
+  // build path that a message holds apart.
+  it("keeps nothing of a message line whose build path the SDK's parser joins up", async () => {
+    start();
+    crash(new Error("Row failed\n    at SAMPLE (/_ne(error: xt/static/a.js:12:50))"));
+
+    const bodies = await sent();
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).not.toContain("SAMPLE");
+  });
+
+  it("isn't sent at all when it can't be scrubbed", async () => {
+    start();
+    const unreadable = vi.fn(() => {
+      throw new Error("can't be read");
+    });
+    Sentry.getClient()?.on("beforeEnvelope", (envelope) => {
+      Object.defineProperty(envelope[1][0][1] as object, "event_id", { get: unreadable });
+    });
+    crash(new Error("SAMPLE REWE"));
+
+    expect(await sent()).toEqual([]);
+    expect(unreadable).toHaveBeenCalled();
+  });
 });
 
 describe("everything that isn't an error", () => {
