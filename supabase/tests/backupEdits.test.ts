@@ -6,7 +6,8 @@ import {
   type BackupData,
   type BackupTableName,
 } from "@/features/data/backupFormat";
-import { makeBackup } from "@/features/data/makeBackup";
+import { makeBackup, type BackupResult } from "@/features/data/makeBackup";
+import { moveWithin, type Positioned } from "@/lib/ordering";
 import { apiReads } from "./apiReads";
 import { createTestDatabase, insertTransaction, OWNER, withMfa } from "./harness";
 
@@ -57,6 +58,12 @@ async function backUpWithEdit(db: PGlite, moment: Moment, edit: string) {
 async function saidAfter(db: PGlite, moment: Moment, edit: string): Promise<string> {
   const result = await backUpWithEdit(db, moment, edit);
   return result.ok ? "a file was made" : result.message;
+}
+
+/** What the file's exact copy holds. */
+function dataIn(result: BackupResult): BackupData {
+  if (!result.ok) throw new Error(result.message);
+  return JSON.parse(strFromU8(unzipSync(result.file.bytes)[BACKUP_DATA_FILE])) as BackupData;
 }
 
 async function databaseWith(sql: string): Promise<PGlite> {
@@ -130,12 +137,10 @@ describe("an edit while a backup runs", () => {
   it("holds the later state, whole, when the edit lands before the rows it touches are read", async () => {
     const db = await unusedCategory();
 
-    const result = await backUpWithEdit(db, { table: "accounts", read: 1 }, SWAP_CATEGORY);
+    const data = dataIn(
+      await backUpWithEdit(db, { table: "accounts", read: 1 }, SWAP_CATEGORY),
+    );
 
-    if (!result.ok) throw new Error(result.message);
-    const data = JSON.parse(
-      strFromU8(unzipSync(result.file.bytes)[BACKUP_DATA_FILE]),
-    ) as BackupData;
     expect(data.rows.categories.map(({ name }) => name).sort()).toEqual(["Groceries", "Pets"]);
     expect(data.rows.transactions.map((row) => row.category_id)).toEqual([NEW_CATEGORY]);
   }, 30_000);
@@ -151,6 +156,57 @@ describe("an edit while a backup runs", () => {
       CHANGED,
     );
   }, 30_000);
+
+  it.each([
+    ["rules", "match_on, value, type", "'descriptionContains', 'SYNTHETIC ' || n, 'spending'"],
+    ["categories", "name", "'Synthetic ' || n"],
+  ] as const)(
+    "holds each of the %s once when one is moved between two pages, in both passes alike",
+    async (table, columns, values) => {
+      const db = await databaseWith(`
+        insert into public.${table} (user_id, position, ${columns})
+        select '${OWNER.id}', n, ${values} from generate_series(1, 1200) as n
+      `);
+      const inOrder = async () => {
+        const { rows } = await db.query<Positioned>(
+          `select id, position from public.${table} where user_id = $1 order by position, id`,
+          [OWNER.id],
+        );
+        return rows;
+      };
+      const stored = await inOrder();
+      // The first row on the second page, in the order the screens show.
+      const moved = stored[1000].id;
+
+      let reads = 0;
+      const client = apiReads(db, withMfa(OWNER), {
+        // Moved up before each pass's second page, and back before the second
+        // pass, so both passes see the same and the two can't tell. Sorted by
+        // position, both would read its neighbor twice and never read it.
+        async beforeReply(request) {
+          if (request.head || request.table !== table) return;
+          reads += 1;
+          if (reads === 1) return;
+          const direction = reads === 3 ? "down" : "up";
+          for (const { id, position } of moveWithin(await inOrder(), moved, direction)) {
+            await db.query(`update public.${table} set position = $1 where id = $2`, [position, id]);
+          }
+        },
+      });
+      const result = await makeBackup(client, new Date("2026-12-24T08:15:30.000Z"));
+
+      expect(reads, "two pages in each pass").toBe(4);
+      const kept = dataIn(result).rows[table].map(({ id }) => String(id));
+      const missing = stored.filter(({ id }) => !kept.includes(id)).length;
+      const repeated = kept.length - new Set(kept).size;
+      expect({ rows: kept.length, missing, repeated }).toEqual({
+        rows: 1201,
+        missing: 0,
+        repeated: 0,
+      });
+    },
+    30_000,
+  );
 
   it("gives no file when a row deleted between two pages hides one that's still stored", async () => {
     const db = await databaseWith(`
