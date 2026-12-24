@@ -144,10 +144,10 @@ for (const width of WIDTHS) {
         await page.getByRole("button", { name: "Toggle Sidebar" }).click();
       }
       await page.getByRole("link", { name: "Rules", exact: true }).click();
-      // The click is refused, then the address is loaded in full: two checks.
+      // The page fetched ahead, the click and then the full load: up to three checks.
       await expect(
         page.getByRole("heading", { level: 1, name: "Login Unavailable" }),
-      ).toBeVisible({ timeout: SHOWS_WITHIN + 5_000 });
+      ).toBeVisible({ timeout: SHOWS_WITHIN + 10_000 });
       await expectOutagePage(page);
       await expect(page).toHaveURL(/\/rules$/);
     });

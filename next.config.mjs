@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Development only. The sandbox's browser opens this machine by its number,
+  // and Next would refuse its scripts to any address but `localhost`.
+  allowedDevOrigins: ["127.0.0.1"],
   logging: {
     // Next prints server action arguments in dev, and those can hold row data.
     serverFunctions: false,

@@ -1,7 +1,7 @@
 import { readAuthStage, type AuthReader, type SessionCheck } from "./readAuthStage";
 
 /** A normal check is one or two short calls, so this is plenty. */
-export const SESSION_CHECK_MS = 3_000;
+const SESSION_CHECK_MS = 3_000;
 
 /**
  * Checks the session, and gives up after 3 seconds. With an expired session and
@@ -13,9 +13,14 @@ export async function checkSession(
   connect: (limitedFetch: typeof fetch) => AuthReader,
 ): Promise<SessionCheck> {
   const limit = new AbortController();
-  const auth = connect((input, init) =>
-    fetch(input, { ...init, signal: limit.signal }),
-  );
+  const auth = connect(async (input, init) => {
+    const response = await fetch(input, { ...init, signal: limit.signal });
+    // Supabase's client reads most server errors as an outage, but not the ones
+    // for a paused project (540) or a slow gateway (544). On those it would throw
+    // away an expired session that's still good.
+    if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
+    return response;
+  });
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<"unchecked">((resolve) => {
