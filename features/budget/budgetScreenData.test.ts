@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { checkAmount } from "./amountInput";
 import { buildBudgetScreen, type ReadyBudgetScreen } from "./budgetScreenData";
 import type { BudgetAmountRow, CategoryRow, LedgerRow } from "./rows";
 import type { BudgetView, ScreenParams } from "./screenParams";
@@ -115,6 +116,30 @@ describe("buildBudgetScreen", () => {
       remaining: "$410.00",
       over: false,
     });
+  });
+
+  it("opens a month with 1,000 categories at the largest amount a field takes", () => {
+    const largest = checkAmount("10,000,000.00", "USD");
+    if (!largest.ok || largest.minor === null) throw new Error("Expected an amount.");
+    const { minor } = largest;
+    const categories = Array.from({ length: 1000 }, (_, position) => ({
+      id: `cat-${position}`,
+      name: `Category ${position}`,
+      position,
+    }));
+    const full = data({
+      categories,
+      amounts: categories.flatMap(({ id }) => [
+        amount("2026-10", "US", minor, id),
+        amount("2026-10", "DE", minor, id),
+      ]),
+      ledger: [],
+      rates: { "2026-10-01": "1.5" },
+    });
+
+    expect(ready("us", full).totals.budgeted).toBe("$10,000,000,000.00");
+    expect(ready("germany", full).totals.budgeted).toBe("€10,000,000,000.00");
+    expect(ready("combined", full).totals.budgeted).toBe("$25,000,000,000.00");
   });
 
   it("shows the needs-review count", () => {
