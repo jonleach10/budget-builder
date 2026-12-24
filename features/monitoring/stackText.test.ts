@@ -38,6 +38,9 @@ describe("framesAreFromCode", () => {
     ["code outside a function", "module code@https://example.com/_next/static/chunks/a.js:1:99"],
     ["the browser's own code", "forEach@[native code]\nsaveRow@https://example.com/_next/static/chunks/a.js:12:3456"],
     ["a line that is only the browser's own code", "saveRow@https://example.com/_next/static/a.js:1:2\n[native code]"],
+    // As WebKit wrote it in ERR-01, for code from a browser extension or a test.
+    ["code with no address", "@\n@https://example.com/_next/static/chunks/a.js:2:33416\nonClick@https://example.com/_next/static/chunks/a.js:2:15673"],
+    ["a named function with no address", "pushState@\nonClick@https://example.com/_next/static/chunks/a.js:2:15673"],
   ])("is true for a Safari stack with %s, whatever the message is now", (_name, stack) => {
     expect(framesAreFromCode(withStack(stack, "Replaced."))).toBe(true);
   });

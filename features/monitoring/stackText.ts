@@ -12,8 +12,12 @@ import type { getClient } from "@sentry/nextjs";
 /** The class at the start of the text. Node adds its own errors' code after it. */
 const CLASS_NAME = /^[\w$.]+(?: \[\w+\])?/;
 
-/** A line of a Safari stack, such as "saveRow@https://example.com/a.js:1:2". Safari writes no message. */
-const SAFARI_LINE = /^(?:[^@:]*@(?:\S+|\[native code\])|\[native code\])$/;
+/**
+ * A line of a Safari stack, such as "saveRow@https://example.com/a.js:1:2".
+ * Safari writes no message. Code with no address, such as a browser
+ * extension's, ends at the "@".
+ */
+const SAFARI_LINE = /^(?:[^@:]*@(?:\S*|\[native code\])|\[native code\])$/;
 
 function isSafariStack(stack: string): boolean {
   return stack.trimEnd().split("\n").every((line) => SAFARI_LINE.test(line));
