@@ -232,7 +232,7 @@ _In code_: `moneySaved`, from rows with the `type` `saved`.
 ## Data
 
 **Backup**:
-One zip of everything the owner has stored, made and downloaded with Back Up on Settings: a CSV for each table, to read, and the exact copy. It holds every row, hidden rows and German rows under US Only included, all as they stood at one moment, or it isn't made at all. It holds nothing about the login's password or authenticator.
+One zip of everything the owner has stored, made and downloaded with Back Up on Settings: a CSV for each table, to read, and the exact copy. It holds every row, hidden rows and German rows under US Only included. Everything is read twice, and the backup is made only if both reads match. It holds nothing about the login's password or authenticator.
 _Avoid_: export, snapshot
 _In code_: `makeBackup`, `BackupFile`, in `features/data/`.
 
