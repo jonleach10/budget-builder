@@ -112,14 +112,19 @@ export async function createDatabaseBefore(file: string): Promise<PGlite> {
   return db;
 }
 
-async function buildTestDatabase(): Promise<PGlite> {
+/** Builds a new project as the owner first finds it: every migration run, no rows. */
+export async function createEmptyDatabase(): Promise<PGlite> {
   const db = await PGlite.create();
   await db.exec(SUPABASE_STAND_IN);
 
   for (const file of migrationFiles()) {
     await applyMigration(db, file);
   }
+  return db;
+}
 
+async function buildTestDatabase(): Promise<PGlite> {
+  const db = await createEmptyDatabase();
   await db.exec(seedUser(OWNER));
   await db.exec(seedUser(OTHER));
   return db;
