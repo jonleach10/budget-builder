@@ -1,6 +1,6 @@
 # Flow list
 
-Every user flow in Budget Builder, written as behavior. The launch check's features line runs each flow here, at phone and desktop widths, in the local sandbox. The sandbox flows in this folder automate some of them.
+Every user flow in Budget Builder, written as behavior. The launch check's features line runs each flow here, at phone and desktop widths, in the local sandbox. The sandbox flows in this folder automate some of them. GitHub runs those on every pull request, in development and production mode, in WebKit on Linux. The owner's Mac runs them in WebKit on macOS.
 
 A flow names where it starts, what the user does, and what they should see. It names screens, buttons and messages as the screens show them. It never names a selector.
 
@@ -11,6 +11,7 @@ The first two rules are also review criteria in `CLAUDE.md`, so a review checks 
 - A ticket that adds a screen, a route or a new way through a screen adds its flows here, in the same PR.
 - A ticket that changes what a flow does or shows updates that flow.
 - A screen the features line reaches that isn't on this list is reported as a missing flow.
+- A ticket that adds a flow file, or adds or removes a test in one, updates `sandbox/shards.ts`, in the same PR. GitHub's check fails until it does.
 
 ## How to read a flow
 
@@ -739,7 +740,7 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 1. On a desktop, select Sandbox Girokonto and, before its page arrives, Command-click This Month.
 2. Go to `/accounts` and scroll down a little, so the shortcuts still show. Hover over Last 12 Months, then click it.
 
-**Result**: step 1 opens Sandbox Girokonto for This Month in a new tab. The first tab doesn't change: it still waits for Sandbox Girokonto, then opens it for Last 3 Months. Step 2 opens Last 12 Months without moving the page, and in production mode at once, because the hover fetched it ahead. A phone has no Command key, so step 1 is for a desktop only.
+**Result**: step 1 opens Sandbox Girokonto for This Month in a new tab. The first tab doesn't change: it still waits for Sandbox Girokonto, then opens it for Last 3 Months. Step 2 opens Last 12 Months without moving the page, and in production mode at once, because the hover fetched it ahead. A phone has no Command key, so step 1 is for a desktop only. On Linux, where GitHub runs this flow, the key is Control.
 
 ### ACC-35 A quick choice whose page fails to load
 
@@ -1294,7 +1295,7 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 - **Release**: Go-live.
 - **Changes**: Nothing.
 - **Start**: `/import`, on a touch-only phone, where the main pointer is a finger.
-- **Automated in**: `addAccount.spec.ts` and `countriesUsOnly.spec.ts`, as ACT-05 and CTY-07 on a touch phone. Both skip, and say so in the report, where the sandbox browser can't emulate a touch-only phone.
+- **Automated in**: `addAccount.spec.ts` and `countriesUsOnly.spec.ts`, as ACT-05 and CTY-07 on a touch phone. Both skip, and say so in the report, where the sandbox browser can't emulate a touch-only phone. On GitHub, a skip fails the check.
 
 1. Look at the screen.
 2. Click Go to Review Inbox.
