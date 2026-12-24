@@ -32,7 +32,25 @@ describe("checkAmount", () => {
     });
   });
 
-  it.each(["abc", "12.345", "12,50", "1.234,56", "$450", "90071992547409.93"])(
+  it.each(["USD", "EUR"])("reads the largest amount, 10,000,000.00, in %s", (currency) => {
+    expect(checkAmount("10,000,000.00", currency)).toEqual({
+      ok: true,
+      minor: 1_000_000_000,
+    });
+  });
+
+  // The last two are too large for a number to hold exactly.
+  it.each(["10,000,000.01", "60000000000000.00", "90071992547409.93", "9".repeat(40)])(
+    "refuses the amount %j as too large",
+    (text) => {
+      expect(checkAmount(text, "USD")).toEqual({
+        ok: false,
+        message: "Enter 10,000,000.00 or less.",
+      });
+    },
+  );
+
+  it.each(["abc", "12.345", "12,50", "1.234,56", "$450"])(
     "refuses the amount %j",
     (text) => {
       expect(checkAmount(text, "USD")).toEqual({

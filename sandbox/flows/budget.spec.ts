@@ -1,15 +1,18 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
 /** The seed labels last month's newest SAMPLE GROCER row, in Groceries. */
 const LABEL = "Weekly shop";
 
-function lastMonth(): string {
+function monthsAgo(count: number): string {
   const now = new Date();
-  const start = new Date(Date.UTC(now.getFullYear(), now.getMonth() - 1, 1));
+  const start = new Date(Date.UTC(now.getFullYear(), now.getMonth() - count, 1));
   return start.toISOString().slice(0, 7);
 }
+
+const lastMonth = () => monthsAgo(1);
 
 /** A category's rows only show after a click, so sandbox:shot can't reach them. */
 async function picture(page: Page, name: string): Promise<void> {
@@ -70,3 +73,71 @@ test("a row with no label shows the bank text alone", async ({ page }) => {
   // One line of text in the Description cell: no caption under it.
   await expect(plain.locator("td").nth(1).locator("div div")).toHaveCount(1);
 });
+
+const amountFor = (page: Page, category: string) =>
+  page.getByRole("textbox", { name: `Budget for ${category}` });
+
+/** Waits for the page to go quiet, because text typed before React attaches is lost. */
+async function openBudget(page: Page, month: string): Promise<void> {
+  await page.goto(`/budget?month=${month}&view=us`, { waitUntil: "networkidle" });
+}
+
+for (const width of WIDTHS) {
+  test.describe(`on a ${width.name}`, () => {
+    test.use({ viewport: width.viewport });
+
+    test("BUD-03: an amount that can't be saved says why, and nothing is saved", async ({
+      page,
+    }) => {
+      await openBudget(page, lastMonth());
+      const refused = [
+        ["Groceries", "10,000,000.01", "Enter 10,000,000.00 or less."],
+        ["Dining", "abc", "Enter an amount such as 450.00."],
+        ["Shopping", "-5", "Enter an amount of 0.00 or more."],
+      ] as const;
+      const before = await Promise.all(
+        refused.map(([category]) => amountFor(page, category).inputValue()),
+      );
+
+      for (const [category, text] of refused) await amountFor(page, category).fill(text);
+      await page.getByRole("button", { name: "Save Budget" }).click();
+
+      await expect(
+        page.getByText("The budget wasn't saved. Correct the highlighted amounts and try again."),
+      ).toBeVisible();
+      for (const [category, , message] of refused) {
+        await expect(page.getByText(message).filter({ visible: true })).toHaveCount(1);
+        await expect(amountFor(page, category)).toHaveAttribute("aria-invalid", "true");
+      }
+      await expectNoSidewaysScroll(page);
+      await picture(page, shotName("bud-03-refused", width));
+      // The message leaves the category's name room for one line, 44 high on a phone.
+      const name = await page.getByRole("button", { name: "Groceries transactions" }).boundingBox();
+      expect(name?.height, "Groceries fits on one line").toBeLessThanOrEqual(44);
+
+      await page.reload();
+      for (const [index, [category]] of refused.entries()) {
+        await expect(amountFor(page, category)).toHaveValue(before[index]);
+      }
+    });
+
+    // A year back, so no month another flow copies from is nearest to it.
+    test("BUD-03: a month at the largest amounts still opens", async ({ page }) => {
+      await openBudget(page, monthsAgo(12));
+      await amountFor(page, "Groceries").fill("10,000,000.00");
+      await amountFor(page, "Dining").fill("10,000,000.00");
+      await page.getByRole("button", { name: "Save Budget" }).click();
+      await expect(page.getByText("Budget saved.")).toBeVisible();
+
+      await page.reload();
+      await expect(amountFor(page, "Groceries")).toHaveValue("10000000.00");
+      const totals =
+        width.name === "phone"
+          ? page.getByRole("region", { name: "Totals" })
+          : page.getByRole("row", { name: /^Total/ });
+      await expect(totals).toContainText("$20,000,000.00");
+      await expectNoSidewaysScroll(page);
+      await picture(page, shotName("bud-03-largest", width));
+    });
+  });
+}
