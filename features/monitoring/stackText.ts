@@ -1,4 +1,4 @@
-import type { Client } from "@sentry/nextjs";
+import type { getClient } from "@sentry/nextjs";
 
 /**
  * The SDK reads frames from the stack's text. In Node and Chrome that text
@@ -47,7 +47,7 @@ export function framesAreFromCode(thrown: unknown): boolean {
 /** Takes the frames out of a report when they could hold a line of an earlier message. */
 export const currentStacksOnly = {
   name: "CurrentStacksOnly",
-  setup(client: Client): void {
+  setup(client: NonNullable<ReturnType<typeof getClient>>): void {
     // Not beforeSend, which the SDK skips for reports of its own failures.
     client.on("beforeSendEvent", (event, hint) => {
       if (framesAreFromCode(hint?.originalException)) return;

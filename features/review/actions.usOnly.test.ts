@@ -73,7 +73,7 @@ vi.mock("@/features/rules/ruleStore", () => ({
   }),
 }));
 vi.mock("@/features/transactions/rowEditStore", () => ({
-  rowEditStore: (_client: unknown, kept?: WrittenRowsKept): RowEditStore => ({
+  rowEditStore: (_client: unknown, _report: unknown, kept?: WrittenRowsKept): RowEditStore => ({
     read: async () => null,
     clearPair: async () => "failed",
     update: async () => "failed",

@@ -8,6 +8,7 @@ import {
   type CountriesRead,
 } from "@/features/budget/loadScreens";
 import { addMonths } from "@/features/budget/months";
+import { reportFrom } from "@/features/monitoring/report";
 import { shownAccounts } from "@/features/settings/shownCountries";
 import {
   LONG_READ,
@@ -26,6 +27,8 @@ import {
 } from "./accountScreenData";
 import type { MonthRange, PeriodChoice } from "./period";
 
+const report = reportFrom("/accounts");
+
 function readAccountRecords(client: SupabaseClient): Promise<AccountRecord[]> {
   return readAllRows(
     () =>
@@ -35,6 +38,7 @@ function readAccountRecords(client: SupabaseClient): Promise<AccountRecord[]> {
           "id, name, last_four, country, currency",
         ) as unknown as RowQuery<AccountRecord>,
     ["id"],
+    { operation: "read-accounts" },
   );
 }
 
@@ -67,7 +71,7 @@ function readAccountRows(
     },
     ["id"],
     // Every row the account has often passes a page. A dated period seldom does.
-    months === null ? LONG_READ : {},
+    { ...(months === null ? LONG_READ : {}), operation: "read-account-rows" },
   );
 }
 
@@ -84,6 +88,7 @@ async function readEdgeMonth(
       .eq("account_id", accountId)
       .order("posted_on", { ascending: side === "first" })
       .limit(1),
+    "read-account-months",
   );
   return rows.length === 0 ? null : rows[0].posted_on.slice(0, 7);
 }
@@ -167,5 +172,5 @@ export async function loadAccountScreen(
       period,
       today,
     });
-  });
+  }, report);
 }

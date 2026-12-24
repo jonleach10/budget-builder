@@ -2,9 +2,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { readAccounts, type CountriesRead } from "@/features/budget/loadScreens";
 import { addMonths } from "@/features/budget/months";
 import type { CategorySource } from "@/features/categorize/pastCategories";
+import { reportFrom } from "@/features/monitoring/report";
+import type { Reporter } from "@/features/monitoring/reporter";
 import { loadCategories } from "@/features/settings/categoryStore";
 import { shownAccounts } from "@/features/settings/shownCountries";
 import { changedRows } from "@/lib/actionResult";
+import { DatabaseError } from "@/lib/databaseError";
 import {
   LONG_READ,
   readAllRows,
@@ -16,14 +19,24 @@ import { autoShare, SHARE_MONTHS, type AutoShare, type ShareRow } from "./autoSh
 import type { RuleStore } from "./ruleChanges";
 import { rulesScreen, type RulesScreenData, type RuleRow } from "./rules";
 
+/** For the Rules screen's own reads. A store takes its caller's. */
+const reportRules = reportFrom("/rules");
+
 const COLUMNS = "id, match_on, value, position, type, category_id";
 
-/** Rules through Supabase. Row-level security limits them to the owner. */
-export function ruleStore(client: SupabaseClient): RuleStore {
+/**
+ * Rules through Supabase. Row-level security limits them to the owner. `report`
+ * hears about each request that fails, by its name alone.
+ */
+export function ruleStore(client: SupabaseClient, report: Reporter): RuleStore {
   return {
     async list() {
       const { data, error } = await client.from("rules").select(COLUMNS);
-      return error ? null : (data as RuleRow[]);
+      if (error || data === null) {
+        report(new DatabaseError("read-rules"));
+        return null;
+      }
+      return data as RuleRow[];
     },
 
     async insert(rule) {
@@ -32,7 +45,11 @@ export function ruleStore(client: SupabaseClient): RuleStore {
         .insert(rule)
         .select("id")
         .single();
-      return error || data === null ? null : { id: (data as { id: string }).id };
+      if (error || data === null) {
+        report(new DatabaseError("add-rule"));
+        return null;
+      }
+      return { id: (data as { id: string }).id };
     },
 
     async update(id, changes) {
@@ -41,7 +58,7 @@ export function ruleStore(client: SupabaseClient): RuleStore {
         .update(changes)
         .eq("id", id)
         .select("id");
-      return changedRows(data, error);
+      return changedRows({ data, error }, "change-rule", report);
     },
 
     async remove(id) {
@@ -50,7 +67,7 @@ export function ruleStore(client: SupabaseClient): RuleStore {
         .delete()
         .eq("id", id)
         .select("id");
-      return changedRows(data, error);
+      return changedRows({ data, error }, "delete-rule", report);
     },
   };
 }
@@ -81,7 +98,7 @@ function readShareRows(
         ) as unknown as RowQuery<StoredShareRow>,
     ["id"],
     // A year of Spending rows often passes a page.
-    LONG_READ,
+    { ...LONG_READ, operation: "read-share-rows" },
   );
 }
 
@@ -108,8 +125,9 @@ async function readShare(
       currentMonth,
     );
   } catch (error) {
-    if (error instanceof ReadRowsError) return null;
-    throw error;
+    if (!(error instanceof ReadRowsError)) throw error;
+    reportRules(error);
+    return null;
   }
 }
 
@@ -123,8 +141,8 @@ export async function loadRulesScreen(
   countriesRead: CountriesRead,
 ): Promise<RulesScreenData | null> {
   const [rows, categories, share] = await Promise.all([
-    ruleStore(client).list(),
-    loadCategories(client),
+    ruleStore(client, reportRules).list(),
+    loadCategories(client, reportRules),
     readShare(client, currentMonth, countriesRead),
   ]);
   if (rows === null || categories === null) return null;

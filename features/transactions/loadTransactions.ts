@@ -10,6 +10,7 @@ import { addMonths } from "@/features/budget/months";
 import { addDays } from "@/features/fx/dates";
 import type { StoredTransactionRow } from "@/features/import/storedTransactions";
 import type { TransactionType } from "@/features/categorize/transactionType";
+import { reportFrom } from "@/features/monitoring/report";
 import { withShownAccounts } from "@/features/settings/shownCountries";
 import {
   readAllRows,
@@ -22,6 +23,8 @@ import {
   type TransactionsRow,
   type TransactionsScreenData,
 } from "./transactionsScreenData";
+
+const report = reportFrom("/transactions");
 
 /** The reader's dates include both ends, so this ends on the month's last day. */
 export function monthRange(month: string): { from: string; to: string } {
@@ -99,6 +102,7 @@ async function readMonthRows(
         .gte("posted_on", from)
         .lte("posted_on", to) as unknown as RowQuery<ListRow>,
     ["id"],
+    { operation: "read-month-rows" },
   );
   return rows.map(toListRow);
 }
@@ -127,5 +131,5 @@ export async function loadTransactionsScreen(
     return buildTransactionsScreen(
       withShownAccounts({ rows, accounts, categories }, shown),
     );
-  });
+  }, report);
 }

@@ -1,5 +1,7 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import type { Reporter } from "@/features/monitoring/reporter";
 import { changedRows } from "@/lib/actionResult";
+import { DatabaseError } from "@/lib/databaseError";
 import { inPositionOrder } from "@/lib/ordering";
 import type { CategoryRow } from "./categories";
 import type { CategoryStore } from "./categoryChanges";
@@ -11,14 +13,22 @@ function isDuplicate(error: PostgrestError | null): boolean {
   return error?.code === UNIQUE_VIOLATION;
 }
 
-/** Categories through Supabase. Row-level security limits them to the owner. */
-export function categoryStore(client: SupabaseClient): CategoryStore {
+/**
+ * Categories through Supabase. Row-level security limits them to the owner.
+ * `report` hears about each request that fails, by its name alone, but not about
+ * a repeated name.
+ */
+export function categoryStore(client: SupabaseClient, report: Reporter): CategoryStore {
   return {
     async list() {
       const { data, error } = await client
         .from("categories")
         .select("id, name, position");
-      return error ? null : (data as CategoryRow[]);
+      if (error || data === null) {
+        report(new DatabaseError("read-categories"));
+        return null;
+      }
+      return data as CategoryRow[];
     },
 
     /**
@@ -45,6 +55,7 @@ export function categoryStore(client: SupabaseClient): CategoryStore {
         rules.count === null ||
         budgetAmounts.count === null
       ) {
+        report(new DatabaseError("count-category-use"));
         return null;
       }
       return {
@@ -57,7 +68,11 @@ export function categoryStore(client: SupabaseClient): CategoryStore {
     async insert(category) {
       const { error } = await client.from("categories").insert(category);
       if (isDuplicate(error)) return "duplicate";
-      return error ? "failed" : "done";
+      if (error) {
+        report(new DatabaseError("add-category"));
+        return "failed";
+      }
+      return "done";
     },
 
     async update(id, changes) {
@@ -66,7 +81,8 @@ export function categoryStore(client: SupabaseClient): CategoryStore {
         .update(changes)
         .eq("id", id)
         .select("id");
-      return isDuplicate(error) ? "duplicate" : changedRows(data, error);
+      if (isDuplicate(error)) return "duplicate";
+      return changedRows({ data, error }, "change-category", report);
     },
 
     async remove(id) {
@@ -75,7 +91,7 @@ export function categoryStore(client: SupabaseClient): CategoryStore {
         .delete()
         .eq("id", id)
         .select("id");
-      return changedRows(data, error);
+      return changedRows({ data, error }, "delete-category", report);
     },
   };
 }
@@ -83,7 +99,8 @@ export function categoryStore(client: SupabaseClient): CategoryStore {
 /** Null means the read failed, so a screen doesn't claim there are none. */
 export async function loadCategories(
   client: SupabaseClient,
+  report: Reporter,
 ): Promise<CategoryRow[] | null> {
-  const rows = await categoryStore(client).list();
+  const rows = await categoryStore(client, report).list();
   return rows === null ? null : inPositionOrder(rows);
 }
