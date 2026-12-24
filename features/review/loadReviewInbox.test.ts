@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { StoredTransactionRow } from "@/features/import/storedTransactions";
+import { DatabaseError } from "@/lib/databaseError";
 import { loadReviewInbox } from "./loadReviewInbox";
 
 const session = vi.hoisted(() => ({ client: null as unknown }));
@@ -165,6 +166,13 @@ describe("loadReviewInbox", () => {
         "us-row",
       ]);
     });
+  });
+
+  it("stops on a failed settings read, so it's reported", async () => {
+    session.client = fakeClient([storedRow("row-1", "2026-10-05")]);
+    const failure = new DatabaseError("read-settings");
+
+    await expect(loadReviewInbox("2026-11", Promise.reject(failure))).rejects.toBe(failure);
   });
 
   it("gives null when a read fails, so the inbox never claims to be done", async () => {
