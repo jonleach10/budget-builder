@@ -750,7 +750,7 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 - **Automated in**: `quickAccountChoices.spec.ts`.
 
 1. Select Sandbox Girokonto, and lose the request for its page.
-2. Go to `/accounts?account=` and Sandbox Card's ID. Select Sandbox Girokonto and, before its page arrives, click This Month. Lose the request for that page.
+2. Go to `/accounts?account=` and Sandbox Card's ID. Select Sandbox Girokonto and, before its page arrives, click This Month. Let the first page's reply arrive, then lose the request for This Month.
 
 **Result**: the browser loads the chosen address itself, as a full page load. Step 1 settles on Sandbox Girokonto for Last 3 Months, and step 2 on Sandbox Girokonto for This Month. The picker, From, To, the address and the figures all agree.
 

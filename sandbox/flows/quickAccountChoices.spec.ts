@@ -413,6 +413,11 @@ for (const width of WIDTHS) {
       await first.asked;
       await shortcut(page, "This Month").click();
       await second.asked;
+      // The first page's reply comes and goes unused. With it still on its way, Next
+      // can go back to that first choice instead, or show nothing, as on any screen.
+      const unused = page.waitForResponse((response) => isAt(new URL(response.url()), lastThree));
+      first.letGo();
+      await (await unused).finished();
       const failed = page.waitForEvent("requestfailed", (request) =>
         isAt(new URL(request.url()), thisMonth),
       );
@@ -422,7 +427,6 @@ for (const width of WIDTHS) {
       await expect(page).toHaveURL((url) => isAt(url, thisMonth));
       await expect(page.getByText(/^Amounts are in EUR, /)).toBeVisible();
       await expect(picker(page)).toHaveValue(girokonto);
-      first.letGo();
       await letReplySettle(page);
       await expectAsOpenedAlone(page);
     });
