@@ -280,7 +280,7 @@ Rolling back code is safe. Each migration runs on hosted before its pull request
 
 Supabase Free keeps no backups, so your own backup file is the only copy.
 
-1. If the app still loads, take a backup from Settings. It records the state you're about to fix, so it isn't the one to restore. If it says the app and its database are out of step, by "older" or "newer", carry on without one. Change nothing else in the app.
+1. If the app still loads, take a backup from Settings. It records the state you're about to fix, so it isn't the one to restore. If it says the app is older or newer than its database, carry on without one. Change nothing else in the app.
 2. Use off switch A so nothing else changes. If the app is only on your Mac, stop it there instead.
 3. Restore your last good backup into a new project, following the [restore steps](restore.md#restore-a-backup) to the end.
 
