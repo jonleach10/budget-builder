@@ -220,7 +220,7 @@ Start here only once step 8 said "Restore finished" and step 10 showed your rows
 
 2. Open Project Settings, then **API Keys**, and delete the secret key you used.
 3. On your Mac, open `.env.local` in your checkout. Change `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the new project's, from its **Connect** button. Change them together. The key starts with `sb_publishable_`, never `sb_secret_`.
-4. If the app is running on your Mac, stop it with Control-C. Start it in a new terminal window, so nothing from the old one is left:
+4. If the app is running on your Mac, stop it with Control-C. Open a new terminal window, so nothing from the old one is left. Go to your checkout there, then start the app:
 
    ```sh
    npm run dev
@@ -250,9 +250,7 @@ git switch --detach "CODE^"
 npm ci
 ```
 
-Now run step 8 again, and finish the restore as usual. Anything the app has learned to store since the backup was made starts out empty.
-
-Afterward, go back to today's code:
+Now run step 8 again. When it says "Restore finished", go back to today's code **before you do anything else**:
 
 ```sh
 git switch main
@@ -261,3 +259,5 @@ git switch main
 ```sh
 npm ci
 ```
+
+Now carry on from step 9. Anything the app has learned to store since the backup was made starts out empty.
