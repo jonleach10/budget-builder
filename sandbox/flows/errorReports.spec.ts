@@ -1,12 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { COLLECTOR_URL, type CollectedReport } from "../reportsCollector.ts";
+import { weirdStatements } from "../weird.ts";
+import { allow, refuse } from "./databaseFaults.ts";
 import { WIDTHS } from "./widths.ts";
 
 /**
- * ERR-01 to ERR-03: what leaves the app when something crashes. Run with
- * --reports against a server started with it, the build has a made-up key and
- * the collector on this machine gets the reports. Run without it, the build has
- * no key, and nothing may be sent.
+ * ERR-01 to ERR-03, and ERR-10: what leaves the app when something crashes or an
+ * import breaks. Run with --reports against a server started with it, the build
+ * has a made-up key and the collector on this machine gets the reports. Run
+ * without it, the build has no key, and nothing may be sent.
  */
 
 const REPORTS = process.env.SANDBOX_REPORTS === "yes";
@@ -120,9 +122,65 @@ async function crashOnTheServer(page: Page): Promise<void> {
   expect((await reply).status()).toBeGreaterThanOrEqual(400);
 }
 
+/** What the browser's file picker would hand over. */
+async function importFiles(page: Page, files: readonly { name: string; text: string }[]): Promise<void> {
+  await page.goto("/import", { waitUntil: "networkidle" });
+  await page.locator('input[type="file"]').setInputFiles(
+    files.map(({ name, text }) => ({ name, mimeType: "text/csv", buffer: Buffer.from(text) })),
+  );
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+}
+
+/** Refused because of the file, which the owner can put right. */
+async function importTheWrongFile(page: Page): Promise<void> {
+  await importFiles(page, [{ name: "Chase1111_not-a-statement.csv", text: "not,a,statement\n1,2,3\n" }]);
+  await expect(page.getByText("isn't a format Budget Builder can read").filter({ visible: true })).toBeVisible();
+}
+
+/** Good files, and a database that refuses the one write. Nothing is stored. */
+async function importWithAWriteThatFails(page: Page): Promise<void> {
+  refuse("import function");
+  await importFiles(page, weirdStatements(new Date().toLocaleDateString("en-CA"), ["fresh"]));
+  await expect(
+    page
+      .getByText("The import didn't finish. Try again. Rows already stored are skipped.")
+      .filter({ visible: true }),
+  ).toBeVisible();
+}
+
+test.afterEach(() => {
+  // Harmless when nothing was refused.
+  allow("import function");
+});
+
 for (const width of WIDTHS) {
   test.describe(`on a ${width.name}`, () => {
     test.use({ viewport: width.viewport });
+
+    test("ERR-10 an import that breaks sends one report, and a wrong file sends none", async ({ page }) => {
+      test.skip(!REPORTS, "The server has no key. ERR-03 covers that.");
+
+      const sent = await reportsAfter(async () => {
+        await importTheWrongFile(page);
+        await importWithAWriteThatFails(page);
+      });
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({
+        platform: "node",
+        transaction: "/import",
+        tags: { code: "import-transactions" },
+        exception: { values: [{ type: "DatabaseError" }] },
+      });
+
+      // Time for a second one to arrive, if there were one.
+      await page.waitForTimeout(3_000);
+      const all = await collected();
+      expect(all).toHaveLength(1);
+      // The files' names, and what the database said.
+      for (const text of ["Chase", "DE3333", "FRESH", "permission denied", "42501"]) {
+        expect(all[0].body, `holds ${text}`).not.toContain(text);
+      }
+    });
 
     test("ERR-01 a crash in the browser sends a scrubbed report", async ({ page }) => {
       test.skip(!REPORTS, "The server has no key. ERR-03 covers that.");
@@ -155,8 +213,8 @@ test("ERR-02 a crash on the server sends a scrubbed report", async ({ page }) =>
   expect(files.every((file) => file === "other" || file.startsWith(".next/server/")), files.join()).toBe(true);
 });
 
-test("ERR-03 without a key, a crash sends nothing anywhere", async ({ page }) => {
-  test.skip(REPORTS, "The server has a key. ERR-01 and ERR-02 cover that.");
+test("ERR-03 without a key, a crash or a broken import sends nothing anywhere", async ({ page }) => {
+  test.skip(REPORTS, "The server has a key. ERR-01, ERR-02 and ERR-10 cover that.");
   const hosts = watchHosts(page);
   await openBudget(page);
   const crashed = page.waitForEvent("pageerror");
@@ -164,6 +222,7 @@ test("ERR-03 without a key, a crash sends nothing anywhere", async ({ page }) =>
   await crashed;
   await openBudget(page);
   await crashOnTheServer(page);
+  await importWithAWriteThatFails(page);
   await page.waitForLoadState("networkidle");
 
   expect(LOCAL).toEqual(expect.arrayContaining([...hosts]));
