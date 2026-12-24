@@ -1,6 +1,7 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { importStatements } from "@/features/import/importStatements";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { databaseClient } from "../supabase/tests/databaseClient";
 import { createTestDatabase, OWNER, runAs, withMfa } from "../supabase/tests/harness";
 import { fakeRates } from "./fakeRates.ts";
@@ -44,6 +45,7 @@ async function importFixture(db: PGlite, name: WeirdStatement) {
     files: filesFor(weirdStatements(TODAY, [name])),
     client: databaseClient(db),
     fetch: noRateRequests,
+    report: ignoreReports,
     today: TODAY,
   });
 }
@@ -55,6 +57,7 @@ async function seededDatabase(): Promise<PGlite> {
     files: filesFor(generateStatements(TODAY)),
     client: databaseClient(seededDb),
     fetch: fakeRates,
+    report: ignoreReports,
     today: TODAY,
   });
   expect(seed.ok).toBe(true);

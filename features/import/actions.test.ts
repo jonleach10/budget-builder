@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireSession, serverClient } from "@/features/auth/requireSession";
 import { fakeImportClient } from "./__fixtures__/fakeImportClient";
 import { currentCountries } from "@/features/settings/currentCountries";
+import { DatabaseError } from "@/lib/databaseError";
 import {
   accounts,
   chaseCardFileName,
@@ -22,6 +23,15 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 vi.mock("@/features/settings/currentCountries", () => ({
   currentCountries: vi.fn(async () => "us-and-germany"),
+}));
+
+/** What the action handed to the real reporter's stand-in, and for which screen. */
+const reports = vi.hoisted(() => ({ route: "", failures: [] as unknown[] }));
+vi.mock("@/features/monitoring/report", () => ({
+  reportFrom: (route: string) => {
+    reports.route = route;
+    return (failure: unknown) => reports.failures.push(failure);
+  },
 }));
 
 const REDIRECT = new Error("redirected to log in");
@@ -55,6 +65,7 @@ beforeEach(() => {
   vi.mocked(requireSession).mockReset();
   vi.mocked(serverClient).mockReset();
   vi.mocked(revalidatePath).mockReset();
+  reports.failures.length = 0;
 });
 
 afterEach(() => {
@@ -112,9 +123,8 @@ describe("importStatementsAction", () => {
 
   it("answers with a failed result, not an error, when the settings read fails", async () => {
     // readCountries throws when the settings read errors.
-    vi.mocked(currentCountries).mockRejectedValueOnce(
-      new Error("Couldn't read settings."),
-    );
+    const failure = new DatabaseError("read-settings");
+    vi.mocked(currentCountries).mockRejectedValueOnce(failure);
     const { rpc } = useClient();
 
     const result = await importStatementsAction(form(cardFile()));
@@ -122,6 +132,19 @@ describe("importStatementsAction", () => {
     expect(result).toEqual({ ok: false, message: IMPORT_UNFINISHED });
     expect(rpc).not.toHaveBeenCalled();
     expect(revalidatePath).not.toHaveBeenCalled();
+    expect(reports).toEqual({ route: "/import", failures: [failure] });
+  });
+
+  it("reports a failed import once, for the Import screen", async () => {
+    useClient({
+      rpcReply: { data: null, error: { message: "SYNTHETIC SECRET ROW TEXT" } },
+    });
+
+    await importStatementsAction(form(cardFile()));
+
+    expect(reports.route).toBe("/import");
+    expect(reports.failures).toHaveLength(1);
+    expect(reports.failures[0]).toMatchObject({ code: "import-transactions" });
   });
 
   it("reads only files from the form", async () => {

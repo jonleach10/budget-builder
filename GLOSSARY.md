@@ -240,3 +240,8 @@ _In code_: `makeBackup`, `BackupFile`, in `features/data/`.
 The `data.json` file in a backup, which a restore reads. It holds every stored value as it was read, with a format version, the time it was made and each table's count. The CSVs differ from it: they show amounts as decimals and make formula-like text safe.
 _Avoid_: dump, raw data
 _In code_: `BackupData`, `BACKUP_TABLES` and `BACKUP_FORMAT_VERSION` in `features/data/backupFormat.ts`.
+
+**Restore**:
+Loading a backup into a new, empty Supabase project, under that project's one login, with every ID, pair, label and bank value as it was. The owner runs it from a terminal, and there is none in the app. It only adds rows, and refuses a project that already holds one. Restoring a paused project is Supabase's own button, and loads no backup.
+_Avoid_: import, recover
+_In code_: `restoreBackup`, in `features/data/`, run by `scripts/restore.ts`.

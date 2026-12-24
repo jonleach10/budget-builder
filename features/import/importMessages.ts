@@ -74,9 +74,12 @@ function fileMessage(
 /**
  * A `StatementError` with the file it came from, because one bad file stops the
  * whole upload and the screen has to say which. The text holds the file's name
- * and a line number, and no row data.
+ * and a line number, and no row data. `refusal` is what may be passed on,
+ * because the file's name holds the account's last four digits.
  */
 export class FileRefused extends Error {
+  readonly refusal: StatementError;
+
   constructor(
     fileName: string,
     error: StatementError,
@@ -84,6 +87,7 @@ export class FileRefused extends Error {
   ) {
     super(fileMessage(fileName, error, countries));
     this.name = "FileRefused";
+    this.refusal = error;
   }
 }
 

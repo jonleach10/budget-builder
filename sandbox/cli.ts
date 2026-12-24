@@ -220,6 +220,16 @@ function errorText(error: unknown): string {
   return stderr || (error instanceof Error ? error.message : String(error));
 }
 
+/** The local stack's address and keys, for a run that calls its API itself. */
+function supabaseEnv(): Record<string, string> {
+  const { url, publishableKey, secretKey } = status();
+  return {
+    SANDBOX_URL: url,
+    SANDBOX_PUBLISHABLE_KEY: publishableKey,
+    SANDBOX_SECRET_KEY: secretKey,
+  };
+}
+
 /** The key for rows seeded now, by this worktree's code. */
 function currentSeedKey(): string {
   return seedKey(seedDay(), seedInputs());
@@ -235,11 +245,8 @@ function seed(weirdRows: readonly string[] = [], scale = ""): void {
   run("npx", [...SUPABASE, "db", "reset", "--local"]);
   checkPorts();
 
-  const { url, publishableKey, secretKey } = status();
   playwright("seed", {
-    SANDBOX_URL: url,
-    SANDBOX_PUBLISHABLE_KEY: publishableKey,
-    SANDBOX_SECRET_KEY: secretKey,
+    ...supabaseEnv(),
     SANDBOX_WEIRD_ROWS: weirdRows.join(","),
     SANDBOX_SCALE: scale,
   });
@@ -513,6 +520,19 @@ function guard(...args: (string | undefined)[]): void {
   console.log(JSON.stringify({ result: "passed", app: APP_URL, commit, checkout }));
 }
 
+/**
+ * Checks the owner's restore script against the local API, starting from the
+ * seeded rows. It empties the local database, so the next flows run puts them back.
+ */
+function restore(): void {
+  const reason = restoreSeed();
+  if (reason !== null) {
+    console.log(`Seeding afresh: ${reason}.`);
+    seed();
+  }
+  playwright("restore", supabaseEnv());
+}
+
 /** Everything from a cold start. Stays running, because the dev server does. */
 function start(): void {
   up();
@@ -531,6 +551,7 @@ const COMMANDS: Record<string, (...args: (string | undefined)[]) => void> = {
   code,
   guard,
   weird,
+  restore,
   // Flows save edits, so each run starts from the seeded rows: put back from
   // the copy when it matches this code and day, or seeded afresh. --reseed
   // always seeds afresh. Names after the flags pick spec files.

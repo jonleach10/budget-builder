@@ -2,6 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { findRate } from "@/features/fx/findRate";
 import { importStatements } from "@/features/import/importStatements";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { databaseClient } from "../supabase/tests/databaseClient";
 import {
   createTestDatabase,
@@ -32,6 +33,7 @@ async function seededDatabase(): Promise<PGlite> {
     files: generateStatements(TODAY).map(({ name, text }) => new File([text], name)),
     client: databaseClient(db),
     fetch: fakeRates,
+    report: ignoreReports,
     today: TODAY,
   });
   expect(result.ok).toBe(true);

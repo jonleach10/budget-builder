@@ -2,11 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession, serverClient } from "@/features/auth/requireSession";
+import { reportFrom } from "@/features/monitoring/report";
 import type { Countries } from "@/features/settings/countries";
 import { currentCountries } from "@/features/settings/currentCountries";
 import { IMPORT_UNFINISHED } from "./importMessages";
 import { importStatements, type ImportResult } from "./importStatements";
 import { FILES_FIELD } from "./uploadLimit";
+
+const report = reportFrom("/import");
 
 /**
  * Logs nothing, because a failure's text can name a statement file. The date is
@@ -29,6 +32,7 @@ export async function importStatementsAction(
     files,
     client: await serverClient(),
     fetch: globalThis.fetch,
+    report,
     today: new Date().toISOString().slice(0, 10),
     countries,
   });
@@ -41,7 +45,8 @@ export async function importStatementsAction(
 async function ownerCountries(): Promise<Countries | null | "failed"> {
   try {
     return await currentCountries();
-  } catch {
+  } catch (error) {
+    report(error);
     return "failed";
   }
 }

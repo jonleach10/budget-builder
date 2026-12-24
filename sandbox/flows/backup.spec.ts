@@ -92,7 +92,7 @@ async function moveCategory(page: Page, button: string): Promise<void> {
   await (await stored).finished();
 }
 
-// SET-06 to SET-08, at each width in turn.
+// SET-06 to SET-09, at each width in turn.
 for (const width of WIDTHS) {
   test.describe(`on a ${width.name}`, () => {
     test.use({ viewport: width.viewport });
@@ -271,6 +271,52 @@ for (const width of WIDTHS) {
         // Other flows expect the seed's order.
         await moveCategory(other, "Move Groceries up");
       }
+    });
+
+    test("an app that's behind or ahead of its database gives no file, and says which", async ({
+      page,
+    }) => {
+      await openSettings(page, width);
+      const downloads: Download[] = [];
+      const logged: string[] = [];
+      page.on("download", (download) => downloads.push(download));
+      page.on("console", (message) => logged.push(message.text()));
+
+      // The settings row as a database one migration ahead sends it, then one behind.
+      let change: (row: Record<string, unknown>) => void = (row) => {
+        row.synthetic_column = "SAMPLE";
+      };
+      await page.route("**/rest/v1/settings*", async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const response = await route.fetch();
+        const rows = (await response.json()) as Record<string, unknown>[];
+        rows.forEach(change);
+        await route.fulfill({ response, json: rows });
+      });
+
+      const button = dataSection(page).getByRole("button", { name: "Back Up" });
+      await button.click();
+      await expect(notice(page)).toContainText(
+        "The app is older than its database, so no file was made. Update the app, then try the backup again.",
+      );
+      await expect(notice(page)).toBeInViewport({ ratio: 1 });
+      await expectNoSidewaysScroll(page);
+      await picture(page, shotName("set-09-older", width), true);
+
+      change = (row) => {
+        delete row.countries;
+      };
+      await button.click();
+      await expect(notice(page)).toContainText(
+        "The app is newer than its database, so no file was made. Run the new migrations, then try the backup again.",
+      );
+      expect(downloads).toHaveLength(0);
+      expect(logged.filter((text) => BANK_TEXT.test(text))).toEqual([]);
+
+      await page.unroute("**/rest/v1/settings*");
+      await button.click();
+      await expect(notice(page)).toContainText("Backup made.");
+      expect(downloads).toHaveLength(1);
     });
   });
 }

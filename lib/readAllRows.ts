@@ -1,3 +1,4 @@
+import type { DatabaseOperation } from "./databaseError";
 import { settle, unsettle } from "./settled";
 
 // Supabase's API returns at most 1,000 rows per request by default.
@@ -23,6 +24,8 @@ export type ReadOptions = {
    * request in the same round. At most 1 + PAGE_CONCURRENCY. Default 1.
    */
   firstWave?: number;
+  /** What the read is for, so a report of its failure can say which one it was. */
+  operation?: DatabaseOperation;
 };
 
 /**
@@ -39,9 +42,12 @@ export type RowQuery<Row> = PromiseLike<RowPage<Row>> & {
 
 /** Has a fixed message, because a database error can quote what it read. */
 export class ReadRowsError extends Error {
-  constructor() {
+  readonly code?: DatabaseOperation;
+
+  constructor(code?: DatabaseOperation) {
     super("Budget Builder can't read the saved rows. Try again.");
     this.name = "ReadRowsError";
+    this.code = code;
   }
 }
 
@@ -82,7 +88,7 @@ function withoutRepeats<Row>(
 export async function readAllRows<Row>(
   buildQuery: (options: CountOption) => RowQuery<Row>,
   stableOrder: readonly [string, ...string[]],
-  { firstWave = 1 }: ReadOptions = {},
+  { firstWave = 1, operation }: ReadOptions = {},
 ): Promise<Row[]> {
   async function readPage(index: number, options: CountOption = {}) {
     const ordered = stableOrder.reduce(
@@ -94,7 +100,7 @@ export async function readAllRows<Row>(
       start,
       start + PAGE_SIZE - 1,
     );
-    if (error || data === null) throw new ReadRowsError();
+    if (error || data === null) throw new ReadRowsError(operation);
     return { rows: data, count };
   }
 

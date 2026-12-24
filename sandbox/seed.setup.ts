@@ -2,6 +2,7 @@ import { expect, test as setup } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { importStatements } from "@/features/import/importStatements";
 import { REDACTED } from "@/features/import/redact";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import type { Countries } from "@/features/settings/countries";
 import { fakeRates } from "./fakeRates.ts";
 import {
@@ -265,6 +266,7 @@ async function importGenerated(
     files,
     client,
     fetch: fakeRates,
+    report: ignoreReports,
     today,
     countries,
   });

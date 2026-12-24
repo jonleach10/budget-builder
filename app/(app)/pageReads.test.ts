@@ -163,7 +163,7 @@ describe("an app page", () => {
     page.recording = recording;
     page.events = [];
 
-    await expect(SettingsPage()).rejects.toThrow("Couldn't read settings.");
+    await expect(SettingsPage()).rejects.toMatchObject({ code: "read-settings" });
   });
 
   it("starts Review's reads with the countries setting still running", async () => {

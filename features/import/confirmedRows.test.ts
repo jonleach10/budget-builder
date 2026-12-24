@@ -68,6 +68,10 @@ describe("readConfirmedRows", () => {
   it("throws ReadRowsError when a read fails", async () => {
     const { client } = fakeImportClient({ failingTable: "transactions" });
 
-    await expect(readConfirmedRows(client)).rejects.toBeInstanceOf(ReadRowsError);
+    const failure = await readConfirmedRows(client).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(ReadRowsError);
+    // What a report calls it. An import's other failed reads are in importReports.test.ts.
+    expect(failure).toMatchObject({ code: "read-confirmed-rows" });
   });
 });

@@ -135,6 +135,8 @@ export async function readStoredTransactions(
   const rows = await readAllRows(
     (options) => storedRowsQuery(client, filter, options),
     ["id"],
+    // Import is the only caller, for the rows near an upload's dates.
+    { operation: "read-nearby-rows" },
   );
   return rows.map(toStoredTransaction);
 }

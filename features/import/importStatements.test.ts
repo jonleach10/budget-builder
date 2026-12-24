@@ -11,6 +11,7 @@ import {
   fakeImportClient,
   type FakeImportData,
 } from "./__fixtures__/fakeImportClient";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import type { Countries } from "@/features/settings/countries";
 import { importStatements, type StatementFile } from "./importStatements";
 
@@ -108,7 +109,14 @@ function run(
   countries: Countries = "us-and-germany",
 ) {
   const { client, rpc } = fakeImportClient({ accounts: ACCOUNT_ROWS, ...data });
-  const result = importStatements({ files, client, fetch, today, countries });
+  const result = importStatements({
+    files,
+    client,
+    fetch,
+    report: ignoreReports,
+    today,
+    countries,
+  });
   return { result, rpc };
 }
 

@@ -24,6 +24,7 @@ npm run sandbox:flows   # resets the rows and runs the browser checks
 npm run sandbox:flows -- budget.spec.ts   # runs one spec file, after the sign-in step
 npm run sandbox:shot -- "/transactions?month=2026-10" --phone
 npm run sandbox:code -- owner   # copies the owner's current sign-in code, for signing in by hand
+npm run sandbox:restore # from a running sandbox: restores made-up rows as docs/restore.md says, then logs in
 npm run sandbox:down    # stops it and frees its memory
 ```
 
@@ -61,6 +62,10 @@ Agents attack the whole app in the sandbox: features, bugs, security and perform
 2. Ask Claude to run the `launch-check` workflow with that line. To run some of it only, name the parts, such as security. Ask for a dry run to try a small piece of each.
 
 The run stops early if a guard refuses, or if any row looks real. A part that stopped, or that couldn't do all its work, is reported as not finished, with the reason, never as a pass. If Claude isn't allowed to delete a probe file, the report lists it for you to delete before the next run. Claude writes the report outside this repo. Findings never go in an issue, a pull request or a commit.
+
+## Backups
+
+Back Up on Settings downloads one zip. `npm run restore` loads it into a new, empty Supabase project. The steps are in [docs/restore.md](docs/restore.md). A backup holds real bank text, so it never goes in this repo, in a folder Claude works in, or in an issue or a pull request.
 
 History
 - January 20th, 2026 => 0.1: first working version

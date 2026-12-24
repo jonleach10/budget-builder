@@ -1,8 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Country } from "@/features/budget/budget";
+import type { Reporter } from "@/features/monitoring/reporter";
 import type { RuleRow } from "@/features/rules/rules";
 import type { Countries } from "@/features/settings/countries";
 import { shownCountries } from "@/features/settings/shownCountries";
+import { DatabaseError } from "@/lib/databaseError";
 import {
   classifyImport,
   storedRowWindow,
@@ -11,12 +13,7 @@ import {
 import { readConfirmedRows, type ConfirmedRow } from "./confirmedRows";
 import { StatementError } from "./errors";
 import { sha256Hex } from "./fingerprint";
-import {
-  failureMessage,
-  FileRefused,
-  IMPORT_UNFINISHED,
-  NO_FILES,
-} from "./importMessages";
+import { failureMessage, FileRefused, NO_FILES } from "./importMessages";
 import {
   readImportAccounts,
   readImportCategories,
@@ -44,6 +41,8 @@ export type ImportStatementsInput = {
   /** The session's client, so row-level security applies to every read and write. */
   client: SupabaseClient;
   fetch: typeof globalThis.fetch;
+  /** Hears about a failure that means something broke, before its message is returned. */
+  report: Reporter;
   /** The current date, as YYYY-MM-DD. */
   today: string;
   /**
@@ -191,7 +190,8 @@ async function storeFiles({
     p_rates: rates,
     p_pairs: pairs,
   });
-  if (error || data === null) return { ok: false, message: IMPORT_UNFINISHED };
+  // The reply's own error stays here, because it can quote a row.
+  if (error || data === null) throw new DatabaseError("import-transactions");
 
   return {
     ok: true,
@@ -203,8 +203,8 @@ async function storeFiles({
 /**
  * Stores a whole upload or none of it. Every file is parsed and every rate found
  * before the one write, and `import_transactions` is a single transaction.
- * Files stay in memory. Never throws, so a caller has no error to log, and a
- * result's message holds no row data.
+ * Files stay in memory. Never throws, so a caller has no error to log: `report`
+ * hears about it instead, and a result's message holds no row data.
  */
 export async function importStatements(
   input: ImportStatementsInput,
@@ -218,6 +218,7 @@ export async function importStatements(
   try {
     return await storeFiles(input);
   } catch (error) {
+    input.report(error instanceof FileRefused ? error.refusal : error);
     return { ok: false, message: failureMessage(error) };
   }
 }
