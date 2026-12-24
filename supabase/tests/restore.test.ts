@@ -8,6 +8,7 @@ import { readBackup } from "@/features/data/readBackup";
 import { restoreBackup } from "@/features/data/restoreBackup";
 import { apiReads } from "./apiReads";
 import {
+  createEmptyDatabase,
   createTestDatabase,
   insertTransaction,
   OWNER,
@@ -26,8 +27,21 @@ const NEW_LOGIN_SQL = `insert into auth.users (id) values ('${NEW_LOGIN.id}')`;
 const PAIR = "00000000-0000-4000-8000-0000000000aa";
 const ROW_COUNT = 1205;
 
-const PARTWAY =
-  "The restore didn't finish, so this project may hold only part of the backup. Don't use it. The backup file is unchanged. Delete this project in the Supabase dashboard, then start again from step 1 with a new one.";
+const START_AGAIN =
+  "Don't use it. The backup file is unchanged. Delete this project in the Supabase dashboard, then start again from step 1 with a new one.";
+
+/** What the owner reads when the restore stops at `where`, such as "rules (code 23514)". */
+function stoppedAt(where: string): string {
+  return `The restore stopped at ${where}, so this project may hold only part of the backup. ${START_AGAIN}`;
+}
+
+/** An error as the database sends it: a code, and words that can quote a row. */
+function databaseError(code: unknown): Error {
+  return Object.assign(new Error("Failing row contains SYNTHETIC SHOP"), {
+    code,
+    details: "SYNTHETIC SHOP",
+  });
+}
 
 const yes = async () => true;
 
@@ -35,11 +49,13 @@ let source: PGlite;
 let data: BackupData;
 let empty: PGlite;
 
-/** The grant the owner runs, from the written steps themselves, so the two can't differ. */
-function grantInSteps(): string {
-  const grants = [...readFileSync(STEPS, "utf8").matchAll(/```sql\n(grant [^`]+)```/g)];
-  expect(new Set(grants.map((match) => match[1])).size).toBe(1);
-  return grants[0][1];
+/** The one grant or revoke the owner runs, from the written steps, so the two can't differ. */
+function sqlInSteps(verb: "grant" | "revoke"): string {
+  const blocks = [...readFileSync(STEPS, "utf8").matchAll(/```sql\n([^`]+)```/g)]
+    .map((match) => match[1])
+    .filter((sql) => sql.startsWith(`${verb} `));
+  expect(blocks).toHaveLength(1);
+  return blocks[0];
 }
 
 async function backUp(db: PGlite, user: TestUser): Promise<BackupData> {
@@ -120,13 +136,9 @@ beforeAll(async () => {
   `);
   data = await backUp(source, OWNER);
 
-  empty = await createTestDatabase();
-  await empty.exec(`
-    truncate ${BACKUP_TABLES.map(({ name }) => `public.${name}`).join(", ")};
-    delete from auth.users;
-    ${NEW_LOGIN_SQL};
-  `);
-  await empty.exec(grantInSteps());
+  empty = await createEmptyDatabase();
+  await empty.exec(NEW_LOGIN_SQL);
+  await empty.exec(sqlInSteps("grant"));
 }, 60_000);
 
 describe("a restore into a new project", () => {
@@ -149,6 +161,20 @@ describe("a restore into a new project", () => {
 
     const sameLogin = JSON.stringify(again).replaceAll(NEW_LOGIN.id, OWNER.id);
     expect(JSON.parse(sameLogin)).toEqual(data);
+  });
+
+  it("leaves the login its rows once the written steps take the secret key's grant back", async () => {
+    const project = await newProject();
+    await restoreBackup(secretKeyClient(project), data, yes);
+
+    await project.exec(sqlInSteps("revoke"));
+
+    const { rows } = await project.query<{ table: string }>(
+      `select table_name as table from information_schema.role_table_grants
+       where grantee = 'service_role' and table_schema = 'public'`,
+    );
+    expect(rows).toEqual([]);
+    expect((await backUp(project, NEW_LOGIN)).counts).toEqual(data.counts);
   });
 });
 
@@ -245,27 +271,34 @@ describe("a restore that's refused", () => {
     expect(writes()).toEqual([]);
   });
 
-  it("refuses when the secret key can't use the tables yet", async () => {
-    await project.exec("revoke all on all tables in schema public from service_role");
+  it.each([
+    ["use the tables at all", "all"],
+    ["write to the tables, though it can read them", "insert"],
+  ])("asks for the grant when the secret key can't %s", async (_name, right) => {
+    await project.exec(`revoke ${right} on all tables in schema public from service_role`);
 
     expect(await restore()).toEqual({
       ok: false,
       message:
         "The secret key can't use this project's tables yet, so nothing was restored. Run the grant from the restore steps, then run the restore again.",
     });
+    expect(await countsIn(project)).toEqual(NO_ROWS);
   });
 });
 
 describe("a restore that fails partway", () => {
   it.each(BACKUP_TABLES.slice(1).map(({ name }) => name))(
-    "says to delete the project when writing %s fails, and a second run refuses",
+    "names %s when writing it fails, says to delete the project, and a second run refuses",
     async (failing) => {
       const project = await newProject();
       const client = secretKeyClient(project, async ({ table, action }) => {
-        if (action === "insert" && table === failing) throw new Error("SYNTHETIC SHOP");
+        if (action === "insert" && table === failing) throw databaseError("08006");
       });
 
-      expect(await restoreBackup(client, data, yes)).toEqual({ ok: false, message: PARTWAY });
+      expect(await restoreBackup(client, data, yes)).toEqual({
+        ok: false,
+        message: stoppedAt(`${failing} (code 08006)`),
+      });
 
       const second = await restoreBackup(secretKeyClient(project), data, yes);
       expect(second).toMatchObject({
@@ -275,6 +308,36 @@ describe("a restore that fails partway", () => {
     },
   );
 
+  it("gives the database's own code for a row it refuses, and none of its words", async () => {
+    const project = await newProject();
+    const rules = data.rows.rules.map((rule) => ({ ...rule, type: "personal" }));
+
+    const result = await restoreBackup(
+      secretKeyClient(project),
+      { ...data, rows: { ...data.rows, rules } },
+      yes,
+    );
+
+    expect(result).toEqual({ ok: false, message: stoppedAt("rules (code 23514)") });
+  });
+
+  it.each([
+    ["one of the API's own", "PGRST204", "rules (code PGRST204)"],
+    ["words", "SYNTHETIC SHOP", "rules"],
+    ["lowercase", "synth", "rules"],
+    ["four digits, as an account ends in", "1111", "rules"],
+    ["empty, as when the connection drops", "", "rules"],
+    ["a number", 23514, "rules"],
+    ["missing", undefined, "rules"],
+  ])("prints a code only if it looks like one: %s", async (_name, code, where) => {
+    const project = await newProject();
+    const client = secretKeyClient(project, async ({ table, action }) => {
+      if (action === "insert" && table === "rules") throw databaseError(code);
+    });
+
+    expect(await restoreBackup(client, data, yes)).toEqual({ ok: false, message: stoppedAt(where) });
+  });
+
   it("says the same when a table's later rows fail, which can split a pair", async () => {
     const project = await newProject();
     let sent = 0;
@@ -282,7 +345,10 @@ describe("a restore that fails partway", () => {
       if (action === "insert" && table === "transactions" && ++sent === 2) throw new Error();
     });
 
-    expect(await restoreBackup(client, data, yes)).toEqual({ ok: false, message: PARTWAY });
+    expect(await restoreBackup(client, data, yes)).toEqual({
+      ok: false,
+      message: stoppedAt("transactions"),
+    });
 
     const { transactions } = await countsIn(project);
     expect(transactions).toBeGreaterThan(0);
@@ -306,19 +372,36 @@ describe("a restore that fails partway", () => {
     } as unknown as typeof client;
     let written = false;
 
-    expect(await restoreBackup(throwing, data, yes)).toEqual({ ok: false, message: PARTWAY });
+    expect(await restoreBackup(throwing, data, yes)).toEqual({
+      ok: false,
+      message: stoppedAt("rules"),
+    });
+  });
+
+  it("doesn't call it finished when the rows are in but can't be counted", async () => {
+    const project = await newProject();
+    let written = false;
+    const client = secretKeyClient(project, async ({ table, action }) => {
+      if (action === "count" && written) throw databaseError("08006");
+      if (action === "insert" && table === "settings") written = true;
+    });
+
+    expect(await restoreBackup(client, data, yes)).toEqual({
+      ok: false,
+      message: `The rows were sent but can't be counted, so this project may hold only part of the backup. ${START_AGAIN}`,
+    });
   });
 
   it("says nothing was written when the first write fails, and a second run then works", async () => {
     const project = await newProject();
     const client = secretKeyClient(project, async ({ action }) => {
-      if (action === "insert") throw new Error();
+      if (action === "insert") throw databaseError("08006");
     });
 
     expect(await restoreBackup(client, data, yes)).toEqual({
       ok: false,
       message:
-        "The first write failed, so nothing was restored and the project is still empty. Check your connection, then run the restore again.",
+        "The first write failed at accounts (code 08006), so nothing was restored and the project is still empty. Check your connection, then run the restore again.",
     });
     expect(await countsIn(project)).toEqual(NO_ROWS);
     expect(await restoreBackup(secretKeyClient(project), data, yes)).toMatchObject({ ok: true });

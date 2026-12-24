@@ -1,9 +1,12 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
+import { BACKUP_TABLES } from "./backupFormat";
 import { readBackup } from "./readBackup";
 
 const USER = "00000000-0000-4000-8000-00000000000a";
+const ACCOUNT = "00000000-0000-4000-8000-0000000000a1";
 const CATEGORY = "00000000-0000-4000-8000-0000000000a2";
+const NOT_IN_FILE = "00000000-0000-4000-8000-0000000000ff";
 
 const DAMAGED = "This backup file is damaged or incomplete, so nothing was restored. Try another backup.";
 
@@ -48,13 +51,30 @@ function changed(change: (data: ReturnType<typeof backup>) => void) {
   return data;
 }
 
+/** A row with every column of its table, empty but for its owner and `values`. */
+function row(table: string, values: Record<string, unknown>): Record<string, unknown> {
+  const columns: readonly string[] = BACKUP_TABLES.find(({ name }) => name === table)?.columns ?? [];
+  const blank = Object.fromEntries(columns.map((column) => [column, null]));
+  return { ...blank, user_id: USER, ...values };
+}
+
+/** The whole backup, with one account and `rows` in `table`. */
+function withRows(table: string, rows: Record<string, unknown>[]) {
+  return changed((data) => {
+    data.rows.accounts = [row("accounts", { id: ACCOUNT })];
+    data.counts.accounts = 1;
+    data.rows[table] = rows;
+    data.counts[table] = rows.length;
+  });
+}
+
 describe("reading a backup to restore", () => {
-  it("reads the exact copy out of the zip", () => {
-    expect(readBackup(zip(backup()))).toEqual({ ok: true, data: backup() });
+  it("reads the exact copy out of the zip, and says its checksum matched", () => {
+    expect(readBackup(zip(backup()))).toEqual({ ok: true, data: backup(), hasChecksum: true });
   });
 
-  it("reads data.json by itself, for a Mac whose Safari unzipped the download", () => {
-    expect(readBackup(json(backup()))).toEqual({ ok: true, data: backup() });
+  it("reads data.json by itself, for a Mac whose Safari unzipped the download, and says it has no checksum", () => {
+    expect(readBackup(json(backup()))).toEqual({ ok: true, data: backup(), hasChecksum: false });
   });
 
   it("refuses a zip with a single changed letter, which still parses", () => {
@@ -81,16 +101,26 @@ describe("reading a backup to restore", () => {
     }
   });
 
-  it("refuses a format version it doesn't know, and says to use matching code", () => {
+  it("refuses an older format, naming both numbers and where the steps for it are", () => {
+    expect(readBackup(zip(changed((data) => (data.formatVersion = 0))))).toEqual({
+      ok: false,
+      message:
+        "This backup is in format 0 and this script restores format 1, so nothing was restored. Follow \"Restore an older backup\" in docs/restore.md.",
+    });
+  });
+
+  it("refuses a newer format, and says to update the code", () => {
     expect(readBackup(zip(changed((data) => (data.formatVersion = 2))))).toEqual({
       ok: false,
       message:
-        "This backup has a format version this script can't restore, so nothing was restored. Use the version of the repo that made the backup.",
+        "This backup is in format 2 and this script restores format 1, so nothing was restored. Get the newest code with step 3 in docs/restore.md, then run the restore again.",
     });
   });
 
   it.each([
     ["no format version", (data) => delete (data as Record<string, unknown>).formatVersion],
+    ["a format version that isn't a whole number", (data) => (data.formatVersion = 1.5)],
+    ["a format version that's text", (data) => (data.formatVersion = "SYNTHETIC SHOP")],
     ["a count above its rows", (data) => (data.counts.categories = 2)],
     ["a count below its rows", (data) => (data.counts.settings = 0)],
     ["a count that isn't there", (data) => delete data.counts.rules],
@@ -119,4 +149,37 @@ describe("reading a backup to restore", () => {
       expect(readBackup(json(changed(change)))).toEqual({ ok: false, message: DAMAGED });
     },
   );
+
+  // The database would refuse each of these too, but only once other tables are in.
+  it.each([
+    ["transactions", { account_id: NOT_IN_FILE }],
+    ["transactions", { account_id: ACCOUNT, category_id: NOT_IN_FILE }],
+    ["transactions", { account_id: ACCOUNT, suggested_category_id: NOT_IN_FILE }],
+    ["rules", { category_id: NOT_IN_FILE }],
+    ["budget_amounts", { category_id: NOT_IN_FILE }],
+    // An ID that's in the file, but as another kind of thing.
+    ["rules", { category_id: ACCOUNT }],
+  ])("refuses a row in %s whose %j isn't in the file", (table, values) => {
+    expect(readBackup(json(withRows(table, [row(table, values)])))).toEqual({
+      ok: false,
+      message: DAMAGED,
+    });
+  });
+
+  it("takes rows whose account and categories are in the file, or empty", () => {
+    const transactions = [
+      row("transactions", { account_id: ACCOUNT }),
+      row("transactions", {
+        account_id: ACCOUNT,
+        category_id: CATEGORY,
+        suggested_category_id: CATEGORY,
+      }),
+    ];
+    expect(readBackup(json(withRows("transactions", transactions)))).toMatchObject({ ok: true });
+  });
+
+  it("takes half a transfer pair, because the app can store one", () => {
+    const half = row("transactions", { account_id: ACCOUNT, transfer_pair_id: NOT_IN_FILE });
+    expect(readBackup(json(withRows("transactions", [half])))).toMatchObject({ ok: true });
+  });
 });

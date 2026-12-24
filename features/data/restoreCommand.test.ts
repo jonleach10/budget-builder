@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { strToU8 } from "fflate";
+import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { restoreCommand, type RestoreCommandDeps } from "./restoreCommand";
 
@@ -8,7 +8,7 @@ const URL_SETTING = `https://${ID}.supabase.co`;
 const KEY = "sb_secret_SYNTHETIC";
 const USER = "00000000-0000-4000-8000-00000000000a";
 
-const FILE = strToU8(
+const DATA_JSON = strToU8(
   JSON.stringify({
     formatVersion: 1,
     madeAt: "2026-12-24T08:15:30.000Z",
@@ -32,6 +32,8 @@ const FILE = strToU8(
     },
   }),
 );
+
+const FILE = zipSync({ "data.json": DATA_JSON });
 
 /** A new project with one login that keeps count of the rows it's sent. */
 function emptyProject(): SupabaseClient {
@@ -75,6 +77,7 @@ describe("the restore command", () => {
 
     expect(ok).toBe(true);
     expect(connected).toEqual([[URL_SETTING, KEY]]);
+    expect(said).not.toContain("checksum");
     expect(said).toBe(
       [
         "Backup made 2026-12-24 at 08:15 UTC. Rows in it:",
@@ -101,12 +104,31 @@ describe("the restore command", () => {
     );
   });
 
+  it("says when the file has no checksum, before it asks", async () => {
+    const { ok, said } = await run({ readFile: async () => DATA_JSON });
+
+    expect(ok).toBe(true);
+    const line =
+      "This file has no checksum, so a changed value can't be found. Use the zip if you have it.";
+    expect(said).toContain(line);
+    expect(said.indexOf(line)).toBeLessThan(said.indexOf("Type restore"));
+  });
+
   it("never says the URL, the project's whole ID, the key, a row or an error's text", async () => {
     const failing = () => {
       throw new Error(`${URL_SETTING} ${KEY} SYNTHETIC CATEGORY`);
     };
+    // What Postgres answers can quote the row it refused, in any of its fields.
+    const refusing = () => {
+      const project = emptyProject();
+      const text = `${KEY} SYNTHETIC CATEGORY`;
+      const error = { code: "SYNTHETIC CATEGORY", message: text, details: text, hint: text };
+      const from = (table: string) => ({ ...project.from(table), insert: async () => ({ error }) });
+      return { auth: project.auth, from } as unknown as SupabaseClient;
+    };
     const runs = [
       await run(),
+      await run({ connect: refusing }),
       await run({ connect: failing }),
       await run({ readFile: failing }),
       await run({ ask: failing }),
@@ -119,7 +141,7 @@ describe("the restore command", () => {
       expect(said).not.toContain("SYNTHETIC");
       expect(said).not.toContain(USER);
     }
-    expect(runs.map(({ ok }) => ok)).toEqual([true, false, false, false, false, false]);
+    expect(runs.map(({ ok }) => ok)).toEqual([true, false, false, false, false, false, false]);
   });
 
   it.each(["", "yes", "wxyz"])("stops when the answer is %j", async (answer) => {
