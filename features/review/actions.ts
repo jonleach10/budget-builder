@@ -9,6 +9,7 @@ import {
   REVIEW_COLUMNS,
   type ReviewRow,
 } from "@/features/import/storedTransactions";
+import { reportFrom } from "@/features/monitoring/report";
 import type { RuleForm, RuleRow } from "@/features/rules/rules";
 import { ruleStore } from "@/features/rules/ruleStore";
 import { currentCountries } from "@/features/settings/currentCountries";
@@ -42,6 +43,8 @@ import {
 } from "./ruleSort";
 import { transferStore } from "./transferStore";
 
+const report = reportFrom("/review");
+
 export type AcceptGroupResult =
   | RowsResult
   | (Extract<RowsResult, { ok: true }> & { offer: InboxRuleOffer });
@@ -60,7 +63,7 @@ export async function acceptGroupAction(
   // rows they changed, so the offer costs no round trip after them.
   const reads = startOfferReads(client);
   const kept: WrittenRowsKept = { columns: REVIEW_COLUMNS, rows: [] };
-  const result = await editRows(rowEditStore(client, kept), ids, edit);
+  const result = await editRows(rowEditStore(client, report, kept), ids, edit);
   const offer =
     result.ok && result.saved === result.total
       ? await offerAfterAccept(reads, kept.rows as ReviewRow[], ids, edit)
@@ -79,7 +82,7 @@ export async function labelGroupAction(
   label: string,
 ): Promise<RowsResult> {
   await requireSession();
-  const result = await labelGroup(rowEditStore(await serverClient()), ids, label);
+  const result = await labelGroup(rowEditStore(await serverClient(), report), ids, label);
   // A label shows wherever the row does, and a failed batch can still save some.
   refreshScreens();
   return result;
@@ -98,7 +101,7 @@ type OfferReads = {
 function startOfferReads(client: SupabaseClient): OfferReads {
   return {
     source: readReviewSourceAround(client, currentMonth(new Date()), currentCountries()),
-    rules: settle(ruleStore(client).list()),
+    rules: settle(ruleStore(client, report).list()),
   };
 }
 
@@ -117,7 +120,8 @@ async function offerAfterAccept(
     const source = await reads.source.finish(written.map(fromReviewRow));
     const rules = unsettle(await reads.rules);
     return rules === null ? null : inboxRuleOffer(source, rules, ids, edit);
-  } catch {
+  } catch (error) {
+    report(error);
     return null;
   }
 }
@@ -127,7 +131,7 @@ export async function confirmTransferAction(
   ids: string[],
 ): Promise<ActionResult> {
   await requireSession();
-  const result = await confirmTransfer(transferStore(await serverClient()), ids);
+  const result = await confirmTransfer(transferStore(await serverClient(), report), ids);
   // A transfer leaves Budget's totals, and a failure can leave a half pair.
   refreshScreens();
   return result;
@@ -136,8 +140,8 @@ export async function confirmTransferAction(
 async function sortDeps(): Promise<RuleSortDeps> {
   const client = await serverClient();
   return {
-    rules: ruleStore(client),
-    rows: rowEditStore(client),
+    rules: ruleStore(client, report),
+    rows: rowEditStore(client, report),
     // With US Only, a rule's sort and its undo never reach a hidden German row.
     loadSource: async () => {
       try {
@@ -147,14 +151,16 @@ async function sortDeps(): Promise<RuleSortDeps> {
           currentCountries(),
           { forSorting: true },
         );
-      } catch {
+      } catch (error) {
+        report(error);
         return null;
       }
     },
     loadRows: async (ids) => {
       try {
         return await readShownRowsById(client, ids, currentCountries());
-      } catch {
+      } catch (error) {
+        report(error);
         return null;
       }
     },

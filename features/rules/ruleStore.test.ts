@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
+import { expectReports } from "@/features/monitoring/__fixtures__/expectReports";
+import { fakeReporter, ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { recordingClient } from "@/lib/__fixtures__/recordingClient";
+import { REFUSED, replyingClient } from "@/lib/__fixtures__/replyingClient";
+import type { RuleStore } from "./ruleChanges";
 import type { RuleRow } from "./rules";
 import { loadRulesScreen, ruleStore } from "./ruleStore";
 
@@ -37,7 +41,7 @@ describe("ruleStore", () => {
   it("is null, not empty, when the read fails", async () => {
     const client = fakeClient({ rules: { error: { code: "57014" } } });
 
-    expect(await ruleStore(client).list()).toBeNull();
+    expect(await ruleStore(client, ignoreReports).list()).toBeNull();
   });
 
   const NEW_RULE = {
@@ -51,19 +55,19 @@ describe("ruleStore", () => {
   it("gives a new rule's ID, so the inbox can undo adding it", async () => {
     const client = fakeClient({ rules: { data: { id: "rule-9" } } });
 
-    expect(await ruleStore(client).insert(NEW_RULE)).toEqual({ id: "rule-9" });
+    expect(await ruleStore(client, ignoreReports).insert(NEW_RULE)).toEqual({ id: "rule-9" });
   });
 
   it("gives null when an insert fails", async () => {
     const client = fakeClient({ rules: { error: { code: "23514" } } });
 
-    expect(await ruleStore(client).insert(NEW_RULE)).toBeNull();
+    expect(await ruleStore(client, ignoreReports).insert(NEW_RULE)).toBeNull();
   });
 
   it("reports an update that matched no row", async () => {
     const client = fakeClient({ rules: { data: [] } });
 
-    expect(await ruleStore(client).update("rule-1", { position: 1 })).toBe(
+    expect(await ruleStore(client, ignoreReports).update("rule-1", { position: 1 })).toBe(
       "missing",
     );
   });
@@ -71,7 +75,30 @@ describe("ruleStore", () => {
   it("reports a failed delete", async () => {
     const client = fakeClient({ rules: { error: { code: "42501" } } });
 
-    expect(await ruleStore(client).remove("rule-1")).toBe("failed");
+    expect(await ruleStore(client, ignoreReports).remove("rule-1")).toBe("failed");
+  });
+
+  const REQUESTS: [string, (store: RuleStore) => Promise<unknown>, unknown, string][] = [
+    ["reading the rules", (store) => store.list(), null, "read-rules"],
+    ["adding a rule", (store) => store.insert({ ...NEW_RULE, value: "SAMPLE REWE" }), null, "add-rule"],
+    ["changing a rule", (store) => store.update("rule-1", { value: "SAMPLE REWE" }), "failed", "change-rule"],
+    ["deleting a rule", (store) => store.remove("rule-1"), "failed", "delete-rule"],
+  ];
+
+  it.each(REQUESTS)("sends a report of %s by name alone when it fails", async (_what, ask, answer, code) => {
+    const { report, reported } = fakeReporter();
+
+    expect(await ask(ruleStore(replyingClient(REFUSED), report))).toEqual(answer);
+    expectReports(reported, [code]);
+  });
+
+  it("sends no report when a rule is gone", async () => {
+    const { report, reported } = fakeReporter();
+    const store = ruleStore(replyingClient({ data: [] }), report);
+
+    expect(await store.update("rule-1", { position: 1 })).toBe("missing");
+    expect(await store.remove("rule-1")).toBe("missing");
+    expectReports(reported, []);
   });
 });
 

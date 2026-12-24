@@ -1,4 +1,5 @@
 import { BudgetError, type BudgetErrorCode } from "@/features/budget/errors";
+import { BackupError, type BackupErrorCode } from "@/features/data/backupError";
 import { FxError, type FxErrorReason } from "@/features/fx/errors";
 import { StatementError, type StatementErrorCode } from "@/features/import/errors";
 import { DatabaseError, type DatabaseOperation } from "@/lib/databaseError";
@@ -51,15 +52,54 @@ const STATEMENT = {
 } satisfies Record<StatementErrorCode, boolean>;
 
 const DATABASE = {
+  "add-account": true,
+  "add-category": true,
+  "add-rule": true,
+  "change-category": true,
+  "change-review-rows": true,
+  "change-row": true,
+  "change-rule": true,
+  "clear-transfer-pair": true,
+  "copy-budget-amounts": true,
+  "count-backup-rows": true,
+  "count-category-use": true,
+  "delete-category": true,
+  "delete-rule": true,
   "import-transactions": true,
+  "pair-transfer": true,
+  "read-account-months": true,
+  "read-account-rows": true,
   "read-accounts": true,
+  "read-any-row": true,
+  "read-backup": true,
+  "read-budget-amounts": true,
   "read-categories": true,
   "read-confirmed-rows": true,
+  "read-month-rows": true,
   "read-nearby-rows": true,
+  "read-nearest-budget-amounts": true,
   "read-rates": true,
+  "read-review-rows": true,
+  "read-row": true,
+  "read-rows-by-id": true,
   "read-rules": true,
   "read-settings": true,
+  "read-share-rows": true,
+  "read-transfer-rows": true,
+  "rename-account": true,
+  "save-budget-amounts": true,
+  "save-countries": true,
+  "undo-rule-sort": true,
+  "undo-transfer-pair": true,
 } satisfies Record<DatabaseOperation, boolean>;
+
+const BACKUP = {
+  "app-newer": false,
+  "app-older": false,
+  "changed-meanwhile": false,
+  "nothing-readable": true,
+  "table-incomplete": true,
+} satisfies Record<BackupErrorCode, boolean>;
 
 function cases<Code extends string>(
   table: Record<Code, boolean>,
@@ -79,4 +119,5 @@ export const EVERY_CODE = [
   ...cases(STATEMENT, (code) => new StatementError(code)),
   ...cases(DATABASE, (code) => new DatabaseError(code)),
   ...cases(DATABASE, (code) => new ReadRowsError(code)),
+  ...cases(BACKUP, (code) => new BackupError(code)),
 ];

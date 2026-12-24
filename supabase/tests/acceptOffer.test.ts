@@ -20,6 +20,7 @@ import {
   rowEditStore,
   type WrittenRowsKept,
 } from "@/features/transactions/rowEditStore";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { databaseClient } from "./databaseClient";
 import { createTestDatabase, OWNER } from "./harness";
 import { addRandomRows, addReviewAccounts, DINING } from "./reviewSeed";
@@ -69,7 +70,7 @@ beforeEach(async () => {
 async function offerReadAfter(ids: string[], edit: RowEdit, countries: Countries) {
   const [source, rules] = await Promise.all([
     readReviewSource(client, THIS_MONTH, countries, { alsoIds: ids }),
-    ruleStore(client).list(),
+    ruleStore(client, ignoreReports).list(),
   ]);
   return rules === null ? null : inboxRuleOffer(source, rules, ids, edit);
 }
@@ -125,14 +126,14 @@ describe.each(MODES)("an accept's rule offer, with %s", (countries) => {
           const ids = group.rows.map(({ id }) => id);
           const edit = EDITS[(index + seed) % EDITS.length];
           const kept: WrittenRowsKept = { columns: REVIEW_COLUMNS, rows: [] };
-          const result = await editRows(rowEditStore(client, kept), ids, edit);
+          const result = await editRows(rowEditStore(client, ignoreReports, kept), ids, edit);
           if (!result.ok || result.saved !== result.total) continue;
 
           // Started after the writes, as a slow read on a busy server can be.
           const source = await readReviewSourceAround(client, THIS_MONTH, countries).finish(
             (kept.rows as ReviewRow[]).map(fromReviewRow),
           );
-          const rules = (await ruleStore(client).list()) ?? [];
+          const rules = (await ruleStore(client, ignoreReports).list()) ?? [];
           const expected = await offerReadAfter(ids, edit, countries);
           expect(inboxRuleOffer(source, rules, ids, edit), `seed ${seed}`).toEqual(expected);
           if (expected !== null) offers += 1;

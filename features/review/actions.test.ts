@@ -1,7 +1,12 @@
 import { revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requireSession, serverClient } from "@/features/auth/requireSession";
+import { expectReports } from "@/features/monitoring/__fixtures__/expectReports";
+import { takeReports } from "@/features/monitoring/__fixtures__/reportsByRoute";
+import { REFUSED, replyingClient, type CannedReply } from "@/lib/__fixtures__/replyingClient";
 import * as reviewActions from "./actions";
+
+vi.mock("@/features/monitoring/report", () => import("@/features/monitoring/__fixtures__/reportsByRoute"));
 
 vi.mock("@/features/auth/requireSession", () => ({
   requireSession: vi.fn(),
@@ -123,6 +128,25 @@ describe("server actions", () => {
       "/rules",
       "/transactions",
     ]);
+  });
+
+  it("keeps the accept when its offer's reads fail, offers nothing, and reports it once", async () => {
+    // The write gives back the row it changed, and there are no rules. Every other read is refused.
+    const answer = (reply: CannedReply) => replyingClient(reply).from("transactions");
+    vi.mocked(serverClient).mockResolvedValue({
+      from: (table: string) => ({
+        select: () => answer(table === "rules" ? { data: [] } : REFUSED),
+        update: () => answer({ data: [{ id: "row-1", type: "income" }] }),
+      }),
+    } as unknown as Awaited<ReturnType<typeof serverClient>>);
+    takeReports();
+
+    const result = await reviewActions.acceptGroupAction(["row-1"], { type: "income" });
+
+    expect(result).toEqual({ ok: true, notice: "1 row was saved.", saved: 1, total: 1 });
+    const { routes, reported } = takeReports();
+    expect(routes).toEqual(["/review"]);
+    expectReports(reported, ["read-accounts"]);
   });
 
   it("refreshes every screen accepting a group changes", async () => {

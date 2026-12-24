@@ -8,6 +8,7 @@ import {
 } from "@/features/budget/__fixtures__/screenTables";
 import { orNull } from "@/features/budget/loadScreens";
 import { addMonths } from "@/features/budget/months";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import type { Countries } from "@/features/settings/countries";
 import { shownAccounts } from "@/features/settings/shownCountries";
 import {
@@ -127,8 +128,7 @@ function before(
       categories: inPositionOrder(tables.categories),
       period,
       today: SCREEN_TODAY,
-    }),
-  );
+    }), ignoreReports);
 }
 
 /** The card's first row moved back and hidden, so only a hidden row starts its span. */

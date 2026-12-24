@@ -1,5 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
+import { expectReports } from "@/features/monitoring/__fixtures__/expectReports";
+import { fakeReporter, ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
+import { DUPLICATE, REFUSED, replyingClient } from "@/lib/__fixtures__/replyingClient";
+import type { CategoryStore } from "./categoryChanges";
 import { categoryStore, loadCategories } from "./categoryStore";
 
 type Reply = {
@@ -43,7 +47,7 @@ describe("categoryStore usage", () => {
   it("counts each table for the category", async () => {
     const { client, filters } = fakeClient(COUNTS);
 
-    expect(await categoryStore(client).usage("cat-1")).toEqual({
+    expect(await categoryStore(client, ignoreReports).usage("cat-1")).toEqual({
       transactions: 3,
       rules: 2,
       budgetAmounts: 1,
@@ -55,7 +59,7 @@ describe("categoryStore usage", () => {
   it("counts a transaction that only suggests the category", async () => {
     const { client, filters } = fakeClient(COUNTS);
 
-    await categoryStore(client).usage("cat-1");
+    await categoryStore(client, ignoreReports).usage("cat-1");
 
     expect(filters.transactions).toEqual([
       "category_id.eq.cat-1,suggested_category_id.eq.cat-1",
@@ -69,7 +73,7 @@ describe("categoryStore usage", () => {
       budget_amounts: { count: 0 },
     });
 
-    expect(await categoryStore(client).usage("cat-1")).toEqual({
+    expect(await categoryStore(client, ignoreReports).usage("cat-1")).toEqual({
       transactions: 0,
       rules: 0,
       budgetAmounts: 0,
@@ -84,7 +88,7 @@ describe("categoryStore usage", () => {
         [table]: { count: null, error: { code: "57014" } },
       });
 
-      expect(await categoryStore(client).usage("cat-1")).toBeNull();
+      expect(await categoryStore(client, ignoreReports).usage("cat-1")).toBeNull();
     },
   );
 });
@@ -97,7 +101,7 @@ describe("categoryStore writes", () => {
       categories: { error: { code: "23505" } },
     });
 
-    expect(await categoryStore(client).insert(CATEGORY)).toBe("duplicate");
+    expect(await categoryStore(client, ignoreReports).insert(CATEGORY)).toBe("duplicate");
   });
 
   it("reports a repeated name on update", async () => {
@@ -105,7 +109,7 @@ describe("categoryStore writes", () => {
       categories: { error: { code: "23505" } },
     });
 
-    expect(await categoryStore(client).update("cat-1", CATEGORY)).toBe(
+    expect(await categoryStore(client, ignoreReports).update("cat-1", CATEGORY)).toBe(
       "duplicate",
     );
   });
@@ -115,13 +119,13 @@ describe("categoryStore writes", () => {
       categories: { error: { code: "42501" } },
     });
 
-    expect(await categoryStore(client).insert(CATEGORY)).toBe("failed");
+    expect(await categoryStore(client, ignoreReports).insert(CATEGORY)).toBe("failed");
   });
 
   it("reports an update that matched no row", async () => {
     const { client } = fakeClient({ categories: { data: [] } });
 
-    expect(await categoryStore(client).update("cat-1", CATEGORY)).toBe(
+    expect(await categoryStore(client, ignoreReports).update("cat-1", CATEGORY)).toBe(
       "missing",
     );
   });
@@ -131,8 +135,35 @@ describe("categoryStore writes", () => {
       categories: { data: [{ id: "cat-1" }] },
     });
 
-    expect(await categoryStore(client).remove("cat-1")).toBe("done");
+    expect(await categoryStore(client, ignoreReports).remove("cat-1")).toBe("done");
     expect(filters.categories).toEqual(["id=cat-1"]);
+  });
+});
+
+describe("categoryStore reports", () => {
+  const CATEGORY = { name: "SAMPLE REWE", position: 1 };
+  const REQUESTS: [string, (store: CategoryStore) => Promise<unknown>, unknown, string][] = [
+    ["reading the categories", (store) => store.list(), null, "read-categories"],
+    ["counting a category's use", (store) => store.usage("cat-1"), null, "count-category-use"],
+    ["adding a category", (store) => store.insert(CATEGORY), "failed", "add-category"],
+    ["changing a category", (store) => store.update("cat-1", CATEGORY), "failed", "change-category"],
+    ["deleting a category", (store) => store.remove("cat-1"), "failed", "delete-category"],
+  ];
+
+  it.each(REQUESTS)("name %s alone when it fails", async (_what, ask, answer, code) => {
+    const { report, reported } = fakeReporter();
+
+    expect(await ask(categoryStore(replyingClient(REFUSED), report))).toEqual(answer);
+    expectReports(reported, [code]);
+  });
+
+  it("leave out a repeated name, which the owner can put right", async () => {
+    const { report, reported } = fakeReporter();
+    const store = categoryStore(replyingClient(DUPLICATE), report);
+
+    expect(await store.insert(CATEGORY)).toBe("duplicate");
+    expect(await store.update("cat-1", CATEGORY)).toBe("duplicate");
+    expectReports(reported, []);
   });
 });
 
@@ -147,7 +178,7 @@ describe("loadCategories", () => {
       },
     });
 
-    const rows = await loadCategories(client);
+    const rows = await loadCategories(client, ignoreReports);
 
     expect(rows?.map(({ name }) => name)).toEqual(["Groceries", "Dining"]);
   });
@@ -157,6 +188,6 @@ describe("loadCategories", () => {
       categories: { error: { code: "57014" } },
     });
 
-    expect(await loadCategories(client)).toBeNull();
+    expect(await loadCategories(client, ignoreReports)).toBeNull();
   });
 });

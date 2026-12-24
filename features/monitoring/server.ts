@@ -9,6 +9,7 @@ import {
 } from "@sentry/nextjs";
 import { reportOptions } from "./options";
 import { routeOfPage, type Route } from "./routes";
+import { currentStacksOnly } from "./stackText";
 
 const SEND_WITHIN_MS = 2000;
 
@@ -38,6 +39,7 @@ export function startServerReports(
       onUncaughtExceptionIntegration(),
       // Next already logs these, and the SDK's log would repeat it.
       onUnhandledRejectionIntegration({ mode: "none" }),
+      currentStacksOnly,
     ],
     includeServerName: false,
     enableOpenTelemetrySetup: false,

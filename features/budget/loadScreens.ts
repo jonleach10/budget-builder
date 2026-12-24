@@ -6,6 +6,9 @@ import type { PairingAccount } from "@/features/categorize/pairTransfers";
 import { addDays } from "@/features/fx/dates";
 import { FxError } from "@/features/fx/errors";
 import type { RatesByDate } from "@/features/fx/findRate";
+import { reportFrom } from "@/features/monitoring/report";
+import type { Reporter } from "@/features/monitoring/reporter";
+import type { DatabaseOperation } from "@/lib/databaseError";
 import { MoneyError } from "@/lib/money";
 import { inPositionOrder } from "@/lib/ordering";
 import {
@@ -34,6 +37,9 @@ import {
 import { countryOf, viewsFor, type BudgetView } from "./screenParams";
 import { TREND_MONTHS } from "./viewFigures";
 
+const reportBudget = reportFrom("/budget");
+const reportOverview = reportFrom("/");
+
 /** The columns a `TransactionRow` holds. */
 export const TRANSACTION_COLUMNS =
   "id, account_id, posted_on, amount_minor, currency, description, note, " +
@@ -54,24 +60,25 @@ const RATE_LOOKBACK_DAYS = 7;
 
 type ListReply = { data: unknown; error: unknown };
 
-/** Reads a list that fits in one page. Throws `ReadRowsError` if it fails. */
+/** Reads a list that fits in one page. Throws `ReadRowsError`, naming the read, if it fails. */
 export async function readList<Row>(
   query: PromiseLike<ListReply>,
+  operation: DatabaseOperation,
 ): Promise<Row[]> {
   const { data, error } = await query;
-  if (error || data === null) throw new ReadRowsError();
+  if (error || data === null) throw new ReadRowsError(operation);
   return data as Row[];
 }
 
 export function readAccounts(client: SupabaseClient): Promise<AccountRow[]> {
-  return readList(client.from("accounts").select("id, name, country"));
+  return readList(client.from("accounts").select("id, name, country"), "read-accounts");
 }
 
 /** Each account's statement format, with no account digits. */
 export function readPairingAccounts(
   client: SupabaseClient,
 ): Promise<PairingAccount[]> {
-  return readList(client.from("accounts").select("id, format"));
+  return readList(client.from("accounts").select("id, format"), "read-accounts");
 }
 
 export async function readCategories(
@@ -80,6 +87,7 @@ export async function readCategories(
   return inPositionOrder(
     await readList<CategoryRow>(
       client.from("categories").select("id, name, position"),
+      "read-categories",
     ),
   );
 }
@@ -96,6 +104,7 @@ function readMonthAmounts(
         .select(AMOUNT_COLUMNS, options)
         .eq("month", month) as unknown as RowQuery<BudgetAmountRow>,
     ["month", "country", "category_id"],
+    { operation: "read-budget-amounts" },
   );
 }
 
@@ -119,6 +128,7 @@ async function readNeighbourAmounts(
         ? query.lt("month", month).order("month", { ascending: false })
         : query.gte("month", addMonths(month, 1)).order("month")
       ).limit(1),
+      "read-nearest-budget-amounts",
     );
   };
   const [before, after] = await Promise.all([
@@ -148,7 +158,7 @@ function readShownRows<Row>(
         .gte("posted_on", `${firstMonth}-01`)
         .lt("posted_on", `${endMonth}-01`) as unknown as RowQuery<Row>,
     ["id"],
-    read,
+    { ...read, operation: "read-month-rows" },
   );
 }
 
@@ -218,6 +228,7 @@ async function readRates(
       .eq("quote", currencyFor("US"))
       .gte("rate_date", addDays(first, -RATE_LOOKBACK_DAYS))
       .lte("rate_date", first),
+    "read-rates",
   );
   return ratesByDate(rows);
 }
@@ -240,16 +251,19 @@ async function hasAnyTransaction(
           shown.map(({ id }) => id),
         )
     ).limit(1),
+    "read-any-row",
   );
   return rows.length > 0;
 }
 
 /**
  * Gives null if the screen can't be built, so it never claims there's nothing
- * to show. These errors carry fixed messages and no row data.
+ * to show, and reports why. These errors carry fixed messages and no row data.
+ * Any other error is thrown again, and Next's own hook reports it.
  */
 export async function orNull<Screen>(
   load: () => Promise<Screen>,
+  report: Reporter,
 ): Promise<Screen | null> {
   try {
     return await load();
@@ -260,6 +274,7 @@ export async function orNull<Screen>(
       error instanceof MoneyError ||
       error instanceof FxError;
     if (!known) throw error;
+    report(error);
     return null;
   }
 }
@@ -284,10 +299,11 @@ export type ViewScreens<Screen> = {
 async function eachView<Screen>(
   views: readonly BudgetView[],
   build: ((view: BudgetView) => Screen) | null,
+  report: Reporter,
 ): Promise<ViewScreens<Screen>["screens"]> {
   const built = await Promise.all(
     views.map((view) =>
-      build === null ? null : orNull(async () => build(view)),
+      build === null ? null : orNull(async () => build(view), report),
     ),
   );
   return Object.fromEntries(views.map((view, index) => [view, built[index]]));
@@ -301,9 +317,10 @@ async function eachView<Screen>(
 async function withCountries<Reads>(
   countriesRead: CountriesRead,
   load: () => Promise<Reads>,
+  report: Reporter,
 ): Promise<{ countries: Countries | null; reads: Reads | null }> {
   const countries = settle(Promise.resolve(countriesRead));
-  const reads = settle(orNull(load));
+  const reads = settle(orNull(load, report));
   return { countries: unsettle(await countries), reads: unsettle(await reads) };
 }
 
@@ -380,13 +397,15 @@ export async function loadBudgetViews(
         rows,
       };
     },
+    reportBudget,
   );
   const views = viewsFor(countries);
   const ledger =
     reads === null
       ? null
-      : await orNull(async () =>
-          toLedger(reads.rows, reads.accounts, reads.categories),
+      : await orNull(
+          async () => toLedger(reads.rows, reads.accounts, reads.categories),
+          reportBudget,
         );
 
   return {
@@ -405,6 +424,7 @@ export async function loadBudgetViews(
                 ledger,
               },
             ),
+      reportBudget,
     ),
   };
 }
@@ -477,8 +497,10 @@ export async function loadOverviewViews(
   current: string,
   countriesRead: CountriesRead = null,
 ): Promise<ViewScreens<OverviewScreenData>> {
-  const { countries, reads } = await withCountries(countriesRead, () =>
-    readOverview(month, current),
+  const { countries, reads } = await withCountries(
+    countriesRead,
+    () => readOverview(month, current),
+    reportOverview,
   );
   const views = viewsFor(countries);
   const shared =
@@ -500,7 +522,7 @@ export async function loadOverviewViews(
             ledger: ledgerOf(monthRows),
             trendLedger: ledgerOf(trendRows),
           };
-        });
+        }, reportOverview);
 
   return {
     views,
@@ -515,6 +537,7 @@ export async function loadOverviewViews(
               rates: ratesFor(view, reads.rates),
               ...shared,
             }),
+      reportOverview,
     ),
   };
 }

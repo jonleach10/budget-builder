@@ -30,6 +30,8 @@ export type RecordingOptions = {
   failingTable?: string;
   /** A filter, such as `account_id=eq.acct-1`, whose reads fail. */
   failingFilter?: string;
+  /** The columns, as the read lists them, whose reads fail. */
+  failingColumns?: string;
 };
 
 type Order = { column: string; ascending: boolean };
@@ -133,6 +135,7 @@ export function recordingClient(tables: Tables, options: RecordingOptions = {}) 
         const failed =
           unknown.length > 0 ||
           options.failingTable === table ||
+          options.failingColumns === columns ||
           (options.failingFilter !== undefined &&
             filters.includes(options.failingFilter));
         const matching = rows

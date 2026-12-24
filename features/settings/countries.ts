@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { HOME_PATH } from "@/features/auth/routeFor";
+import type { Reporter } from "@/features/monitoring/reporter";
 import { DatabaseError } from "@/lib/databaseError";
 
 /**
@@ -51,9 +52,14 @@ export async function readCountries(
 export async function saveCountries(
   client: SupabaseClient,
   countries: Countries,
+  report: Reporter,
 ): Promise<"done" | "failed"> {
   const { error } = await client
     .from("settings")
     .upsert({ countries }, { onConflict: "user_id" });
-  return error ? "failed" : "done";
+  if (error) {
+    report(new DatabaseError("save-countries"));
+    return "failed";
+  }
+  return "done";
 }

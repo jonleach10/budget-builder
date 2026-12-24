@@ -1,4 +1,6 @@
 import type { NoticeMessage } from "@/components/ui/notice";
+import { reportInBrowser } from "@/features/monitoring/reportInBrowser";
+import type { Reporter } from "@/features/monitoring/reporter";
 import type { BackupFile, BackupResult } from "./makeBackup";
 
 const MADE =
@@ -17,6 +19,8 @@ export type DownloadDeps = {
   /** Loaded on click, so Supabase's browser client and the zip code stay out of the page's JavaScript. */
   load: () => Promise<() => Promise<BackupResult>>;
   save: (file: BackupFile) => void;
+  /** Hears about code that can't be loaded and a file that can't be saved. `load` gives the backup its own. */
+  report: Reporter;
 };
 
 /** Hands the file to the browser, straight from memory. It never goes to a server. */
@@ -35,9 +39,10 @@ const BROWSER: DownloadDeps = {
       import("./tabSession"),
       import("@/features/auth/browserAuth"),
     ]);
-    return () => makeBackupInTab(browserClient(), new Date());
+    return () => makeBackupInTab(browserClient(), new Date(), reportInBrowser);
   },
   save: saveFile,
+  report: reportInBrowser,
 };
 
 /**
@@ -48,7 +53,8 @@ export async function downloadBackup(deps: DownloadDeps = BROWSER): Promise<Noti
   let make: () => Promise<BackupResult>;
   try {
     make = await deps.load();
-  } catch {
+  } catch (error) {
+    deps.report(error);
     return { tone: "error", text: NOT_STARTED };
   }
 
@@ -57,7 +63,8 @@ export async function downloadBackup(deps: DownloadDeps = BROWSER): Promise<Noti
 
   try {
     deps.save(result.file);
-  } catch {
+  } catch (error) {
+    deps.report(error);
     return { tone: "error", text: NOT_SAVED };
   }
   return { tone: "done", text: MADE };

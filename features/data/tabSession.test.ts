@@ -1,5 +1,6 @@
 import { createBrowserClient } from "@supabase/ssr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { downloadBackup } from "./downloadBackup";
 import { makeBackupInTab } from "./tabSession";
 
@@ -151,7 +152,7 @@ describe("the login session, after a backup in this tab", () => {
 
   it("is left alone after a backup that failed", async () => {
     tab.failReads = true;
-    await expect(finish(makeBackupInTab(newClient(), new Date()))).resolves.toMatchObject({
+    await expect(finish(makeBackupInTab(newClient(), new Date(), ignoreReports))).resolves.toMatchObject({
       ok: false,
     });
 
@@ -169,7 +170,7 @@ describe("the login session, after a backup in this tab", () => {
       if (replies === 3) tab.hide();
       if (replies === 6) tab.show();
     };
-    await expect(finish(makeBackupInTab(newClient(), new Date()))).resolves.toMatchObject({
+    await expect(finish(makeBackupInTab(newClient(), new Date(), ignoreReports))).resolves.toMatchObject({
       ok: true,
     });
     expect(replies).toBeGreaterThan(6);
@@ -182,13 +183,13 @@ describe("the login session, after a backup in this tab", () => {
 
   it("is renewed once by a second backup after it ran out, and then left alone again", async () => {
     const client = newClient();
-    await expect(finish(makeBackupInTab(client, new Date()))).resolves.toMatchObject({ ok: true });
+    await expect(finish(makeBackupInTab(client, new Date(), ignoreReports))).resolves.toMatchObject({ ok: true });
     await leaveOpen();
     expect(tab.readTokens).toEqual(new Set(["Bearer token-1"]));
     tab.readTokens.clear();
 
     // The renewal a page load would make: the reads need a token that still works.
-    await expect(finish(makeBackupInTab(client, new Date()))).resolves.toMatchObject({ ok: true });
+    await expect(finish(makeBackupInTab(client, new Date(), ignoreReports))).resolves.toMatchObject({ ok: true });
     expect(tab.readTokens).toEqual(new Set(["Bearer token-2"]));
     expect(tab.authRequests).toEqual(["POST /auth/v1/token?grant_type=refresh_token"]);
 

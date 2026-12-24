@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession, serverClient } from "@/features/auth/requireSession";
+import { reportFrom } from "@/features/monitoring/report";
 import type { ActionResult } from "@/lib/actionResult";
 import {
   addRule,
@@ -13,11 +14,13 @@ import {
 import type { RuleForm } from "./rules";
 import { ruleStore } from "./ruleStore";
 
+const report = reportFrom("/rules");
+
 async function changeRules(
   change: (store: RuleStore) => Promise<ActionResult>,
 ): Promise<ActionResult> {
   await requireSession();
-  const result = await change(ruleStore(await serverClient()));
+  const result = await change(ruleStore(await serverClient(), report));
   revalidatePath("/rules");
   return result;
 }

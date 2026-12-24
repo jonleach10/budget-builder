@@ -5,6 +5,7 @@ import {
   type TransferStore,
 } from "@/features/review/confirmTransfer";
 import { transferStore } from "@/features/review/transferStore";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { databaseClient } from "./databaseClient";
 import {
   createTestDatabase,
@@ -87,13 +88,13 @@ async function pairStates(): Promise<PairState[]> {
   return rows;
 }
 
-function confirm(store: TransferStore = transferStore(databaseClient(db))) {
+function confirm(store: TransferStore = transferStore(databaseClient(db), ignoreReports)) {
   return confirmTransfer(store, [OUT, IN]);
 }
 
 /** The real store, which lets `change` run between the read and the update. */
 function storeChangingBeforePair(change: string): TransferStore {
-  const real = transferStore(databaseClient(db));
+  const real = transferStore(databaseClient(db), ignoreReports);
   return {
     ...real,
     async pair(ids, pairId) {
@@ -213,7 +214,7 @@ describe("a transfer that can't be confirmed", () => {
     await addMatch();
 
     const result = await confirm(
-      transferStore(databaseClient(db, passwordOnly(OWNER))),
+      transferStore(databaseClient(db, passwordOnly(OWNER)), ignoreReports),
     );
 
     expect(result.ok).toBe(false);

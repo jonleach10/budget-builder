@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Reporter } from "@/features/monitoring/reporter";
 import { makeBackup, type BackupResult } from "./makeBackup";
 
 /**
@@ -15,9 +16,10 @@ import { makeBackup, type BackupResult } from "./makeBackup";
 export async function makeBackupInTab(
   client: SupabaseClient,
   madeAt: Date,
+  report: Reporter,
 ): Promise<BackupResult> {
   try {
-    return await makeBackup(client, madeAt);
+    return await makeBackup(client, madeAt, report);
   } finally {
     // The timer starts as the client does, so one still starting would outlive the stop.
     await client.auth.initialize();
