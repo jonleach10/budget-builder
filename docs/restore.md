@@ -63,7 +63,7 @@ git switch main
 ```
 
 ```sh
-git pull
+git pull --ff-only
 ```
 
 ```sh
