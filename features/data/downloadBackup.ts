@@ -31,11 +31,11 @@ function saveFile({ name, bytes }: BackupFile): void {
 
 const BROWSER: DownloadDeps = {
   load: async () => {
-    const [{ makeBackup }, { browserClient }] = await Promise.all([
-      import("./makeBackup"),
+    const [{ makeBackupInTab }, { browserClient }] = await Promise.all([
+      import("./tabSession"),
       import("@/features/auth/browserAuth"),
     ]);
-    return () => makeBackup(browserClient(), new Date());
+    return () => makeBackupInTab(browserClient(), new Date());
   },
   save: saveFile,
 };

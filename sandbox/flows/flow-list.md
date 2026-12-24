@@ -46,7 +46,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-06, ACT-05, EMPTY-01, CTY-07 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10 |
-| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-07, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
+| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
 | Any other address | None | NAV-02 |
 
 Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public launch](#before-public-launch).
@@ -1374,7 +1374,7 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 2. Click Back Up.
 3. Open the zip.
 
-**Result**: Data holds one card, Backup, which says what the file holds and to keep it in a folder that isn't synced. Step 2 downloads one zip named by the date and time in UTC, such as `budget-builder-backup-2026-12-24-0815-utc.zip`. A message at the top says "Backup made. Look for the file in your downloads, then move it to a folder that isn't synced." The zip holds a CSV for each of the seven tables and `data.json`, each with every stored row. The CSVs show amounts as decimals beside their currency. The browser only reads from the database, and sends nothing anywhere else. On a phone, Back Up fills the card's width, and nothing scrolls sideways.
+**Result**: Data holds one card, Backup, which says what the file holds and to keep it in a folder that isn't synced. Step 2 downloads one zip named by the date and time in UTC, such as `budget-builder-backup-2026-12-24-0815-utc.zip`. The page scrolls to a message at the top, "Backup made. Look for the file in your downloads, then move it to a folder that isn't synced." The zip holds a CSV for each of the seven tables and `data.json`, each with every stored row. The CSVs show amounts as decimals beside their currency. The browser only reads from the database, and sends nothing anywhere else. On a phone, Back Up fills the card's width, and nothing scrolls sideways.
 
 ### SET-07 A backup that comes back short
 
@@ -1388,7 +1388,22 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 2. Let a reply through with a row missing.
 3. Click Back Up again, with nothing held.
 
-**Result**: in step 1 the button says "Backing Up..." and is unavailable. Step 2 says "The transactions table came back incomplete, so no file was made. Try the backup again.", and nothing downloads. Step 3 downloads the file, as in SET-06.
+**Result**: in step 1 the button says "Backing Up..." and is unavailable. Step 2 says "The transactions table came back incomplete, so no file was made. Try the backup again." at the top, scrolled into view, and nothing downloads. Step 3 downloads the file, as in SET-06.
+
+### SET-08 A change during a backup
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: the order of two categories. The automated flow puts it back. Step 4 downloads one file.
+- **Start**: `/settings`, in two tabs. On a phone, open it from the menu at the top left.
+- **Automated in**: `backup.spec.ts`.
+
+1. In the first tab, click Back Up, with the second read of the categories held.
+2. In the second tab, click the down arrow on Groceries.
+3. Let the read through.
+4. In the first tab, click Back Up again.
+
+**Result**: a backup reads everything twice, so step 3 says "Something changed while the backup was being made, so no file was made. Try the backup again." at the top, scrolled into view, and nothing downloads. Step 4 downloads the file, with Groceries in its new place.
 
 ## Countries
 

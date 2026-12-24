@@ -33,7 +33,8 @@ type Data = {
   rows: Record<string, Record<string, unknown>[]>;
 };
 
-async function picture(page: Page, name: string): Promise<void> {
+/** The whole page, or with `inView` only what the window shows without scrolling. */
+async function picture(page: Page, name: string, inView = false): Promise<void> {
   const folder = process.env.SANDBOX_SHOT_DIR ?? "sandbox/.shots";
   mkdirSync(folder, { recursive: true });
   // Next's dev badge floats over the page, and it isn't part of the app.
@@ -41,7 +42,7 @@ async function picture(page: Page, name: string): Promise<void> {
   await page.screenshot({
     path: join(folder, `${name}.png`),
     animations: "disabled",
-    fullPage: true,
+    fullPage: !inView,
   });
 }
 
@@ -84,7 +85,14 @@ async function countStored(page: Page, seen: Request, table: string): Promise<nu
   return Number((reply.headers()["content-range"] ?? "").split("/")[1]);
 }
 
-// SET-06 and SET-07, at each width in turn.
+/** Moves a category on Settings, and waits until the server has stored it. */
+async function moveCategory(page: Page, button: string): Promise<void> {
+  const stored = page.waitForResponse((reply) => reply.request().method() === "POST");
+  await page.getByRole("button", { name: button, exact: true }).click();
+  await (await stored).finished();
+}
+
+// SET-06 to SET-08, at each width in turn.
 for (const width of WIDTHS) {
   test.describe(`on a ${width.name}`, () => {
     test.use({ viewport: width.viewport });
@@ -110,10 +118,12 @@ for (const width of WIDTHS) {
       await expect(notice(page)).toContainText(
         "Backup made. Look for the file in your downloads, then move it to a folder that isn't synced.",
       );
+      // The button is at the bottom of a long page, and the message at the top.
+      await expect(notice(page)).toBeInViewport({ ratio: 1 });
       await expect(notice(page)).toBeFocused();
       await expect(button).toBeEnabled();
       await expectNoSidewaysScroll(page);
-      await picture(page, shotName("set-06-done", width));
+      await picture(page, shotName("set-06-done", width), true);
 
       expect(downloads).toHaveLength(1);
       expect(downloads[0].suggestedFilename()).toMatch(
@@ -192,8 +202,9 @@ for (const width of WIDTHS) {
       await expect(notice(page)).toContainText(
         "The transactions table came back incomplete, so no file was made. Try the backup again.",
       );
+      await expect(notice(page)).toBeInViewport({ ratio: 1 });
       await expectNoSidewaysScroll(page);
-      await picture(page, shotName("set-07-failed", width));
+      await picture(page, shotName("set-07-failed", width), true);
       expect(downloads).toHaveLength(0);
       expect(logged.filter((text) => BANK_TEXT.test(text))).toEqual([]);
 
@@ -201,6 +212,65 @@ for (const width of WIDTHS) {
       await section.getByRole("button", { name: "Back Up" }).click();
       await expect(notice(page)).toContainText("Backup made.");
       expect(downloads).toHaveLength(1);
+    });
+
+    test("a change in another tab during a backup gives no file, and trying again holds the change", async ({
+      page,
+      context,
+    }) => {
+      const other = await context.newPage();
+      await other.goto("/settings", { waitUntil: "networkidle" });
+      await page.bringToFront();
+      await openSettings(page, width);
+      const downloads: Download[] = [];
+      page.on("download", (download) => downloads.push(download));
+
+      // Holds the backup as it starts to read categories for the second time.
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let reached = () => {};
+      const secondRead = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+      let reads = 0;
+      await page.route("**/rest/v1/categories*", async (route) => {
+        if (route.request().method() === "GET") reads += 1;
+        if (route.request().method() === "GET" && reads === 2) {
+          reached();
+          await held;
+        }
+        await route.continue();
+      });
+
+      const section = dataSection(page);
+      await section.getByRole("button", { name: "Back Up" }).click();
+      await secondRead;
+      await moveCategory(other, "Move Groceries down");
+      try {
+        release();
+        await expect(notice(page)).toContainText(
+          "Something changed while the backup was being made, so no file was made. Try the backup again.",
+        );
+        await expect(notice(page)).toBeInViewport({ ratio: 1 });
+        await expectNoSidewaysScroll(page);
+        await picture(page, shotName("set-08-changed", width), true);
+        expect(downloads).toHaveLength(0);
+
+        await page.unroute("**/rest/v1/categories*");
+        await section.getByRole("button", { name: "Back Up" }).click();
+        await expect(notice(page)).toContainText("Backup made.");
+        await expect(notice(page)).toBeInViewport({ ratio: 1 });
+        expect(downloads).toHaveLength(1);
+        const data = JSON.parse((await filesIn(downloads[0]))["data.json"]) as Data;
+        const positionOf = (name: string) =>
+          Number(data.rows.categories.find((row) => row.name === name)?.position);
+        expect(positionOf("Groceries")).toBeGreaterThan(positionOf("Dining"));
+      } finally {
+        // Other flows expect the seed's order.
+        await moveCategory(other, "Move Groceries up");
+      }
     });
   });
 }
