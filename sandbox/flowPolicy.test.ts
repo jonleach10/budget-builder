@@ -30,7 +30,8 @@ describe("the policy listener", () => {
   // The shared listener only sees the test's own browser session.
   it.each(FLOWS)("watches every session %s opens itself", (path) => {
     const code = readFileSync(path, "utf8");
-    const opened = code.match(/\.newContext\(/g)?.length ?? 0;
+    // A page opened on the browser itself, not on a session, gets a new session too.
+    const opened = code.match(/\.newContext\(|\bbrowser\.newPage\(/g)?.length ?? 0;
     const watched = code.match(/\bwatchPolicy\(/g)?.length ?? 0;
     expect(watched).toBe(opened);
   });

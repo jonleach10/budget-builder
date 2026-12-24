@@ -1910,7 +1910,7 @@ Every flow in this folder also fails if the security policy blocks something the
 3. On the Overview, add a script to the page by hand, then ask for an address that isn't the app's or Supabase's.
 4. Logged out, ask for `/login`.
 
-**Result**: every answer, redirects included, has `strict-transport-security`, `x-content-type-options`, `referrer-policy` and `content-security-policy` once each, and the policy says no other site may show the app in a frame. Each page load has a new nonce, and every script on the page carries it. In step 3 the script doesn't run and nothing is sent.
+**Result**: every answer in steps 1 and 4, redirects to Log In or from it included, has `strict-transport-security`, `x-content-type-options`, `referrer-policy` and `content-security-policy` once each, and the policy says no other site may show the app in a frame. An address with a slash too many, such as `/budget/`, gets a redirect without them: Next answers it by itself, and there's no page in it. Each page load has a new nonce, and every script on the page carries it. In step 3 the script doesn't run and nothing is sent.
 
 ## A user with no rows
 

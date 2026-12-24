@@ -48,7 +48,8 @@ test("AUTH-05 the setup user sets up an authenticator, and the next log in asks 
   const key = (await page.locator("code").innerText()).trim();
   await page.getByLabel("Code").fill(totpCode(key, Date.now() / 1000));
   await page.getByRole("button", { name: "Verify Code" }).click();
-  await page.waitForURL("**/setup", { waitUntil: "networkidle" });
+  // The whole path, because the page being left ends in /setup as well.
+  await page.waitForURL(({ pathname }) => pathname === "/setup", { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { name: "Choose Your Countries" })).toBeVisible();
 
   await page.setViewportSize(PHONE);
