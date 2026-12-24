@@ -40,7 +40,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02 |
-| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
+| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04 |
 | `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
@@ -1679,6 +1679,58 @@ What a save does to the form that sent it while it runs, and when its reply is l
 5. On Settings, delete a category with the connection held. Open the menu, let the save fail, and close the menu.
 
 **Result**: once the menu closes in step 3, the notice says the server can't be reached, with Undo still beside it. After Undo works, the notice says the rule was deleted and the rows are back in review, and the failure is gone. In step 4 the notice says how many more rows were sorted, and Sort the Rest is gone. In step 5 the notice says the server can't be reached, in view and with focus.
+
+## When something crashes
+
+Until #77 adds the app's own error page, a crash still shows what it did before. These flows check what leaves the app. The build for ERR-01 and ERR-02 has a made-up Sentry key whose address is a collector on this machine: start it with `npm run sandbox:prod -- --reports`, and add `--reports` to the flows. Nothing in the sandbox ever reaches Sentry.
+
+### ERR-01 A crash in the browser sends a scrubbed report
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/budget`, last month, US view, with made-up private text in the address, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths.
+
+1. Make the browser's history fail with an error that quotes the private text, then click Germany.
+
+**Result**: the collector gets one report. It names the class of error, the route `/budget`, and the app's own script, line and column. It holds no message, address, private text, browser name or breadcrumb, and it tells Sentry not to work out an IP address. The page asks nothing of any other address.
+
+### ERR-02 A crash on the server sends a scrubbed report
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing. The save never runs.
+- **Start**: as ERR-01.
+- **Automated in**: `errorReports.spec.ts`, at desktop width.
+
+1. Change an amount and click Save Budget, with the save's contents broken on the way, so the server's error quotes them.
+
+**Result**: the collector gets one report from the server, for the route `/budget`, with the same limits as ERR-01.
+
+### ERR-03 Without a key, a crash sends nothing
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: as ERR-01, on a server without `--reports`, which is the default.
+- **Automated in**: `errorReports.spec.ts`, at desktop width.
+
+1. Do step 1 of ERR-01, then step 1 of ERR-02.
+
+**Result**: the page asks nothing of any address but the app's and the local Supabase's.
+
+### ERR-04 Source maps aren't served
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/budget`, in production mode.
+- **Automated in**: `errorReports.spec.ts`.
+
+1. Open the address of each script on the page, then the same address with `.map` at the end.
+
+**Result**: each script opens, and each `.map` address gives 404.
 
 ## A user with no rows
 

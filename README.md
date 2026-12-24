@@ -33,6 +33,15 @@ Rows come from `sandbox/generate.ts` and go through the real import. A fake owne
 
 `sandbox:code` takes `owner`, `second-user`, `us-only-owner` or `new-owner`. It reads the key file that this worktree's last seed or flows run wrote, so run it from the worktree that seeded last: a seed from another worktree makes new keys, and the old file then gives a wrong code.
 
+The sandbox never has a Sentry key, so a crash in it is reported nowhere, even if your shell has a key set. To see what a report holds, build with a made-up key whose address is a collector on this machine, on port 3101:
+
+```bash
+npm run sandbox:prod -- --reports                                  # in one terminal, from a running sandbox
+npm run sandbox:flows -- --prod --reports errorReports.spec.ts     # in another
+```
+
+What the collector got is at `http://127.0.0.1:3101/reports` until the server stops.
+
 Odd states come on request, and the normal seed never has them:
 
 ```bash
