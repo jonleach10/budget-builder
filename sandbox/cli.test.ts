@@ -147,6 +147,7 @@ afterEach(() => {
   // sandbox:prod listens for Control-C and stops; leave no handler behind.
   for (const name of SIGNALS) dropHandlersAdded(name, handlersBefore.get(name) ?? []);
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
   child.spawnSync.mockReset();
   child.execFileSync.mockReset();
@@ -208,13 +209,32 @@ describe("sandbox:down", () => {
   });
 });
 
-describe("sandbox:prod", () => {
-  function fakeServer() {
-    const server = Object.assign(new EventEmitter(), { pid: PROD_SERVER.pid });
-    child.spawn.mockReturnValue(server);
-    return server;
-  }
+function fakeServer() {
+  const server = Object.assign(new EventEmitter(), { pid: PROD_SERVER.pid });
+  child.spawn.mockReturnValue(server);
+  return server;
+}
 
+describe("the server's address", () => {
+  // The name alone could mean the IPv6 loopback address, and without a name
+  // Next listens to the whole network.
+  it.each(["dev", "prod"])("is localhost, read as 127.0.0.1, for sandbox:%s", async (command) => {
+    vi.useFakeTimers();
+    vi.stubEnv("NODE_OPTIONS", "--max-old-space-size=4096");
+    const server = fakeServer();
+
+    await sandbox(command);
+    await vi.advanceTimersByTimeAsync(0);
+
+    // Picked out, so a failure doesn't print the rest of the environment.
+    const [, args, { env }] = child.spawn.mock.calls[0];
+    expect(args.slice(-4)).toEqual(["-H", "localhost", "-p", "3100"]);
+    expect(env.NODE_OPTIONS).toBe("--max-old-space-size=4096 --dns-result-order=ipv4first");
+    server.emit("exit", 0);
+  });
+});
+
+describe("sandbox:prod", () => {
   it("doesn't start the server when the sandbox stopped during the build", async () => {
     onBuild = () => {
       stackUp = false;
