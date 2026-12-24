@@ -8,6 +8,8 @@ The list is in [scrub.ts](../../features/monitoring/scrub.ts): the error's class
 
 The scrubbing wraps the SDK's sender, the last step before the network, and not `beforeSend`: the SDK adds fields after `beforeSend`, and its reports of its own failures skip it. Tests start the real SDK with only the network replaced and compare the whole body, so an update that changes what's sent fails them.
 
+A failure the app handles, such as an import that breaks, is sent the same way if [errorCode.ts](../../features/monitoring/errorCode.ts) marks its code as something that broke. One the app recognizes as the owner's to put right, such as a wrong file, isn't sent. A file can still cause a report with something the app can read but not store, such as a date before there were euros. The report then says what failed, and nothing from the file. A failed database request is named from a fixed list, and nothing the database said goes with it.
+
 Reports are on only when `NEXT_PUBLIC_SENTRY_DSN` is set for the build. Tracing, replay, logs, breadcrumbs and the SDK's own statistics are off, and the sender drops anything that isn't an error. Source maps go to Sentry when a build has an upload token, and are deleted from what the app serves either way.
 
 **Considered options:** a list of fields to remove was rejected, because it lets through whatever nobody thought of. Sending browser reports through the app would get past ad blockers, but adds a route that's open without a login. Failing the build when an upload fails was rejected: Sentry being down shouldn't stop a fix from shipping. The costs are reports that say what broke and where but never with which data, and a larger first load of the app.
