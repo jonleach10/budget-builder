@@ -10,9 +10,28 @@ import { SHARDS } from "./shards.ts";
 const WORKFLOW = readFileSync(".github/workflows/ci.yml", "utf8");
 
 /** One job's lines, without its comments. */
-function job(name: string): string {
-  const [, body = ""] = WORKFLOW.split(new RegExp(`^  ${name}:$`, "m"));
+function job(name: string, workflow = WORKFLOW): string {
+  const [, body = ""] = workflow.split(new RegExp(`^  ${name}:$`, "m"));
   return body.split(/^ {2}[\w-]+:$/m)[0].replace(/^\s*#.*$/gm, "");
+}
+
+const RUN_THE_FLOWS = "run: npm run sandbox:shard -- ${{ matrix.shard }} ${{ matrix.mode }}";
+
+/** Whether a step is only a name and that command, so nothing can skip it or drop its result. */
+function runsTheShard(workflow: string): boolean {
+  const steps = job("flows", workflow).split(/^ {6}- /m);
+  return steps.some((step) => step.trim() === `name: Run the flows\n        ${RUN_THE_FLOWS}`);
+}
+
+/** In any form: `contents: write`, `{ contents: write }` or `write-all`. */
+function asksToWrite(workflow: string): boolean {
+  return /\bwrite\b/.test(workflow.replace(/^\s*#.*$/gm, ""));
+}
+
+/** A copy of the workflow with one edit, which has to find its place. */
+function edited(from: string, to: string): string {
+  expect(WORKFLOW.split(from), from).toHaveLength(2);
+  return WORKFLOW.replace(from, () => to);
 }
 
 /** A list in the flows job's matrix, such as `mode: [development, production]`. */
@@ -29,9 +48,18 @@ describe("the flows job", () => {
   it("runs every shard, in both modes", () => {
     expect(matrix("shard").sort()).toEqual(Object.keys(SHARDS).sort());
     expect(matrix("mode").sort()).toEqual(["development", "production"]);
-    expect(job("flows")).toContain("npm run sandbox:shard -- ${{ matrix.shard }} ${{ matrix.mode }}");
+    expect(runsTheShard(WORKFLOW)).toBe(true);
     // An exclude would drop a shard with both lists still whole.
     expect(job("flows")).not.toContain("exclude:");
+  });
+
+  // GitHub skips a step whose `if:` is false, and the job still succeeds.
+  it.each([
+    ["an if: after its name", "- name: Run the flows\n", "- name: Run the flows\n        if: ${{ false }}\n"],
+    ["an if: before its name", "- name: Run the flows\n", "- if: ${{ false }}\n        name: Run the flows\n"],
+    ["more after the mode", RUN_THE_FLOWS, `${RUN_THE_FLOWS} || true`],
+  ])("notices %s on the step that runs the flows", (_name, from, to) => {
+    expect(runsTheShard(edited(from, to))).toBe(false);
   });
 
   it("downloads the browser build the locked Playwright looks for", () => {
@@ -88,9 +116,16 @@ describe("every job", () => {
   it("gives a stranger's pull request nothing to take or change", () => {
     expect(WORKFLOW).not.toContain("pull_request_target");
     expect(WORKFLOW).not.toMatch(/\$\{\{[^}]*secrets/);
-    expect(WORKFLOW).not.toMatch(/: write$/m);
+    expect(asksToWrite(WORKFLOW)).toBe(false);
     expect(WORKFLOW).toMatch(/^permissions:\n {2}contents: read$/m);
   });
+
+  it.each(["write-all", "{ contents: write }", "\n      contents: write"])(
+    "notices a job that asks for %j",
+    (permissions) => {
+      expect(asksToWrite(edited("    permissions: {}\n", `    permissions: ${permissions}\n`))).toBe(true);
+    },
+  );
 
   it("uses each action at one commit", () => {
     const actions = [...WORKFLOW.matchAll(/uses: (.*)$/gm)].map(([, action]) => action);
