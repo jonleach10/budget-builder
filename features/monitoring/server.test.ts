@@ -195,6 +195,58 @@ describe("a server crash", () => {
     expect(bodies[0]).not.toContain("SAMPLE");
   });
 
+  // The stack's text keeps the message it was made with, so a line of that one
+  // could pass for a frame while the scrubber checks the new one.
+  describe("whose message was replaced after its stack was made", () => {
+    // The stack is set by hand, because Vitest writes its text on first use, not when it's made.
+    const replaced = (message: string) =>
+      Object.assign(new Error(message), {
+        stack: ["Error: x", "    at REWE (/a/.next/server/a.js:12:50)", ...STACK].join("\n"),
+      });
+
+    it.each([
+      ["replaced", replaced("The rows can't be read.")],
+      ["cleared", replaced("")],
+      ["replaced, on an error inside a thrown object", { failure: replaced("The rows can't be read.") }],
+    ])("keeps nothing of the old message when it was %s", async (_name, thrown) => {
+      start();
+      crash(thrown);
+
+      const bodies = await sent();
+      expect(bodies).toHaveLength(1);
+      expect(bodies[0]).not.toContain("REWE");
+      expect(linesOf(bodies[0])[2]).toMatchObject({ exception: { values: [{ type: "Error" }] } });
+    });
+
+    it("keeps nothing of it in the SDK's report of its own failure either", async () => {
+      start();
+      let failed = false;
+      Sentry.getClient()?.on("beforeSendEvent", () => {
+        if (failed) return;
+        failed = true;
+        throw replaced("The rows can't be read.");
+      });
+      crash(new Error("the first error"));
+
+      const bodies = await sent();
+      expect(bodies).toHaveLength(1);
+      expect(bodies[0]).not.toContain("REWE");
+    });
+  });
+
+  it("keeps the frames of the app's own errors, which name themselves after their stack is made", async () => {
+    start();
+    const failure = new BudgetError("invalid-month");
+    // As Node writes it: the class's name comes from its constructor, too late for the stack.
+    failure.stack = [`Error: ${failure.message}`, ...STACK].join("\n");
+    crash(failure);
+
+    const [body] = await sent();
+    expect(linesOf(body)[2]).toMatchObject({
+      exception: { values: [{ type: "BudgetError", stacktrace: { frames: [{}, { function: "Page" }, { function: "loadBudget" }] } }] },
+    });
+  });
+
   it("isn't sent at all when it can't be scrubbed", async () => {
     start();
     const unreadable = vi.fn(() => {
@@ -249,6 +301,27 @@ describe("everything that isn't an error", () => {
     Sentry.startSpan({ name: "SAMPLE REWE" }, () => {});
 
     expect(await sent()).toEqual([]);
+  });
+});
+
+describe("an error nothing on the server caught", () => {
+  it.each(PROCESS_EVENTS)("sends one scrubbed report on %s, and leaves the server running", async (name) => {
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+    // Next listens for both as well, so the SDK isn't the only one.
+    const nexts = () => {};
+    process.on(name, nexts);
+    start();
+    const added = process.rawListeners(name).filter((one) => !listenersBefore.includes(one) && one !== nexts);
+    expect(added).toHaveLength(1);
+    (added[0] as (error: unknown, promise?: unknown) => void)(plantedError("TypeError", STACK), Promise.resolve());
+
+    const bodies = await sent();
+    expect(bodies).toHaveLength(1);
+    const { timestamp, event_id, ...event } = linesOf(bodies[0])[2] as Record<string, unknown>;
+    expect([typeof timestamp, typeof event_id]).toEqual(["number", "string"]);
+    expect(event).toMatchObject({ transaction: "other", exception: { values: [{ type: "TypeError" }] } });
+    for (const value of PLANTED) expect(JSON.stringify(event)).not.toContain(value);
+    expect(exit).not.toHaveBeenCalled();
   });
 });
 

@@ -86,6 +86,40 @@ describe("a browser crash", () => {
     }
   });
 
+  it("keeps no frame of a Chrome stack when the message was replaced after the stack was made", async () => {
+    start();
+    const old = `Error: x\n    at REWE (${ORIGIN}/${SCRIPT}:12:50)`;
+    uncaught(Object.assign(new Error("Replaced."), { stack: [old, ...CHROME_STACK].join("\n") }));
+
+    const [body] = await sent();
+    expect(linesOf(body)[2]).toMatchObject({ exception: { values: [{ type: "Error" }] } });
+    expect(body).not.toContain("REWE");
+    expect(body).not.toContain("frames");
+  });
+
+  // A real Safari stack: it holds no message, so a new one leaves nothing out of date.
+  it("keeps the frames of a Safari stack, which holds no message", async () => {
+    start();
+    uncaught(Object.assign(new TypeError("Replaced."), { stack: SAFARI_STACK.join("\n") }));
+
+    const [body] = await sent();
+    expect(linesOf(body)[2]).toMatchObject({
+      exception: {
+        values: [
+          {
+            type: "TypeError",
+            stacktrace: {
+              frames: [
+                { filename: SCRIPT, lineno: 1, colno: 99 },
+                { filename: SCRIPT, function: "saveRow", lineno: 12, colno: 3456 },
+              ],
+            },
+          },
+        ],
+      },
+    });
+  });
+
   it("keeps nothing of the page's address when the browser gives it as the file", async () => {
     start();
     uncaught(PLANTED_MESSAGE, `${ORIGIN}${PLANTED_PATH}`);
@@ -121,6 +155,24 @@ describe("everything that isn't an error", () => {
     Sentry.captureSession();
 
     expect(await sent()).toEqual([]);
+  });
+});
+
+describe("the page's own requests", () => {
+  it("carry no tracing headers", async () => {
+    const seen: unknown[][] = [];
+    const browserFetch = async (...args: unknown[]) => {
+      seen.push(args);
+      return new Response();
+    };
+    vi.stubGlobal("fetch", browserFetch);
+    start();
+    await fetch(`${ORIGIN}/budget`, { headers: { accept: "text/html" } });
+    await fetch("/budget");
+
+    expect(seen).toEqual([[`${ORIGIN}/budget`, { headers: { accept: "text/html" } }], ["/budget"]]);
+    // The SDK adds its headers by putting its own function in place of this one.
+    expect(globalThis.fetch).toBe(browserFetch);
   });
 });
 
