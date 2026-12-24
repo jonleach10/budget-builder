@@ -3,7 +3,14 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { copySignInCode } from "./code.ts";
 import { flowArgs, playwrightTestArgs } from "./flowArgs.ts";
-import { APP_URL, assertLoopbackPorts, assertNoEnvLocal, assertSandboxApp } from "./guard.ts";
+import {
+  APP_URL,
+  assertLoopbackPorts,
+  assertNoEnvLocal,
+  assertOnlyKnownProbes,
+  assertSandboxApp,
+  PROBE_SEARCH,
+} from "./guard.ts";
 import {
   assertCanServe,
   assertServerMode,
@@ -471,17 +478,22 @@ function code(name: string | undefined): void {
   console.log(said);
 }
 
-/** What the launch check's agents may write in the checkout. Git ignores the name. */
-const PROBES = ":(glob)**/launch-probe-*";
-
 /**
  * The launch check's gate. It starts nothing, and prints one line only when
  * every check passes. It sees the port at this moment only: a server from
  * another worktree can take it later, so each agent starts its own server with
  * sandbox:prod, which refuses a busy port before and after its build.
+ *
+ * sandbox:guard [-- [<address>] [--left <probe> ...]]
+ *
+ * --left is for the run's own agents: the probes an agent before them reported
+ * as left behind, because deleting them was refused.
  */
-function guard(address: string = APP_URL): void {
-  assertSandboxApp(address);
+function guard(...args: (string | undefined)[]): void {
+  const given = args.filter((arg): arg is string => Boolean(arg));
+  const at = given.includes("--left") ? given.indexOf("--left") : given.length;
+  const addresses = given.slice(0, at);
+  for (const address of addresses.length > 0 ? addresses : [APP_URL]) assertSandboxApp(address);
   checkPorts();
   status(); // Refuses anything but the local Supabase.
   if (portInUse()) {
@@ -495,12 +507,7 @@ function guard(address: string = APP_URL): void {
       "Refused: this checkout has changes or new files that aren't committed, so a report couldn't say what it attacked.",
     );
   }
-  const probes = outputOf("git", ["ls-files", "--others", "--ignored", "--exclude-standard", "--", PROBES]).trim();
-  if (probes !== "") {
-    throw new Error(
-      `Refused: an earlier launch check left these probes. Look at each one, then delete it by name.\n${probes}`,
-    );
-  }
+  assertOnlyKnownProbes(outputOf("git", PROBE_SEARCH).split("\n").filter(Boolean), given.slice(at + 1));
   const commit = outputOf("git", ["rev-parse", "HEAD"]).trim();
   const checkout = outputOf("git", ["rev-parse", "--show-toplevel"]).trim();
   console.log(JSON.stringify({ result: "passed", app: APP_URL, commit, checkout }));

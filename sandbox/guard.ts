@@ -53,6 +53,38 @@ export function assertSandboxApp(url: string | undefined): void {
   }
 }
 
+/**
+ * The git command that lists every file the launch check's agents could have
+ * left here: any with the name git ignores for them, or in a folder with it.
+ */
+export const PROBE_SEARCH = [
+  "ls-files",
+  "--others",
+  "--ignored",
+  "--exclude-standard",
+  "--",
+  ":(glob)**/launch-probe-*",
+  ":(glob)**/launch-probe-*/**",
+];
+
+/** Where a probe belongs. No build, seed or type check of a build takes it in. */
+const PROBE = /^sandbox\/flows\/launch-probe-[\w.-]+\.spec\.ts$/;
+
+/**
+ * Before a run, no probe may be left from an earlier one. During a run, an
+ * agent whose clean-up was refused leaves its probes, and the next agent's guard
+ * is given their names: it passes over those, and still refuses any other.
+ */
+export function assertOnlyKnownProbes(found: readonly string[], named: readonly string[]): void {
+  const unknown = found.filter((path) => !named.includes(path) || !PROBE.test(path));
+
+  if (unknown.length > 0) {
+    throw new Error(
+      `Refused: an earlier launch check left these files. Look at each one, then delete it by name.\n${unknown.join("\n")}`,
+    );
+  }
+}
+
 export function assertNoEnvLocal(fileNames: readonly string[]): void {
   if (fileNames.includes(".env.local")) {
     throw new Error(

@@ -63,6 +63,7 @@ const STATUS_ENV = [
 const DOCKER_PORTS = "127.0.0.1:54321->8000/tcp, 127.0.0.1:54322->5432/tcp";
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const CHECKOUT = "/made-up/checkout";
+const PROBE = "sandbox/flows/launch-probe-bugs-a.spec.ts";
 
 let processes: Map<number, FakeProcess>;
 let listening: number[];
@@ -253,12 +254,28 @@ describe("sandbox:guard", () => {
       "docker ps {{.Ports}}",
       "npx supabase@2.122.0 env",
       "git status --porcelain",
-      "git ls-files :(glob)**/launch-probe-*",
+      "git ls-files :(glob)**/launch-probe-*/**",
       "git rev-parse HEAD",
       "git rev-parse --show-toplevel",
     ]);
     expect(child.spawn.mock.calls.length).toBe(0);
     expect(signals).toEqual([]);
+  });
+
+  it("passes with a probe the run left behind, once it's named", async () => {
+    probesLeft = `${PROBE}\n`;
+
+    await sandbox("guard", "--left", PROBE);
+
+    expect(log).toHaveBeenCalledOnce();
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("still checks an address given before --left", async () => {
+    await sandbox("guard", "http://127.0.0.1:3000", "--left", PROBE);
+
+    expect(log).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/sandbox's app/));
   });
 
   type Fault = { name: string; address?: string; set?: () => void; says: RegExp };
@@ -290,7 +307,7 @@ describe("sandbox:guard", () => {
     {
       name: "a probe from an earlier run",
       set: () => {
-        probesLeft = "sandbox/flows/launch-probe-bugs-a.spec.ts\n";
+        probesLeft = `${PROBE}\n`;
       },
       says: /sandbox\/flows\/launch-probe-bugs-a\.spec\.ts/,
     },

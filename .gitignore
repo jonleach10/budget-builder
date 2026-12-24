@@ -56,7 +56,7 @@ sandbox/.weird
 sandbox/.results
 sandbox/.shots
 
-# launch check probes: each agent deletes its own, and sandbox:guard refuses if any is left
+# launch check probes: each agent deletes its own, and sandbox:guard finds any that are left
 launch-probe-*
 
 # benchmark: the owner's session, raw samples before they're assembled, server
