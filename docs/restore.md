@@ -46,7 +46,7 @@ A restore goes into a new, empty Supabase project, never the one you use. There 
 
 You should see the new project's page, and after a few minutes its status as healthy.
 
-Look at the address in Safari. It ends in the project's ID, a run of 20 letters. **Write down the ID's last four letters.** You check them in step 8. Keep this tab open, and close any tab that shows your live project.
+Look at the address in Safari. The 20 letters after `/project/` are the project's ID. **Write down the ID's last four letters.** You check them in step 8. Keep this tab open, and close any tab that shows your live project.
 
 ### 2. Close signups
 
@@ -175,11 +175,11 @@ You should see when the backup was made, how many rows each table has, and four 
 
 You should see "Restore finished", with the same count for every table.
 
-If you see anything else, the message says what to do:
+If you see anything else, find it here:
 
-- **"Nothing was restored"**, or a message that ends in what to fix: the project is unchanged. Fix that one thing and run this step again.
 - **"This project already holds rows"**: check step 1's four letters, in case this is your live project. Nothing in it was changed. If it's the new project, something was added to it early: delete it and start again from step 1.
 - **"Don't use it"**, or the window closed or the Mac slept before "Restore finished": part of the backup may be in the new project, and part not. Nothing cleans that up for you. Delete the new project, as in "Finish a test restore" below, and start again from step 1. Your backup file is fine.
+- **Any other message:** the project is unchanged. Do the one thing the message asks, then run this step again.
 
 ### 9. Clear the key
 
