@@ -43,8 +43,12 @@ const START_AGAIN =
 
 const NOT_COUNTED = `The rows were sent but can't be counted, so this project may hold only part of the backup. ${START_AGAIN}`;
 
-function firstWriteFailed(where: string): string {
-  return `The first write failed at ${where}, so nothing was restored and the project is still empty. Check your connection, then run the restore again.`;
+/** With a code, the database answered, so the connection isn't the cause. */
+function firstWriteFailed(where: string, hasCode: boolean): string {
+  const next = hasCode
+    ? "Run the restore again. If it stops here twice, ask for help with the table and the code."
+    : "Check your connection, then run the restore again.";
+  return `The first write failed at ${where}, so nothing was restored and the project is still empty. ${next}`;
 }
 
 function stoppedPartway(where: string): string {
@@ -172,7 +176,7 @@ async function failedWrite(
     !isRefusal(counts) &&
     Object.values(counts).every((count) => count === 0);
   if (!stillEmpty) return refused(stoppedPartway(where));
-  return refused(code === NO_RIGHTS ? NO_GRANT : firstWriteFailed(where));
+  return refused(code === NO_RIGHTS ? NO_GRANT : firstWriteFailed(where, code !== null));
 }
 
 /** Such as "transactions 1204 of 1205", for each table that differs. */
