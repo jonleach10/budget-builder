@@ -39,6 +39,7 @@ export async function readConfirmedRows(
         .select(CONFIRMED_COLUMNS, options)
         .eq("category_source", "manual") as unknown as RowQuery<ConfirmedRowColumns>,
     ["id"],
+    { operation: "read-confirmed-rows" },
     // No first wave (LONG_READ): an import's second page of these runs beside
     // its read of nearby rows, which comes second anyway, so a first wave would
     // add requests and save no round trip.
