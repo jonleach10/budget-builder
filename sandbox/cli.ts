@@ -471,10 +471,14 @@ function code(name: string | undefined): void {
   console.log(said);
 }
 
+/** What the launch check's agents may write in the checkout. Git ignores the name. */
+const PROBES = ":(glob)**/launch-probe-*";
+
 /**
  * The launch check's gate. It starts nothing, and prints one line only when
- * every check passes. The port has to be free, so whatever answers on it during
- * the run was started by the run, from this checkout.
+ * every check passes. It sees the port at this moment only: a server from
+ * another worktree can take it later, so each agent starts its own server with
+ * sandbox:prod, which refuses a busy port before and after its build.
  */
 function guard(address: string = APP_URL): void {
   assertSandboxApp(address);
@@ -485,13 +489,21 @@ function guard(address: string = APP_URL): void {
       `Refused: port ${PORT} is in use. Stop the server on it with Control-C in its terminal first.`,
     );
   }
-  if (outputOf("git", ["status", "--porcelain", "--untracked-files=no"]).trim() !== "") {
+  // New files count too, because the build would take them in.
+  if (outputOf("git", ["status", "--porcelain"]).trim() !== "") {
     throw new Error(
-      "Refused: this checkout has changes that aren't committed, so a report couldn't say what it attacked.",
+      "Refused: this checkout has changes or new files that aren't committed, so a report couldn't say what it attacked.",
+    );
+  }
+  const probes = outputOf("git", ["ls-files", "--others", "--ignored", "--exclude-standard", "--", PROBES]).trim();
+  if (probes !== "") {
+    throw new Error(
+      `Refused: an earlier launch check left these probes. Look at each one, then delete it by name.\n${probes}`,
     );
   }
   const commit = outputOf("git", ["rev-parse", "HEAD"]).trim();
-  console.log(JSON.stringify({ result: "passed", app: APP_URL, commit }));
+  const checkout = outputOf("git", ["rev-parse", "--show-toplevel"]).trim();
+  console.log(JSON.stringify({ result: "passed", app: APP_URL, commit, checkout }));
 }
 
 /** Everything from a cold start. Stays running, because the dev server does. */

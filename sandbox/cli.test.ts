@@ -62,12 +62,14 @@ const STATUS_ENV = [
 ].join("\n");
 const DOCKER_PORTS = "127.0.0.1:54321->8000/tcp, 127.0.0.1:54322->5432/tcp";
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
+const CHECKOUT = "/made-up/checkout";
 
 let processes: Map<number, FakeProcess>;
 let listening: number[];
 let stackUp: boolean;
 let dockerPorts: string;
 let changedFiles: string;
+let probesLeft: string;
 let signals: [number, string][];
 
 function start(...started: FakeProcess[]): void {
@@ -113,8 +115,11 @@ function fakeExecFileSync(command: string, args: readonly string[]): string {
     return STATUS_ENV;
   }
   if (command === "docker") return dockerPorts;
-  if (command === "git" && args[0] === "status") return changedFiles;
-  if (command === "git" && args[0] === "rev-parse") return `${COMMIT}\n`;
+  if (command === "git" && args[0] === "status") {
+    return args.includes("--untracked-files=no") ? changedFiles.replace(/^\?\?.*\n/gm, "") : changedFiles;
+  }
+  if (command === "git" && args[0] === "ls-files") return probesLeft;
+  if (command === "git" && args[0] === "rev-parse") return `${args[1] === "HEAD" ? COMMIT : CHECKOUT}\n`;
   if (args.includes("build")) onBuild();
   return "";
 }
@@ -148,6 +153,7 @@ beforeEach(() => {
   stackUp = true;
   dockerPorts = DOCKER_PORTS;
   changedFiles = "";
+  probesLeft = "";
   folder.files = [];
   signals = [];
   onBuild = () => {};
@@ -229,11 +235,11 @@ describe("sandbox:down", () => {
 });
 
 describe("sandbox:guard", () => {
-  it("prints one line, with the app's address and the commit, when every check passes", async () => {
+  it("prints one line, with the app's address, the commit and the folder, when every check passes", async () => {
     await sandbox("guard");
 
     expect(log.mock.calls).toEqual([
-      [JSON.stringify({ result: "passed", app: "http://127.0.0.1:3100", commit: COMMIT })],
+      [JSON.stringify({ result: "passed", app: "http://127.0.0.1:3100", commit: COMMIT, checkout: CHECKOUT })],
     ]);
     expect(error).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
@@ -246,8 +252,10 @@ describe("sandbox:guard", () => {
     expect(ran).toEqual([
       "docker ps {{.Ports}}",
       "npx supabase@2.122.0 env",
-      "git status --untracked-files=no",
+      "git status --porcelain",
+      "git ls-files :(glob)**/launch-probe-*",
       "git rev-parse HEAD",
+      "git rev-parse --show-toplevel",
     ]);
     expect(child.spawn.mock.calls.length).toBe(0);
     expect(signals).toEqual([]);
@@ -271,6 +279,20 @@ describe("sandbox:guard", () => {
         changedFiles = " M app/layout.tsx\n";
       },
       says: /aren't committed/,
+    },
+    {
+      name: "a new file that isn't committed, which the build would take in",
+      set: () => {
+        changedFiles = "?? app/new-screen/page.tsx\n";
+      },
+      says: /aren't committed/,
+    },
+    {
+      name: "a probe from an earlier run",
+      set: () => {
+        probesLeft = "sandbox/flows/launch-probe-bugs-a.spec.ts\n";
+      },
+      says: /sandbox\/flows\/launch-probe-bugs-a\.spec\.ts/,
     },
     {
       name: "a database open to the network",

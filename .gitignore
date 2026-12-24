@@ -56,8 +56,8 @@ sandbox/.weird
 sandbox/.results
 sandbox/.shots
 
-# launch check probes: its agents write them, and delete them at the end of a run
-probe-*
+# launch check probes: each agent deletes its own, and sandbox:guard refuses if any is left
+launch-probe-*
 
 # benchmark: the owner's session, raw samples before they're assembled, server
 # and proxy logs, test output and screenshots. Results stay local: a run writes
