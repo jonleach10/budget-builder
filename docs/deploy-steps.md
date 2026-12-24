@@ -66,6 +66,12 @@ git pull
 git switch -c chore/no-deploy-check
 ```
 
+The next commit must be empty, because this repo is public. Check that nothing is waiting to be committed. Pass: this prints nothing. If it prints a file name, stop here.
+
+```sh
+git diff --cached --name-only
+```
+
 ```sh
 git commit --allow-empty -m "chore: check that a branch doesn't deploy"
 ```
@@ -100,13 +106,15 @@ Never click Vercel's authorize link on someone else's pull request. The repo is 
 
 Skip this if your accounts and categories are already there. You need it only for a new project with no data and no backup to restore.
 
+If the app isn't online yet, do items 1 to 5 before step 1 of this page. Part 1 of the hosted checklist can't pass on an empty project, so run it at item 8, not before you start.
+
 1. Close signups first, because a new project starts with them open. Do S3 and S4 of the [hosted checklist](hosted-checklist.md#s3-signups-closed) on this project.
-2. Run the migrations with the commands in step 7, from `main`, with this project's ID. The dry run lists every migration, not only one. Skip step 7's last line.
+2. Run the migrations with the commands in step 7, from `main`, with this project's ID. The dry run lists every migration, not only one. Run every command there, `unset` included. There's no pull request to merge.
 3. In Supabase, open Authentication, then **Users**, and create your user. Leave **Auto confirm user?** on.
 4. Open the [setup template](../supabase/setup-template.sql) and copy the whole file. There's nothing to fill in.
 5. In the **SQL Editor**, start a new query, paste, and click **Run**. Pass: no error, and the `categories` table holds sixteen rows. If it stops with an error, nothing was added, and the message says why.
-6. If the app already runs on another project, follow step 10 to switch it over.
-7. Log in to the app. It has you set up an authenticator app, then asks for your countries. Then you add your accounts there.
+6. If the app already runs on another project, do items 2 to 5 of step 10 to switch it over.
+7. Log in to the app. It has you set up an authenticator app, then asks for your countries. Then you add your accounts there. The Overview stays empty until you import a statement.
 8. Run Part 1 of the [hosted checklist](hosted-checklist.md#part-1-supabase-before-go-live) on this project.
 
 ## After go-live
@@ -147,7 +155,7 @@ npx supabase@2.122.0 db push --linked
 unset SUPABASE_DB_PASSWORD
 ```
 
-Open the live app and check that it still works. Then merge the pull request.
+Open the live app and check that it still works. Then merge the pull request, and open **Deployments** in Vercel. Pass: a new production deployment appears within a few minutes and finishes. If none does, the live app is still the old version.
 
 ### 8. Restore a paused project
 
@@ -166,7 +174,8 @@ You need this after restoring a backup into a new project, or after step 6. Unti
 3. If the new project is in another region, find the closest Vercel region as in step 2, and set it as in step 3.
 4. Open **Deployments**, open the newest one's menu and select **Redeploy**. The old deployment keeps the old keys.
 5. On the new project, do step 4, so Supabase knows the app's address.
-6. Log in to the app and set up your authenticator app when it asks. Pass: Overview shows the rows you expect.
-7. Run Part 1 of the [hosted checklist](hosted-checklist.md#part-1-supabase-before-go-live) on the new project, then G1, G4 and G8.
+6. If you used off switch A, turn the site back on now, or the app refuses your login too: delete the "Off switch" rule and publish again.
+7. Log in to the app and set up your authenticator app when it asks. Pass: Overview shows the rows you expect.
+8. Run Part 1 of the [hosted checklist](hosted-checklist.md#part-1-supabase-before-go-live) on the new project, then G1, G4 and G8.
 
 Don't roll back to a deployment from before the switch: it would use the old project again.
