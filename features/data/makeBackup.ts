@@ -106,9 +106,9 @@ function zipOf(data: BackupData, madeAt: Date): BackupFile {
 }
 
 async function readBackup(client: SupabaseClient, madeAt: Date): Promise<BackupResult> {
-  // The tables are read one after another, so an edit could land in one and not
-  // in another. Everything is read twice, one full pass after the other. If both
-  // passes hold the same, every value was there between them, at one moment.
+  // An edit could land in one table's read and miss another's, so everything is
+  // read twice. If both passes hold the same, nothing changed between the reads,
+  // except an edit made and undone in between, which this can't see (ADR 0014).
   const rows = await readRows(client);
   const counts = await countRows(client);
 
