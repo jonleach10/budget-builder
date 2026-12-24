@@ -41,7 +41,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02 |
 | `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
-| `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-33, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
+| `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, CTY-05, CTY-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-06, ACT-05, EMPTY-01, CTY-07 |
@@ -725,6 +725,60 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 3. Go to `/accounts`. Select Sandbox Girokonto and, before its page arrives, click This Month. Once the page has settled, use the back button, then the forward button.
 
 **Result**: in step 2, back opens Sandbox Card for Last 3 Months and the picker shows Sandbox Card again. It stays there when Girokonto's page would have arrived. Forward opens Sandbox Card for This Month. In step 3, back opens Sandbox Card for Last 3 Months, skipping the page that never opened, and forward opens Sandbox Girokonto for This Month. Each time the picker, From and To show the account and range of the page that's open.
+
+### ACC-34 Use a shortcut as a link
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/accounts`, on a slow connection.
+- **Automated in**: `quickAccountChoices.spec.ts`.
+
+1. On a desktop, select Sandbox Girokonto and, before its page arrives, Command-click This Month.
+2. Go to `/accounts` and scroll down a little, so the shortcuts still show. Hover over Last 12 Months, then click it.
+
+**Result**: step 1 opens Sandbox Girokonto for This Month in a new tab. The first tab doesn't change: it still waits for Sandbox Girokonto, then opens it for Last 3 Months. Step 2 opens Last 12 Months without moving the page, and in production mode at once, because the hover fetched it ahead. A phone has no Command key, so step 1 is for a desktop only.
+
+### ACC-35 A quick choice whose page fails to load
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/accounts`, on a connection that drops one request.
+- **Automated in**: `quickAccountChoices.spec.ts`.
+
+1. Select Sandbox Girokonto, and lose the request for its page.
+2. Go to `/accounts?account=` and Sandbox Card's ID. Select Sandbox Girokonto and, before its page arrives, click This Month. Lose the request for that page.
+
+**Result**: the browser loads the chosen address itself, as a full page load. Step 1 settles on Sandbox Girokonto for Last 3 Months, and step 2 on Sandbox Girokonto for This Month. The picker, From, To, the address and the figures all agree.
+
+### ACC-36 All Months, then another account and month quickly
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/accounts`, on a slow connection.
+- **Automated in**: `quickAccountChoices.spec.ts`.
+
+1. Click All Months, and let its page arrive.
+2. Select Sandbox Girokonto and, before its page arrives, select the month 2 months ago in From. Repeat from `/accounts` with To in place of From.
+3. Repeat from `/accounts` with Sandbox Commerzbank Savings, which has no rows, and From. Then select Sandbox Card.
+
+**Result**: From and To keep Sandbox Card's first and last months until the other account's page arrives, because its own aren't known yet. Step 2 opens Sandbox Girokonto for the range the two selects show. Step 3 opens "No rows in Sandbox Commerzbank Savings" with Sandbox Card's last month as To in the address, and Sandbox Card then opens for that same range.
+
+### ACC-37 Rename an account while another one's page loads
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Renames Sandbox Card, then puts its name back.
+- **Start**: `/accounts`, on a slow connection.
+- **Automated in**: `quickAccountChoices.spec.ts`.
+
+1. Select Sandbox Girokonto and, before its page arrives, click Rename Account. Type Sandbox Card Renamed, then click Save.
+2. Let the page arrive.
+3. Select Sandbox Card Renamed, click Rename Account and put the name back.
+
+**Result**: step 1 offers to rename Sandbox Card, whose figures show, and that's the account renamed. After step 2 the dialog is closed, the page shows Sandbox Girokonto under its own name, and the picker lists Sandbox Card Renamed. The picker, the address and the figures agree. Step 3 puts the name back.
 
 ## Adding accounts
 
