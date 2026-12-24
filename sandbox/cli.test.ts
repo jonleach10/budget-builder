@@ -31,6 +31,13 @@ vi.mock("./ratesStandIn.ts", async (importOriginal) => ({
   }),
 }));
 
+// The collector is covered by reportsCollector.test.ts.
+const startReportsCollector = vi.hoisted(() => vi.fn());
+vi.mock("./reportsCollector.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./reportsCollector.ts")>()),
+  startReportsCollector,
+}));
+
 type FakeProcess = { pid: number; ppid: number; pgid: number; command: string };
 
 const SHELL = 11690;
@@ -153,9 +160,9 @@ afterEach(() => {
   child.spawn.mockReset();
 });
 
-/** Runs the sandbox command, as `npm run sandbox:<name>` does. */
-async function sandbox(name: string): Promise<void> {
-  process.argv = [argv[0], "sandbox/cli.ts", name];
+/** Runs the sandbox command, as `npm run sandbox:<name> -- <flags>` does. */
+async function sandbox(name: string, ...flags: string[]): Promise<void> {
+  process.argv = [argv[0], "sandbox/cli.ts", name, ...flags];
   vi.resetModules();
   await import("./cli.ts");
 }
@@ -256,6 +263,43 @@ describe("sandbox:prod", () => {
     // The first exit is the one that ends the real process.
     server.emit("exit", 143);
     expect(exit).toHaveBeenNthCalledWith(1, 1);
+  });
+
+  describe("error reports", () => {
+    /** The Sentry settings the build and the server each got. */
+    async function sentrySettings(...flags: string[]) {
+      vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", "https://realkey@o0.ingest.example.com/1");
+      vi.stubEnv("SENTRY_AUTH_TOKEN", "a-real-token");
+      startReportsCollector.mockReset();
+      startReportsCollector.mockResolvedValue({ url: "http://127.0.0.1:3101", close: async () => {} });
+      fakeServer();
+      await sandbox("prod", ...flags);
+      await vi.waitFor(() => expect(child.spawn.mock.calls.length).toBe(1));
+      vi.unstubAllEnvs();
+
+      const build = child.execFileSync.mock.calls.find(([, args]) => args.includes("build"));
+      return [build?.[2].env, child.spawn.mock.calls[0][2].env].map((env) => ({
+        key: env.NEXT_PUBLIC_SENTRY_DSN,
+        token: env.SENTRY_AUTH_TOKEN,
+      }));
+    }
+
+    it("are off by default, even with a key and token set in the shell", async () => {
+      expect(await sentrySettings()).toEqual([
+        { key: "", token: "" },
+        { key: "", token: "" },
+      ]);
+      expect(startReportsCollector).not.toHaveBeenCalled();
+    });
+
+    it("go to the collector on this machine with --reports", async () => {
+      const key = "http://madeupkey@127.0.0.1:3101/1";
+      expect(await sentrySettings("--reports")).toEqual([
+        { key, token: "" },
+        { key, token: "" },
+      ]);
+      expect(startReportsCollector).toHaveBeenCalledOnce();
+    });
   });
 
   it("keeps serving when the sandbox still runs once the server listens", async () => {
