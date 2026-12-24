@@ -269,9 +269,7 @@ export function buildReviewInbox({
     )
     .sort(byNewest);
 
-  const candidates = rows.filter(
-    (stored) => isOpenToPairing(stored) && !stored.hidden,
-  );
+  const candidates = rows.filter(isOpenToPairing);
   // A duplicate stays in totals until hidden, so it's listed whether or not
   // it needs review.
   const duplicates = rows

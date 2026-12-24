@@ -67,10 +67,15 @@ function keyOf({ accountId, fingerprint }: RowId): string {
   return JSON.stringify([accountId, fingerprint]);
 }
 
-/** Matches the guard in `import_transactions`. */
+/**
+ * Matches the guard in `import_transactions`, and leaves out hidden rows, which
+ * that guard doesn't check: the owner took them out of every total.
+ */
 export function isOpenToPairing(row: StoredTransaction): boolean {
   return (
-    row.transferPairId === null && (row.type === null || row.type === "transfer")
+    !row.hidden &&
+    row.transferPairId === null &&
+    (row.type === null || row.type === "transfer")
   );
 }
 
