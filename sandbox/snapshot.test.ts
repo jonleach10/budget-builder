@@ -52,6 +52,11 @@ describe("isSeedInput", () => {
       expect(isSeedInput(path), path).toBe(false);
     }
   });
+
+  // A flow test added to the list would otherwise mean a full seed on the next run.
+  it.each(["sandbox/shards.ts", "sandbox/shardCli.ts"])("leaves out %s, which only says which flows run", (path) => {
+    expect(isSeedInput(path)).toBe(false);
+  });
 });
 
 describe("seedInputs", () => {
@@ -61,6 +66,7 @@ describe("seedInputs", () => {
     expect(paths).toContain("supabase/migrations/20261031120000_first_schema.sql");
     expect(paths.filter((path) => path.endsWith("20261031120000_first_schema.sql"))).toHaveLength(1);
     expect(paths.some((path) => path.startsWith("sandbox/flows/"))).toBe(false);
+    expect(paths.filter((path) => path.startsWith("sandbox/shard"))).toEqual([]);
     expect(paths).toEqual([...paths].sort());
   });
 });
