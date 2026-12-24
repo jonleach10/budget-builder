@@ -195,14 +195,21 @@ describe("a server crash", () => {
     expect(bodies[0]).not.toContain("SAMPLE");
   });
 
-  // The stack's text keeps the message it was made with, so a line of that one
+  // The stack's text keeps the message it was written with, so a line of that one
   // could pass for a frame while the scrubber checks the new one.
-  describe("whose message was replaced after its stack was made", () => {
-    // The stack is set by hand, because Vitest writes its text on first use, not when it's made.
+  describe("whose message was replaced after its stack was written", () => {
     const replaced = (message: string) =>
       Object.assign(new Error(message), {
         stack: ["Error: x", "    at REWE (/a/.next/server/a.js:12:50)", ...STACK].join("\n"),
       });
+
+    it("keeps its old text in this Node too, once the stack has been read", () => {
+      const error = new Error("x\n    at REWE (/a/.next/server/a.js:12:50)");
+      expect(error.stack).toContain("REWE");
+      error.message = "The rows can't be read.";
+
+      expect(error.stack).toContain("REWE");
+    });
 
     it.each([
       ["replaced", replaced("The rows can't be read.")],
@@ -234,10 +241,9 @@ describe("a server crash", () => {
     });
   });
 
-  it("keeps the frames of the app's own errors, which name themselves after their stack is made", async () => {
+  it("keeps the frames of an app error whose stack was written before it named itself", async () => {
     start();
     const failure = new BudgetError("invalid-month");
-    // As Node writes it: the class's name comes from its constructor, too late for the stack.
     failure.stack = [`Error: ${failure.message}`, ...STACK].join("\n");
     crash(failure);
 

@@ -2,10 +2,11 @@ import type { getClient } from "@sentry/nextjs";
 
 /**
  * The SDK reads frames from the stack's text. In Node and Chrome that text
- * starts with the message as it was when the stack was made, so once a message
- * is replaced, a line of the old one could pass for a frame while the scrubber
- * checks the new one. This runs on the error itself, because a report no longer
- * holds the stack's text. See docs/adr/0015.
+ * starts with the message. It's written once, when the error is made or its
+ * stack is first read, and never again. So if the message is replaced after
+ * that, a line of the old one could pass for a frame while the scrubber checks
+ * the new one. This runs on the error itself, because a report no longer holds
+ * the stack's text. See docs/adr/0015.
  */
 
 /** The class at the start of the text. Node adds its own errors' code after it. */
@@ -18,7 +19,10 @@ function isSafariStack(stack: string): boolean {
   return stack.trimEnd().split("\n").every((line) => SAFARI_LINE.test(line));
 }
 
-/** The name may differ from the error's own, which a class often sets after its stack is made. */
+/**
+ * Any class's name will do, because the text can be written before the error's
+ * own class names itself. A name is one word, so it can't hold a frame.
+ */
 function startsWithMessage(stack: string, message: string): boolean {
   const name = CLASS_NAME.exec(stack)?.[0];
   if (name === undefined) return false;

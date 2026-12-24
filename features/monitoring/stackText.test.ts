@@ -7,7 +7,7 @@ import { framesAreFromCode } from "./stackText";
 const PLANTED_FRAME = "    at REWE (/a/.next/server/a.js:12:50)";
 const CODE = "    at store (/var/task/.next/server/chunks/ssr/a.js:12:3456)";
 
-/** An error as V8 leaves it: the message as it is now, and the stack's text as it was made. */
+/** An error with the message it has now, and its stack's text as it was once written. */
 function withStack(stack: string, message: string): Error {
   return Object.assign(new Error(message), { stack });
 }
@@ -16,9 +16,8 @@ describe("framesAreFromCode", () => {
   it.each([
     ["an error nobody changed", new TypeError("SAMPLE REWE")],
     ["the app's own errors", new DatabaseError("read-rules")],
-    // Node writes the stack before the class gives itself its own name.
     [
-      "the app's own errors, as Node writes them",
+      "one of them whose stack was written before it named itself",
       Object.assign(new DatabaseError("read-rules"), { stack: `Error: A database request failed.\n${CODE}` }),
     ],
     ["a failed read", new ReadRowsError("read-rules")],

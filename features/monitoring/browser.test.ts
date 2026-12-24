@@ -86,7 +86,7 @@ describe("a browser crash", () => {
     }
   });
 
-  it("keeps no frame of a Chrome stack when the message was replaced after the stack was made", async () => {
+  it("keeps no frame of a Chrome stack when the message was replaced after the stack was written", async () => {
     start();
     const old = `Error: x\n    at REWE (${ORIGIN}/${SCRIPT}:12:50)`;
     uncaught(Object.assign(new Error("Replaced."), { stack: [old, ...CHROME_STACK].join("\n") }));
