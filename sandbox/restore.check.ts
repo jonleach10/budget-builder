@@ -96,10 +96,13 @@ function rowsIn(table: string): number {
   return Number(psql(`select count(*) from public.${table}`));
 }
 
-function grantInSteps(): string {
-  const grant = /```sql\n(grant [^`]+)```/.exec(readFileSync("docs/restore.md", "utf8"));
-  if (grant === null) throw new Error("docs/restore.md has no grant.");
-  return grant[1];
+/** The grant or revoke the owner runs, from the written steps themselves. */
+function sqlInSteps(verb: "grant" | "revoke"): string {
+  const sql = [...readFileSync("docs/restore.md", "utf8").matchAll(/```sql\n([^`]+)```/g)]
+    .map((match) => match[1])
+    .find((block) => block.startsWith(`${verb} `));
+  if (sql === undefined) throw new Error(`docs/restore.md has no ${verb}.`);
+  return sql;
 }
 
 /** The same rows under one ID, so two logins' backups can be compared. */
@@ -109,7 +112,7 @@ function withoutLogin({ counts, rows }: BackupData) {
 }
 
 test("a backup restores into a new project through the real API", async ({}, testInfo) => {
-  // It runs the script nine times, each a new process.
+  // It runs the script eight times, each a new process.
   test.setTimeout(180_000);
   assertLocalSupabase(required("SANDBOX_URL"));
   const original = await backUp(await signIn(OWNER, readTotpSecret(OWNER)));
@@ -125,7 +128,7 @@ test("a backup restores into a new project through the real API", async ({}, tes
     psql(`truncate ${TABLES}; delete from auth.users;`);
     psql(`revoke all on ${TABLES} from service_role`);
     expect(restore(file, "restore\n").said).toContain("The secret key can't use this project's tables yet");
-    psql(grantInSteps());
+    psql(sqlInSteps("grant"));
     expect(restore(file, "restore\n").said).toContain("This project has no login yet");
     check(await clientWith("SANDBOX_SECRET_KEY").auth.admin.createUser({ ...NEW_LOGIN, email_confirm: true }));
 
@@ -136,12 +139,17 @@ test("a backup restores into a new project through the real API", async ({}, tes
     expect(BACKUP_TABLES.map(({ name }) => rowsIn(name))).toEqual(BACKUP_TABLES.map(() => 0));
 
     // Postgres refuses a rule with both a type and a category, after three tables are in.
-    const [rule, ...rules] = original.data.rows.rules;
-    const broken = { ...original.data.rows, rules: [{ ...rule, type: "personal" }, ...rules] };
+    // Every rule gets a type, because which ones have a category changes with each seed's IDs.
+    const rules = original.data.rows.rules.map((rule) => ({ ...rule, type: "personal" }));
+    expect(rules.some((rule) => "category_id" in rule && rule.category_id !== null)).toBe(true);
+    const broken = { ...original.data.rows, rules };
     const brokenFile = testInfo.outputPath("data.json");
     writeFileSync(brokenFile, JSON.stringify({ ...original.data, rows: broken }));
     const partway = restore(brokenFile, "restore\n");
-    expect(partway.said).toContain("The restore didn't finish, so this project may hold only part");
+    expect(partway.said).toContain("This file has no checksum");
+    expect(partway.said).toContain(
+      "The restore stopped at rules (code 23514), so this project may hold only part",
+    );
     expect(partway.status).toBe(1);
     expect(rowsIn("transactions")).toBe(original.data.counts.transactions);
     expect(rowsIn("rules")).toBe(0);
@@ -151,13 +159,16 @@ test("a backup restores into a new project through the real API", async ({}, tes
     const whole = restore(file, "restore\n");
     expect(whole.said).toContain("Restore finished.");
     expect(whole.status).toBe(0);
+    expect(whole.said).not.toContain("checksum");
     console.log(whole.said);
+
+    // Read back as the new login, with MFA, through row-level security, once
+    // the secret key's rights are gone, as at the end of a real restore.
+    psql(sqlInSteps("revoke"));
+    const again = await backUp(await signIn(NEW_LOGIN));
+    expect(withoutLogin(again.data)).toEqual(withoutLogin(original.data));
   } finally {
     // As the local stack had it, since the seed's snapshot doesn't hold grants.
     psql(`grant all on ${TABLES} to service_role`);
   }
-
-  // Read back as the new login, with MFA, through row-level security.
-  const again = await backUp(await signIn(NEW_LOGIN));
-  expect(withoutLogin(again.data)).toEqual(withoutLogin(original.data));
 });
