@@ -122,7 +122,7 @@ unset SUPABASE_DB_PASSWORD
 
 ### 5. Let the secret key write to the tables
 
-A new Supabase project may not give its secret key any access to the tables. In the new project, open the **SQL Editor**, start a new query, paste this and click **Run**:
+A new Supabase project may not give its secret key any access to the tables. In the new project, open the **SQL Editor** and start a new query. Look at the address in Safari: the ID after `/project/` must end in the four letters from step 1, because your live project would accept this too. Then paste this and click **Run**:
 
 ```sql
 grant select, insert on all tables in schema public to service_role;
@@ -177,8 +177,11 @@ You should see "Restore finished", with the same count for every table.
 
 If you see anything else, find it here:
 
-- **"This project already holds rows"**: check step 1's four letters, in case this is your live project. Nothing in it was changed. If it's the new project, something was added to it early: delete it and start again from step 1.
-- **"Don't use it"**, or the window closed or the Mac slept before "Restore finished": part of the backup may be in the new project, and part not. Nothing cleans that up for you. Delete the new project, as in "Finish a test restore" below, and start again from step 1. Your backup file is fine.
+- **"This project already holds rows"** or **"The secret key can't use this project's tables yet"**: nothing was changed. First check that this is the new project. Look at the URL you pasted in step 7, higher up in this window. The four letters before `.supabase.co` must be the ones you wrote down in step 1.
+  - **If they differ, this may be your live project.** Don't run step 5 in it. Do step 9, then steps 7 and 8 again with the new project's URL and key.
+  - If they match and it already holds rows, something was added to it early. Delete it and start again from step 1.
+  - If they match and the key can't use the tables, do step 5 again, then this step.
+- **"Don't use it"**, or the window closed or the Mac slept before "Restore finished": part of the backup may be in the new project, and part not. Nothing cleans that up for you. Do step 9, delete the new project with the three items of "Finish a test restore" below, and start again from step 1. Your backup file is fine.
 - **"This backup is in format"** and two numbers: the app's data has changed since the backup was made. Your backup file is fine, and the project is unchanged. If the message names "Restore an older backup", follow [that part](#restore-an-older-backup) below.
 - **Any other message:** the project is unchanged. Do the one thing the message asks, then run this step again.
 
@@ -201,7 +204,7 @@ In the new project, open the **Table Editor**, then `transactions`. You should s
 **Do this the same day.** Until you do, the spare project holds a full copy of your bank text and account digits.
 
 1. In the dashboard, open the spare project. Check its ID's last four letters against step 1, because the next click can't be undone.
-2. Open Project Settings, then **General**, and click **Delete project**. Type the name it asks for: `restore-test`.
+2. Open Project Settings, then **General**, and click **Delete project**. Type the name it asks for, the one you gave it in step 1.
 3. You should see your live project still listed, and the spare one gone. Its secret key goes with it.
 
 Your checkout is still linked to the deleted project. That's fine: the [deploy steps](deploy-steps.md#7-run-a-migration) link it to the live one again before each migration.
@@ -228,13 +231,15 @@ Start here only once step 8 said "Restore finished" and step 10 showed your rows
 
 5. If the app is online, switch it too, with [step 10 of the deploy steps](deploy-steps.md#10-switch-the-app-to-another-supabase-project). If it isn't, log in to the app on your Mac and set up your authenticator app when it asks. You should see the rows you expect on Overview.
 
-   Step 10 ends with Part 1 of the hosted checklist. S8 there can fail on a new project, because Supabase may give the secret key's role fewer rights than your old project had. The app doesn't use that right, so note it and carry on.
+   Either way, the new project now needs Part 1 of the [hosted checklist](hosted-checklist.md#part-1-supabase-before-go-live), because it's the one that holds your rows. Step 10 ends with it. If the app isn't online, do it now. S8 there can fail on a new project, because Supabase may give the secret key's role fewer rights than your old project had. The app doesn't use that right, so note it and carry on.
 6. Keep the old project until the app shows the rows you expect from the new one. Anything you changed after the backup was made is only in the old project.
 7. Take a new backup from Settings.
 
 ## Restore an older backup
 
-Only for a backup that step 8 refused because its format is older than the script's. The last code that could read it is in this repo's history, so you use that code for one run. Stay in the same terminal window, so the address and the key are still set.
+Only for a backup that step 8 refused because its format is older than the script's. The last code that could read it is in this repo's history, so you use that code for one run.
+
+Do step 9 first. Installing the older code runs other people's programs on your Mac, and they shouldn't be able to read the key.
 
 Put the backup's format number, the first of the two in the message, in place of the `1`:
 
@@ -252,7 +257,7 @@ git switch --detach "CODE^"
 npm ci
 ```
 
-Now run step 8 again. When it says "Restore finished", go back to today's code **before you do anything else**:
+Now do steps 7 and 8 again. When it says "Restore finished", do step 9 straight away. Then go back to today's code **before you do anything else**:
 
 ```sh
 git switch main
@@ -262,4 +267,4 @@ git switch main
 npm ci
 ```
 
-Now carry on from step 9. Anything the app has learned to store since the backup was made starts out empty.
+Now carry on from step 10. Anything the app has learned to store since the backup was made starts out empty.
