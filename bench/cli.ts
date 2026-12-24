@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { assertLocalSupabase, assertLoopbackPorts, assertNoEnvLocal } from "../sandbox/guard.ts";
 import { isProductionServer, listenerPidsFrom } from "../sandbox/mode.ts";
 import { readStatus } from "../sandbox/status.ts";
+import { benchAppEnv } from "./appEnv.ts";
 import { parseArgs, stamp, type BenchOptions } from "./args.ts";
 import { parseBuildRoutes } from "./buildOutput.ts";
 import { accountIds, pgStatStatementsAvailable, rowCounts, snapshotRows } from "./db.ts";
@@ -274,10 +275,7 @@ async function main(): Promise<void> {
         : "Token checks as the sandbox signs them (--auth es256): getClaims() checked each ES256 token locally against the cached key set, with no Auth call, as the hosted project would only after it moves to asymmetric signing keys (P01). Hosted today pays one Auth round trip per check that this run doesn't.",
     );
 
-    const appEnv = {
-      NEXT_PUBLIC_SUPABASE_URL: serverUrl,
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishableKey,
-    };
+    const appEnv = benchAppEnv(serverUrl, publishableKey);
 
     let buildOutput = "";
     if (!reuse) {
