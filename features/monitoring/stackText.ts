@@ -59,7 +59,9 @@ export const currentStacksOnly = {
     // Not beforeSend, which the SDK skips for reports of its own failures.
     client.on("beforeSendEvent", (event, hint) => {
       if (framesAreFromCode(hint?.originalException)) return;
-      for (const exception of event.exception?.values ?? []) delete exception.stacktrace;
+      // In a new object, because the SDK compares the next error with this one to drop a repeat.
+      const values = event.exception?.values?.map((exception) => ({ ...exception, stacktrace: undefined }));
+      event.exception = { ...event.exception, values };
     });
   },
 };

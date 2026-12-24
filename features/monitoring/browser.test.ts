@@ -97,6 +97,18 @@ describe("a browser crash", () => {
     expect(body).not.toContain("frames");
   });
 
+  it.each([
+    ["kept its message", "x"],
+    ["had its message replaced", "Replaced."],
+  ])("is sent once when it repeats, for an error that %s", async (_name, message) => {
+    start();
+    for (let time = 0; time < 3; time += 1) {
+      uncaught(Object.assign(new Error(message), { stack: ["Error: x", ...CHROME_STACK].join("\n") }));
+    }
+
+    expect(await sent()).toHaveLength(1);
+  });
+
   // A real Safari stack: it holds no message, so a new one leaves nothing out of date.
   it("keeps the frames of a Safari stack, which holds no message", async () => {
     start();
