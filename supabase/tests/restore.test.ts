@@ -393,17 +393,50 @@ describe("a restore that fails partway", () => {
     });
   });
 
-  it("says nothing was written when the first write fails, and a second run then works", async () => {
+  it("doesn't call it finished when the connection throws before the rows are counted", async () => {
+    const project = await newProject();
+    const client = secretKeyClient(project);
+    let written = false;
+    const throwing = {
+      auth: client.auth,
+      from: (table: string) => {
+        if (written) throw new Error("SYNTHETIC SHOP");
+        written = table === "settings" && sent > 0;
+        const query = client.from(table);
+        const insert = (rows: never) => {
+          sent += 1;
+          return query.insert(rows);
+        };
+        return { ...query, insert };
+      },
+    } as unknown as typeof client;
+    let sent = 0;
+
+    expect(await restoreBackup(throwing, data, yes)).toEqual({
+      ok: false,
+      message: `The rows were sent but can't be counted, so this project may hold only part of the backup. ${START_AGAIN}`,
+    });
+    expect(await countsIn(project)).toEqual(data.counts);
+  });
+
+  it.each([
+    [
+      "the database answers with a code",
+      "23514",
+      "The first write failed at accounts (code 23514), so nothing was restored and the project is still empty. Run the restore again. If it stops here twice, ask for help with the table and the code.",
+    ],
+    [
+      "the connection drops",
+      "",
+      "The first write failed at accounts, so nothing was restored and the project is still empty. Check your connection, then run the restore again.",
+    ],
+  ])("says nothing was written when %s at the first write, and a second run then works", async (_name, code, message) => {
     const project = await newProject();
     const client = secretKeyClient(project, async ({ action }) => {
-      if (action === "insert") throw databaseError("08006");
+      if (action === "insert") throw databaseError(code);
     });
 
-    expect(await restoreBackup(client, data, yes)).toEqual({
-      ok: false,
-      message:
-        "The first write failed at accounts (code 08006), so nothing was restored and the project is still empty. Check your connection, then run the restore again.",
-    });
+    expect(await restoreBackup(client, data, yes)).toEqual({ ok: false, message });
     expect(await countsIn(project)).toEqual(NO_ROWS);
     expect(await restoreBackup(secretKeyClient(project), data, yes)).toMatchObject({ ok: true });
   });
