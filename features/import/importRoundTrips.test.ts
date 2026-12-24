@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/features/fx/dates";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import type { Countries } from "@/features/settings/countries";
 import {
   accounts,
@@ -92,6 +93,7 @@ async function roundTrips(
       files: fileNames.map((name) => new File([loadFixture(name)], name)),
       client,
       fetch,
+      report: ignoreReports,
       today: TODAY,
       countries,
     }),

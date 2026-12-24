@@ -44,7 +44,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
-| `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07 |
+| `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10 |
 | `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
 | Any other address | None | NAV-02 |
@@ -1838,7 +1838,7 @@ What a save does to the form that sent it while it runs, and when its reply is l
 
 ## When something crashes
 
-Until #77 adds the app's own error page, a crash still shows what it did before. These flows check what leaves the app. The build for ERR-01 and ERR-02 has a made-up Sentry key whose address is a collector on this machine: start it with `npm run sandbox:prod -- --reports`, and add `--reports` to the flows. Nothing in the sandbox ever reaches Sentry.
+Until #77 adds the app's own error page, a crash still shows what it did before. These flows check what leaves the app. The build for ERR-01, ERR-02 and ERR-10 has a made-up Sentry key whose address is a collector on this machine: start it with `npm run sandbox:prod -- --reports`, and add `--reports` to the flows. Nothing in the sandbox ever reaches Sentry.
 
 ### ERR-01 A crash in the browser sends a scrubbed report
 
@@ -1864,7 +1864,7 @@ Until #77 adds the app's own error page, a crash still shows what it did before.
 
 **Result**: the collector gets one report from the server, for the route `/budget`, with the same limits as ERR-01.
 
-### ERR-03 Without a key, a crash sends nothing
+### ERR-03 Without a key, a crash or a broken import sends nothing
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
@@ -1872,7 +1872,7 @@ Until #77 adds the app's own error page, a crash still shows what it did before.
 - **Start**: as ERR-01, on a server without `--reports`, which is the default.
 - **Automated in**: `errorReports.spec.ts`, at desktop width.
 
-1. Do step 1 of ERR-01, then step 1 of ERR-02.
+1. Do step 1 of ERR-01, step 1 of ERR-02, then step 2 of ERR-10.
 
 **Result**: the page asks nothing of any address but the app's and the local Supabase's.
 
@@ -1887,6 +1887,21 @@ Until #77 adds the app's own error page, a crash still shows what it did before.
 1. Open the address of each script on the page, then the same address with `.map` at the end.
 
 **Result**: each script opens, and each `.map` address gives 404.
+
+### ERR-10 A broken import is reported, and a wrong file isn't
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/import`, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths.
+
+1. Import a CSV that isn't a bank statement.
+2. Take away the app's right to store an import in the sandbox's database, then import good statements.
+
+**Result**: step 1 shows the message from IMP-04, and nothing is sent. Step 2 shows "The import didn't finish. Try again. Rows already stored are skipped.", and the collector gets one report from the server, for the route `/import`. It says the class of error and that `import-transactions` failed. It holds no file name, no row and nothing the database said.
+
+If a run is stopped halfway, imports in the sandbox can stay broken. `npm run sandbox:flows -- errorReports.spec.ts` puts it right, because each test there gives the right back at its end.
 
 ## A user with no rows
 
