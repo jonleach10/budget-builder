@@ -13,6 +13,9 @@ const MIGRATIONS_DIR = fileURLToPath(new URL("../migrations", import.meta.url));
 const SUPABASE_STAND_IN = `
   create role anon nologin noinherit;
   create role authenticated nologin noinherit;
+  -- What a secret key runs as. It gets no tables here, because a new Supabase
+  -- project may give it none (docs/restore.md has the owner grant them).
+  create role service_role nologin noinherit bypassrls;
 
   create schema auth;
   create table auth.users (id uuid primary key);
@@ -25,7 +28,7 @@ const SUPABASE_STAND_IN = `
   $$;
 
   grant usage on schema auth to anon, authenticated;
-  grant usage on schema public to anon, authenticated;
+  grant usage on schema public to anon, authenticated, service_role;
   grant execute on all functions in schema auth to anon, authenticated;
   alter default privileges in schema public
     grant all on tables to anon, authenticated;
@@ -141,9 +144,13 @@ export async function createTestDatabase(): Promise<PGlite> {
 
 export type Session =
   | { role: "anon" }
+  | { role: "service_role" }
   | { role: "authenticated"; user: TestUser; aal: "aal1" | "aal2" };
 
 export const LOGGED_OUT: Session = { role: "anon" };
+
+/** A request made with the project's secret key. */
+export const SECRET_KEY: Session = { role: "service_role" };
 
 export function withMfa(user: TestUser): Session {
   return { role: "authenticated", user, aal: "aal2" };
@@ -154,7 +161,7 @@ export function passwordOnly(user: TestUser): Session {
 }
 
 function claimsOf(session: Session): string {
-  if (session.role === "anon") return JSON.stringify({ role: "anon" });
+  if (session.role !== "authenticated") return JSON.stringify({ role: session.role });
   return JSON.stringify({
     role: session.role,
     sub: session.user.id,

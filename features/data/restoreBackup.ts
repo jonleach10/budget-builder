@@ -1,0 +1,171 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  BACKUP_TABLES,
+  type BackupData,
+  type BackupRow,
+  type BackupTableName,
+} from "./backupFormat.ts";
+
+type Counts = Readonly<Record<BackupTableName, number>>;
+
+/** A failure's message holds fixed text, table names and counts, never what the database said. */
+export type RestoreResult =
+  | { ok: true; counts: Counts }
+  | { ok: false; message: string };
+
+type Refusal = { ok: false; message: string };
+
+/** Rows sent in one request, which Postgres stores all of or none of. */
+const ROWS_PER_WRITE = 500;
+
+const NOT_REACHED =
+  "The project didn't answer this URL and secret key, so nothing was restored. Check both, and your connection.";
+
+const NO_LOGIN =
+  "This project has no login yet, so nothing was restored. Add yours in the Supabase dashboard, then run the restore again.";
+
+const MANY_LOGINS =
+  "This project has more than one login, so nothing was restored. A new project has only yours.";
+
+const NO_TABLES =
+  "This project doesn't have all the app's tables yet, so nothing was restored. Apply the migrations, then run the restore again.";
+
+const NO_GRANT =
+  "The secret key can't use this project's tables yet, so nothing was restored. Run the grant from the restore steps, then run the restore again.";
+
+const HOLDS_ROWS =
+  "This project already holds rows, so nothing was restored. A restore only goes into a new, empty project. Check that the URL and secret key are the new project's.";
+
+const NOT_CONFIRMED = "Nothing was restored, because you didn't confirm.";
+
+const FIRST_WRITE_FAILED =
+  "The first write failed, so nothing was restored and the project is still empty. Check your connection, then run the restore again.";
+
+const START_AGAIN =
+  "Don't use it. The backup file is unchanged. Delete this project in the Supabase dashboard, then start again from step 1 with a new one.";
+
+const PARTWAY = `The restore stopped partway, so this project holds only part of the backup. ${START_AGAIN}`;
+
+/** What Supabase's API and Postgres answer for a table or a column that isn't there. */
+const MISSING = new Set(["PGRST205", "42P01", "42703"]);
+
+/** What Postgres answers when a role has no rights to a table. */
+const NO_RIGHTS = "42501";
+
+function refused(message: string): Refusal {
+  return { ok: false, message };
+}
+
+function isRefusal(value: object): value is Refusal {
+  return "ok" in value && value.ok === false;
+}
+
+function refusalFor(error: unknown): Refusal {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (typeof code === "string" && MISSING.has(code)) return refused(NO_TABLES);
+  return refused(code === NO_RIGHTS ? NO_GRANT : NOT_REACHED);
+}
+
+/**
+ * Every row in every table, whoever owns it: a secret key reads past row-level
+ * security. Naming the columns finds a project whose migrations are behind,
+ * which otherwise wouldn't show until a write failed partway.
+ */
+async function countRows(client: SupabaseClient): Promise<Counts | Refusal> {
+  const counts: Partial<Record<BackupTableName, number>> = {};
+  for (const { name, columns } of BACKUP_TABLES) {
+    const { count, error } = await client
+      .from(name)
+      .select(columns.join(","), { count: "exact" })
+      .limit(0);
+    if (error || typeof count !== "number") return refusalFor(error);
+    counts[name] = count;
+  }
+  return counts as Counts;
+}
+
+/** The new project's one login, once it's sure the project is ready and empty. */
+async function emptyProjectsLogin(client: SupabaseClient): Promise<{ userId: string } | Refusal> {
+  // Only a secret key may list logins, so a key that would count every table
+  // as empty, because row-level security hides the rows, stops here.
+  const { data, error } = await client.auth.admin.listUsers({ page: 1, perPage: 2 });
+  if (error) return refused(NOT_REACHED);
+
+  const counts = await countRows(client);
+  if (isRefusal(counts)) return counts;
+  // Before the logins, because it's the refusal that matters most.
+  if (Object.values(counts).some((count) => count > 0)) return refused(HOLDS_ROWS);
+
+  const [login, another] = data.users;
+  if (login === undefined) return refused(NO_LOGIN);
+  if (another !== undefined) return refused(MANY_LOGINS);
+  return { userId: login.id };
+}
+
+/** The row as it was, under the new login, without the columns Postgres works out. */
+function rowFor(userId: string, row: BackupRow, generated: readonly string[]): BackupRow {
+  const kept = Object.entries(row).filter(([column]) => !generated.includes(column));
+  return { ...Object.fromEntries(kept), user_id: userId };
+}
+
+/** Writes every table in the format's order. False as soon as one request fails. */
+async function writeRows(
+  client: SupabaseClient,
+  data: BackupData,
+  userId: string,
+): Promise<boolean> {
+  for (const { name, generated } of BACKUP_TABLES) {
+    const rows = data.rows[name].map((row) => rowFor(userId, row, generated));
+    for (let start = 0; start < rows.length; start += ROWS_PER_WRITE) {
+      // Only ever an insert. A row that's already there makes it fail, and stays as it is.
+      const { error } = await client.from(name).insert(rows.slice(start, start + ROWS_PER_WRITE));
+      if (error) return false;
+    }
+  }
+  return true;
+}
+
+async function failedWrite(client: SupabaseClient): Promise<Refusal> {
+  const counts = await countRows(client);
+  const stillEmpty = !isRefusal(counts) && Object.values(counts).every((count) => count === 0);
+  return refused(stillEmpty ? FIRST_WRITE_FAILED : PARTWAY);
+}
+
+/** Such as "transactions 1204 of 1205", for each table that differs. */
+function differences(counts: Counts, expected: Counts): string[] {
+  return BACKUP_TABLES.filter(({ name }) => counts[name] !== expected[name]).map(
+    ({ name }) => `${name} ${counts[name]} of ${expected[name]}`,
+  );
+}
+
+/**
+ * Loads a backup into a new, empty project, under its one login. `client` holds
+ * the project's secret key. Nothing is written until the project has been found
+ * empty, `confirm` has said yes, and it has been found empty again.
+ *
+ * Each request is its own transaction, so a failure can leave part of the
+ * backup behind. Nothing here deletes it: code that can delete rows could one
+ * day be pointed at the live project. The owner deletes the new project instead,
+ * and until then a second run refuses it, because it holds rows.
+ */
+export async function restoreBackup(
+  client: SupabaseClient,
+  data: BackupData,
+  confirm: () => Promise<boolean>,
+): Promise<RestoreResult> {
+  const before = await emptyProjectsLogin(client);
+  if (isRefusal(before)) return before;
+  if (!(await confirm())) return refused(NOT_CONFIRMED);
+
+  const login = await emptyProjectsLogin(client);
+  if (isRefusal(login)) return login;
+  if (!(await writeRows(client, data, login.userId))) return failedWrite(client);
+
+  const counts = await countRows(client);
+  if (isRefusal(counts)) return refused(PARTWAY);
+  const different = differences(counts, data.counts);
+  if (different.length === 0) return { ok: true, counts };
+  return refused(
+    `The project's rows don't match the backup: ${different.join(", ")}. ${START_AGAIN}`,
+  );
+}
