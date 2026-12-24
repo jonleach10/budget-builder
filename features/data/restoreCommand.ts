@@ -27,6 +27,9 @@ const WRONG_KEY =
 
 const NOT_READ = "The backup file can't be opened, so nothing was restored. Check its path.";
 
+const NO_CHECKSUM =
+  "This file has no checksum, so a changed value can't be found. Use the zip if you have it.";
+
 const NOT_STARTED = "The restore couldn't start, so nothing was restored. Run it again.";
 
 /** The word that starts the restore. Return alone, or anything else, stops it. */
@@ -81,6 +84,7 @@ async function run({ paths, env, readFile, connect, ask, say }: RestoreCommandDe
 
   say(`Backup made ${timeOf(backup.data.madeAt)}. Rows in it:`);
   countLines(backup.data.counts).forEach(say);
+  if (!backup.hasChecksum) say(NO_CHECKSUM);
 
   const result = await restoreBackup(connect(project.url, secretKey), backup.data, async () => {
     say("");
@@ -97,9 +101,9 @@ async function run({ paths, env, readFile, connect, ask, say }: RestoreCommandDe
 
 /**
  * Restores the named backup into the project the environment names. Says only
- * fixed words, counts and four letters of the project's ID: never a row, the
- * URL, the key or an error's own text, which could quote one. Gives whether it
- * all worked.
+ * fixed words, counts, an error's code and four letters of the project's ID:
+ * never a row, the URL, the key or an error's own words, which could quote one.
+ * Gives whether it all worked.
  */
 export async function restoreCommand(deps: RestoreCommandDeps): Promise<boolean> {
   // restoreBackup answers for its own failures, so a throw comes from before any write.

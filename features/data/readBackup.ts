@@ -7,16 +7,33 @@ import {
   type BackupData,
 } from "./backupFormat.ts";
 
-/** A refusal's message is always one of the fixed texts here, so it never holds row data. */
+/** A refusal's message is fixed text, or fixed text and a format number, so it never holds row data. */
 export type ReadBackupResult =
-  | { ok: true; data: BackupData }
+  | {
+      ok: true;
+      data: BackupData;
+      /** Whether a checksum showed that nothing in the file has changed. Only the zip has one. */
+      hasChecksum: boolean;
+    }
   | { ok: false; message: string };
 
 const DAMAGED =
   "This backup file is damaged or incomplete, so nothing was restored. Try another backup.";
 
-const UNKNOWN_VERSION =
-  "This backup has a format version this script can't restore, so nothing was restored. Use the version of the repo that made the backup.";
+function otherFormat(version: number): string {
+  const next =
+    version < BACKUP_FORMAT_VERSION
+      ? 'Follow "Restore an older backup" in docs/restore.md.'
+      : "Get the newest code with step 3 in docs/restore.md, then run the restore again.";
+  return `This backup is in format ${version} and this script restores format ${BACKUP_FORMAT_VERSION}, so nothing was restored. ${next}`;
+}
+
+/** Each column that names a row in another table, and that table. */
+const LINKS = {
+  account_id: "accounts",
+  category_id: "categories",
+  suggested_category_id: "categories",
+} as const;
 
 type Fields = Readonly<Record<string, unknown>>;
 
@@ -85,9 +102,24 @@ function isWhole(file: Fields): boolean {
   if (!BACKUP_TABLES.every(({ name, columns }) => isWholeTable(rows[name], counts[name], columns))) {
     return false;
   }
+  const tables = rows as Readonly<Record<string, readonly Fields[]>>;
   // A restore gives every row to one new login, so rows of two owners would be mixed for good.
-  const owners = names.flatMap((name) => (rows[name] as Fields[]).map((row) => row.user_id));
-  return new Set(owners).size === 1;
+  const owners = names.flatMap((name) => tables[name].map((row) => row.user_id));
+  return new Set(owners).size === 1 && linksHold(tables);
+}
+
+/**
+ * Whether every account and category a row names is in the file. The database
+ * would refuse one that isn't, but only partway through a restore. Transfer
+ * pairs aren't checked, because the app can store half of one.
+ */
+function linksHold(tables: Readonly<Record<string, readonly Fields[]>>): boolean {
+  return Object.entries(LINKS).every(([column, target]) => {
+    const ids = new Set(tables[target].map((row) => row.id));
+    return Object.values(tables)
+      .flat()
+      .every((row) => row[column] === undefined || row[column] === null || ids.has(row[column]));
+  });
 }
 
 /**
@@ -96,21 +128,21 @@ function isWhole(file: Fields): boolean {
  * download by itself unless that's turned off, and then only the folder is left.
  */
 export function readBackup(bytes: Uint8Array): ReadBackupResult {
+  const hasChecksum = isZip(bytes);
   let file: unknown;
   try {
-    const json = isZip(bytes) ? exactCopyIn(bytes) : bytes;
+    const json = hasChecksum ? exactCopyIn(bytes) : bytes;
     file = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(json));
   } catch {
     // The error can quote the file, so it goes no further.
     return { ok: false, message: DAMAGED };
   }
 
-  if (!isFields(file) || typeof file.formatVersion !== "number") {
+  const version = isFields(file) ? file.formatVersion : undefined;
+  if (typeof version !== "number" || !Number.isSafeInteger(version)) {
     return { ok: false, message: DAMAGED };
   }
-  if (file.formatVersion !== BACKUP_FORMAT_VERSION) {
-    return { ok: false, message: UNKNOWN_VERSION };
-  }
-  if (!isWhole(file)) return { ok: false, message: DAMAGED };
-  return { ok: true, data: file as unknown as BackupData };
+  if (version !== BACKUP_FORMAT_VERSION) return { ok: false, message: otherFormat(version) };
+  if (!isFields(file) || !isWhole(file)) return { ok: false, message: DAMAGED };
+  return { ok: true, data: file as unknown as BackupData, hasChecksum };
 }

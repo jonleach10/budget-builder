@@ -8,7 +8,7 @@ import {
 
 type Counts = Readonly<Record<BackupTableName, number>>;
 
-/** A failure's message holds fixed text, table names and counts, never what the database said. */
+/** A failure's message holds fixed text, table names, counts and an error's code, never its words. */
 export type RestoreResult =
   | { ok: true; counts: Counts }
   | { ok: false; message: string };
@@ -38,19 +38,37 @@ const HOLDS_ROWS =
 
 const NOT_CONFIRMED = "Nothing was restored, because you didn't confirm.";
 
-const FIRST_WRITE_FAILED =
-  "The first write failed, so nothing was restored and the project is still empty. Check your connection, then run the restore again.";
-
 const START_AGAIN =
   "Don't use it. The backup file is unchanged. Delete this project in the Supabase dashboard, then start again from step 1 with a new one.";
 
-const PARTWAY = `The restore didn't finish, so this project may hold only part of the backup. ${START_AGAIN}`;
+const NOT_COUNTED = `The rows were sent but can't be counted, so this project may hold only part of the backup. ${START_AGAIN}`;
+
+function firstWriteFailed(where: string): string {
+  return `The first write failed at ${where}, so nothing was restored and the project is still empty. Check your connection, then run the restore again.`;
+}
+
+function stoppedPartway(where: string): string {
+  return `The restore stopped at ${where}, so this project may hold only part of the backup. ${START_AGAIN}`;
+}
 
 /** What Supabase's API and Postgres answer for a table or a column that isn't there. */
 const MISSING = new Set(["PGRST205", "42P01", "42703"]);
 
 /** What Postgres answers when a role has no rights to a table. */
 const NO_RIGHTS = "42501";
+
+/** How Postgres and Supabase's API write a code, such as "23514" or "PGRST204". */
+const CODE = /^[A-Z0-9]{5,8}$/;
+
+/**
+ * The error's code, or null if it has none that looks like one. It says what
+ * kind of fault it was. The error's other fields can quote a row, so nothing
+ * else is ever taken from it.
+ */
+function codeOf(error: unknown): string | null {
+  const code = (error as { code?: unknown } | null | undefined)?.code;
+  return typeof code === "string" && CODE.test(code) ? code : null;
+}
 
 function refused(message: string): Refusal {
   return { ok: false, message };
@@ -61,8 +79,8 @@ function isRefusal(value: object): value is Refusal {
 }
 
 function refusalFor(error: unknown): Refusal {
-  const code = (error as { code?: unknown } | null)?.code;
-  if (typeof code === "string" && MISSING.has(code)) return refused(NO_TABLES);
+  const code = codeOf(error);
+  if (code !== null && MISSING.has(code)) return refused(NO_TABLES);
   return refused(code === NO_RIGHTS ? NO_GRANT : NOT_REACHED);
 }
 
@@ -108,27 +126,53 @@ function rowFor(userId: string, row: BackupRow, generated: readonly string[]): B
   return { ...Object.fromEntries(kept), user_id: userId };
 }
 
-/** Writes every table in the format's order. False as soon as one request fails. */
+type FailedWrite = { table: BackupTableName; code: string | null };
+
+/** Sends one table's rows. Gives the failure as soon as one request fails, or null. */
+async function writeTable(
+  client: SupabaseClient,
+  table: BackupTableName,
+  rows: readonly BackupRow[],
+): Promise<FailedWrite | null> {
+  try {
+    for (let start = 0; start < rows.length; start += ROWS_PER_WRITE) {
+      // Only ever an insert. A row that's already there makes it fail, and stays as it is.
+      const { error } = await client.from(table).insert(rows.slice(start, start + ROWS_PER_WRITE));
+      if (error) return { table, code: codeOf(error) };
+    }
+    return null;
+  } catch (error) {
+    return { table, code: codeOf(error) };
+  }
+}
+
+/** Writes every table in the format's order, and stops at the first failure. */
 async function writeRows(
   client: SupabaseClient,
   data: BackupData,
   userId: string,
-): Promise<boolean> {
+): Promise<FailedWrite | null> {
   for (const { name, generated } of BACKUP_TABLES) {
     const rows = data.rows[name].map((row) => rowFor(userId, row, generated));
-    for (let start = 0; start < rows.length; start += ROWS_PER_WRITE) {
-      // Only ever an insert. A row that's already there makes it fail, and stays as it is.
-      const { error } = await client.from(name).insert(rows.slice(start, start + ROWS_PER_WRITE));
-      if (error) return false;
-    }
+    const failure = await writeTable(client, name, rows);
+    if (failure !== null) return failure;
   }
-  return true;
+  return null;
 }
 
-async function failedWrite(client: SupabaseClient): Promise<Refusal> {
-  const counts = await countRows(client);
-  const stillEmpty = !isRefusal(counts) && Object.values(counts).every((count) => count === 0);
-  return refused(stillEmpty ? FIRST_WRITE_FAILED : PARTWAY);
+/** Says where it stopped and the kind of fault, so one that would come back every time can be told apart. */
+async function failedWrite(
+  client: SupabaseClient,
+  { table, code }: FailedWrite,
+): Promise<Refusal> {
+  const where = code === null ? table : `${table} (code ${code})`;
+  const counts = await countRows(client).catch(() => null);
+  const stillEmpty =
+    counts !== null &&
+    !isRefusal(counts) &&
+    Object.values(counts).every((count) => count === 0);
+  if (!stillEmpty) return refused(stoppedPartway(where));
+  return refused(code === NO_RIGHTS ? NO_GRANT : firstWriteFailed(where));
 }
 
 /** Such as "transactions 1204 of 1205", for each table that differs. */
@@ -144,10 +188,12 @@ async function writeAndCount(
   data: BackupData,
   userId: string,
 ): Promise<RestoreResult> {
-  if (!(await writeRows(client, data, userId))) return failedWrite(client);
+  const failure = await writeRows(client, data, userId);
+  if (failure !== null) return failedWrite(client, failure);
 
-  const counts = await countRows(client);
-  if (isRefusal(counts)) return refused(PARTWAY);
+  // A throw here is a lost connection, and the error can quote a row, so it goes no further.
+  const counts = await countRows(client).catch(() => null);
+  if (counts === null || isRefusal(counts)) return refused(NOT_COUNTED);
   const different = differences(counts, data.counts);
   if (different.length === 0) return { ok: true, counts };
   return refused(
@@ -176,10 +222,5 @@ export async function restoreBackup(
 
   const login = await emptyProjectsLogin(client);
   if (isRefusal(login)) return login;
-  try {
-    return await writeAndCount(client, data, login.userId);
-  } catch {
-    // Rows may already be in, and the error can quote one, so it goes no further.
-    return refused(PARTWAY);
-  }
+  return writeAndCount(client, data, login.userId);
 }
