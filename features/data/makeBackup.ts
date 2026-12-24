@@ -40,6 +40,12 @@ const CHANGED =
 const NOTHING_READABLE =
   "Your saved data can't be read, so no file was made. Log out, log in again, then try the backup.";
 
+const APP_OLDER =
+  "The app is older than its database, so no file was made. Update the app, then try the backup again.";
+
+const APP_NEWER =
+  "The app is newer than its database, so no file was made. Run the new migrations, then try the backup again.";
+
 function incomplete(table: BackupTableName): string {
   return `The ${TABLE_NAMES[table]} table came back incomplete, so no file was made. Try the backup again.`;
 }
@@ -68,7 +74,7 @@ async function countRows(client: SupabaseClient): Promise<Counts> {
   return Object.fromEntries(counts) as Counts;
 }
 
-/** Every column, so a value the app doesn't know about yet is still kept. */
+/** Every column, so one the format doesn't have shows up, and stops the backup. */
 async function readRows(client: SupabaseClient): Promise<Rows> {
   const rows = byTable<BackupRow[]>(() => []);
   for (const { name, order } of BACKUP_TABLES) {
@@ -79,6 +85,23 @@ async function readRows(client: SupabaseClient): Promise<Rows> {
     );
   }
   return rows;
+}
+
+/**
+ * What to say when the tables' columns aren't the format's, or null when they
+ * are. A restore takes only its format's own columns, so a file with others
+ * could never be used. Every row in a reply has the same columns, so one row
+ * shows them. A table with no rows shows none, and has no value to leave out.
+ */
+function outOfStep(rows: Rows): string | null {
+  for (const { name, columns } of BACKUP_TABLES) {
+    const [row] = rows[name];
+    if (row === undefined) continue;
+    const known: readonly string[] = columns;
+    if (Object.keys(row).some((column) => !known.includes(column))) return APP_OLDER;
+    if (known.some((column) => !Object.hasOwn(row, column))) return APP_NEWER;
+  }
+  return null;
 }
 
 /** Whether both passes hold the same rows in the same order, with every value the same. */
@@ -116,6 +139,9 @@ async function readBackup(client: SupabaseClient, madeAt: Date): Promise<BackupR
   // every owner a settings row before it opens Settings, so none means that.
   if (counts.settings === 0) return { ok: false, message: NOTHING_READABLE };
 
+  const step = outOfStep(rows);
+  if (step !== null) return { ok: false, message: step };
+
   if (!sameRows(rows, await readRows(client))) return { ok: false, message: CHANGED };
 
   // The shared reader takes a short page as the last one, so an API that caps a
@@ -135,7 +161,8 @@ async function readBackup(client: SupabaseClient, madeAt: Date): Promise<BackupR
 /**
  * Reads every table as this session, so row-level security stays in force, and
  * builds the zip: one CSV per table to read, and `data.json` to restore from.
- * Gives a file only when every table came back whole and nothing changed meanwhile.
+ * Gives a file only when every table came back whole, with the format's own
+ * columns, and nothing changed meanwhile.
  */
 export async function makeBackup(
   client: SupabaseClient,
