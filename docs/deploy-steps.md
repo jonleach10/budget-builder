@@ -34,7 +34,7 @@ You set it in step 3, because Vercel shows the setting only once the project exi
 2. On the Vercel project page, under **Environment Variables**, add both. If it asks for a type, choose **Config**, because both values are public:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-3. Never add a secret key, a service role key or the database password.
+3. Never add a Supabase secret key, a service role key or the database password.
 4. Click **Deploy** and wait for it to finish. Your app's address is now `https://YOUR-APP.vercel.app`.
 5. Make the whole site private while you check it. Open Settings, then **Deployment Protection**. Set **Vercel Authentication** to **All Deployments** and click **Save**. Pass: in a Safari private window, your app's address asks for a Vercel login.
 6. Open Settings, then **Environment Variables**. Set both variables to **Production** only.
@@ -92,6 +92,8 @@ git switch main
 git branch -D chore/no-deploy-check
 ```
 
+The site is still private, so now is the time to [set up error reports](#set-up-error-reports). Then come back here.
+
 Now run Part 2 of the [hosted checklist](hosted-checklist.md#part-2-supabase-and-vercel-at-go-live). The site is still private, so leave G5, G9 and G10 for last. When every other check passes, open Settings, then **Deployment Protection**, set **Vercel Authentication** to **Standard Protection** and click **Save**. The app is public from that moment. Run G9 straight away, then G5 and G10. If G6 needs its check by hand, do that now too.
 
 Then run the smoke test in #72.
@@ -112,6 +114,120 @@ If the app isn't online yet, do items 1 to 5 before step 1 of this page. Part 1 
 6. If the app already runs on another project, do items 2 to 5 of step 10 to switch it over.
 7. Log in to the app. It has you set up an authenticator app, then asks for your countries. Then you add your accounts there. The Overview stays empty until you import a statement.
 8. Run Part 1 of the [hosted checklist](hosted-checklist.md#part-1-supabase-before-go-live) on this project.
+
+## Set up error reports
+
+When the live app breaks, it sends a short report to Sentry, and Sentry emails you. Do this once, at the end of step 5, while the site is still private. It takes one Sentry account and three Vercel variables.
+
+Claude never sees the Sentry account, its reports or its keys. If you want help with an error, paste only its stack frames.
+
+A name marked † isn't confirmed by Sentry's or Vercel's own docs. If you don't see it, look on the same page for the closest match.
+
+### 1. Create the account
+
+1. On sentry.io, sign up on the free **Developer**† plan. Don't add a payment method.
+2. When it asks you to create an organization, set **Data Storage Location** to **United States of America (US)**.
+
+**Check the location before you go on.** It can't be changed later. Moving means a new organization, new variables, new alerts, and losing the reports you have, which Sentry keeps for at most 30 days.
+
+### 2. Turn on Sentry's own scrubbing
+
+The app already removes everything private before it sends. This is a second layer.
+
+1. Open **Organization Settings**, then **Security & Privacy**.
+2. Under **Data Scrubbing**, turn on **Require Data Scrubber**† and **Require Using Default Scrubbers**†.
+3. Turn on **Prevent Storing of IP Addresses**†.
+4. Save, if there's a save button.
+
+If one of these isn't there, do it after item 3 instead: open the project's settings, then **Security & Privacy**. There the names are **Data Scrubber**†, **Use Default Scrubbers**† and **Prevent Storing of IP Addresses**†.
+
+### 3. Create the project
+
+1. Create a project† and choose **Next.js** as the platform.
+2. If it asks about alerts, choose the one about high-priority issues†. You change it in item 4.
+3. Skip the setup guide, the wizard and any offer to connect GitHub. The app already has the code, and the wizard would change it.
+4. Leave tracing, session replay, profiling and logs off if it offers them.
+5. Note the project's short name, its **slug**†. You need it in item 6.
+
+### 4. Set the email alerts
+
+You want an email when an error is new, and when one you had resolved comes back.
+
+1. Open **Monitors**, then **Alerts**, and open the alert Sentry made for the project. If there's none, create one.
+2. Make it run when **a new issue is created**† or when **an issue changes from resolved to unresolved**†. Remove a condition that limits it to high-priority issues.
+3. Make its only action an email to you.
+4. Save it.
+
+Add no integrations: no Slack, no GitHub, nothing else.
+
+### 5. Create the upload token
+
+The token lets a build send Sentry the files that turn a stack trace back into readable code. It can't read your reports.
+
+1. Open **Organization Settings**, then **Developer Settings**, then **Organization Tokens**.
+2. Create a token†. Name it "Vercel source maps".
+3. Copy it now and go straight to item 6. Sentry shows it only once. It starts with `sntrys_`.
+
+Don't use a personal token. That kind can be given leave to read reports.
+
+### 6. Set the variables on Vercel
+
+On the Vercel project page, open **Environment Variables**. Add these three, each for **Production** only:
+
+| Key | Type | Value |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SENTRY_DSN` | **Config** | The project key. In Sentry, open the project's settings, then **Client Keys (DSN)**, and copy the DSN |
+| `SENTRY_PROJECT` | **Config** | The project's short name from item 3 |
+| `SENTRY_AUTH_TOKEN` | **Secret** | The token from item 5 |
+
+- The project key is in the app's public code by design. It can only send reports.
+- The token is used only while the app is built. Vercel can't limit a variable to the build, so the live server holds it too. All it can do is upload files.
+
+On the same page, select **Enable access to System Environment Variables**, if it isn't selected. Without it, a report doesn't say which version broke.
+
+Then clear the token from your clipboard: copy any other word.
+
+### 7. Redeploy, then check one report
+
+1. In Vercel, open **Deployments**, open the newest one's menu and select **Redeploy**. The old deployment doesn't have the variables.
+2. When it's finished, open its build log and search it for "Source maps weren't uploaded". Pass: it isn't there. If it is, the token or the project's short name is wrong. The app still works, but stack traces can't be read.
+3. In Safari, log in to the app with your code. Then open your app's address followed by `/test-error`. Pass: a page says "Something Went Wrong".
+4. Don't click **Try Again**. This crash is on purpose, and each try sends another report.
+5. In Sentry, open **Issues**†. Pass: there's one issue, named `TestError`. It can take a minute.
+6. Open it and look through the whole report. Pass: from the app, it holds only what's in this table.
+
+| Allowed | What you should see |
+| --- | --- |
+| The error's class | `TestError` |
+| The app's own error code | A tag named `code`, with `test-error` |
+| Stack frames | File, line, column and function, in the app's own files. Some say `other` |
+| The route | `/test-error`, as the transaction. Never the full address |
+| The release | A 40-character commit code, the same as `main`'s newest on GitHub |
+| The environment | `production` |
+| What Sentry needs to file it | An event ID, a time, a platform, the SDK's name and version, and IDs for the app's own files |
+
+Sentry adds some things of its own: when it arrived, a level, a priority, an issue number, tags made from the fields above, and lines of code beside a stack frame. That code is this public repo's.
+
+It fails if you see any of these: a message with text from the app, your email, a user, an IP address, a place, a cookie, a header, a request body, a full address, a breadcrumb, a server's name, or anything from a bank row.
+
+7. Check that Sentry's email about the new issue arrived.
+8. In Sentry, mark the issue as resolved†. Open `/test-error` once more. Pass: the issue comes back, and a second email arrives. Then resolve it again.
+
+Record pass or fail only, in your own notes. Don't take a screenshot for Claude.
+
+**If the report fails the check:** delete `NEXT_PUBLIC_SENTRY_DSN` on Vercel and redeploy. Nothing more is sent. Delete the issue in Sentry†. Then file a fix ticket that blocks #72, worded by the fix. Don't say what leaked.
+
+**If no report arrives:** check that the three names are spelled as above, that each is set for **Production**, and that you redeployed after adding them. Then check that the key is the whole DSN, starting with `https://`.
+
+This proves a crash on the server. A crash in the browser takes another way out, which only the sandbox has tested.
+
+### Later
+
+- **Stop all reports:** delete `NEXT_PUBLIC_SENTRY_DSN` on Vercel, then redeploy.
+- **The token may have leaked:** in **Organization Tokens**, revoke it†. Create a new one, replace `SENTRY_AUTH_TOKEN` on Vercel, and redeploy.
+- **Sentry says the monthly limit is reached:** nothing to do. It drops reports until the month ends, and never charges you on the free plan.
+- **One crash, two issues:** a page that breaks when you open it by its address can report once from the server and once from the browser. Resolve both.
+- **An error you want help with:** paste its class, its `code` and its stack frames. Nothing else.
 
 ## After go-live
 

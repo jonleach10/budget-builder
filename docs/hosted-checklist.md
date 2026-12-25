@@ -150,7 +150,7 @@ Run this part during go-live (#72), straight after the deploy steps create the V
 ### G4. Only public keys on Vercel
 
 - **Where:** Vercel project, Settings, then **Environment Variables**. Read the names only. Don't reveal any value.
-- **Pass:** the only names are `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and the Sentry names in the deploy steps (#78). No name holds `SECRET`, `SERVICE_ROLE` or `PASSWORD`.
+- **Pass:** the only names are `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN`. No name holds `SECRET`, `SERVICE_ROLE` or `PASSWORD`. The Sentry ones come from [Set up error reports](deploy-steps.md#set-up-error-reports).
 - **On a fail:** delete the extra variable and redeploy. If it held a secret key or the database password, treat that as leaked: use off switch B below, then plan the key change in a session before rotating anything.
 
 ### G5. Deployment protection
