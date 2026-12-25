@@ -5,6 +5,7 @@ import type { FxErrorReason } from "@/features/fx/errors";
 import type { StatementErrorCode } from "@/features/import/errors";
 import type { DatabaseOperation } from "@/lib/databaseError";
 import type { MoneyErrorReason } from "@/lib/money";
+import type { TestErrorCode } from "./testError";
 
 // Whether the app reports a failure it handled. True means something broke.
 // False means the owner has seen it on screen and can put it right. A crash that
@@ -128,6 +129,9 @@ const LOGIN: Record<LoginErrorCode, boolean> = {
   "remove-authenticator": true,
 };
 
+/** Made on purpose, to check that a report arrives. */
+const TEST: Record<TestErrorCode, boolean> = { "test-error": true };
+
 /** Each typed error's codes, by the name it gives itself. */
 const TABLES = new Map<unknown, Readonly<Record<string, boolean>>>([
   ["FxError", FX],
@@ -138,6 +142,7 @@ const TABLES = new Map<unknown, Readonly<Record<string, boolean>>>([
   ["ReadRowsError", DATABASE],
   ["BackupError", BACKUP],
   ["LoginError", LOGIN],
+  ["TestError", TEST],
 ]);
 
 /** Whether the code is one the app gives this class of error. */
