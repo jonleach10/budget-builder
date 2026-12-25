@@ -1,4 +1,4 @@
-import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
+import { AuthApiError, AuthRetryableFetchError, AuthSessionMissingError } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { expectReports } from "@/features/monitoring/__fixtures__/expectReports";
 import { signIn, signOut } from "./browserAuth";
@@ -67,6 +67,11 @@ describe("signIn", () => {
       new AuthApiError(SAID, 500, "unexpected_failure"),
       "The request didn't complete. Try again.",
     ],
+    [
+      "a refusal with no reason, as for a wrong project key",
+      new AuthApiError(SAID, 401, undefined),
+      "The request didn't complete. Try again.",
+    ],
     ["an error nobody expected", new TypeError(SAID), "The request didn't complete. Try again."],
   ])("reports %s, by its code alone", async (_name, error, message) => {
     fakes.auth.signInWithPassword.mockResolvedValue({ error });
@@ -82,6 +87,14 @@ describe("signOut", () => {
     expect(await signOut()).toEqual({ ok: true });
     expectReports(fakes.reported, []);
   });
+
+  it("doesn't report a session that has already ended", async () => {
+    fakes.auth.signOut.mockResolvedValue({ error: new AuthSessionMissingError() });
+
+    expect(await signOut()).toEqual({ ok: false, message: "The request didn't complete. Try again." });
+    expectReports(fakes.reported, []);
+  });
+
 
   it("reports a failure, by its code alone", async () => {
     fakes.auth.signOut.mockResolvedValue({ error: new AuthRetryableFetchError(SAID, 0) });

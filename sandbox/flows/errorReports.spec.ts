@@ -305,6 +305,9 @@ for (const width of WIDTHS) {
           await logInWith(page, SECOND_USER.email, "SAMPLE password");
           await says("The email or password is incorrect. Check them and try again.");
 
+          // A new page, because on this one the SDK drops a report just like the last.
+          await openLogIn(page);
+
           await page.route("**/auth/v1/token*", (route) => route.abort());
           await logInWith(page, SECOND_USER.email, SECOND_USER.password);
           await says(

@@ -1,6 +1,7 @@
 import {
   isAuthApiError,
   isAuthRetryableFetchError,
+  isAuthSessionMissingError,
 } from "@supabase/supabase-js";
 
 const ENTER_CURRENT_CODE = "Enter the current code from your authenticator app.";
@@ -23,12 +24,13 @@ const CONNECTION_FAILED =
 const FALLBACK = "The request didn't complete. Try again.";
 
 /**
- * The login service answered, and refused what was typed: a wrong password or
- * code, or too many tries. It goes by the status, not by a list of codes, so an
- * address in the wrong form counts too.
+ * The login service works, and said why it refused: a wrong password or code, too
+ * many tries, or a session that has ended. A refusal with no code isn't one,
+ * because a wrong project key is refused that way, and then nobody can log in.
  */
-export function refusedWhatWasTyped(error: unknown): boolean {
-  return isAuthApiError(error) && error.status < 500;
+export function ownerCanFix(error: unknown): boolean {
+  if (isAuthSessionMissingError(error)) return true;
+  return isAuthApiError(error) && error.status < 500 && error.code !== undefined;
 }
 
 /** Never returns the server's own text, which isn't written for this screen. */

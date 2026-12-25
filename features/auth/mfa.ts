@@ -1,5 +1,5 @@
 import type { Reporter } from "@/features/monitoring/reporter";
-import { authErrorMessage, refusedWhatWasTyped } from "./authErrorMessage";
+import { authErrorMessage, ownerCanFix } from "./authErrorMessage";
 import { LoginError, type LoginErrorCode } from "./loginError";
 
 export type AuthResult = { ok: true } | { ok: false; message: string };
@@ -27,13 +27,13 @@ export type MfaClient = {
 const ALREADY_SET_UP =
   "An authenticator is already set up. Reload this page to continue.";
 
-/** Reports the step that broke, by its code alone, and gives the message for the screen. */
-function broken(
+/** Gives the message for the screen, and reports the step by its code alone if the service broke. */
+function failed(
   step: LoginErrorCode,
   error: unknown,
   report: Reporter,
 ): { ok: false; message: string } {
-  report(new LoginError(step));
+  if (!ownerCanFix(error)) report(new LoginError(step));
   return { ok: false, message: authErrorMessage(error) };
 }
 
@@ -45,7 +45,7 @@ function broken(
  */
 export async function startMfaSetup(mfa: MfaClient, report: Reporter): Promise<MfaSetup> {
   const { data: factors, error: listError } = await mfa.listFactors();
-  if (listError || !factors) return broken("list-authenticators", listError, report);
+  if (listError || !factors) return failed("list-authenticators", listError, report);
 
   if (factors.all.some(({ status }) => status === "verified")) {
     return { ok: false, message: ALREADY_SET_UP };
@@ -53,14 +53,14 @@ export async function startMfaSetup(mfa: MfaClient, report: Reporter): Promise<M
 
   for (const factor of factors.all) {
     const { error } = await mfa.unenroll({ factorId: factor.id });
-    if (error) return broken("remove-authenticator", error, report);
+    if (error) return failed("remove-authenticator", error, report);
   }
 
   const { data, error } = await mfa.enroll({
     factorType: "totp",
     issuer: "Budget Builder",
   });
-  if (error || !data) return broken("add-authenticator", error, report);
+  if (error || !data) return failed("add-authenticator", error, report);
 
   return {
     ok: true,
@@ -81,9 +81,7 @@ export async function confirmMfaCode(
     factorId,
     code: code.replace(/\s/g, ""),
   });
-  if (!error) return { ok: true };
-  if (refusedWhatWasTyped(error)) return { ok: false, message: authErrorMessage(error) };
-  return broken("check-code", error, report);
+  return error ? failed("check-code", error, report) : { ok: true };
 }
 
 export async function verifyMfaCode(
@@ -92,10 +90,10 @@ export async function verifyMfaCode(
   report: Reporter,
 ): Promise<AuthResult> {
   const { data: factors, error } = await mfa.listFactors();
-  if (error || !factors) return broken("list-authenticators", error, report);
+  if (error || !factors) return failed("list-authenticators", error, report);
 
   const factor = factors.all.find(({ status }) => status === "verified");
-  if (!factor) return broken("no-authenticator", undefined, report);
+  if (!factor) return failed("no-authenticator", undefined, report);
 
   return confirmMfaCode(mfa, factor.id, code, report);
 }

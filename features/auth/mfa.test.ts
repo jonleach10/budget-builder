@@ -1,4 +1,4 @@
-import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
+import { AuthApiError, AuthRetryableFetchError, AuthSessionMissingError } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 import { expectReports } from "@/features/monitoring/__fixtures__/expectReports";
 import { fakeReporter, ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
@@ -226,6 +226,28 @@ describe("what's reported", () => {
 
     expectReports(reported, ["no-authenticator"]);
   });
+
+  it.each([
+    ["a session that ended elsewhere", new AuthSessionMissingError()],
+    ["a session the service no longer renews", new AuthApiError("SAMPLE text", 400, "refresh_token_not_found")],
+  ])("isn't %s, whatever the step", async (_name, error) => {
+    const listing = setup();
+    listing.mfa.listFactors.mockResolvedValue({ data: null as never, error });
+    await startMfaSetup(listing.mfa, listing.report);
+    await verifyMfaCode(listing.mfa, "123456", listing.report);
+    const removing = setup(ABANDONED);
+    removing.mfa.unenroll.mockResolvedValue({ error });
+    await startMfaSetup(removing.mfa, removing.report);
+    const adding = setup();
+    adding.mfa.enroll.mockResolvedValue({ data: ENROLLED, error });
+    await startMfaSetup(adding.mfa, adding.report);
+    const checking = setup(VERIFIED);
+    checking.mfa.challengeAndVerify.mockResolvedValue({ error });
+    await verifyMfaCode(checking.mfa, "123456", checking.report);
+
+    expectReports([listing, removing, adding, checking].flatMap(({ reported }) => reported), []);
+  });
+
 
   it("isn't an authenticator that's already set up", async () => {
     const { mfa, report, reported } = setup(VERIFIED);
