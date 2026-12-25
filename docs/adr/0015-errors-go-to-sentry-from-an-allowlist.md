@@ -12,6 +12,8 @@ Stack frames need one more check, in [stackText.ts](../../features/monitoring/st
 
 A failure the app handles, such as an import that breaks, is sent the same way if [errorCode.ts](../../features/monitoring/errorCode.ts) marks its code as something that broke. One the app recognizes as the owner's to put right, such as a wrong file, isn't sent. A file can still cause a report with something the app can read but not store, such as a date before there were euros. The report then says what failed, and nothing from the file. A failed database request is named from a fixed list, and nothing the database said goes with it.
 
+A crash that shows one of the app's error pages is reported once: by the server if it happened there, and otherwise by the page, through [reportInBrowser.ts](../../features/monitoring/reportInBrowser.ts). It's reported whatever its code.
+
 Reports are on only when `NEXT_PUBLIC_SENTRY_DSN` is set for the build. Tracing, replay, logs, breadcrumbs and the SDK's own statistics are off, and the sender drops anything that isn't an error. Source maps go to Sentry when a build has an upload token, and are deleted from what the app serves either way.
 
 **Considered options:** a list of fields to remove was rejected, because it lets through whatever nobody thought of. Sending browser reports through the app would get past ad blockers, but adds a route that's open without a login. Failing the build when an upload fails was rejected: Sentry being down shouldn't stop a fix from shipping. The costs are reports that say what broke and where but never with which data, and a larger first load of the app.
