@@ -147,7 +147,7 @@ Run this part during go-live (#72), straight after the deploy steps create the V
 - **Pass:** no deployments listed.
 - **On a fail:** delete each preview deployment from its menu, then check that `vercel.json` on `main` still turns off every branch except `main` (#71). If it does, file a fix ticket that blocks #72.
 
-### G4. Only public keys on Vercel
+### G4. Only the expected variables on Vercel
 
 - **Where:** Vercel project, Settings, then **Environment Variables**. Read the names only. Don't reveal any value.
 - **Pass:** the only names are `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN`. No name holds `SECRET`, `SERVICE_ROLE` or `PASSWORD`. The Sentry ones come from [Set up error reports](deploy-steps.md#set-up-error-reports).
