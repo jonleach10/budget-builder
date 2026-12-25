@@ -87,7 +87,7 @@ describe("the global error page", () => {
     expect(html).not.toContain("class=");
   });
 
-  // Its scripts are blocked on the copy Next builds ahead, so the button has to work without them.
+  // The security policy blocks the inline scripts of the copy Next builds ahead, so there the button has none.
   it("has a button that reloads the page without any script", () => {
     expect(html).toMatch(/<form(?![^>]*action=)[^>]*><button type="submit"/);
   });
