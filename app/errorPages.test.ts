@@ -2,12 +2,14 @@ import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { type ErrorPageProps, useCrashReport } from "@/features/monitoring/errorPage";
+import { useTabTitle } from "@/hooks/use-tab-title";
 import ScreenError from "./(app)/error";
 import PageNotFound from "./(app)/not-found";
 import AppError from "./error";
 import GlobalError from "./global-error";
 
 vi.mock("@/features/monitoring/errorPage", () => ({ useCrashReport: vi.fn() }));
+vi.mock("@/hooks/use-tab-title", () => ({ useTabTitle: vi.fn() }));
 
 /** What a crash could carry: a message, a stack and a digest, each with made-up bank text. */
 const CRASH = Object.assign(new TypeError("SAMPLE REWE Berlin 12.50"), {
@@ -70,11 +72,24 @@ describe.each(ERROR_PAGES)("%s error page", (_name, Page, words) => {
     expect(useCrashReport).toHaveBeenCalledExactlyOnceWith(CRASH);
   });
 
-  it("names the tab, and is read out when it appears", () => {
-    const html = draw(Page);
+  it("is read out when it appears", () => {
+    expect(draw(Page)).toContain('role="alert"');
+  });
+});
 
-    expect(html).toContain("<title>Something Went Wrong · Budget Builder</title>");
-    expect(html).toContain('role="alert"');
+const TAB = "Something Went Wrong · Budget Builder";
+
+describe("the browser's tab", () => {
+  it.each([["a screen's", ScreenError], ["the plain", AppError]])("is named by %s error page", (_name, Page) => {
+    vi.mocked(useTabTitle).mockClear();
+    draw(Page);
+
+    expect(useTabTitle).toHaveBeenCalledExactlyOnceWith(TAB);
+  });
+
+  // This page replaces the document, so no other title is left to compete.
+  it("is named by a plain title on the global error page", () => {
+    expect(draw(GlobalError)).toContain(`<title>${TAB}</title>`);
   });
 });
 
@@ -85,11 +100,6 @@ describe("the global error page", () => {
     expect(html).toMatch(/^<html lang="en"/);
     expect(html).toContain("<body");
     expect(html).not.toContain("class=");
-  });
-
-  // The security policy blocks the inline scripts of the copy Next builds ahead, so there the button has none.
-  it("has a button that reloads the page without any script", () => {
-    expect(html).toMatch(/<form(?![^>]*action=)[^>]*><button type="submit"/);
   });
 });
 

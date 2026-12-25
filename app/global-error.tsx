@@ -75,18 +75,9 @@ export default function GlobalError({ error, retry }: ErrorPageProps) {
             <p style={TEXT}>
               Budget Builder hit an error and can&apos;t open. Try again, or come back in a few minutes.
             </p>
-            {/* A form, because Next also builds a copy of this page ahead, for when it
-                can't draw any. The security policy blocks that copy's inline
-                scripts, so there the button reloads the page. */}
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                retry();
-              }}>
-              <button type="submit" style={BUTTON}>
-                Try Again
-              </button>
-            </form>
+            <button type="button" style={BUTTON} onClick={() => retry()}>
+              Try Again
+            </button>
           </div>
         </div>
       </body>

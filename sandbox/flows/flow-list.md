@@ -47,7 +47,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
-| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-08, ERR-11, ERR-13 |
+| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13 |
 | `/test-error` | Test Error, which no screen links to | ERR-03, ERR-05, ERR-09 |
 | Any other address | Page Not Found | NAV-02, ERR-09, SEC-01 |
 
@@ -1936,8 +1936,9 @@ ERR-05 to ERR-08 check what a crash shows, and the others what leaves the app. A
 
 1. Make reading the settings fail, then click Budget in the sidebar. On a phone, open the menu at the top left first.
 2. Let it work again, then click Try Again.
+3. Do step 1 again from `/import`. Let it work again, then click Rules in the sidebar.
 
-**Result**: step 1 shows the page from ERR-05, with Budget selected in the sidebar. Step 2 opens Budget, and the browser's tab reads "Budget · Budget Builder" again.
+**Result**: step 1 shows the page from ERR-05, with Budget selected in the sidebar, and the browser's tab reads "Something Went Wrong · Budget Builder". Step 2 opens Budget, and step 3 opens Rules. The tab names each of them, not the error.
 
 If a run is stopped halfway, every screen can stay broken in the sandbox. `npm run sandbox:flows -- errorPages.spec.ts` puts it right, because each test there gives every right back at its end.
 
@@ -1960,14 +1961,12 @@ If a run is stopped halfway, every screen can stay broken in the sandbox. `npm r
 - **Release**: Go-live.
 - **Changes**: Nothing.
 - **Start**: `/`.
-- **Automated in**: `errorPages.spec.ts`, at both widths. Step 1 makes the part of Next that names each new page to a screen reader fail, because nothing outside the app can make its root layout fail. Steps 3 and 4 run in production mode only.
+- **Automated in**: `errorPages.spec.ts`, at both widths. Step 1 makes the part of Next that names each new page to a screen reader fail, because nothing outside the app can make its root layout fail.
 
 1. Make the app fail outside every page, then go to `/`.
 2. Let it work again, then click Try Again.
-3. Go to `/settings`, with the server's answer replaced by the page the build keeps for when it can't draw any.
-4. Click Try Again.
 
-**Result**: steps 1 and 3 show the words from ERR-07, in the system's own font, with nothing else on the page. Step 2 opens the Overview. In step 3 the security policy blocks the page's inline scripts, so step 4 reloads the address, and Settings opens.
+**Result**: step 1 shows the words from ERR-07, in the system's own font, with nothing else on the page. Step 2 opens the Overview.
 
 ### ERR-09 A crash that shows an error page is reported once
 

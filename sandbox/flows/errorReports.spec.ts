@@ -343,8 +343,11 @@ for (const width of WIDTHS) {
         expect(event).toMatchObject({
           platform: "javascript",
           transaction: address,
-          exception: { values: [{ type: "TypeError" }] },
+          exception: { values: [{ type: "SyntaxError" }] },
         });
+        // Where it broke, in a file the build made.
+        const files = (event.exception.values[0].stacktrace?.frames ?? []).map(({ filename }) => filename);
+        expect(files.some((file) => /^_next\/static\/chunks\/[\w-]+\.js$/.test(file)), files.join()).toBe(true);
       });
     }
 

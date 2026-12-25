@@ -4,14 +4,15 @@ import { CircleAlert } from "lucide-react";
 import { MessageScreen } from "@/components/message-screen";
 import { Button } from "@/components/ui/button";
 import { type ErrorPageProps, useCrashReport } from "@/features/monitoring/errorPage";
+import { useTabTitle } from "@/hooks/use-tab-title";
 
 /** Shown in place of a screen that crashed, with the sidebar still there. */
 export default function ScreenError({ error, retry }: ErrorPageProps) {
   useCrashReport(error);
+  useTabTitle("Something Went Wrong · Budget Builder");
 
   return (
     <div role="alert">
-      <title>Something Went Wrong · Budget Builder</title>
       <MessageScreen
         icon={CircleAlert}
         tone="error"

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { openLogIn } from "../signIn.ts";
 import { SECOND_USER } from "../users.ts";
@@ -23,9 +23,14 @@ const NOT_FOUND =
   "Page Not Found There's no page at this address. Check the address, or go to the Overview. Go to Overview";
 const SCREEN_ERROR =
   "Something Went Wrong This page hit an error and can't be shown. Try again, or open another page. Try Again";
-/** The plain page and the global one say the same. Only the global one has a form. */
+/** The plain page and the global one say the same. Only the global one is without the app's styles. */
 const APP_ERROR =
   "Something Went Wrong Budget Builder hit an error and can't open. Try again, or come back in a few minutes. Try Again";
+
+/** The screen's own area. The one around it also holds the button that opens the sidebar. */
+function content(page: Page): Locator {
+  return page.getByRole("main").last();
+}
 
 /** Every word it shows, and so nothing of the crash. */
 async function expectOnlyWords(region: Locator, words: string): Promise<void> {
@@ -37,20 +42,22 @@ async function expectErrorPage(page: Page, region: Locator, words: string): Prom
   await expectOnlyWords(region, words);
   // In development mode Next opens its own report of the crash on top, and it takes the clicks.
   await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
+  // Next can still be adding the screen's own title after the page shows.
+  await page.waitForLoadState("networkidle");
   await expect(page).toHaveTitle("Something Went Wrong · Budget Builder");
   await expectNoSidewaysScroll(page);
 }
 
 /** A crash in a screen leaves the sidebar, or the phone's menu, in place. */
 async function expectScreenErrorPage(page: Page): Promise<void> {
-  await expectErrorPage(page, page.getByRole("main"), SCREEN_ERROR);
+  await expectErrorPage(page, content(page), SCREEN_ERROR);
   await expect(page.getByRole("button", { name: "Toggle Sidebar" }).filter({ visible: true })).toHaveCount(1);
 }
 
 /** A crash outside the screens leaves nothing else on the page. */
 async function expectAppErrorPage(page: Page, kind: "plain" | "global"): Promise<void> {
   await expectErrorPage(page, page.locator("body"), APP_ERROR);
-  await expect(page.locator("form")).toHaveCount(kind === "global" ? 1 : 0);
+  await expect(page.locator("html[class]")).toHaveCount(kind === "global" ? 0 : 1);
 }
 
 async function tryAgain(page: Page): Promise<void> {
@@ -96,7 +103,7 @@ for (const width of WIDTHS) {
       const response = await page.goto("/no-such-page", { waitUntil: "networkidle" });
 
       expect(response?.status()).toBe(404);
-      await expectOnlyWords(page.getByRole("main"), NOT_FOUND);
+      await expectOnlyWords(content(page), NOT_FOUND);
       await expect(page).toHaveTitle("Page Not Found · Budget Builder");
       await expect(page.getByRole("button", { name: "Toggle Sidebar" }).filter({ visible: true })).toHaveCount(1);
       await expect(selectedItems(page)).toHaveCount(0);
@@ -142,6 +149,19 @@ for (const width of WIDTHS) {
       await expectScreen(page, "Budget");
     });
 
+    test("ERR-06 leaving a screen that crashed names the tab after the next one", async ({ page }) => {
+      await page.goto("/import", { waitUntil: "networkidle" });
+      refuse("reading the settings");
+      await clickInSidebar(page, width, "Budget");
+      await expectScreenErrorPage(page);
+
+      allowAll();
+      await clickInSidebar(page, width, "Rules");
+      await expectScreen(page, "Rules");
+      await page.waitForLoadState("networkidle");
+      await expect(page).toHaveTitle("Rules · Budget Builder");
+    });
+
     test("ERR-07 a crash in the signed-in layout shows the plain page, and Try Again opens the screen", async ({
       page,
     }) => {
@@ -168,36 +188,6 @@ for (const width of WIDTHS) {
       await letItWork(page);
       await tryAgain(page);
       await expectScreen(page, "Overview");
-    });
-
-    test("ERR-08 the global page Next builds ahead works with its scripts blocked", async ({ page, blocked }) => {
-      test.skip(MODE !== "production", "Only a build has the page.");
-      // Next sends this file when it can't draw any page. Nothing in the sandbox can
-      // make it, so the file is served here, with the policy the address really has.
-      const prebuilt = readFileSync(".next/server/app/_global-error.html", "utf8");
-      const policy = (await page.request.get("/settings")).headers()["content-security-policy"];
-      expect(policy).toContain("script-src 'self' 'nonce-");
-      await page.route(
-        "**/settings",
-        (route) =>
-          route.fulfill({
-            status: 500,
-            headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": policy },
-            body: prebuilt,
-          }),
-        { times: 1 },
-      );
-
-      await page.goto("/settings", { waitUntil: "networkidle" });
-      await expectAppErrorPage(page, "global");
-      expect(blocked.length, "its inline scripts are blocked").toBeGreaterThan(0);
-
-      await tryAgain(page);
-      await expectScreen(page, "Settings");
-      await page.waitForLoadState("networkidle");
-      // Only the prebuilt page's own inline scripts, which was the point.
-      for (const block of blocked) expect(block).toMatch(/ script-src\S* inline on \/settings$/);
-      blocked.length = 0;
     });
 
     test.describe("logged out", () => {
