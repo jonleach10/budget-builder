@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Reporter } from "@/features/monitoring/reporter";
 import { changedRows } from "@/lib/actionResult";
+import { DatabaseError, type DatabaseOperation } from "@/lib/databaseError";
 import type { RowEditStore, RowState } from "./rowEdits";
 
 /**
@@ -11,10 +13,12 @@ export type WrittenRowsKept = { columns: string; rows: unknown[] };
 
 /**
  * Stored rows through Supabase. Row-level security limits them to the owner.
- * With `kept`, `updateInReview` gives back the rows it changed into it.
+ * `report` hears about each request that fails, by its name alone. With `kept`,
+ * `updateInReview` gives back the rows it changed into it.
  */
 export function rowEditStore(
   client: SupabaseClient,
+  report: Reporter,
   kept?: WrittenRowsKept,
 ): RowEditStore {
   return {
@@ -23,8 +27,11 @@ export function rowEditStore(
         .from("transactions")
         .select("type, category_id, transfer_pair_id")
         .eq("id", id);
-      if (error || data === null || data.length === 0) return null;
-      return data[0] as RowState;
+      if (error || data === null) {
+        report(new DatabaseError("read-row"));
+        return null;
+      }
+      return data.length === 0 ? null : (data[0] as RowState);
     },
 
     async clearPair(pairId) {
@@ -38,7 +45,7 @@ export function rowEditStore(
         })
         .eq("transfer_pair_id", pairId)
         .select("id");
-      return changedRows(data, error);
+      return changedRows({ data, error }, "clear-transfer-pair", report);
     },
 
     async update(id, pairId, changes) {
@@ -48,7 +55,7 @@ export function rowEditStore(
           ? row.is("transfer_pair_id", null)
           : row.eq("transfer_pair_id", pairId)
       ).select("id");
-      return changedRows(data, error);
+      return changedRows({ data, error }, "change-row", report);
     },
 
     async updateAsShown(id, shown, changes) {
@@ -64,7 +71,7 @@ export function rowEditStore(
           ? typed.is("category_id", null)
           : typed.eq("category_id", shown.category_id)
       ).select("id");
-      return changedRows(data, error);
+      return changedRows({ data, error }, "change-row", report);
     },
 
     /**
@@ -88,7 +95,7 @@ export function rowEditStore(
             ? rows.is("type", null)
             : rows.eq("type", "spending")
       ).select(kept?.columns ?? "id");
-      const written = idsOf(reply as { data: { id: string }[] | null; error: unknown });
+      const written = idsOf(reply as IdsReply, "change-review-rows", report);
       if (kept !== undefined && written !== "failed") {
         kept.rows.push(...(reply.data as unknown[]));
       }
@@ -109,18 +116,23 @@ export function rowEditStore(
           ? rows.is("category_id", null)
           : rows.eq("category_id", wrote.categoryId).eq("category_source", "rule")
         ).select("id"),
+        "undo-rule-sort",
+        report,
       );
     },
   };
 }
 
-function idsOf({
-  data,
-  error,
-}: {
-  data: { id: string }[] | null;
-  error: unknown;
-}): string[] | "failed" {
-  if (error || data === null) return "failed";
+type IdsReply = { data: { id: string }[] | null; error: unknown };
+
+function idsOf(
+  { data, error }: IdsReply,
+  operation: DatabaseOperation,
+  report: Reporter,
+): string[] | "failed" {
+  if (error || data === null) {
+    report(new DatabaseError(operation));
+    return "failed";
+  }
   return data.map(({ id }) => id);
 }

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession, serverClient } from "@/features/auth/requireSession";
+import { reportFrom } from "@/features/monitoring/report";
 import type { ActionResult } from "@/lib/actionResult";
 import {
   addCategory,
@@ -12,11 +13,13 @@ import {
 } from "./categoryChanges";
 import { categoryStore } from "./categoryStore";
 
+const report = reportFrom("/settings");
+
 async function changeCategories(
   change: (store: CategoryStore) => Promise<ActionResult>,
 ): Promise<ActionResult> {
   await requireSession();
-  const result = await change(categoryStore(await serverClient()));
+  const result = await change(categoryStore(await serverClient(), report));
   // Category names and order show on Rules, Budget, Transactions, the Review
   // Inbox and Accounts too, and the browser keeps visited screens for a while.
   revalidatePath("/", "layout");

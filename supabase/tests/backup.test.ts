@@ -11,6 +11,7 @@ import {
 } from "@/features/data/backupFormat";
 import { makeBackup, type BackupResult } from "@/features/data/makeBackup";
 import { readBackup } from "@/features/data/readBackup";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { apiReads, type ApiReadOptions } from "./apiReads";
 import {
   createTestDatabase,
@@ -73,7 +74,7 @@ function backUp(
   session: Session = withMfa(OWNER),
   options: ApiReadOptions = {},
 ): Promise<BackupResult> {
-  return makeBackup(apiReads(from, session, options), MADE_AT);
+  return makeBackup(apiReads(from, session, options), MADE_AT, ignoreReports);
 }
 
 /** The files in the zip, by name. */

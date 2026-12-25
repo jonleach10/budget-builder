@@ -7,6 +7,7 @@ import { BACKUP_TABLES, type BackupData } from "@/features/data/backupFormat";
 import { makeBackup } from "@/features/data/makeBackup";
 import { readBackup } from "@/features/data/readBackup";
 import { restoreBackup } from "@/features/data/restoreBackup";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { apiReads } from "./apiReads";
 import {
   createEmptyDatabase,
@@ -64,7 +65,7 @@ function sqlInSteps(verb: "grant" | "revoke"): string {
 }
 
 async function backUp(db: PGlite, user: TestUser): Promise<BackupData> {
-  const made = await makeBackup(apiReads(db, withMfa(user)), MADE_AT);
+  const made = await makeBackup(apiReads(db, withMfa(user)), MADE_AT, ignoreReports);
   if (!made.ok) throw new Error(made.message);
   const read = readBackup(made.file.bytes);
   if (!read.ok) throw new Error(read.message);

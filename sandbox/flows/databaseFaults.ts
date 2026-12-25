@@ -11,6 +11,8 @@ const DB_CONTAINER = "supabase_db_budget-builder-sandbox";
 /** The right each request needs, as the migrations grant it. */
 const RIGHTS = {
   "import function": "execute on function public.import_transactions(jsonb, jsonb, jsonb)",
+  "adding a category": "insert on public.categories",
+  "reading the rules": "select on public.rules",
 } as const;
 
 export type Request = keyof typeof RIGHTS;
@@ -27,6 +29,7 @@ export function refuse(request: Request): void {
   run(`revoke ${RIGHTS[request]} from authenticated`);
 }
 
-export function allow(request: Request): void {
-  run(`grant ${RIGHTS[request]} to authenticated`);
+/** Gives every right back, whichever were taken. Harmless when none was. */
+export function allowAll(): void {
+  run(Object.values(RIGHTS).map((right) => `grant ${right} to authenticated`).join("; "));
 }

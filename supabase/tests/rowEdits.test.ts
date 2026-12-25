@@ -18,6 +18,7 @@ import {
   type ShownRow,
 } from "@/features/transactions/rowEdits";
 import { rowEditStore } from "@/features/transactions/rowEditStore";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { databaseClient } from "./databaseClient";
 import {
   createTestDatabase,
@@ -103,7 +104,7 @@ async function addCategory(name: string): Promise<string> {
 }
 
 function save(id: string, edit: RowEdit) {
-  return editRow(rowEditStore(databaseClient(db)), id, edit);
+  return editRow(rowEditStore(databaseClient(db), ignoreReports), id, edit);
 }
 
 /** Every column of a row, as stored, apart from the one an edit may change. */
@@ -145,7 +146,7 @@ async function overviewSpent(): Promise<string | undefined> {
 
 /** The real store, counting its writes. */
 function countingStore() {
-  const real = rowEditStore(databaseClient(db));
+  const real = rowEditStore(databaseClient(db), ignoreReports);
   const calls = {
     updates: 0,
     store: {
@@ -384,7 +385,7 @@ describe("changing a paired row's type", () => {
 
   it("clears both rows in one update, before the owner's choice lands", async () => {
     await addPair();
-    const real = rowEditStore(databaseClient(db));
+    const real = rowEditStore(databaseClient(db), ignoreReports);
     let seenAtChoice: Decisions[] = [];
 
     await editRow(
@@ -407,7 +408,7 @@ describe("changing a paired row's type", () => {
 
   it("changes nothing if clearing the pair fails", async () => {
     await addPair();
-    const real = rowEditStore(databaseClient(db));
+    const real = rowEditStore(databaseClient(db), ignoreReports);
 
     const result = await editRow(
       { ...real, clearPair: async () => "failed" },
@@ -431,7 +432,7 @@ describe("changing a paired row's type", () => {
 
   it("says so if the pair went but the owner's choice didn't land", async () => {
     await addPair();
-    const real = rowEditStore(databaseClient(db));
+    const real = rowEditStore(databaseClient(db), ignoreReports);
 
     const result = await editRow(
       { ...real, update: async () => "failed" },
@@ -452,7 +453,7 @@ describe("changing a paired row's type", () => {
 
   it("can be tried again after that, and lands", async () => {
     await addPair();
-    const real = rowEditStore(databaseClient(db));
+    const real = rowEditStore(databaseClient(db), ignoreReports);
     await editRow({ ...real, update: async () => "failed" }, ROW, {
       type: "income",
     });
@@ -465,7 +466,7 @@ describe("changing a paired row's type", () => {
 
   it("doesn't save a row that was paired after it was read", async () => {
     await addRow(ROW);
-    const real = rowEditStore(databaseClient(db));
+    const real = rowEditStore(databaseClient(db), ignoreReports);
 
     const result = await editRow(
       {
@@ -718,7 +719,7 @@ describe("a change to bank data", () => {
   ])("is refused by the column grants too: %s", async (column, value) => {
     await addRow(ROW);
     const before = await everythingBut("note", ROW);
-    const store = rowEditStore(databaseClient(db));
+    const store = rowEditStore(databaseClient(db), ignoreReports);
 
     const write = await store.update(ROW, null, {
       [column]: value,
@@ -786,7 +787,7 @@ describe("an edit that can't be saved", () => {
 
   it("refuses a session that hasn't passed MFA", async () => {
     await addRow(ROW);
-    const store = rowEditStore(databaseClient(db, passwordOnly(OWNER)));
+    const store = rowEditStore(databaseClient(db, passwordOnly(OWNER)), ignoreReports);
 
     await expect(editRow(store, ROW, { hidden: true })).resolves.toEqual(
       NOT_SAVED,
@@ -913,7 +914,7 @@ describe("Save Row with the row as the screen showed it", () => {
     await addRow(ROW);
     const recorder = recordingClient(databaseClient(db));
 
-    const result = await editRow(rowEditStore(recorder.client), ROW, { categoryId: OWNER.categoryId }, {
+    const result = await editRow(rowEditStore(recorder.client, ignoreReports), ROW, { categoryId: OWNER.categoryId }, {
       type: null,
       categoryId: null,
       paired: false,
@@ -934,7 +935,7 @@ describe("Save Row with the row as the screen showed it", () => {
     await addRow(ROW, { type: "'income'" });
     const recorder = recordingClient(databaseClient(db));
 
-    const result = await editRow(rowEditStore(recorder.client), ROW, { label: "Corner Market" }, {
+    const result = await editRow(rowEditStore(recorder.client, ignoreReports), ROW, { label: "Corner Market" }, {
       type: null,
       categoryId: null,
       paired: false,
@@ -954,7 +955,7 @@ describe("Save Row with the row as the screen showed it", () => {
     await addPair();
     const recorder = recordingClient(databaseClient(db));
 
-    await editRow(rowEditStore(recorder.client), ROW, { type: "income" }, {
+    await editRow(rowEditStore(recorder.client, ignoreReports), ROW, { type: "income" }, {
       type: "transfer",
       categoryId: null,
       paired: true,
@@ -977,7 +978,7 @@ describe("Save Row with the row as the screen showed it", () => {
     const recorder = recordingClient(databaseClient(db));
 
     await editRow(
-      rowEditStore(recorder.client),
+      rowEditStore(recorder.client, ignoreReports),
       ROW,
       { categoryId: OWNER.categoryId },
       shown as ShownRow,
@@ -999,7 +1000,7 @@ describe("Save Row with the row as the screen showed it", () => {
 
         for (const shown of [asShown, ...STALE]) {
           await addState(extra);
-          const after = await editRow(rowEditStore(databaseClient(db)), ROW, edit, shown);
+          const after = await editRow(rowEditStore(databaseClient(db), ignoreReports), ROW, edit, shown);
 
           expect(after, `${name}, shown ${JSON.stringify(shown)}`).toEqual(before);
           expect(await everyRow(), `${name}, shown ${JSON.stringify(shown)}`).toEqual(
@@ -1013,7 +1014,7 @@ describe("Save Row with the row as the screen showed it", () => {
 
   it("leaves what a failed write left before, when the row is as shown", async () => {
     await addRow(ROW, categorized("manual"));
-    const real = rowEditStore(databaseClient(db));
+    const real = rowEditStore(databaseClient(db), ignoreReports);
     const failing: RowEditStore = {
       ...real,
       update: async () => "failed",

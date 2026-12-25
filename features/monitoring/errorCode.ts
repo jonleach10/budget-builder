@@ -1,4 +1,6 @@
+import type { LoginErrorCode } from "@/features/auth/loginError";
 import type { BudgetErrorCode } from "@/features/budget/errors";
+import type { BackupErrorCode } from "@/features/data/backupError";
 import type { FxErrorReason } from "@/features/fx/errors";
 import type { StatementErrorCode } from "@/features/import/errors";
 import type { DatabaseOperation } from "@/lib/databaseError";
@@ -60,14 +62,70 @@ const STATEMENT: Record<StatementErrorCode, boolean> = {
 
 /** A failed request to the database. */
 const DATABASE: Record<DatabaseOperation, boolean> = {
+  "add-account": true,
+  "add-category": true,
+  "add-rule": true,
+  "change-category": true,
+  "change-review-rows": true,
+  "change-row": true,
+  "change-rule": true,
+  "clear-transfer-pair": true,
+  "copy-budget-amounts": true,
+  "count-backup-rows": true,
+  "count-category-use": true,
+  "delete-category": true,
+  "delete-rule": true,
   "import-transactions": true,
+  "pair-transfer": true,
+  "read-account-months": true,
+  "read-account-rows": true,
   "read-accounts": true,
+  "read-any-row": true,
+  "read-backup": true,
+  "read-budget-amounts": true,
   "read-categories": true,
   "read-confirmed-rows": true,
+  "read-month-rows": true,
   "read-nearby-rows": true,
+  "read-nearest-budget-amounts": true,
   "read-rates": true,
+  "read-review-rows": true,
+  "read-row": true,
+  "read-rows-by-id": true,
   "read-rules": true,
   "read-settings": true,
+  "read-share-rows": true,
+  "read-transfer-rows": true,
+  "rename-account": true,
+  "save-budget-amounts": true,
+  "save-countries": true,
+  "undo-rule-sort": true,
+  "undo-transfer-pair": true,
+};
+
+/** A backup that read its tables and stopped. */
+const BACKUP: Record<BackupErrorCode, boolean> = {
+  // The message says which one to update.
+  "app-newer": false,
+  "app-older": false,
+  // A second try works.
+  "changed-meanwhile": false,
+  // Every owner has a settings row before Settings opens, so none means the session or the rules are wrong.
+  "nothing-readable": true,
+  "table-incomplete": true,
+};
+
+/** The login service broke, or the browser couldn't reach it. What was typed never becomes one. */
+const LOGIN: Record<LoginErrorCode, boolean> = {
+  "add-authenticator": true,
+  "check-code": true,
+  "list-authenticators": true,
+  "load-log-out": true,
+  "log-in": true,
+  "log-out": true,
+  // The proxy only sends someone to Enter Code who has one.
+  "no-authenticator": true,
+  "remove-authenticator": true,
 };
 
 /** Each typed error's codes, by the name it gives itself. */
@@ -78,6 +136,8 @@ const TABLES = new Map<unknown, Readonly<Record<string, boolean>>>([
   ["StatementError", STATEMENT],
   ["DatabaseError", DATABASE],
   ["ReadRowsError", DATABASE],
+  ["BackupError", BACKUP],
+  ["LoginError", LOGIN],
 ]);
 
 /** Whether the code is one the app gives this class of error. */
