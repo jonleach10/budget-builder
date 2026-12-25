@@ -1,6 +1,8 @@
-/** Every screen's route. A test checks it against the pages in app/. */
+/** Every page's route. A test checks it against the pages in app/. */
 export const ROUTES = [
   "/",
+  // Any other address. The pattern, never what someone typed.
+  "/[...path]",
   "/accounts",
   "/budget",
   "/import",
@@ -13,6 +15,7 @@ export const ROUTES = [
   "/settings",
   "/setup",
   "/setup/accounts",
+  "/test-error",
   "/transactions",
 ] as const;
 
