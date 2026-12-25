@@ -1,14 +1,18 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { COLLECTOR_URL, type CollectedReport } from "../reportsCollector.ts";
+import { openLogIn } from "../signIn.ts";
+import { SECOND_USER } from "../users.ts";
 import { weirdStatements } from "../weird.ts";
 import { allowAll, refuse } from "./databaseFaults.ts";
 import { WIDTHS } from "./widths.ts";
 
 /**
- * ERR-01 to ERR-03, and ERR-10 to ERR-13: what leaves the app when something
- * crashes, or an import, a save, a screen or a backup breaks. Run with --reports
- * against a server started with it, the build has a made-up key and the collector
- * on this machine gets the reports. Run without it, the build has no key, and
+ * ERR-01 to ERR-03, and ERR-10 to ERR-14: what leaves the app when something
+ * crashes, or an import, a save, a screen, a backup or a log in breaks. Run with
+ * --reports against a server started with it, the build has a made-up key and the
+ * collector on this machine gets the reports. Run without it, the build has no key, and
  * nothing may be sent.
  */
 
@@ -175,6 +179,19 @@ async function backUpComesBackShort(page: Page): Promise<void> {
   );
 }
 
+async function logInWith(page: Page, email: string, password: string): Promise<void> {
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Log In" }).click();
+}
+
+/** This state only shows after a click, so sandbox:shot can't reach it. */
+async function picture(page: Page, name: string): Promise<void> {
+  const folder = process.env.SANDBOX_SHOT_DIR ?? "sandbox/.shots";
+  mkdirSync(folder, { recursive: true });
+  await page.screenshot({ path: join(folder, `${name}.png`), animations: "disabled" });
+}
+
 /** The one report an act sent, checked as every report is, and its body. */
 async function onlyReportAfter(page: Page, act: () => Promise<void>): Promise<{ event: SentEvent; body: string }> {
   await reportsAfter(act);
@@ -274,6 +291,50 @@ for (const width of WIDTHS) {
       });
       // The seed's merchants, and the table's name.
       for (const text of ["Muster", "Beispiel", "transactions"]) expect(body, `holds ${text}`).not.toContain(text);
+    });
+
+    test.describe("logged out", () => {
+      test.use({ storageState: { cookies: [], origins: [] } });
+
+      test("ERR-14 a login service that can't be reached sends one report, and a wrong password or code sends none", async ({ page }) => {
+        test.skip(!REPORTS, "The server has no key, so nothing can be sent.");
+        const says = (text: string) => expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();
+
+        const { event, body } = await onlyReportAfter(page, async () => {
+          await openLogIn(page);
+          await logInWith(page, SECOND_USER.email, "SAMPLE password");
+          await says("The email or password is incorrect. Check them and try again.");
+
+          // A new page, because on this one the SDK drops a report just like the last.
+          await openLogIn(page);
+
+          await page.route("**/auth/v1/token*", (route) => route.abort());
+          await logInWith(page, SECOND_USER.email, SECOND_USER.password);
+          await says(
+            "The login service can't be reached. Check your connection and try again.",
+          );
+          await picture(page, `log-in-unreachable-${width.name}`);
+          await page.unroute("**/auth/v1/token*");
+
+          await logInWith(page, SECOND_USER.email, SECOND_USER.password);
+          await page.waitForURL("**/login/mfa", { waitUntil: "networkidle" });
+          await page.getByLabel("Code").fill("000000");
+          await page.getByRole("button", { name: "Verify Code" }).click();
+          await says(
+            "That code is incorrect. Enter the current code from your authenticator app.",
+          );
+        });
+
+        expect(event).toMatchObject({
+          platform: "javascript",
+          transaction: "/login",
+          tags: { code: "log-in" },
+          exception: { values: [{ type: "LoginError" }] },
+        });
+        for (const text of [SECOND_USER.email, "sandbox.invalid", SECOND_USER.password, "000000"]) {
+          expect(body, `holds ${text}`).not.toContain(text);
+        }
+      });
     });
 
     test("ERR-01 a crash in the browser sends a scrubbed report", async ({ page }) => {

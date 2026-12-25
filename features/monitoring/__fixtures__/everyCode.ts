@@ -1,3 +1,4 @@
+import { LoginError, type LoginErrorCode } from "@/features/auth/loginError";
 import { BudgetError, type BudgetErrorCode } from "@/features/budget/errors";
 import { BackupError, type BackupErrorCode } from "@/features/data/backupError";
 import { FxError, type FxErrorReason } from "@/features/fx/errors";
@@ -101,6 +102,17 @@ const BACKUP = {
   "table-incomplete": true,
 } satisfies Record<BackupErrorCode, boolean>;
 
+const LOGIN = {
+  "add-authenticator": true,
+  "check-code": true,
+  "list-authenticators": true,
+  "load-log-out": true,
+  "log-in": true,
+  "log-out": true,
+  "no-authenticator": true,
+  "remove-authenticator": true,
+} satisfies Record<LoginErrorCode, boolean>;
+
 function cases<Code extends string>(
   table: Record<Code, boolean>,
   make: (code: Code) => Error,
@@ -120,4 +132,5 @@ export const EVERY_CODE = [
   ...cases(DATABASE, (code) => new DatabaseError(code)),
   ...cases(DATABASE, (code) => new ReadRowsError(code)),
   ...cases(BACKUP, (code) => new BackupError(code)),
+  ...cases(LOGIN, (code) => new LoginError(code)),
 ];

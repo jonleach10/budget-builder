@@ -34,8 +34,8 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 
 | Route | Screen | Flows |
 | --- | --- | --- |
-| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, NAV-03 |
-| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, NAV-03 |
+| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, NAV-03, ERR-14 |
+| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, NAV-03, ERR-14 |
 | `/login/mfa/setup` | Set Up Authenticator | AUTH-05, AUTH-07, AUTH-08, NAV-03 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
@@ -1838,7 +1838,7 @@ What a save does to the form that sent it while it runs, and when its reply is l
 
 ## When something crashes
 
-Until #77 adds the app's own error page, a crash still shows what it did before. These flows check what leaves the app. The build for ERR-01, ERR-02 and ERR-10 to ERR-13 has a made-up Sentry key whose address is a collector on this machine: start it with `npm run sandbox:prod -- --reports`, and add `--reports` to the flows. Nothing in the sandbox ever reaches Sentry.
+Until #77 adds the app's own error page, a crash still shows what it did before. These flows check what leaves the app. The build for ERR-01, ERR-02 and ERR-10 to ERR-14 has a made-up Sentry key whose address is a collector on this machine: start it with `npm run sandbox:prod -- --reports`, and add `--reports` to the flows. Nothing in the sandbox ever reaches Sentry.
 
 ### ERR-01 A crash in the browser sends a scrubbed report
 
@@ -1939,6 +1939,20 @@ If a run is stopped halfway, imports, adding a category or the Rules screen can 
 1. Click Back Up, with a row missing from the reply for transactions.
 
 **Result**: the message is step 2's from SET-07. The collector gets one report from the browser, for the route `/settings`. It says the class of error and `table-incomplete`. It holds no merchant, no amount and no table's name.
+
+### ERR-14 A login service that can't be reached is reported, and a wrong password or code isn't
+
+- **Session**: None. Log in as the second user.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/login`, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths, which cuts the log-in request off in step 2.
+
+1. Log in with a wrong password.
+2. Log in with the right one while the login service can't be reached.
+3. Log in with the service back, and enter a wrong code.
+
+**Result**: steps 1 and 3 show the messages from AUTH-02 and AUTH-03, and nothing is sent. Step 2 says "The login service can't be reached. Check your connection and try again.", and the collector gets one report from the browser, for the route `/login`. It says the class of error and `log-in`. It holds no email address, no password and no code.
 
 ## A user with no rows
 
