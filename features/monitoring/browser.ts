@@ -1,6 +1,7 @@
 import { dedupeIntegration, globalHandlersIntegration, init, makeFetchTransport } from "@sentry/nextjs";
 import { reportOptions } from "./options";
 import { knownRoute } from "./routes";
+import { currentStacksOnly } from "./stackText";
 
 /** Starts error reports from the browser. Without a key it does nothing. */
 export function startBrowserReports(
@@ -11,7 +12,7 @@ export function startBrowserReports(
 
   init({
     ...reportOptions(key, makeTransport, () => knownRoute(globalThis.location.pathname)),
-    integrations: [globalHandlersIntegration(), dedupeIntegration()],
+    integrations: [globalHandlersIntegration(), dedupeIntegration(), currentStacksOnly],
     transportOptions: { fetchOptions: { referrerPolicy: "no-referrer" } },
   });
 }

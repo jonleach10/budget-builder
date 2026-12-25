@@ -16,6 +16,8 @@ export const ROUTES = [
   "/transactions",
 ] as const;
 
+export type Route = (typeof ROUTES)[number];
+
 /** Stands in for any route or file that isn't one of the app's own. */
 export const OTHER = "other";
 

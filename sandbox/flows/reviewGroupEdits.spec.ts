@@ -56,7 +56,6 @@ test("Save Row keeps the open group in its place, and the notice is about that r
   if (await skip.isVisible()) await skip.click();
   await expect(page.getByRole("main").getByRole("status")).toHaveText("3 rows were saved.");
 
-  // Beispiel Apotheke ties Muster Markt, so one row fewer would sort it below.
   const name = "Beispiel Apotheke";
   await groupButton(page, name).click();
   await expect(groupButton(page, name)).toHaveAttribute("aria-expanded", "true");
@@ -64,27 +63,32 @@ test("Save Row keeps the open group in its place, and the notice is about that r
   const count = await countOf(page, name);
   const next = (await groupButtons(page).nth(place + 1).innerText()).split("\n")[0];
   expect(place).toBeGreaterThan(0);
-  expect(await countOf(page, next)).toBe(count);
 
+  // The seed has rows up to today, so how far apart the two are depends on the
+  // date. Enough rows are saved for this group to sort below the next.
+  const saves = count - (await countOf(page, next)) + 1;
+  expect(saves).toBeGreaterThan(0);
   const change = merchants(page).getByRole("button", { name: /^Change Beispiel Apotheke from/ });
-  const date = (await change.first().getAttribute("aria-label"))?.replace(/^.* from /, "");
-  await change.first().click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Type").selectOption({ label: "Personal" });
-  await dialog.getByRole("button", { name: "Save Row" }).click();
-  await expect(dialog).toBeHidden();
+  for (let saved = 1; saved <= saves; saved += 1) {
+    const date = (await change.first().getAttribute("aria-label"))?.replace(/^.* from /, "");
+    await change.first().click();
+    await dialog.getByLabel("Type").selectOption({ label: "Personal" });
+    await dialog.getByRole("button", { name: "Save Row" }).click();
+    await expect(dialog).toBeHidden();
 
-  await expect(page.getByRole("main").getByRole("status")).toHaveText(`The row from ${date} was saved.`);
-  await expect(page.getByRole("main").getByRole("status")).not.toContainText(/\d+ rows? (was|were) saved/);
-  await expect.poll(() => countOf(page, name)).toBe(count - 1);
-  await expect(groupButton(page, name)).toHaveAttribute("aria-expanded", "true");
-  expect(await placeOf(page, name)).toBe(place);
+    await expect.poll(() => countOf(page, name)).toBe(count - saved);
+    await expect(page.getByRole("main").getByRole("status")).toHaveText(`The row from ${date} was saved.`);
+    await expect(page.getByRole("main").getByRole("status")).not.toContainText(/\d+ rows? (was|were) saved/);
+    await expect(groupButton(page, name)).toHaveAttribute("aria-expanded", "true");
+    expect(await placeOf(page, name)).toBe(place);
+  }
   await picture(page, "review-save-row-keeps-place-laptop");
 
-  // Closed, the group takes its place largest first, below the one it tied.
+  // Closed, the group takes its place largest first, below the one it was above.
   await groupButton(page, name).click();
   await expect(groupButton(page, name)).toHaveAttribute("aria-expanded", "false");
-  expect(await placeOf(page, name)).toBe(place + 1);
+  expect(await placeOf(page, name)).toBeGreaterThan(await placeOf(page, next));
 });
 
 /** The months the seed fills, newest first, as Transactions' address takes them. */
