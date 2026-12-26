@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, type FormEvent } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Link as ChainLink } from "lucide-react";
 import { PageFrame } from "@/components/page-frame";
 import { OutlineButton } from "@/components/ui/action-buttons";
 import { Button } from "@/components/ui/button";
@@ -131,6 +131,18 @@ function TransactionTitle({ transaction }: { transaction: TransactionLine }) {
           {transaction.bankText}
         </div>
       )}
+      {transaction.paidBack?.notes.map((note, index) => (
+        <div
+          key={index}
+          className="flex items-center gap-1.5 text-caption text-moon-mist">
+          <ChainLink
+            className="size-3 shrink-0 text-signal-blue"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          {note}
+        </div>
+      ))}
     </div>
   );
 }
@@ -180,7 +192,10 @@ export function TransactionTable({
               {transaction.account}
             </td>
             <td className="py-2 text-right">
-              <AmountWithOriginal line={transaction} />
+              <AmountWithOriginal
+                line={transaction}
+                counted={transaction.paidBack?.counted}
+              />
             </td>
           </tr>
         ))}
@@ -207,7 +222,10 @@ export function TransactionList({
           <div className="flex items-start justify-between gap-3">
             <TransactionTitle transaction={transaction} />
             <div className="shrink-0 text-right">
-              <AmountWithOriginal line={transaction} />
+              <AmountWithOriginal
+                line={transaction}
+                counted={transaction.paidBack?.counted}
+              />
             </div>
           </div>
           <div className="text-caption text-muted-foreground">

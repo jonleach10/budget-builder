@@ -45,6 +45,7 @@ function ready(extra: Partial<ReadyOverview> = {}): ReadyOverview {
     budgetStatus: "Under budget",
     used: { percent: 97, label: "97% of the budget used" },
     income: "$9,850.00",
+    incomeHint: null,
     netSaved: "$2,415.39",
     moneySaved: "$1,000.00",
     trend: TREND,
@@ -142,6 +143,13 @@ describe("OverviewScreen", () => {
 
     expect(html).toContain("No Statements Imported Yet");
     expect(html).not.toContain("Net Saved");
+  });
+
+  it("says under Income what's left over from reimbursements, only when there is some", () => {
+    const incomeHint = "Includes $65.00 left over from reimbursements";
+
+    expect(render(ready({ incomeHint }))).toContain(incomeHint);
+    expect(render(ready())).not.toContain("left over");
   });
 
   it("says Combined has no rate, with no figures", () => {

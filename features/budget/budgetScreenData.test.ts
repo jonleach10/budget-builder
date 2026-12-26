@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { unlinked } from "./__fixtures__/unlinked";
 import { checkAmount } from "./amountInput";
-import { buildBudgetScreen, type ReadyBudgetScreen } from "./budgetScreenData";
+import {
+  buildBudgetScreen,
+  type BudgetData,
+  type ReadyBudgetScreen,
+} from "./budgetScreenData";
 import type { BudgetAmountRow, CategoryRow, LedgerRow } from "./rows";
 import type { BudgetView, ScreenParams } from "./screenParams";
-import type { ViewData } from "./viewFigures";
 
 const CATEGORIES: CategoryRow[] = [
   { id: "cat-groceries", name: "Groceries", position: 0 },
@@ -49,11 +52,12 @@ function germanRow(extra: Partial<LedgerRow> = {}): LedgerRow {
   });
 }
 
-function data(extra: Partial<ViewData> = {}): ViewData {
+function data(extra: Partial<BudgetData> = {}): BudgetData {
   return {
     categories: CATEGORIES,
     amounts: [amount("2026-10", "US", 45000), amount("2026-10", "DE", 30000)],
     ledger: [ledgerRow(), germanRow()],
+    links: [],
     rates: { "2026-10-01": "1.08" },
     ...extra,
   };
@@ -219,6 +223,7 @@ describe("a category's transactions", () => {
         account: "Card A",
         amount: "-$40.00",
         original: null,
+        paidBack: null,
       },
       {
         id: "old",
@@ -228,6 +233,7 @@ describe("a category's transactions", () => {
         account: "Card A",
         amount: "-$40.00",
         original: null,
+        paidBack: null,
       },
     ]);
   });

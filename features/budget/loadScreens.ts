@@ -10,7 +10,11 @@ import { reportFrom } from "@/features/monitoring/report";
 import type { Reporter } from "@/features/monitoring/reporter";
 import type { ReimbursementLink } from "@/features/reimbursements/countedAmounts";
 import { ReimbursementError } from "@/features/reimbursements/errors";
-import { readReimbursementLinks } from "@/features/reimbursements/readLinks";
+import {
+  readNamedLinks,
+  readReimbursementLinks,
+  type NamedLink,
+} from "@/features/reimbursements/readLinks";
 import type { DatabaseOperation } from "@/lib/databaseError";
 import { MoneyError } from "@/lib/money";
 import { inPositionOrder } from "@/lib/ordering";
@@ -341,7 +345,7 @@ type BudgetReads = {
   neighbours: Record<Country, Settled<BudgetAmountRow[]>>;
   rates: Settled<RatesByDate>;
   rows: TransactionRow[];
-  links: ReimbursementLink[];
+  links: NamedLink[];
 };
 
 /**
@@ -392,7 +396,7 @@ export async function loadBudgetViews(
             month,
             addMonths(month, 1),
           ),
-          readReimbursementLinks(client),
+          readNamedLinks(client),
         ]);
       return {
         accounts,
@@ -430,6 +434,7 @@ export async function loadBudgetViews(
                 amounts: budgetAmounts(reads, month, view),
                 rates: ratesFor(view, reads.rates),
                 ledger,
+                links: reads.links,
               },
             ),
       reportBudget,

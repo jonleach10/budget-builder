@@ -55,7 +55,7 @@ export function bankAmountInView(row: LedgerRow, view: BudgetView): Money {
 }
 
 /** What the row adds to the view's totals. */
-function countedInView(row: LedgerRow, view: BudgetView): Money {
+export function countedInView(row: LedgerRow, view: BudgetView): Money {
   return checked(view === "combined" ? row.countedBase : row.counted, view);
 }
 
@@ -122,7 +122,8 @@ export function compareView(
 
 export type MonthFlows = { income: number; spending: number; saved: number };
 
-function leftOverInView(
+/** What no payment uses of the month's reimbursements, which the month's income includes. */
+export function leftOverInView(
   ledger: readonly LedgerRow[],
   view: BudgetView,
   month: string,

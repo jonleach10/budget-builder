@@ -98,6 +98,7 @@ function before(tables: ScreenTables) {
           amounts,
           rates: ratesFor(params.month),
           ledger: rowsIn(params.month, addMonths(params.month, 1)),
+          links: [],
         }), ignoreReports),
     overview: (params: ScreenParams, countries: Countries | null) =>
       orNull(async () => {

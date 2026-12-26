@@ -3,8 +3,8 @@ import type { AccountRow } from "@/features/budget/rows";
 import { convertMoney } from "@/features/fx/convertMoney";
 import {
   countedAmount,
+  countingLinksByRow,
   leftOver,
-  linkCounts,
   type CountedMoney,
 } from "@/features/reimbursements/countedAmounts";
 import type { NamedLink } from "@/features/reimbursements/readLinks";
@@ -149,17 +149,6 @@ function reimbursementLinks(
       ...(leftText === null ? [] : [leftText]),
     ],
   };
-}
-
-/** The links that count, under both rows they join. */
-function countingLinksByRow(links: readonly NamedLink[]): Map<string, NamedLink[]> {
-  const found = new Map<string, NamedLink[]>();
-  for (const link of links.filter(linkCounts)) {
-    for (const id of [link.paymentId, link.reimbursementId]) {
-      found.set(id, [...(found.get(id) ?? []), link]);
-    }
-  }
-  return found;
 }
 
 /**

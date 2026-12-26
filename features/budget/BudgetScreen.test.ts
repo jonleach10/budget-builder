@@ -286,6 +286,7 @@ const LABELED: TransactionLine = {
   account: "Card A",
   amount: "-$40.00",
   original: null,
+  paidBack: null,
 };
 
 const UNLABELED: TransactionLine = {
@@ -321,5 +322,18 @@ describe.each([
 
     expect(html).toContain("<div>SAMPLE MARKET</div>");
     expect(html).not.toContain(`${CAPTION}SAMPLE`);
+  });
+
+  it("says when a row was paid back, with what counts under the bank's amount", () => {
+    const html = renderRows([
+      {
+        ...UNLABELED,
+        paidBack: { counted: "$15.00", notes: ["Paid back $25.00 on Nov 3"] },
+      },
+    ]);
+
+    expect(html).toContain("Paid back $25.00 on Nov 3");
+    expect(html).toMatch(/-\$40\.00<\/div><div[^>]*>\$15\.00 counted</);
+    expect(renderRows([UNLABELED])).not.toMatch(/Paid back|counted/);
   });
 });
