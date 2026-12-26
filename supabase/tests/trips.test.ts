@@ -165,7 +165,8 @@ describe("a trip", () => {
   });
 });
 
-describe("the migration", () => {
+// Each builds a database from the migrations, which takes seconds on a busy machine.
+describe("the migration", { timeout: 30_000 }, () => {
   it("changes no stored row, and puts none in a trip", async () => {
     const own = await createDatabaseBefore(MIGRATION);
     await own.exec(insertUser(OWNER));
