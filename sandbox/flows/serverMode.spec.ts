@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test.ts";
 
 const LOCAL_HOST = "127.0.0.1:3100";
 const MODE = process.env.SANDBOX_MODE ?? "development";

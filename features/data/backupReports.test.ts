@@ -3,6 +3,7 @@ import * as Sentry from "@sentry/nextjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startBrowserReports } from "@/features/monitoring/browser";
 import { reportInBrowser } from "@/features/monitoring/reportInBrowser";
+import { sendUncaught, stubBrowserEvents } from "@/features/monitoring/__fixtures__/browserEvents";
 import { fakeSender, linesOf, PLANTED, plantedError } from "@/features/monitoring/__fixtures__/plantedError";
 import { downloadBackup } from "./downloadBackup";
 import { makeBackup } from "./makeBackup";
@@ -29,10 +30,9 @@ beforeEach(() => {
   sender = fakeSender();
   vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", KEY);
   vi.stubGlobal("location", new URL("https://budget.example.com/settings"));
-  // As a browser does it: the error reaches the page's own handler.
-  vi.stubGlobal("reportError", (error: Error) =>
-    globalThis.onerror?.(String(error), `https://budget.example.com/${SCRIPT}`, 1, 1, error),
-  );
+  stubBrowserEvents();
+  // As a browser does it: the page gets an event for the error.
+  vi.stubGlobal("reportError", (error: Error) => sendUncaught(error, `https://budget.example.com/${SCRIPT}`));
   startBrowserReports(KEY, (options) => Sentry.createTransport(options, sender.send));
 });
 

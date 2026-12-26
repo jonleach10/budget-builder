@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { reportInBrowser } from "@/features/monitoring/reportInBrowser";
+import type { Reporter } from "@/features/monitoring/reporter";
 import { AuthError } from "./AuthCard";
+import { LoginError } from "./loginError";
 import type { AuthResult } from "./mfa";
 import { LOGIN_PATH } from "./routeFor";
 
@@ -34,11 +37,14 @@ export type LogOutDeps = {
   /** Loaded on click, so Supabase's browser client stays out of every app page's JavaScript. */
   loadSignOut: () => Promise<() => Promise<AuthResult>>;
   leave: () => void;
+  /** Hears about code that can't be loaded. `signOut` reports for itself. */
+  report: Reporter;
 };
 
 const BROWSER: LogOutDeps = {
   loadSignOut: async () => (await import("./browserAuth")).signOut,
   leave: () => leaveForLogIn(window),
+  report: reportInBrowser,
 };
 
 /** Logs out and leaves, or returns the message to show under the button. */
@@ -47,6 +53,7 @@ export async function logOut(deps: LogOutDeps = BROWSER): Promise<string | null>
   try {
     signOut = await deps.loadSignOut();
   } catch {
+    deps.report(new LoginError("load-log-out"));
     return LOG_OUT_UNAVAILABLE;
   }
 

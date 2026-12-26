@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
+import { reportInBrowser } from "@/features/monitoring/reportInBrowser";
 import { AuthError } from "./AuthCard";
 import { browserMfa } from "./browserAuth";
 import { confirmMfaCode, startMfaSetup, type MfaSetup } from "./mfa";
@@ -17,12 +18,12 @@ export function MfaSetupForm() {
     // QR code on screen with a different one.
     if (started.current) return;
     started.current = true;
-    void startMfaSetup(browserMfa()).then(setSetup);
+    void startMfaSetup(browserMfa(), reportInBrowser).then(setSetup);
   }, []);
 
   async function handleRetry() {
     setSetup(null);
-    setSetup(await startMfaSetup(browserMfa()));
+    setSetup(await startMfaSetup(browserMfa(), reportInBrowser));
   }
 
   if (setup === null) {
@@ -61,7 +62,7 @@ export function MfaSetupForm() {
         </code>
       </div>
       <MfaCodeForm
-        submit={(code) => confirmMfaCode(browserMfa(), setup.factorId, code)}
+        submit={(code) => confirmMfaCode(browserMfa(), setup.factorId, code, reportInBrowser)}
       />
     </div>
   );

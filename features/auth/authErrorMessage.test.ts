@@ -1,6 +1,6 @@
-import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
+import { AuthApiError, AuthRetryableFetchError, AuthSessionMissingError } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
-import { authErrorMessage } from "./authErrorMessage";
+import { authErrorMessage, ownerCanFix } from "./authErrorMessage";
 
 function apiError(code: string): AuthApiError {
   return new AuthApiError("raw server text", 400, code);
@@ -63,5 +63,22 @@ describe("authErrorMessage", () => {
     expect(authErrorMessage(apiError("constructor"))).toBe(
       "The request didn't complete. Try again.",
     );
+  });
+});
+
+describe("ownerCanFix", () => {
+  it.each([
+    ["a wrong password", apiError("invalid_credentials"), true],
+    ["too many tries", new AuthApiError("raw server text", 429, "over_request_rate_limit"), true],
+    ["a refusal with a code nobody listed", new AuthApiError("raw server text", 422, "user_banned"), true],
+    ["a session that has ended", new AuthSessionMissingError(), true],
+    ["a refresh the service refuses", new AuthApiError("raw server text", 400, "refresh_token_not_found"), true],
+    ["a refusal with no code, as for a wrong project key", new AuthApiError("raw server text", 401, undefined), false],
+    ["a service that breaks", new AuthApiError("raw server text", 500, "unexpected_failure"), false],
+    ["a service that can't be reached", new AuthRetryableFetchError("raw server text", 503), false],
+    ["an error from anywhere else", new Error("raw server text"), false],
+    ["nothing", undefined, false],
+  ])("is %s", (_name, error, fixable) => {
+    expect(ownerCanFix(error)).toBe(fixable);
   });
 });

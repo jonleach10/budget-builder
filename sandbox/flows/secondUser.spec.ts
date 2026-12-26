@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test.ts";
 import { signInThroughPages } from "../signIn.ts";
 import { SECOND_USER } from "../users.ts";
 

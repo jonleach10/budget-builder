@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Download, type Page, type Request } from "@playwright/test";
+import { expect, test, type Download, type Page, type Request } from "./test.ts";
 import { strFromU8, unzipSync } from "fflate";
 import Papa from "papaparse";
 import {

@@ -7,6 +7,7 @@ export const ROUTES = [
   "/login",
   "/login/mfa",
   "/login/mfa/setup",
+  "/login/unavailable",
   "/review",
   "/rules",
   "/settings",

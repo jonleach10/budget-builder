@@ -7,6 +7,8 @@ export type AuthStage =
 export const LOGIN_PATH = "/login";
 export const MFA_CODE_PATH = "/login/mfa";
 export const MFA_SETUP_PATH = "/login/mfa/setup";
+/** Shown in place of another page. No stage is allowed to open it by address. */
+export const LOGIN_UNAVAILABLE_PATH = "/login/unavailable";
 export const HOME_PATH = "/";
 
 function isLoginPath(path: string): boolean {

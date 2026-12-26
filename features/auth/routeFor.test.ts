@@ -61,6 +61,15 @@ describe("routeFor", () => {
     });
   });
 
+  it.each([
+    ["signed-out", "/login"],
+    ["needs-mfa-setup", "/login/mfa/setup"],
+    ["needs-mfa-code", "/login/mfa"],
+    ["signed-in", "/"],
+  ] as const)("never opens the outage page by its address when %s", (stage, target) => {
+    expect(routeFor("/login/unavailable", stage)).toBe(target);
+  });
+
   it("doesn't treat a path that only starts with the same letters as login", () => {
     expect(routeFor("/loginhistory", "signed-out")).toBe("/login");
     expect(routeFor("/loginhistory", "signed-in")).toBeNull();
