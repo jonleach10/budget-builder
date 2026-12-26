@@ -5,7 +5,7 @@
  */
 
 /** Raise this with any change to what the file holds, a new table or column included. */
-export const BACKUP_FORMAT_VERSION = 4;
+export const BACKUP_FORMAT_VERSION = 5;
 
 /** The exact copy's name inside the zip. */
 export const BACKUP_DATA_FILE = "data.json";
@@ -44,6 +44,12 @@ export const BACKUP_TABLES = [
       "created_at",
       "is_savings",
     ],
+    generated: [],
+    order: ["id"],
+  },
+  {
+    name: "savings_balances",
+    columns: ["id", "user_id", "account_id", "balance_on", "amount_minor", "currency"],
     generated: [],
     order: ["id"],
   },

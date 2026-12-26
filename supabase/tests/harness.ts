@@ -129,6 +129,12 @@ export function insertTrip(user: TestUser): string {
     })}`;
 }
 
+/** $1,234.56 on the seeded account at the end of October 1. */
+export function insertSavingsBalance(user: TestUser): string {
+  return `insert into public.savings_balances (user_id, account_id, balance_on, amount_minor, currency)
+    values ('${user.id}', '${user.accountId}', '2026-10-01', 123456, 'USD')`;
+}
+
 /** A login with one account and one category, for a schema stopped part way. */
 export function insertUser(user: TestUser): string {
   return `
