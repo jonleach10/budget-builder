@@ -1,24 +1,13 @@
 import { expect, test, type Page } from "./test.ts";
 import { openLogIn } from "../signIn.ts";
 import { SECOND_USER } from "../users.ts";
+import { SCREENS } from "./sidebar.ts";
 import { openFromMenu, WIDTHS } from "./widths.ts";
 
 /**
  * NAV-03. The setup screens' titles are checked where their flows already open
  * them: countriesSetup.spec.ts and setupUser.spec.ts.
  */
-
-/** The sidebar's screens, in its order. */
-const SCREENS = [
-  ["Overview", "/"],
-  ["Budget", "/budget"],
-  ["Accounts", "/accounts"],
-  ["Transactions", "/transactions"],
-  ["Review Inbox", "/review"],
-  ["Import", "/import"],
-  ["Rules", "/rules"],
-  ["Settings", "/settings"],
-] as const;
 
 async function expectTab(page: Page, screen: string): Promise<void> {
   await expect(page).toHaveTitle(`${screen} · Budget Builder`);

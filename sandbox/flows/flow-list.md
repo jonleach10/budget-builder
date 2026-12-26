@@ -2011,6 +2011,20 @@ No screen makes a reimbursement yet. The tickets that add the screens add their 
 
 **Result**: the second save in step 2 waits for the first, then is refused, because nothing is left of the payment. In step 3 every save goes in, and none waits forever.
 
+### RMB-02 Every screen with a reimbursement stored
+
+- **Session**: Owner.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: The sandbox's database, through its API.
+- **Automated in**: `reimbursementRow.spec.ts`, at desktop width.
+
+1. Make a row of income a reimbursement, and link $1.00 of it to a payment.
+2. Open every screen in the sidebar.
+3. Open Transactions for each row's month.
+
+**Result**: every screen opens with its heading, and both rows are listed.
+
 ## A user with no rows
 
 ### EMPTY-01 Every screen, empty
