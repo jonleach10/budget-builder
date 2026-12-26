@@ -29,7 +29,7 @@ The first two rules are also review criteria in `CLAUDE.md`, so a review checks 
 - **Widths**: every flow runs at a phone width (390 wide) and a desktop width (1280 wide). Where the phone shows something different, the flow says so. The sandbox flows run in desktop Safari, so phone width there is a narrow window with a mouse. Only Import tells the two apart: it decides by the pointer, so a touch phone gets IMP-05 and a narrow laptop window gets IMP-06.
 - **Automated in**: the sandbox flow file that already covers it, if one does.
 
-Months in the sandbox: the seed fills the 12 months up to the current one. "Last month" means the month before the current one, which is complete.
+Months in the sandbox: the seed fills the 12 months up to the current one. "Last month" means the month before the current one, which is complete. Before them, the 14th and 13th months back hold the dinners and reimbursements of RMB-04 and nothing else.
 
 ## Routes and their flows
 
@@ -41,10 +41,10 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
-| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, SEC-01, RMB-03 |
-| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, RMB-03 |
+| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, SEC-01, RMB-03, RMB-04 |
+| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, RMB-03, RMB-04 |
 | `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, RMB-04, RMB-05 |
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
@@ -1995,7 +1995,7 @@ Every flow in this folder also fails if the security policy blocks something the
 
 ## Reimbursements
 
-No screen makes a reimbursement yet. The tickets that add the screens add their flows here.
+Screens show reimbursements, but none makes one yet. The ticket that adds it adds its flows here.
 
 ### RMB-01 Two saves at the same moment
 
@@ -2039,6 +2039,37 @@ No screen makes a reimbursement yet. The tickets that add the screens add their 
 4. Open Accounts for Checking, with From and To at the payment's month.
 
 **Result**: in step 1 the later month's Income is $100.00 and the payment's month has $200.00 spent. In step 2 that Income is $0.00, and the payment's month has $100.00 spent and a Net Saved of -$100.00. In step 3 Dining has $100.00 spent, and the row still shows -$200.00. In step 4 the donut's middle figure is $100.00.
+
+### RMB-04 Each side of a reimbursement names the other
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/transactions`, 14 months ago, where the seed has three dinners. A friend paid part of one back that month, and part of another the month after.
+- **Automated in**: `reimbursementScreens.spec.ts`, at both widths.
+
+1. Read the dinners and the friend's row.
+2. Click Edit on SAMPLE HARBOR GRILL, then the link to the other month under Paid Back.
+3. Read that month's four rows.
+4. Click Edit on SAMPLE FRIEND B, then the link to the other month under Pays Back.
+5. Open Budget 14 months ago, and open Dining.
+6. Open Overview 13 months ago.
+
+**Result**: in step 1 a dinner that was paid back still shows the bank's -$200.00, with $100.00 counted under it and a Paid back tag. The friend's row has a Pays back tag. In step 2 Paid Back names SAMPLE FRIEND B, its date, its account and $100.00, and what counts. The link closes Edit Row and opens the month after. In step 3 one row says $20.00 is left over and counted as income, and one waits for a payment and has no tag. The pizza that was paid back in full has $0.00 counted. In step 4 Pays Back names SAMPLE HARBOR GRILL and the part it uses, and the link leads back with no dialog open. In step 5 Dining has $218.50 spent, and two rows say what was paid back and when. In step 6 Income says it includes $65.00 left over from reimbursements.
+
+### RMB-05 A reimbursement across to a hidden German account
+
+- **Session**: Fake owner, with four rows made for this check and taken out after it: a German hotel with dollars back, and a US dinner with euros back.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done. Countries is set to US Only and back in the sandbox's database.
+- **Start**: `/transactions`, 28 months ago.
+- **Automated in**: `reimbursementScreens.spec.ts`, at both widths.
+
+1. Read the hotel with US and Germany.
+2. Change to US Only, and read the month again.
+3. Click Edit on the dinner.
+
+**Result**: in step 1 the hotel shows dollars, then euros, then what counts in dollars. In step 2 the dollars back say they pay back a payment that isn't shown, the dinner still has $100.00 counted, and nothing on the page is German. In step 3 Paid Back has only the date and the part, with no account and no link.
 
 ## A user with no rows
 

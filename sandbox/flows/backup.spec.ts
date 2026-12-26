@@ -24,9 +24,6 @@ const TABLES = [
   "settings",
 ] as const;
 
-/** No seeded row is a reimbursement yet. */
-const EMPTY_TABLES: readonly string[] = ["reimbursement_links"];
-
 /** The seed's merchants, US and German, so a match is bank text. */
 const BANK_TEXT = /SAMPLE|Muster|Beispiel/;
 
@@ -149,7 +146,7 @@ for (const width of WIDTHS) {
       expect(Object.keys(data.rows).sort()).toEqual([...TABLES].sort());
       for (const table of TABLES) {
         const stored = await countStored(page, reads[0], table);
-        if (!EMPTY_TABLES.includes(table)) expect(stored, table).toBeGreaterThan(0);
+        expect(stored, table).toBeGreaterThan(0);
         expect(data.rows[table].length, table).toBe(stored);
         expect(data.counts[table], table).toBe(stored);
         expect(csvRows(files[`${table}.csv`]).length, table).toBe(stored);

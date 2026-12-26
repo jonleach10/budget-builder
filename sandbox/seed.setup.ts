@@ -12,12 +12,14 @@ import {
   PERSONAL_CARD_MERCHANT,
   SANDBOX_ACCOUNTS,
   type SandboxAccount,
+  type SandboxFile,
   sandboxMonths,
   SORTED_CARD_MERCHANTS,
   US_ONLY_ACCOUNTS,
   US_ONLY_DATA,
 } from "./generate.ts";
 import { assertLocalSupabase } from "./guard.ts";
+import { decideReimbursements, reimbursementStatements } from "./reimbursementRows.ts";
 import { totpCode } from "./totp.ts";
 import {
   type Credentials,
@@ -250,14 +252,14 @@ async function addRules(
   );
 }
 
-/** The generated statements, through the real import, as the owner's countries allow. */
-async function importGenerated(
+/** Statements through the real import, as the owner's countries allow. */
+async function importFiles(
   client: SupabaseClient,
   today: string,
   countries: Countries,
-  data: GenerateOptions = {},
+  statements: readonly SandboxFile[],
 ): Promise<void> {
-  const files = generateStatements(today, data).map(({ name, text }) => ({
+  const files = statements.map(({ name, text }) => ({
     name,
     size: text.length,
     text: async () => text,
@@ -339,7 +341,7 @@ async function seedOwner(
   countries: Countries,
   accounts: readonly SandboxAccount[],
   data: GenerateOptions = {},
-): Promise<{ client: SupabaseClient; today: string }> {
+): Promise<{ client: SupabaseClient; today: string; categoryIds: Map<string, string> }> {
   await createUser(user);
   const client = userClient();
   await signInWithMfa(client, user);
@@ -352,23 +354,30 @@ async function seedOwner(
 
   const today = new Date().toLocaleDateString("en-CA");
   await addBudget(client, today, categoryIds, data);
-  await importGenerated(client, today, countries, data);
+  await importFiles(client, today, countries, generateStatements(today, data));
 
   await labelGroceryRow(client, today, categoryIds.get("Groceries"));
   await decideCardNoMerchantRows(client, categoryIds.get("Shopping"));
-  return { client, today };
+  return { client, today, categoryIds };
 }
 
 setup("seed the fake owner's data", async () => {
   assertLocalSupabase(required("SANDBOX_URL"));
   const weirdRows = weirdRowsAsked();
 
-  const { client, today } = await seedOwner(
+  const scale = scaleAsked();
+  const { client, today, categoryIds } = await seedOwner(
     OWNER,
     "us-and-germany",
     [...SANDBOX_ACCOUNTS, ACCOUNT_WITH_NO_ROWS],
-    { scale: scaleAsked() },
+    { scale },
   );
+
+  // Not in the benchmark's data, whose months can reach these and whose runs are compared.
+  if (scale === undefined) {
+    await importFiles(client, today, "us-and-germany", reimbursementStatements(today));
+    await decideReimbursements(client, categoryIds.get("Dining"));
+  }
 
   // Only on request, after everything the normal seed gives.
   await applyWeirdRows(client, today, weirdRows);
