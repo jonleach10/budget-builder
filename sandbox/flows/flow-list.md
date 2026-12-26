@@ -41,15 +41,16 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
-| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, SEC-01 |
-| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04 |
+| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01 |
+| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09 |
 | `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
 | `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13 |
-| Any other address | None | NAV-02, SEC-01 |
+| `/test-error` | Test Error, which no screen links to | ERR-03, ERR-05, ERR-09 |
+| Any other address | Page Not Found | NAV-02, ERR-09, SEC-01 |
 
 Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public launch](#before-public-launch).
 
@@ -193,15 +194,18 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 
 ### NAV-02 An address that isn't a screen
 
-- **Session**: Fake owner, then None.
+- **Session**: Fake owner, then None, then the second user.
 - **Release**: Go-live.
 - **Changes**: Nothing.
 - **Start**: `/no-such-page`.
+- **Automated in**: `errorPages.spec.ts`, at both widths.
 
 1. Logged in, go to `/no-such-page`.
-2. Logged out, go to the same address.
+2. Click Go to Overview.
+3. Logged out, go to the same address.
+4. Log in with the second user's email and password, stop at Enter Code, then go to the same address.
 
-**Result**: step 1 shows a page saying it can't be found. The app has no page of its own for this yet, so it's Next's default. Step 2 opens Log In.
+**Result**: step 1 shows "Page Not Found" and "There's no page at this address. Check the address, or go to the Overview.", beside the sidebar, with no screen selected. On a phone, the menu is at the top left. The browser's tab reads "Page Not Found · Budget Builder". Step 2 opens the Overview, step 3 opens Log In, and step 4 opens Enter Code.
 
 ### NAV-03 Every screen names its tab
 
@@ -1858,7 +1862,7 @@ What a save does to the form that sent it while it runs, and when its reply is l
 
 ## When something crashes
 
-Until #77 adds the app's own error page, a crash still shows what it did before. These flows check what leaves the app. The build for ERR-01, ERR-02 and ERR-10 to ERR-14 has a made-up Sentry key whose address is a collector on this machine: start it with `npm run sandbox:prod -- --reports`, and add `--reports` to the flows. Nothing in the sandbox ever reaches Sentry.
+ERR-05 to ERR-08 check what a crash shows, and the others what leaves the app. A crash shows one of three pages: beside the sidebar when a screen crashed, on its own when something around the screens did, and a global page when the whole app did. A crash in a click or a save shows none of them, because the page is already drawn. The build for ERR-01, ERR-02 and ERR-09 to ERR-14 has a made-up Sentry key whose address is a collector on this machine: start it with `npm run sandbox:prod -- --reports`, and add `--reports` to the flows. Nothing in the sandbox ever reaches Sentry.
 
 ### ERR-01 A crash in the browser sends a scrubbed report
 
@@ -1892,7 +1896,7 @@ Until #77 adds the app's own error page, a crash still shows what it did before.
 - **Start**: as ERR-01, on a server without `--reports`, which is the default.
 - **Automated in**: `errorReports.spec.ts`, at desktop width.
 
-1. Do step 1 of ERR-01, step 1 of ERR-02, step 2 of ERR-10, then step 2 of ERR-11.
+1. Do step 1 of ERR-01, step 1 of ERR-02 and step 1 of ERR-05, then step 2 of ERR-10 and step 2 of ERR-11.
 
 **Result**: the import and the save show the same messages as with a key. The page asks nothing of any address but the app's and the local Supabase's.
 
@@ -1908,6 +1912,79 @@ Until #77 adds the app's own error page, a crash still shows what it did before.
 
 **Result**: each script opens, and each `.map` address gives 404.
 
+### ERR-05 The test error
+
+- **Session**: Fake owner, then None, then the second user.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/test-error`. No screen links to it.
+- **Automated in**: `errorPages.spec.ts`, at both widths.
+
+1. Logged in, go to `/test-error`.
+2. Click Try Again.
+3. Logged out, go to the same address.
+4. Log in with the second user's email and password, stop at Enter Code, then go to the same address.
+
+**Result**: step 1 shows "Something Went Wrong" and "This page hit an error and can't be shown. Try again, or open another page.", beside the sidebar, and nothing about the error itself. The browser's tab reads "Something Went Wrong · Budget Builder". Step 2 asks the server again, and the page stays, because this address crashes every time. Step 3 opens Log In, and step 4 opens Enter Code.
+
+### ERR-06 A screen that crashes
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/import`.
+- **Automated in**: `errorPages.spec.ts`, at both widths, which takes away the app's right to read the settings in the sandbox's database.
+
+1. Make reading the settings fail, then click Budget in the sidebar. On a phone, open the menu at the top left first.
+2. Let it work again, then click Try Again.
+3. Do step 1 again from `/import`. Let it work again, then click Rules in the sidebar.
+
+**Result**: step 1 shows the page from ERR-05, with Budget selected in the sidebar, and the browser's tab reads "Something Went Wrong · Budget Builder". Step 2 opens Budget, and step 3 opens Rules. The tab names each of them, not the error.
+
+If a run is stopped halfway, every screen can stay broken in the sandbox. `npm run sandbox:flows -- errorPages.spec.ts` puts it right, because each test there gives every right back at its end.
+
+### ERR-07 A crash around the screens
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: any page.
+- **Automated in**: `errorPages.spec.ts`, at both widths, in the same way as ERR-06.
+
+1. Make reading the settings fail, then go to `/budget` by its address.
+2. Let it work again, then click Try Again.
+
+**Result**: step 1 shows "Something Went Wrong" and "Budget Builder hit an error and can't open. Try again, or come back in a few minutes." in a card like Log In's, with no sidebar. Step 2 opens Budget.
+
+### ERR-08 A crash of the whole app
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/`.
+- **Automated in**: `errorPages.spec.ts`, at both widths. Step 1 makes the part of Next that names each new page to a screen reader fail, because nothing outside the app can make its root layout fail.
+
+1. Make the app fail outside every page, then go to `/`.
+2. Let it work again, then click Try Again.
+
+**Result**: step 1 shows the words from ERR-07, in the system's own font, with nothing else on the page. Step 2 opens the Overview.
+
+### ERR-09 A crash that shows an error page is reported once
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: any page, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths.
+
+1. Go to `/test-error`.
+2. Make reading the settings fail, as in ERR-07, and go to `/budget`.
+3. Make Transactions fail while the browser draws it, with an error that quotes made-up private text, and go to `/transactions`.
+4. Make the whole app fail, as in ERR-08, with the same error, and go to `/`.
+5. Go to `/no-such-page`.
+
+**Result**: steps 1 to 4 each send exactly one report, with the same limits as ERR-01. Step 1's comes from the server and says `TestError`, `test-error` and the route `/test-error`. Step 2's comes from the server and says that `read-settings` failed, though both the page and what's around it needed it. Those of steps 3 and 4 come from the browser, and hold none of the private text. Step 5 sends nothing.
+
 ### ERR-10 A broken import is reported, and a wrong file isn't
 
 - **Session**: Fake owner.
@@ -1921,7 +1998,7 @@ Until #77 adds the app's own error page, a crash still shows what it did before.
 
 **Result**: step 1 shows the message from IMP-04, and nothing is sent. Step 2 shows "The import didn't finish. Try again. Rows already stored are skipped.", and the collector gets one report from the server, for the route `/import`. It says the class of error and that `import-transactions` failed. It holds no file name, no row and nothing the database said.
 
-If a run is stopped halfway, imports, adding a category or the Rules screen can stay broken in the sandbox. `npm run sandbox:flows -- errorReports.spec.ts` puts it right, because each test there gives every right back at its end.
+If a run is stopped halfway, imports, adding a category, the Rules screen or every screen can stay broken in the sandbox. `npm run sandbox:flows -- errorReports.spec.ts` puts it right, because each test there gives every right back at its end.
 
 ### ERR-11 A save the database refuses is reported, and a taken name isn't
 
@@ -2140,5 +2217,4 @@ These go-live features aren't built yet. Each ticket adds its flows here when it
 | --- | --- | --- |
 | #64 | Last backup dates on Settings | When a backup was last tried, and when one last worked |
 | #66 | Delete All Data on Settings | Delete all with `DELETE` and a fresh code, a wrong code, and the empty screens after |
-| #77 | Error pages and the test-error trigger | A crash shows the app's error page and Try Again, and the trigger's routing for each log-in stage |
 | #92, #94 | Joint savings on the Overview and Settings | Savings balances, the chart, and entered balances |

@@ -60,7 +60,8 @@ test("SEC-01 every screen, redirect, file and unknown address has the security h
 }) => {
   const get = (address: string) => page.request.get(`${APP}${address}`, { maxRedirects: 0 });
 
-  for (const route of ROUTES) {
+  // A pattern such as /[...path] isn't an address. /no-such-page, below, is one it takes.
+  for (const route of ROUTES.filter((route) => !route.includes("["))) {
     const response = await get(route);
     nonceOf(policyOf(response, route));
     // Logged in already, so the log-in pages answer with a redirect.

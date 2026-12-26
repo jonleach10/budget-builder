@@ -13,6 +13,7 @@ const RIGHTS = {
   "import function": "execute on function public.import_transactions(jsonb, jsonb, jsonb)",
   "adding a category": "insert on public.categories",
   "reading the rules": "select on public.rules",
+  "reading the settings": "select on public.settings",
 } as const;
 
 export type Request = keyof typeof RIGHTS;

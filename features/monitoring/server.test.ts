@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import * as Sentry from "@sentry/nextjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BudgetError } from "@/features/budget/errors";
+import { DatabaseError } from "@/lib/databaseError";
 import { fakeSender, linesOf, PLANTED, PLANTED_MESSAGE, PLANTED_PATH, plantedError } from "./__fixtures__/plantedError";
 import { reportRequestError, startServerReports } from "./server";
 
@@ -149,6 +150,18 @@ describe("a server crash", () => {
       transaction: "/budget",
       exception: { values: [{ type: "BudgetError" }] },
     });
+  });
+
+  // The layout and its page share one settings read, so Next passes on its failure for each.
+  it("is sent once when the layout and the page fail on the same read", async () => {
+    start();
+    const failure = new DatabaseError("read-settings");
+    crash(failure, "/(app)/budget/page");
+    crash(failure, "/(app)/budget/page");
+
+    const bodies = await sent();
+    expect(bodies).toHaveLength(1);
+    expect(linesOf(bodies[0])[2]).toMatchObject({ tags: { code: "read-settings" }, transaction: "/budget" });
   });
 
   it.each([
