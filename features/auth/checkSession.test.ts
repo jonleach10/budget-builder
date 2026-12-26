@@ -145,8 +145,9 @@ describe("checkSession with Supabase's own client", () => {
     expect(stored).toEqual([]);
   });
 
-  // 503 is what Supabase's client knows. 540 is a paused project, 544 a slow gateway.
-  it.each([503, 540, 544])("reads a %i as an outage, and keeps the session", async (status) => {
+  // 503 is what Supabase's client knows. 540 is a paused project, 544 a slow gateway,
+  // 408 a request that took too long and 429 too many of them.
+  it.each([503, 540, 544, 408, 429])("reads a %i as an outage, and keeps the session", async (status) => {
     stubNetwork(async () => Response.json({ message: "made up" }, { status }));
     const stored: string[] = [];
     const answer = check(savedSession(-60), stored);
