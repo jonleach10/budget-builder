@@ -127,7 +127,7 @@
         "scaledProfile": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
       }
     },
-    "supabase/tests/harness.ts": {
+    "supabase/tests/recordingClient.ts": {
       "types": {
         "RecordedRequest": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
       }
