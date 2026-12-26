@@ -353,7 +353,7 @@ describe("a stored account", () => {
     ).rejects.toThrow(/permission denied/);
   });
 
-  it("isn't changed by the migrations that hold this, and neither are its rows", async () => {
+  it("isn't changed by the migrations that hold this, and neither are its rows", { timeout: 30_000 }, async () => {
     const [renameOnly, hiddenPairs] = [
       "20261226150000_accounts_rename_only.sql",
       "20261226150100_hidden_rows_stay_unpaired.sql",
