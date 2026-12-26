@@ -390,14 +390,55 @@ describe("a part's trip", () => {
     return rows;
   }
 
+  async function tripOfRow(tx: Transaction) {
+    const { rows } = await tx.query("select trip_id, trip_category_id from public.transactions where id = $1", [HOTEL]);
+    return rows[0];
+  }
+
   it("is the row's own when the split doesn't mention one, and the row leaves the trip", async () => {
     await asOwner(async (tx) => {
       await setSplit(tx, HOTEL, halves);
 
       expect(await tripsOf(tx, HOTEL)).toEqual(Array(2).fill({ trip_id: TRIP, trip_category_id: LODGING }));
-      const { rows } = await tx.query("select trip_id, trip_category_id from public.transactions where id = $1", [HOTEL]);
-      expect(rows).toEqual([{ trip_id: null, trip_category_id: null }]);
+      expect(await tripOfRow(tx)).toEqual({ trip_id: null, trip_category_id: null });
     });
+  });
+
+  it("stays through an edit that doesn't mention it", async () => {
+    await asOwner(async (tx) => {
+      await setSplit(tx, HOTEL, halves);
+      await setSplit(tx, HOTEL, [{ ...BOOK, amount: -1200 }, { ...SOAP, amount: -50 }]);
+
+      expect(await tripsOf(tx, HOTEL)).toEqual(Array(2).fill({ trip_id: TRIP, trip_category_id: LODGING }));
+    });
+  });
+
+  it.each<[string, Part["trip"], object]>([
+    ["with its category, when both parts share them", { trip_id: TRIP, trip_category_id: LODGING }, { trip_id: TRIP, trip_category_id: LODGING }],
+    ["alone, when the parts share only the trip", { trip_id: TRIP }, { trip_id: TRIP, trip_category_id: null }],
+    ["not at all, when a part is in none", { trip_id: null }, { trip_id: null, trip_category_id: null }],
+  ])("goes back to the row when the split is taken away: %s", async (_name, second, trip) => {
+    await asOwner(async (tx) => {
+      await setSplit(tx, HOTEL, [halves[0], { ...halves[1], trip: second }]);
+      await setSplit(tx, HOTEL, []);
+
+      expect(await tripOfRow(tx)).toEqual(trip);
+      expect(await rowOf(tx, HOTEL)).toEqual({ type: "spending", ...NOT_SORTED });
+    });
+  });
+
+  it("can't be left out when its category is named", async () => {
+    await refusesAndChangesNothing(
+      (tx) =>
+        tx.query("select public.set_split($1, $2)", [
+          HOTEL,
+          JSON.stringify([
+            { amount_minor: -1000, type: "personal", trip_category_id: LODGING },
+            { amount_minor: -250, type: "personal" },
+          ]),
+        ]),
+      /part_trip_category_needs_a_trip/,
+    );
   });
 
   it("can be another one, or none", async () => {
