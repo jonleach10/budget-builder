@@ -14,25 +14,26 @@ const errorNotice: ShownMessage = {
   errorPage: false,
 };
 const doneNotice: ShownMessage = { text: "Budget saved.", errorTone: false, errorPage: false };
-const nextErrorPage: ShownMessage = { text: "This page couldn’t load", errorTone: false, errorPage: true };
+const errorPage: ShownMessage = {
+  text: "Something Went Wrong",
+  errorTone: false,
+  errorPage: true,
+};
 
-/** Just enough of an Element for readMessages: a class list, descendants by class, and ancestors by ID. */
+/** Just enough of an Element for readMessages: its text, its classes, and what it holds by CSS selector. */
 function element({
   text,
   classes = [],
   holds = [],
-  inside = [],
 }: {
   text: string;
   classes?: string[];
   holds?: string[];
-  inside?: string[];
 }): Element {
   return {
     textContent: text,
     classList: { contains: (name: string) => classes.includes(name) },
-    querySelector: (css: string) => (holds.some((name) => css === `.${name}`) ? ({} as Element) : null),
-    closest: (css: string) => (inside.some((id) => css === `#${id}`) ? ({} as Element) : null),
+    querySelector: (css: string) => (holds.includes(css) ? ({} as Element) : null),
   } as unknown as Element;
 }
 
@@ -43,14 +44,14 @@ describe("readMessages", () => {
   });
 
   it("reads a FieldError as the error tone, from the line inside it", () => {
-    expect(readMessages([element({ text: ` ${fieldError.text} `, holds: ["text-ember-glow"] })])).toEqual([
+    expect(readMessages([element({ text: ` ${fieldError.text} `, holds: [".text-ember-glow"] })])).toEqual([
       fieldError,
     ]);
   });
 
-  it("reads Next's error page heading as the error page", () => {
-    expect(readMessages([element({ text: nextErrorPage.text, inside: ["__next_error__"] })])).toEqual([
-      nextErrorPage,
+  it("reads an alert that holds the page's heading as an error page, as app/error.tsx has no error tone", () => {
+    expect(readMessages([element({ text: errorPage.text, holds: ["h1"] })])).toEqual([
+      errorPage,
     ]);
   });
 });
@@ -64,10 +65,10 @@ describe("appErrors", () => {
     expect(appErrors([announcer, fieldError])).toEqual([fieldError.text]);
   });
 
-  it("catches an error notice and Next's error page, and lets a done notice pass", () => {
-    expect(appErrors([doneNotice, errorNotice, nextErrorPage])).toEqual([
+  it("catches an error notice and an error page, and lets a done notice pass", () => {
+    expect(appErrors([doneNotice, errorNotice, errorPage])).toEqual([
       errorNotice.text,
-      nextErrorPage.text,
+      errorPage.text,
     ]);
   });
 });

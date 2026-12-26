@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./test.ts";
 import { fetchedAhead } from "../fetchedAhead.ts";
+import { holdPageAt } from "./heldPages.ts";
 import { letReplySettle } from "./heldSaves.ts";
 import { shotName, WIDTHS } from "./widths.ts";
 
@@ -57,30 +58,7 @@ function isAt(url: URL, address: Address): boolean {
   );
 }
 
-/**
- * Holds every request for the page at this address, fetched ahead or not, until
- * it's let go, or failed as a lost connection would. The browser can still open
- * a failed address itself, which is what Next does when it can't fetch a page.
- */
-async function holdPage(page: Page, address: Address) {
-  let release: (how: "letGo" | "fail") => void = () => {};
-  const released = new Promise<"letGo" | "fail">((done) => {
-    release = done;
-  });
-  await page.route(
-    (url) => isAt(url, address),
-    async (route) => {
-      const fails = (await released) === "fail" && !route.request().isNavigationRequest();
-      // A request the page has given up on can't be continued.
-      await (fails ? route.abort() : route.continue()).catch(() => undefined);
-    },
-  );
-  return {
-    asked: page.waitForRequest((request) => isAt(new URL(request.url()), address)),
-    letGo: () => release("letGo"),
-    fail: () => release("fail"),
-  };
-}
+const holdPage = (page: Page, address: Address) => holdPageAt(page, (url) => isAt(url, address));
 
 /** The address, the controls, and every figure on the page. */
 async function everything(page: Page) {
@@ -414,16 +392,12 @@ for (const width of WIDTHS) {
       await first.asked;
       await shortcut(page, "This Month").click();
       await second.asked;
-      // The first page's reply comes and goes unused. With it still on its way, Next
-      // can go back to that first choice instead, or show nothing, as on any screen.
+      // The first page's reply comes and goes unused. NAV-04 loses the second
+      // page with the first still on its way.
       const unused = page.waitForResponse((response) => isAt(new URL(response.url()), lastThree));
       first.letGo();
       await (await unused).finished();
-      const failed = page.waitForEvent("requestfailed", (request) =>
-        isAt(new URL(request.url()), thisMonth),
-      );
-      second.fail();
-      await failed;
+      await second.lose();
 
       await expect(page).toHaveURL((url) => isAt(url, thisMonth));
       await expect(page.getByText(/^Amounts are in EUR, /)).toBeVisible();
@@ -439,11 +413,7 @@ for (const width of WIDTHS) {
       const chosen = await holdPage(page, lastThree);
       await picker(page).selectOption({ label: GIROKONTO });
       await chosen.asked;
-      const failed = page.waitForEvent("requestfailed", (request) =>
-        isAt(new URL(request.url()), lastThree),
-      );
-      chosen.fail();
-      await failed;
+      await chosen.lose();
 
       await expect(page).toHaveURL((url) => isAt(url, lastThree));
       await expect(page.getByText(/^Amounts are in EUR, /)).toBeVisible();
