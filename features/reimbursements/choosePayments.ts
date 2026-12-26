@@ -9,7 +9,6 @@ import type { LinkPart } from "./countedAmounts";
 import { linkFor } from "./linkFor";
 import {
   inDollars,
-  leftOverText,
   PART_USED,
   partText,
   PAYMENT_NOT_SHOWN,
@@ -195,7 +194,8 @@ export function chosenPayments(
 /**
  * What to open with for links that are stored already. A payment that can't be
  * paid back any more is left out. A part that no longer fits is shared out again,
- * and so is every part when the stored ones are what sharing gives.
+ * and so is every part when the stored ones are what sharing gives. A part that
+ * takes all that's left is too, because what's left can convert to 1 less than it.
  */
 export function choiceFrom(data: Choosable, stored: readonly LinkPart[]): PaymentChoice {
   const { currency } = data.reimbursement.amount;
@@ -215,7 +215,7 @@ export function choiceFrom(data: Choosable, stored: readonly LinkPart[]): Paymen
     ...asShared,
     typed: Object.fromEntries(
       kept
-        .filter(({ paymentId, countedMinor }) => countedMinor <= (roomOf.get(paymentId) ?? 0))
+        .filter(({ paymentId, countedMinor }) => countedMinor < (roomOf.get(paymentId) ?? 0))
         .map(({ paymentId, amountMinor }) => [
           paymentId,
           formatPlainAmount({ minor: amountMinor, currency }),
@@ -241,14 +241,20 @@ export function withPayment(
 const LISTED = 8;
 
 const NONE_SUGGESTED =
-  "No payments fit. Search for any payment, or leave this row as a reimbursement. It counts as income until you choose a payment.";
+  "No payments fit. Search for any payment, or leave this row as a reimbursement.";
+const COUNTS_MEANWHILE = "It counts as income until you choose a payment.";
 const NONE_ELSE_SUGGESTED = "No other payments fit. Search for any payment.";
 const NONE_FOUND = "No payments match. One that was paid back in full isn't listed.";
 
 /** Says what the list holds, and how to see the rest of a long one. */
-function captionFor(found: number, searching: boolean, anySelected: boolean): string {
+function captionFor(
+  found: number,
+  searching: boolean,
+  { anySelected, hidden }: { anySelected: boolean; hidden: boolean },
+): string {
   if (found === 0 && searching) return NONE_FOUND;
-  if (found === 0) return anySelected ? NONE_ELSE_SUGGESTED : NONE_SUGGESTED;
+  if (found === 0 && anySelected) return NONE_ELSE_SUGGESTED;
+  if (found === 0) return hidden ? NONE_SUGGESTED : `${NONE_SUGGESTED} ${COUNTS_MEANWHILE}`;
 
   const list = searching
     ? "Payments that match, newest first."
@@ -261,12 +267,14 @@ function captionFor(found: number, searching: boolean, anySelected: boolean): st
 /**
  * The payments to list: the suggested ones, or with a search every one that
  * matches, newest first. A selected one is always listed, so the parts on screen
- * add up. It keeps its place, or comes first when it has none.
+ * add up. It keeps its place, or comes first when it has none. `hidden` says the
+ * reimbursement is or will be hidden, so it counts as no income.
  */
 export function listedPayments(
   { payments, suggested }: Choosable,
   selected: readonly string[],
   search: string,
+  hidden = false,
 ): { listed: PaymentToChoose[]; caption: string } {
   const term = forTextMatch(search.trim());
   const found =
@@ -284,7 +292,7 @@ export function listedPayments(
   const others = payments.filter(({ id }) => selected.includes(id) && !inList.has(id));
   return {
     listed: [...others, ...first],
-    caption: captionFor(found.length, term !== "", selected.length > 0),
+    caption: captionFor(found.length, term !== "", { anySelected: selected.length > 0, hidden }),
   };
 }
 
@@ -294,6 +302,7 @@ export type HandedBack = {
   links: LinkPart[];
   /** As Pays Back lists stored ones. */
   lines: LinkedLine[];
+  /** What no payment uses, in dollars, or null when it's all used or none is chosen. */
   leftOver: string | null;
 };
 
@@ -330,6 +339,6 @@ export function handBack(data: Choosable, choice: PaymentChoice): HandedBack | n
     leftOver:
       links.length === 0 || leftOver.minor === 0
         ? null
-        : leftOverText(inDollars(leftOver, rate).amount),
+        : inDollars(leftOver, rate).amount,
   };
 }

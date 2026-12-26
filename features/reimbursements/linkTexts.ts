@@ -26,8 +26,9 @@ export function partText({ amount, original }: ShownAmount): string {
   return original === null ? `Part ${amount}` : `Part ${amount} (${original})`;
 }
 
-export function leftOverText(amount: string): string {
-  return `${amount} left over, counted as income`;
+/** A hidden row is in no total, so what's left over of it isn't income. */
+export function leftOverText(amount: string, hidden = false): string {
+  return hidden ? `${amount} left over` : `${amount} left over, counted as income`;
 }
 
 /** Says how many stored links a save removes because their payment no longer fits. */

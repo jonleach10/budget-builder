@@ -277,6 +277,26 @@ describe("stored links", () => {
     expect(parts(data, data.start)).toMatchObject([{ text: "50.00", error: null }]);
   });
 
+  it("fill a euro payment again when what's left of it converts to a cent less", () => {
+    const hotel = named(
+      payment("hotel", { postedOn: "2026-10-04", minor: -20000, currency: "EUR", rate: "1.08" }),
+    );
+    const first = named(reimbursement("first", { postedOn: "2026-10-12", minor: 7000 }));
+    const second = named(reimbursement("second", { postedOn: "2026-10-13", minor: 15000 }));
+    // The second fills the hotel, so €64.81 is left for the first: $69.99 at 1.08.
+    const links = [link(first, hotel, 7000, 6481), link(second, hotel, 14601, 13519)];
+    const data = choosing(first, [hotel], links);
+
+    expect(data.start).toEqual(select("hotel"));
+    expect(data.unfit).toBe(0);
+    expect(parts(data, data.start)).toMatchObject([
+      { text: "69.99", counts: "Fills it. Counts €0.00 of €200.00, $0.00", error: null },
+    ]);
+    expect(handBack(data, data.start)?.links).toEqual([
+      { paymentId: "hotel", amountMinor: 6999, countedMinor: 6481 },
+    ]);
+  });
+
   it("stay on a payment whose account isn't shown, with nothing that names it", () => {
     const hotel = named(
       payment("hotel", { postedOn: "2026-10-04", minor: -20000, currency: "EUR", rate: "1.08" }),
@@ -380,7 +400,7 @@ describe("handing back to Edit Row", () => {
           part: "Part $200.00",
         },
       ],
-      leftOver: "$31.50 left over, counted as income",
+      leftOver: "$31.50",
     });
   });
 

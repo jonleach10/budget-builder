@@ -186,14 +186,27 @@ describe("Choose Payment", () => {
     expect(partLabels(html)).toEqual(["Part in EUR for SAMPLE HOTEL, Oct 10 · Card"]);
   });
 
-  it("says which stored link Save Payments removes, and leaves that to Edit Row for Done", () => {
+  it("doesn't say what's left over counts as income when the row will be hidden", () => {
+    const hidden = { submitText: "Done", hidden: true } as const;
+
+    const part = render({ payments: payments([COFFEE], only("coffee")) }, hidden);
+    expect(part).toMatch(/Left over<\/dt><dd[^>]*>\$81\.50</);
+    expect(part).not.toContain("as income");
+
+    const none = render({ payments: payments([]) }, hidden);
+    expect(none).toContain("No payments fit. Search for any payment");
+    expect(none).not.toContain("as income");
+    expect(render({ payments: payments([]) })).toContain("It counts as income until");
+  });
+
+  it("says which stored link the save removes, for Done too, as Edit Row's count can be old", () => {
     const data = payments([TRATTORIA]);
     const unfit = { payments: { ...data, unfit: 1 } };
     const text =
       "A payment linked to this row is hidden, paid back in full or no longer Spending. Saving removes that link.";
 
     expect(render(unfit)).toContain(text);
-    expect(render(unfit, { submitText: "Done" })).not.toContain(text);
+    expect(render(unfit, { submitText: "Done" })).toContain(text);
     expect(render({ payments: data })).not.toContain("Saving removes");
   });
 

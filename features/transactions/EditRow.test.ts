@@ -250,16 +250,15 @@ describe("the linked rows", () => {
     expect(html).not.toMatch(/Show in|Not saved yet/);
   });
 
-  it("say what's left over", () => {
-    const leftOver = "$40.00 left over, counted as income";
-    const html = renderFields(
-      reimbursement({
-        links: { kind: "reimbursement", paysBack: [other], leftOver, notes: [leftOver] },
-      }),
-    );
+  it("say what's left over, which isn't income on a row that will be hidden", () => {
+    const row = reimbursement({
+      links: { kind: "reimbursement", paysBack: [other], leftOver: "$40.00", notes: [] },
+    });
+    const html = renderFields(row);
 
-    expect(html).toContain(`${leftOver}.`);
+    expect(html).toContain("$40.00 left over, counted as income.");
     expect(html).not.toContain("Nothing left over.");
+    expect(renderFields(row, { ...rowForm(row), hidden: true })).toContain("$40.00 left over.");
   });
 
   it("aren't there on a row that's neither", () => {

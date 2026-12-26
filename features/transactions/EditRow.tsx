@@ -295,6 +295,7 @@ export function EditRowForm({
         open={choosing.open}
         start={form.payments?.choice}
         submitText="Done"
+        hidden={form.hidden}
         onClose={choosing.close}
         onChoose={(payments) => {
           setForm({ ...form, payments });

@@ -157,8 +157,15 @@ function PaymentItem({
   );
 }
 
-function Totals({ amount, chosen }: { amount: string; chosen: ChosenPayments }) {
-  const { linked, leftOver } = chosen;
+function Totals({
+  amount,
+  chosen: { linked, leftOver },
+  hidden,
+}: {
+  amount: string;
+  chosen: ChosenPayments;
+  hidden: boolean;
+}) {
   return (
     <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-body-sm text-moon-mist tabular-nums">
       <dt>Reimbursement</dt>
@@ -168,7 +175,7 @@ function Totals({ amount, chosen }: { amount: string; chosen: ChosenPayments }) 
       {leftOver !== null && (
         <>
           <dt className="border-t border-border pt-1.5 font-medium text-ice-highlight">
-            {leftOver.minor === 0 ? "Left over" : "Left over, counted as income"}
+            {leftOver.minor === 0 || hidden ? "Left over" : "Left over, counted as income"}
           </dt>
           <dd className="border-t border-border pt-1.5 text-right font-medium text-ice-highlight">
             {formatMoney(leftOver)}
@@ -205,16 +212,18 @@ function PaymentPicker({
   payments: data,
   choice,
   chosen,
+  hidden,
   onChange,
 }: {
   payments: PaymentsToChoose;
   choice: PaymentChoice;
   chosen: ChosenPayments;
+  hidden: boolean;
   onChange: (choice: PaymentChoice) => void;
 }) {
   const [search, setSearch] = useState("");
   const { amount } = data.reimbursement;
-  const { listed, caption } = listedPayments(data, choice.selected, search);
+  const { listed, caption } = listedPayments(data, choice.selected, search, hidden);
   const partOf = new Map(chosen.parts.map((part) => [part.payment.id, part]));
 
   return (
@@ -270,7 +279,7 @@ function PaymentPicker({
         </OutlineButton>
       )}
       <PartNotes parts={chosen.parts} currency={amount.currency} />
-      <Totals amount={formatMoney(amount)} chosen={chosen} />
+      <Totals amount={formatMoney(amount)} chosen={chosen} hidden={hidden} />
       <FieldError message={chosen.over} />
     </>
   );
@@ -281,6 +290,8 @@ type ChoosePaymentProps = {
   start?: PaymentChoice;
   /** "Done" hands the payments to Edit Row. "Save Payments" stores them. */
   submitText: "Done" | "Save Payments";
+  /** The reimbursement is or will be hidden, so nothing of it counts as income. */
+  hidden?: boolean;
   saving?: boolean;
   saveError?: string | null;
   onClose: () => void;
@@ -291,6 +302,7 @@ export function ChoosePaymentForm({
   open: { payments, error },
   start,
   submitText,
+  hidden = false,
   saving = false,
   saveError = null,
   onClose,
@@ -300,9 +312,8 @@ export function ChoosePaymentForm({
   const [changed, setChanged] = useState<PaymentChoice | null>(start ?? null);
   const choice = changed ?? payments?.start ?? null;
   const back = payments === null || choice === null ? null : handBack(payments, choice);
-  // From Edit Row nothing is stored here, and Edit Row says it before Save Row.
-  const saves = submitText === "Save Payments";
-  const dropped = saves ? droppedLinksText(payments?.unfit ?? 0) : null;
+  // For Done too: Edit Row's own count is as old as its page, and this one is fresh.
+  const dropped = droppedLinksText(payments?.unfit ?? 0);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -326,6 +337,7 @@ export function ChoosePaymentForm({
             payments={payments}
             choice={choice}
             chosen={chosenPayments(payments, choice)}
+            hidden={hidden}
             onChange={setChanged}
           />
         )}

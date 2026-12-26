@@ -309,7 +309,7 @@ describe("TransactionsScreen", () => {
     it("tag the money back, and say what's left over", () => {
       const text = "$40.00 left over, counted as income";
       const html = render(
-        data([moneyIn({ kind: "reimbursement", paysBack: [friend], leftOver: text, notes: [text] })]),
+        data([moneyIn({ kind: "reimbursement", paysBack: [friend], leftOver: "$40.00", notes: [text] })]),
       );
 
       expect(html.match(/Pays back<\/span>/g)).toHaveLength(2);

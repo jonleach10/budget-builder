@@ -171,7 +171,7 @@ describe("a reimbursement's notes", () => {
 
     expect(
       await linksOf(friend, [dinner, friend], [storedLink(friend, dinner, 6000)]),
-    ).toMatchObject({ leftOver: text, notes: [text] });
+    ).toMatchObject({ leftOver: "$40.00", notes: [text] });
   });
 });
 
@@ -214,7 +214,7 @@ describe("payments a row is still linked to", () => {
       choice: { selected: ["dinner"], typed: { dinner: "60.00" } },
       links: [{ paymentId: "dinner", amountMinor: 6000, countedMinor: 6000 }],
       lines: [{ title: "SAMPLE DINNER", part: "Part $60.00" }],
-      leftOver: "$40.00 left over, counted as income",
+      leftOver: "$40.00",
       unfit: undefined,
     });
   });
@@ -261,7 +261,7 @@ describe("two currencies", () => {
 
     expect(await linksOf(euros, [bill, euros], links)).toMatchObject({
       paysBack: [{ amount: "-$100.00", original: null, part: "Part $100.00 (€90.91)" }],
-      leftOver: "$21.00 left over, counted as income",
+      leftOver: "$21.00",
     });
     expect(await linksOf(bill, [bill, euros], links)).toMatchObject({
       paidBack: [{ amount: "$100.00", original: "€90.91", part: "Part used" }],

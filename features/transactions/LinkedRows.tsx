@@ -3,6 +3,7 @@
 import type { MouseEvent } from "react";
 import { IntentLink } from "@/components/intent-link";
 import { OutlineButton } from "@/components/ui/action-buttons";
+import { leftOverText } from "@/features/reimbursements/linkTexts";
 import { cn } from "@/lib/utils";
 import type { LinkedLine, RowLinks } from "./rowLinks";
 
@@ -81,7 +82,8 @@ function ReimbursementFoot({
   choosing: Choosing;
 }) {
   const none = paysBack.length === 0;
-  const text = none ? NONE_CHOSEN : `${leftOver ?? "Nothing left over"}.`;
+  const left = leftOver === null ? "Nothing left over" : leftOverText(leftOver, hidden);
+  const text = none ? NONE_CHOSEN : `${left}.`;
   return (
     <div className="flex flex-col items-start gap-2 text-caption text-muted-foreground">
       <p>

@@ -42,7 +42,7 @@ export type RowLinks =
       kind: "reimbursement";
       /** Empty while it waits for its payment. */
       paysBack: LinkedLine[];
-      /** What no payment uses, in words, or null when it's all used or still waiting. */
+      /** What no payment uses, such as "$40.00", or null when it's all used or still waiting. */
       leftOver: string | null;
       /** What the list says under the row's title. */
       notes: string[];
@@ -155,17 +155,17 @@ function reimbursementLinks(
 
   const { reimbursement } = links[0];
   const left = shownOf(reimbursement, leftOver({ id, ...reimbursement }, links));
-  const leftText = left.minor === 0 ? null : leftOverText(formatMoney(left));
+  const leftAmount = left.minor === 0 ? null : formatMoney(left);
   const notShown = links.some(({ payment }) => !accounts.has(payment.accountId));
   return {
     kind,
     paysBack: links
       .toSorted((a, b) => a.payment.postedOn.localeCompare(b.payment.postedOn))
       .map(lineOf),
-    leftOver: leftText,
+    leftOver: leftAmount,
     notes: [
       ...(notShown ? [PAYMENT_NOT_SHOWN] : []),
-      ...(leftText === null ? [] : [leftText]),
+      ...(leftAmount === null ? [] : [leftOverText(leftAmount)]),
     ],
   };
 }
