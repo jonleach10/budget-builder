@@ -7,9 +7,9 @@ Each term is the word the screens show. Where the code or the database uses anot
 ## Rows
 
 **Transaction type**:
-What a row is: Spending, Income, Transfer, Saved or Personal. Only Spending counts against a budget, and only Spending holds a category.
+What a row is: Spending, Income, Transfer, Saved, Personal or Reimbursement. Only Spending counts against a budget, and only Spending holds a category. A rule or a plain edit can give any of them but Reimbursement.
 _Avoid_: kind, class
-_In code_: `type` in the database and `TransactionType`, with the values `spending`, `income`, `transfer`, `saved` and `personal`.
+_In code_: `type` in the database and `TransactionType`, with the values `spending`, `income`, `transfer`, `saved`, `personal` and `reimbursement`. `TYPE_OPTIONS` lists all six, and `RULE_TYPE_OPTIONS` and `EDIT_TYPE_OPTIONS` the ones a rule and an edit can give.
 
 **Personal**:
 The transaction type for a personal purchase made from joint money. Personal rows sit in one bucket and never count against a budget.
@@ -186,12 +186,12 @@ _In code_: a `chase-card` row whose bank type marks a payment, with the evidence
 
 ## Reimbursements and trips
 
-The calculations for these exist, but no screen, figure or stored row uses them yet.
+Every figure counts reimbursements and their links, but no screen makes one yet. The calculations for trips exist, and nothing uses them yet.
 
 **Reimbursement**:
 The transaction type for money another person pays back. It's linked to the payments it covers, and it has no category. A link counts while the reimbursement keeps its type, the payment is Spending, and neither is hidden. Otherwise it's kept and ignored.
 _Avoid_: refund (a shop undoing its own charge, which is a Spending row), repayment
-_In code_: the type value `reimbursement`, `ReimbursementLink` and `linkCounts`, in `features/reimbursements/`. `TransactionType` doesn't have the value yet.
+_In code_: the type value `reimbursement`, and in `features/reimbursements/`, `ReimbursementLink`, `linkCounts` and `readReimbursementLinks`.
 
 **Waiting reimbursement**:
 A reimbursement that isn't hidden and has no link that counts, such as one with no payment chosen or one whose payment is hidden. All of it counts as Income meanwhile.
@@ -199,9 +199,9 @@ _Avoid_: needs review, which is a row with no type or no category
 _In code_: `isWaiting`.
 
 **Counted amount**:
-A payment's amount less what its reimbursements cover. It counts in the payment's own month, category and trip, whenever the money came back. The bank's amount never changes.
+A payment's amount less what its reimbursements cover. It counts in the payment's own month, category and trip, whenever the money came back. The bank's amount never changes, and a row still shows it.
 _Avoid_: net amount, adjusted amount
-_In code_: `countedAmount`, with `counted` in the row's currency and `countedBase` in USD. On a reimbursement, both fields hold what's left over.
+_In code_: `countedAmount`, with `counted` in the row's currency and `countedBase` in USD, beside the bank's `amount` and `base` on `LedgerRow`. On a reimbursement, both fields hold what's left over.
 
 **Left over**:
 The part of a reimbursement that no counting link uses. It counts as Income in the month the reimbursement posts.
@@ -269,7 +269,7 @@ The saved ECB rate for the first day of a month, or the latest one in the seven 
 _In code_: `findRate` for the date `${month}-01`.
 
 **Net saved**:
-The month's Income minus its Spending, shown on Overview. It can be negative.
+The month's Income minus its Spending, shown on Overview. Income includes what's left over on the month's reimbursements, and Spending is the counted amounts. It can be negative.
 _Avoid_: Money saved, savings
 _In code_: `netSaved`.
 
