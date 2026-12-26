@@ -128,11 +128,6 @@
       }
     },
     "supabase/tests/harness.ts": {
-      "exports": {
-        "migrationFiles": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
-      }
-    },
-    "supabase/tests/recordingClient.ts": {
       "types": {
         "RecordedRequest": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
       }
