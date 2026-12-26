@@ -67,8 +67,11 @@ async function tryAgain(page: Page): Promise<void> {
 async function expectScreen(page: Page, name: string): Promise<void> {
   await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible({ timeout: SHOWS_WITHIN });
   await expect(page).toHaveTitle(`${name} · Budget Builder`);
-  // An error page's name left behind would show again between two screens.
-  await expect(page.locator("head > title", { hasText: "Something Went Wrong" })).toHaveCount(0);
+}
+
+/** A title the error page added and left behind would show in the tab between two screens. */
+async function expectOneTitle(page: Page): Promise<void> {
+  await expect(page.locator("head > title")).toHaveCount(1);
 }
 
 /** The sidebar's screens marked as the one that's open. On a phone they're behind the menu. */
@@ -149,6 +152,7 @@ for (const width of WIDTHS) {
       allowAll();
       await tryAgain(page);
       await expectScreen(page, "Budget");
+      await expectOneTitle(page);
     });
 
     test("ERR-06 leaving a screen that crashed names the tab after the next one", async ({ page }) => {
@@ -162,6 +166,7 @@ for (const width of WIDTHS) {
       await expectScreen(page, "Rules");
       await page.waitForLoadState("networkidle");
       await expect(page).toHaveTitle("Rules · Budget Builder");
+      await expectOneTitle(page);
     });
 
     test("ERR-07 a crash in the signed-in layout shows the plain page, and Try Again opens the screen", async ({
