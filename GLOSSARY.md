@@ -233,6 +233,30 @@ The sum of the trip's counted amounts, in USD, for its rows that are Spending, h
 _Avoid_: trip cost, trip budget
 _In code_: `total` from `tripTotals`.
 
+## Splits
+
+The calculations for these exist, but no screen, figure or stored row uses them yet.
+
+**Split**:
+One bank row divided into parts, such as an app store bill with four purchases. The parts have the row's sign and add up to it to the cent, and there are at least two. They count in the row's place, in its month. The bank's amount never changes, and it's still one visit.
+_Avoid_: itemized, divided
+_In code_: the type value `split`, `checkSplit` and `partsInPlace`, in `features/splits/`. `TransactionType` doesn't have the value yet.
+
+**Part**:
+One piece of a split, with its own amount, its own name if the owner gives it one, and either a category or Personal. A part in euros gets its USD amount from the row's locked amount by a running total, so the parts add up to that too.
+_Avoid_: line item, child row, the part of a reimbursement that a link uses
+_In code_: `SplitPart`, and `partId` and `partName` on a row that is a part.
+
+**Left to split**:
+The charge less its parts. Below zero, the parts are over the charge. Spreading it shares it over the parts by size, such as for tax.
+_Avoid_: left over (that's a reimbursement's), remainder
+_In code_: `left` from `checkSplit`, `spreadLeft`.
+
+**Due**:
+Said of a purchase last seen on an earlier bill from the same shop 25 to 35 days ago, or 350 to 380 days for a yearly one. A due purchase is filled in if it was on last month's bill and on one a month before that. Otherwise it's only offered, as a yearly one always is. One as large as the charge is never suggested, because a split needs two parts. The same purchase means the same name, ignoring capitals and extra spaces. With no name, it means the same amount and category.
+_Avoid_: recurring, expected
+_In code_: `suggestParts`, with `filledIn` and `offered`. `choiceForName` gives the category a typed name had on any of the shop's bills, due or not.
+
 ## Budgets and money
 
 **Country budget**:
