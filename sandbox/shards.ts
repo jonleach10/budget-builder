@@ -53,7 +53,7 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/reimbursementScreens.spec.ts": { tests: 8 },
   },
   screens: {
-    "flows/chooseReimbursement.spec.ts": { tests: 6 },
+    "flows/chooseReimbursement.spec.ts": { tests: 8 },
     "flows/countriesSetup.spec.ts": { tests: 1 },
     "flows/countriesUsOnly.spec.ts": { tests: 15 },
     "flows/ratesStandIn.spec.ts": { tests: 1 },

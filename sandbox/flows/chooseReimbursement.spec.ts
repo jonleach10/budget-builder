@@ -6,8 +6,8 @@ import { expect, test, type Locator, type Page } from "./test.ts";
 import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
 /**
- * RMB-06 to RMB-09: the owner marks a reimbursement and chooses its payments, in
- * Review and in Edit Row, and what a refused or failed save does. The rows are
+ * RMB-06 to RMB-10: the owner marks a reimbursement and chooses its payments, in
+ * Review and in Edit Row, and what a refused, failed or late reply does. The rows are
  * this file's own, long before the seed's, and go out again after each test.
  */
 
@@ -21,7 +21,10 @@ const SECOND = "00000000-0000-4000-8000-00000000f064";
 const ADDED = [DINNER, NOODLES, FRIEND, SECOND];
 
 const FRIEND_NAME = "SAMPLE HELPFUL FRIEND";
+const SECOND_NAME = "SAMPLE SECOND GUEST";
 const DINNER_NAME = "SAMPLE SUSHI NIGHT";
+/** The dinner's Part field, by the name a screen reader says. */
+const DINNER_PART = new RegExp(`^Part for ${DINNER_NAME}`);
 const NO_REPLY = "The server can't be reached. Check your connection and try again.";
 const NOT_CHOSEN = "No payment chosen yet. This row counts as income until you choose one.";
 
@@ -31,7 +34,7 @@ test.beforeEach(() => {
     { id: DINNER, lastFour: "1111", postedOn: `${PAID}-26`, minor: -20_000, description: DINNER_NAME, category: "Dining" },
     { id: NOODLES, lastFour: "1111", postedOn: `${PAID}-24`, minor: -3_000, description: "SAMPLE NOODLE BAR", category: "Dining" },
     { id: FRIEND, lastFour: "4444", postedOn: `${BACK}-03`, minor: 10_000, description: FRIEND_NAME },
-    { id: SECOND, lastFour: "4444", postedOn: `${BACK}-05`, minor: 15_000, description: "SAMPLE SECOND GUEST" },
+    { id: SECOND, lastFour: "4444", postedOn: `${BACK}-05`, minor: 15_000, description: SECOND_NAME },
   ]);
 });
 
@@ -118,9 +121,10 @@ for (const width of WIDTHS) {
       .click();
     const dialog = choosePayment(page);
     await expect(pick(page, DINNER_NAME)).not.toBeChecked();
+    await expect(pick(page, "SAMPLE NOODLE BAR")).not.toBeChecked();
     await expect(dialog).toContainText("$200.00 left to pay back");
     await pick(page, DINNER_NAME).check();
-    await expect(dialog.getByLabel("Part", { exact: true })).toHaveValue("100.00");
+    await expect(dialog.getByLabel(DINNER_PART)).toHaveValue("100.00");
     await expect(dialog).toContainText("Counts $100.00 of $200.00");
     await picture(page, shotName("rmb-06-choose-payment", width));
     await dialog.getByRole("button", { name: "Save Payments" }).click();
@@ -154,10 +158,17 @@ for (const width of WIDTHS) {
       await expect(paysBack).toContainText("Nothing left over. Not saved yet.");
     };
 
-    // Cancel throws away the type and the payment.
     await chooseDinner();
     await paysBack.scrollIntoViewIfNeeded();
     await picture(page, shotName("rmb-07-not-saved", width));
+
+    // Opened again, it holds what was just chosen, not what's stored.
+    await paysBack.getByRole("button", { name: "Change Payment..." }).click();
+    await expect(pick(page, DINNER_NAME)).toBeChecked();
+    await choosePayment(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(paysBack).toContainText(DINNER_NAME);
+
+    // Cancel throws away the type and the payment.
     await editRow(page).getByRole("button", { name: "Cancel" }).click();
     await expect(rowOf(page, FRIEND_NAME)).toContainText("Needs Review");
     expect(storedLinks()).toBe("");
@@ -182,6 +193,7 @@ for (const width of WIDTHS) {
     await expect(paysBack).toContainText(DINNER_NAME);
     await saveRow(page);
     await expect(rowOf(page, FRIEND_NAME)).toContainText("Pays back");
+    expect(storedLinks()).toBe("10000 10000");
   });
 }
 
@@ -190,7 +202,7 @@ test("RMB-08 parts that add up to too much can't be saved, and a payment used me
 }) => {
   const dialog = await openWaiting(page);
   const save = dialog.getByRole("button", { name: "Save Payments" });
-  const part = dialog.getByLabel("Part", { exact: true });
+  const part = dialog.getByLabel(DINNER_PART);
   await pick(page, DINNER_NAME).check();
   await part.fill("150");
   await expect(dialog).toContainText(
@@ -221,7 +233,7 @@ test("RMB-09 a failed or lost save keeps the choice, and saving again stores it 
 }) => {
   const dialog = await openWaiting(page);
   const save = dialog.getByRole("button", { name: "Save Payments" });
-  const part = dialog.getByLabel("Part", { exact: true });
+  const part = dialog.getByLabel(DINNER_PART);
   await pick(page, DINNER_NAME).check();
   await part.fill("60");
 
@@ -252,4 +264,55 @@ test("RMB-09 a failed or lost save keeps the choice, and saving again stores it 
   await expect(dialog).toHaveCount(0);
   await expect(rowOf(page, FRIEND_NAME)).toHaveCount(0);
   expect(storedLinks()).toBe("6000 6000");
+});
+
+const chooseFor = (page: Page, name: string): Locator =>
+  page.getByRole("button", { name: new RegExp(`^Choose Payment for ${name}`) });
+
+test("RMB-10 a late reply for one row never fills Choose Payment for another", async ({ page }) => {
+  choosePayments(FRIEND, []);
+  choosePayments(SECOND, []);
+  await open(page, "/review?section=reimbursements");
+  const dialog = choosePayment(page);
+
+  const first = await holdNextSave(page);
+  await chooseFor(page, FRIEND_NAME).click();
+  await first.sent;
+  await expect(dialog).toContainText("Loading payments...");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // The second row's own read is held too, so only the late reply could fill it.
+  const second = await holdNextSave(page);
+  await chooseFor(page, SECOND_NAME).click();
+  await first.send();
+  await second.sent;
+  await letReplySettle(page);
+  await expect(dialog).toContainText("Loading payments...");
+  await expect(dialog).not.toContainText(FRIEND_NAME);
+
+  await second.send();
+  await expect(dialog).toContainText(SECOND_NAME);
+  await expect(dialog).not.toContainText(FRIEND_NAME);
+  await expect(pick(page, DINNER_NAME)).toBeVisible();
+});
+
+test("RMB-10 payments with no answer say to reload, and claim nothing about a change", async ({
+  page,
+}) => {
+  choosePayments(FRIEND, []);
+  await page.clock.install();
+  await open(page, "/review?section=reimbursements");
+  const held = await holdNextSave(page);
+  await chooseFor(page, FRIEND_NAME).click();
+  await held.sent;
+  await page.clock.runFor(35_000);
+
+  const dialog = choosePayment(page);
+  await expect(dialog).toContainText(
+    "This can't be loaded, because the server hasn't answered. Reload the page, then try again.",
+  );
+  await expect(dialog).not.toContainText("may still be saved");
+  await expect(dialog.getByRole("button", { name: "Reload" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Save Payments" })).toBeDisabled();
 });
