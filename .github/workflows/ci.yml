@@ -122,6 +122,12 @@ jobs:
       # No retries: a flow that fails once fails the job.
       - name: Run the flows
         run: npm run sandbox:shard -- ${{ matrix.shard }} ${{ matrix.mode }}
+      # The sandbox finds the server with these two, so their answers show why it refused.
+      - name: Show what holds the port
+        if: ${{ failure() }}
+        run: |
+          lsof -nP -iTCP:3100 -sTCP:LISTEN || true
+          lsof -nP -t -iTCP@127.0.0.1:3100 -sTCP:LISTEN | xargs -I{} ps -p {} -o pid=,pgid=,command=
       - name: Show the server's log
         if: ${{ failure() }}
         run: cat "$RUNNER_TEMP/server.log"
