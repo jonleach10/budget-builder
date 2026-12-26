@@ -32,12 +32,14 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/quickAccountChoices.spec.ts": { tests: 29 },
   },
   saves: {
-    "flows/backup.spec.ts": { tests: 6 },
+    "flows/backup.spec.ts": { tests: 8 },
     "flows/behindTheMenu.spec.ts": { tests: 3 },
     "flows/budget.spec.ts": { tests: 7 },
     "flows/budgetSaves.spec.ts": { tests: 11 },
     "flows/categoryDelete.spec.ts": { tests: 6 },
     "flows/countriesSwitch.spec.ts": { tests: 2 },
+    // All but two need a build with a report key, which these machines don't make.
+    "flows/errorReports.spec.ts": { tests: 15, skips: { development: 14, production: 13 } },
     "flows/hiddenPairs.spec.ts": { tests: 1 },
     "flows/lateReplies.spec.ts": { tests: 29 },
     "flows/lostReplies.spec.ts": { tests: 8 },
