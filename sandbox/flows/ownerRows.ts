@@ -56,22 +56,44 @@ export function takeRowsOut(ids: readonly string[]): void {
   sql(`delete from public.transactions where id in (${ids.map((id) => `'${id}'`).join(", ")})`);
 }
 
+/** Runs a statement as the app's own request does, as the signed-in owner. */
+function asOwner(statement: string): void {
+  sql(`
+    begin;
+    select set_config('request.jwt.claims',
+      json_build_object('sub', ${USER}, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    set local role authenticated;
+    ${statement};
+    commit;`);
+}
+
 type Part = { payment: string; amount: number; counted?: number };
 
-/** Saves a reimbursement's payments as the app will, as the signed-in owner. */
+/** Saves a reimbursement's payments as the app will. */
 export function choosePayments(reimbursement: string, parts: readonly Part[]): void {
   const links = parts.map(({ payment, amount, counted = amount }) => ({
     payment_id: payment,
     amount_minor: amount,
     counted_minor: counted,
   }));
-  sql(`
-    begin;
-    select set_config('request.jwt.claims',
-      json_build_object('sub', ${USER}, 'role', 'authenticated', 'aal', 'aal2')::text, true);
-    set local role authenticated;
-    select public.set_reimbursement('${reimbursement}', '${JSON.stringify(links)}');
-    commit;`);
+  asOwner(`select public.set_reimbursement('${reimbursement}', '${JSON.stringify(links)}')`);
+}
+
+/** A part with no category is Personal. */
+type SplitPart = readonly [name: string | null, minor: number, category: string | null];
+
+/** Splits a row as the app will. An empty list takes the split away. */
+export function splitRow(row: string, parts: readonly SplitPart[]): void {
+  const stored = parts.map(([note, amount_minor, category]) => ({
+    note,
+    amount_minor,
+    type: category === null ? "personal" : "spending",
+    category_id:
+      category === null
+        ? null
+        : sql(`select id from public.categories where user_id = ${USER} and name = '${category}'`),
+  }));
+  asOwner(`select public.set_split('${row}', '${JSON.stringify(stored)}')`);
 }
 
 /**

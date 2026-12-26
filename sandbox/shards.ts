@@ -67,6 +67,7 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/secondUser.spec.ts": { tests: 1 },
     "flows/securityHeaders.spec.ts": { tests: 4, skips: { development: 4 } },
     "flows/setupUser.spec.ts": { tests: 2 },
+    "flows/splitScreens.spec.ts": { tests: 10 },
     "flows/titles.spec.ts": { tests: 11 },
     "flows/transactionFilters.spec.ts": { tests: 6 },
   },
