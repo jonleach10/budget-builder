@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/features/fx/dates";
 import { sumMinor } from "@/lib/money";
-import { choiceForName, suggestParts, type ShopRow } from "./pastBills";
+import {
+  choiceForName,
+  datesSeen,
+  isSamePurchase,
+  namesUsed,
+  suggestParts,
+  type ShopRow,
+} from "./pastBills";
 import type { SplitPart } from "./splitRows";
 
 /** Made-up bills from one shop. Nothing here is real. */
@@ -397,5 +404,44 @@ describe("choiceForName", () => {
     const whole = history(wholeBill(before(5), -1299, { name: "Lingo Learn" }));
 
     expect(choiceForName("lingo learn", BILL, whole)).toEqual({ type: "spending", category: "Education" });
+  });
+});
+
+describe("datesSeen", () => {
+  const past = history(
+    splitBill("2026-10-15", [CLOUD, CLOUD, MUSIC]),
+    splitBill("2026-11-14", [CLOUD, MUSIC, NOTES]),
+    splitBill("2027-01-16", [CLOUD]),
+  );
+  const purchase = ([name, minor, category]: PartSample) => ({
+    name,
+    amount: { minor, currency: "USD" },
+    type: "spending",
+    category,
+  });
+
+  it("gives each earlier bill once, newest first, and no later one", () => {
+    expect(datesSeen(purchase(CLOUD), BILL, past)).toEqual(["2026-11-14", "2026-10-15"]);
+    expect(datesSeen(purchase(NOTES), BILL, past)).toEqual(["2026-11-14"]);
+    expect(datesSeen(purchase(["Sky Chart", -499, null]), BILL, past)).toEqual([]);
+  });
+
+  it("goes by the name, or by the amount and category when neither has one", () => {
+    expect(isSamePurchase(purchase(CLOUD), purchase([" cloud  storage 200 GB", -999, "Dining"]))).toBe(true);
+    expect(isSamePurchase(purchase([null, -299, "Dining"]), purchase([null, -299, "Dining"]))).toBe(true);
+    expect(isSamePurchase(purchase([null, -299, "Dining"]), purchase([null, -399, "Dining"]))).toBe(false);
+  });
+});
+
+describe("namesUsed", () => {
+  it("lists each name once, as it was last written, from split and labelled bills", () => {
+    const past = history(
+      splitBill("2026-10-15", [["CLOUD storage", -299, "Utilities & phone"], [null, -99, "Dining"]]),
+      splitBill("2026-11-14", [["Cloud Storage", -299, "Utilities & phone"]]),
+      wholeBill("2026-12-01", -1299, { name: "Lingo Learn" }),
+      wholeBill("2026-12-02", -1299, { name: "Not This One", hidden: true }),
+    );
+
+    expect(namesUsed(BILL, past)).toEqual(["Cloud Storage", "Lingo Learn"]);
   });
 });

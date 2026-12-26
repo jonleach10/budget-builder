@@ -7,7 +7,7 @@ import { inPositionOrder } from "@/lib/ordering";
 import type { SplitPart } from "./splitRows";
 
 /** The charge being split. */
-type Bill = {
+export type Bill = {
   id: string;
   postedOn: string;
   /** The bank's amount. Negative means money out. */
@@ -24,15 +24,15 @@ export type ShopRow = Bill & {
 };
 
 /** The shop's rows, and the parts of the ones that are split. */
-type History = {
+export type ShopHistory = {
   rows: readonly ShopRow[];
   parts: readonly SplitPart[];
 };
 
 /** What the owner chose for a part. A Personal part has no category. */
-type PartChoice = Pick<SplitPart, "type" | "category">;
+export type PartChoice = Pick<SplitPart, "type" | "category">;
 
-type SuggestedPart = Pick<SplitPart, "name" | "amount"> & PartChoice;
+export type SuggestedPart = Pick<SplitPart, "name" | "amount"> & PartChoice;
 
 type PartSuggestions = {
   /** On the bill a month before this one, and on one a month before that. */
@@ -92,7 +92,7 @@ function partsOn(row: ShopRow, parts: readonly SplitPart[]): SuggestedPart[] {
  * Earlier bills like this one, newest first. A bill on the same day counts, so
  * its purchases aren't suggested twice.
  */
-function earlierBills(bill: Bill, { rows, parts }: History): PastBill[] {
+function earlierBills(bill: Bill, { rows, parts }: ShopHistory): PastBill[] {
   return otherRows(bill, rows)
     .filter(
       (row) =>
@@ -146,7 +146,7 @@ function purchasesOn(bills: readonly PastBill[]): Seen[] {
  * It goes by dates, never by which remembered amounts add up to the charge,
  * because many combinations share a total. Give it the shop's rows alone.
  */
-export function suggestParts(bill: Bill, history: History): PartSuggestions {
+export function suggestParts(bill: Bill, history: ShopHistory): PartSuggestions {
   const suggestions: PartSuggestions = { filledIn: [], offered: [] };
 
   for (const { last, isUnnamedBill, dates } of purchasesOn(
@@ -179,7 +179,7 @@ export function suggestParts(bill: Bill, history: History): PartSuggestions {
 export function choiceForName(
   name: string,
   bill: Bill,
-  history: History,
+  history: ShopHistory,
 ): PartChoice | null {
   if (!hasText(name)) return null;
 
@@ -193,4 +193,32 @@ export function choiceForName(
   return used === undefined
     ? null
     : { type: used.type, category: used.category };
+}
+
+/** The dates of the bills up to this one that a suggested purchase was on, newest first. */
+export function datesSeen(
+  purchase: SuggestedPart,
+  bill: Bill,
+  history: ShopHistory,
+): string[] {
+  const seen = purchasesOn(earlierBills(bill, history)).find(({ last }) =>
+    isSamePurchase(last, purchase),
+  );
+  return seen === undefined ? [] : [...new Set(seen.dates)];
+}
+
+/** By name, or by amount and category when neither has one. */
+export function isSamePurchase(a: SuggestedPart, b: SuggestedPart): boolean {
+  return purchaseKey(a) === purchaseKey(b);
+}
+
+/** The names the shop's bills gave their purchases, each once and as last written. */
+export function namesUsed(bill: Bill, history: ShopHistory): string[] {
+  const names = new Map<string, string>();
+  for (const row of otherRows(bill, history.rows)) {
+    for (const { name } of partsOn(row, history.parts)) {
+      if (hasText(name) && !names.has(sameName(name))) names.set(sameName(name), name);
+    }
+  }
+  return [...names.values()].sort((a, b) => a.localeCompare(b));
 }
