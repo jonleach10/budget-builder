@@ -1,5 +1,5 @@
 -- Splits: one bank charge divided into parts, each with its own category. Adds
--- one more type for a row, one table and one function. The bank row keeps its
+-- one more type for a row, one table, two functions and three triggers. The bank row keeps its
 -- amount. No stored row changes, and the app that's live before this works with it.
 --
 -- Undo: a new migration with the lines below, once the app is back on a version
