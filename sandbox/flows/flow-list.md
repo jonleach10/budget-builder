@@ -41,9 +41,9 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
-| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, SEC-01 |
-| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04 |
-| `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
+| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, SEC-01, RMB-03 |
+| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, RMB-03 |
+| `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
@@ -2010,6 +2010,21 @@ No screen makes a reimbursement yet. The tickets that add the screens add their 
 3. Make two saves at once that name the same two payments in opposite orders, 10 times.
 
 **Result**: the second save in step 2 waits for the first, then is refused, because nothing is left of the payment. In step 3 every save goes in, and none waits forever.
+
+### RMB-03 Money paid back counts in every figure
+
+- **Session**: Fake owner, with two rows made for this check and taken out after it: a $200.00 Dining payment on Checking 30 months ago, and $100.00 in on Savings the month after.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/`, with the US view. The reimbursement is made in the sandbox's database, because no screen does it yet.
+- **Automated in**: `reimbursementFigures.spec.ts`, at both widths.
+
+1. Make the $100.00 a reimbursement with no payment, and open Overview for each of the two months.
+2. Choose the $200.00 payment for it, and open both months again.
+3. Open Budget for the payment's month, and open Dining.
+4. Open Accounts for Checking, with From and To at the payment's month.
+
+**Result**: in step 1 the later month's Income is $100.00 and the payment's month has $200.00 spent. In step 2 that Income is $0.00, and the payment's month has $100.00 spent and a Net Saved of -$100.00. In step 3 Dining has $100.00 spent, and the row still shows -$200.00. In step 4 the donut's middle figure is $100.00.
 
 ## A user with no rows
 
