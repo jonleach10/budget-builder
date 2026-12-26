@@ -14,6 +14,7 @@ vi.mock("next/font/google", () => {
 /** What the browser's tab reads on each screen. */
 const TITLES: Record<string, string> = {
   "/": "Overview · Budget Builder",
+  "/[...path]": "Page Not Found · Budget Builder",
   "/accounts": "Accounts · Budget Builder",
   "/budget": "Budget · Budget Builder",
   "/import": "Import · Budget Builder",
@@ -26,6 +27,7 @@ const TITLES: Record<string, string> = {
   "/settings": "Settings · Budget Builder",
   "/setup": "Choose Your Countries · Budget Builder",
   "/setup/accounts": "Add Your Accounts · Budget Builder",
+  "/test-error": "Test Error · Budget Builder",
   "/transactions": "Transactions · Budget Builder",
 };
 
