@@ -36,7 +36,7 @@ async function picture(page: Page, name: string): Promise<void> {
   });
 }
 
-/** Waits for the page to go quiet, because text typed before React attaches is lost. */
+/** Waits for the page to go quiet, because a click before React attaches is lost. */
 async function open(page: Page, address: string): Promise<void> {
   await page.goto(address, { waitUntil: "networkidle" });
 }
