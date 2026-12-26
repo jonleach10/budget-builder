@@ -24,6 +24,12 @@ export function listenerPidsFrom(lsofOutput: string): number[] {
     .filter((pid) => pid > 1);
 }
 
+/** The same, from `ss -p` on Linux, which names each process as `("node",pid=48213,fd=21)`. */
+export function listenerPidsFromSs(ssOutput: string): number[] {
+  const pids = [...ssOutput.matchAll(/,pid=(\d+),fd=\d+\)/g)].map(([, pid]) => pid);
+  return listenerPidsFrom([...new Set(pids)].join("\n"));
+}
+
 /**
  * Whether a `ps -o pid=,pgid=,command=` line shows Next serving a build, as
  * sandbox:prod starts it. Next titles both a built server and the dev server's

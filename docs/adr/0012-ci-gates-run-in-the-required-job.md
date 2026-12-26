@@ -1,6 +1,6 @@
 # CI gates run as steps in the required job
 
-Decided: 2026-11-03
+Decided: 2026-11-03. Changed: 2026-12-24, when the browser flows came to GitHub in several jobs ([ADR 0018](0018-browser-flows-run-on-github.md)). The gates are now steps in the job `Checks`, and the required name belongs to a last job that passes only if `Checks` and the flows passed. New checks still go in as steps in `Checks`.
 
 Agents write most of this code, and its structure rules were enforced only by a reviewer who happened to notice. So structure checks, the gates, run on every PR, and a break blocks the merge. They run as steps in the existing CI job, `Lint, typecheck, test, build` in [ci.yml](../../.github/workflows/ci.yml), which the main branch ruleset already requires by name. A failing step fails the job, so a gate blocks the merge with no change to the ruleset, a repo setting that's a one-way door. One command, `npm run gates`, runs every gate, so a builder sees the result before opening a PR, and CI runs that same command. The first gate is knip's dead-code check: unused files, exports and packages fail. Dead code that was already here when a gate began is recorded, not fixed first, in `.knip-suppressions.json` with a reason per entry, and the gate fails when an entry no longer matches anything, so the record only shrinks.
 

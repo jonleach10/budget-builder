@@ -5,6 +5,7 @@ import {
   developmentPidsFrom,
   isProductionServer,
   listenerPidsFrom,
+  listenerPidsFromSs,
   serverModeFrom,
 } from "./mode.ts";
 
@@ -90,6 +91,25 @@ describe("listenerPidsFrom", () => {
     ["a fraction", "482.13"],
   ])("skips %s", (_name, line) => {
     expect(listenerPidsFrom(`${line}\n48213\n`)).toEqual([48213]);
+  });
+});
+
+// Lines as `ss -Hltnp` prints them. Linux cuts a process's name to 15 characters.
+describe("listenerPidsFromSs", () => {
+  const line = (users: string) => `LISTEN 0      511        127.0.0.1:3100      0.0.0.0:*    ${users}\n`;
+
+  it("reads the app's server, whose name is cut inside its bracket", () => {
+    expect(listenerPidsFromSs(line('users:(("next-server (v1",pid=9225,fd=21))'))).toEqual([9225]);
+  });
+
+  it("reads each process once", () => {
+    const users = 'users:(("node",pid=48213,fd=21),("node",pid=48213,fd=22),("node",pid=48990,fd=21))';
+    expect(listenerPidsFromSs(line(users))).toEqual([48213, 48990]);
+  });
+
+  it("finds none when nothing listens, or when it's another user's", () => {
+    expect(listenerPidsFromSs("")).toEqual([]);
+    expect(listenerPidsFromSs(line(""))).toEqual([]);
   });
 });
 
