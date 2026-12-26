@@ -10,7 +10,7 @@ const USER = "00000000-0000-4000-8000-00000000000a";
 
 const DATA_JSON = strToU8(
   JSON.stringify({
-    formatVersion: 5,
+    formatVersion: 6,
     madeAt: "2026-12-24T08:15:30.000Z",
     counts: {
       accounts: 0,
@@ -38,7 +38,15 @@ const DATA_JSON = strToU8(
       rules: [],
       budget_amounts: [],
       fx_rates: [],
-      settings: [{ user_id: USER, base_currency: "USD", countries: null }],
+      settings: [
+        {
+          user_id: USER,
+          base_currency: "USD",
+          countries: null,
+          backup_attempted_at: null,
+          backup_succeeded_at: null,
+        },
+      ],
     },
   }),
 );

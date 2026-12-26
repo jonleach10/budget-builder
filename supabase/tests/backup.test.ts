@@ -142,7 +142,7 @@ describe("a backup", () => {
   it("keeps every stored value of every row in data.json, hidden rows and labels included", async () => {
     const data = dataIn(await backUp());
 
-    expect(data.formatVersion).toBe(5);
+    expect(data.formatVersion).toBe(6);
     expect(data.madeAt).toBe("2026-12-24T08:15:30.000Z");
     for (const { name } of BACKUP_TABLES) {
       const stored = await storedRows(db, name, OWNER.id);

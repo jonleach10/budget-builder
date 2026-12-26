@@ -155,7 +155,7 @@ for (const width of WIDTHS) {
 
       const data = JSON.parse(files["data.json"]) as Data;
       const reads = requests.filter((request) => request.url().includes("/rest/v1/"));
-      expect(data.formatVersion).toBe(5);
+      expect(data.formatVersion).toBe(6);
       expect(Object.keys(data.rows).sort()).toEqual([...TABLES].sort());
       for (const table of TABLES) {
         const stored = await countStored(page, reads[0], table);
