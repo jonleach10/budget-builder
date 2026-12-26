@@ -1,7 +1,37 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 
+/**
+ * What proxy.ts leaves to Next: files, never screens. Its matcher skips whatever
+ * starts with the first two, so these do as well. Keep the two in step.
+ */
+const FILES = [
+  "/_next/:file((?:static|image).*)",
+  "/:file(favicon\\.ico.*)",
+  "/:file(.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico))",
+];
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // proxy.ts sets the policy for every page, because it holds a value per request.
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "strict-transport-security", value: "max-age=63072000" },
+        { key: "x-content-type-options", value: "nosniff" },
+        { key: "referrer-policy", value: "same-origin" },
+      ],
+    },
+    ...FILES.map((source) => ({
+      source,
+      headers: [
+        {
+          key: "content-security-policy",
+          value: "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+        },
+      ],
+    })),
+  ],
   // Development only. The sandbox's browser opens this machine by its number,
   // and Next would refuse its scripts to any address but `localhost`.
   allowedDevOrigins: ["127.0.0.1"],

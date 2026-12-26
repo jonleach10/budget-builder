@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test.ts";
 import { openLogIn } from "../signIn.ts";
 import { SECOND_USER } from "../users.ts";
 import { openFromMenu, WIDTHS } from "./widths.ts";

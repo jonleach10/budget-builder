@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "./test.ts";
 
 /** Each test saves through the real form, then reloads to prove it was stored. */
 test.describe.configure({ mode: "serial" });
