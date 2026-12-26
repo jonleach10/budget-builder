@@ -23,6 +23,7 @@ function setUp() {
   const loads: string[] = [];
   const win = {
     fetch: send as typeof fetch,
+    history: { state: {} as unknown },
     location: {
       href: HERE,
       assign: (url: string) => void loads.push(`assign ${url}`),
@@ -31,7 +32,12 @@ function setUp() {
   };
   const wait = vi.fn(async () => {});
   const chosen = keepLastPageChange(win, wait);
-  return { win, send, replies, loads, wait, chosen };
+  /** Shows an address, as a page change or a tab does: the browser gives it a state of its own. */
+  const show = (url: string) => {
+    win.location.href = url;
+    win.history.state = {};
+  };
+  return { win, send, replies, loads, wait, chosen, show };
 }
 
 /** What has become of a request, once everything already due has run. */
@@ -139,16 +145,16 @@ describe("an older page request lost once a newer page shows", () => {
   it.each([
     ["the next choice", (window: ReturnType<typeof setUp>) => {
       window.chosen(SECOND, "push");
-      window.win.location.href = SECOND;
+      window.show(SECOND);
     }],
     ["the page they started on, chosen again", (window: ReturnType<typeof setUp>) => {
       window.chosen(HERE, "push");
     }],
     ["a view chosen in place, which Next doesn't announce", (window: ReturnType<typeof setUp>) => {
-      window.win.location.href = `${HERE}?view=combined`;
+      window.show(`${HERE}?view=combined`);
     }],
     ["the page before, with Back", (window: ReturnType<typeof setUp>) => {
-      window.win.location.href = SECOND;
+      window.show(SECOND);
       window.chosen(SECOND, "traverse");
     }],
   ])("is asked for again, and leaves the page alone: %s", async (_name, showNewer) => {
@@ -165,6 +171,39 @@ describe("an older page request lost once a newer page shows", () => {
 
     window.replies[1].give(new Response("page"));
     expect(await (await first).text()).toBe("page");
+  });
+
+  it("is asked for again at once when a new choice starts, not after the pause", async () => {
+    const { win, send, replies, loads, wait, chosen, show } = setUp();
+    wait.mockImplementation(() => new Promise(() => {}));
+    const ahead = win.fetch(FIRST, PAGE);
+    chosen(SECOND, "push");
+    show(SECOND);
+    replies[0].lose();
+    expect(await stateOf(ahead)).toBe("waits");
+    expect(send).toHaveBeenCalledTimes(1);
+
+    chosen(FIRST, "push");
+    expect(await stateOf(ahead)).toBe("waits");
+    expect(send).toHaveBeenCalledTimes(2);
+    replies[1].give(new Response("page"));
+    expect(await (await ahead).text()).toBe("page");
+    expect(loads).toEqual([]);
+  });
+});
+
+describe("a choice whose page has shown", () => {
+  it("never loads again, even once the address it was made from comes back", async () => {
+    const { win, replies, loads, chosen, show } = setUp();
+    chosen(SECOND, "push");
+    show(SECOND);
+    // A tab, a view or a filter changes the address in place, and Next doesn't announce it.
+    show(HERE);
+    const ahead = win.fetch(FIRST, PAGE);
+    replies[0].lose();
+
+    await expect(ahead).rejects.toBe(LOST);
+    expect(loads).toEqual([]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "./test.ts";
 import { holdPageAt } from "./heldPages.ts";
 import { letReplySettle } from "./heldSaves.ts";
-import { WIDTHS } from "./widths.ts";
+import { openFromMenu, openMenu, WIDTHS } from "./widths.ts";
 
 /**
  * NAV-04: a page request is lost, with one page change on its way or two. Before
@@ -182,4 +182,48 @@ for (const width of WIDTHS) {
       });
     });
   }
+
+  test.describe(`NAV-04 on Review Inbox, at ${width.name} width`, () => {
+    test.use({ viewport: width.viewport });
+
+    // A tab brings back the address the sidebar's click was made from, with no
+    // word from Next, so a guard that compares addresses takes that click for new.
+    test("losing a hover's fetch leaves the page in use alone, typed text included", async ({
+      page,
+    }) => {
+      const typed = "Typed and not saved";
+      const isAtNoMerchant = (url: URL) =>
+        url.pathname === "/review" && url.searchParams.get("section") === "no-merchant";
+      const openNoMerchant = async () => {
+        await page.getByRole("link", { name: /^No Merchant/ }).click();
+        await expect(page).toHaveURL(isAtNoMerchant);
+      };
+      const onPhone = width.name === "phone";
+
+      await page.goto("/review", { waitUntil: "networkidle" });
+      await openNoMerchant();
+      if (onPhone) await openFromMenu(page, "Review Inbox");
+      else await page.getByRole("link", { name: "Review Inbox", exact: true }).click();
+      await expect(page).toHaveURL(/\/review$/);
+      await openNoMerchant();
+      const row = page.getByRole("region", { name: /^Row from / }).first();
+      const label = row.getByLabel("Label", { exact: true });
+      await label.fill(typed);
+
+      const rules = FETCHES_AHEAD
+        ? await holdPageAt(page, (url) => url.pathname === "/rules")
+        : null;
+      if (onPhone) await openMenu(page);
+      await page.getByRole("link", { name: "Rules", exact: true }).hover();
+      if (rules !== null) {
+        await rules.asked;
+        await rules.lose();
+      }
+      await letReplySettle(page);
+      if (onPhone) await page.keyboard.press("Escape");
+
+      await expect(page).toHaveURL(isAtNoMerchant);
+      await expect(label).toHaveValue(typed);
+    });
+  });
 }
