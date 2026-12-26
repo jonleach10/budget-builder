@@ -3,11 +3,12 @@ import { settle, unsettle } from "./settled";
 /** The parts of the window the guard uses. */
 export type PageWindow = {
   fetch: typeof fetch;
+  history: { state: unknown };
   location: { href: string; assign: (url: string) => void; replace: (url: string) => void };
 };
 
-/** The page the owner chose last, and the address that showed when they did. */
-type Choice = { url: string; from: string; replaces: boolean; loading: boolean };
+/** The page the owner chose last, and the history state that was there when they did. */
+type Choice = { url: string; madeOn: unknown; replaces: boolean; loading: boolean };
 
 const RETRY_MS = 3_000;
 
@@ -53,11 +54,17 @@ async function whole(reply: Response): Promise<Response> {
 export function keepLastPageChange(win: PageWindow, wait = pause): (url: string, type: string) => void {
   const send = win.fetch.bind(win);
   let last: Choice | null = null;
+  let endPauses: (() => void)[] = [];
 
-  /** The choice that hasn't shown yet: its address isn't the page's until it does. */
+  /**
+   * The choice that hasn't shown yet. Every change of address, by Next or in place
+   * by a tab, a view or a filter, gives the history a new state object. So once
+   * its page has shown, a choice never waits again, even if the address it was
+   * made from comes back. Comparing addresses would miss that.
+   */
   function waiting(): Choice | null {
-    const here = win.location.href;
-    return last !== null && last.from === here && last.url !== here ? last : null;
+    if (last === null || last.madeOn !== win.history.state) return null;
+    return last.url === win.location.href ? null : last;
   }
 
   function loadInFull(choice: Choice): void {
@@ -86,15 +93,22 @@ export function keepLastPageChange(win: PageWindow, wait = pause): (url: string,
       // request. It does with a refused one too, which asking again won't change.
       const isNewest = during === last && from === win.location.href;
       if (isNewest || "value" in result) return unsettle(result);
-      // A newer page shows already, and Next would leave it for this older one.
-      await wait();
+      // A newer page shows already, and Next would leave it for this older one. A
+      // new choice ends the pause, because it may be for this very page.
+      await Promise.race([wait(), new Promise<void>((resolve) => endPauses.push(resolve))]);
     }
   }
 
   win.fetch = (...request) => (isPageRequest(request[1]) ? askForPage(...request) : send(...request));
 
   return (url, type) => {
-    const from = win.location.href;
-    last = { url: new URL(url, from).href, from, replaces: type === "replace", loading: false };
+    last = {
+      url: new URL(url, win.location.href).href,
+      madeOn: win.history.state,
+      replaces: type === "replace",
+      loading: false,
+    };
+    for (const end of endPauses) end();
+    endPauses = [];
   };
 }
