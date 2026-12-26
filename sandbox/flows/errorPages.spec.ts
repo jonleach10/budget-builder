@@ -67,6 +67,8 @@ async function tryAgain(page: Page): Promise<void> {
 async function expectScreen(page: Page, name: string): Promise<void> {
   await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible({ timeout: SHOWS_WITHIN });
   await expect(page).toHaveTitle(`${name} · Budget Builder`);
+  // An error page's name left behind would show again between two screens.
+  await expect(page.locator("head > title", { hasText: "Something Went Wrong" })).toHaveCount(0);
 }
 
 /** The sidebar's screens marked as the one that's open. On a phone they're behind the menu. */
