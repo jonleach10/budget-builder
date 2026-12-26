@@ -135,6 +135,28 @@ async function inTerminal(turns: readonly Turn[]): Promise<string> {
   return shown;
 }
 
+/** Splits one payment, so there are parts to bring back. The seed has none. */
+async function splitOnePayment(client: SupabaseClient): Promise<void> {
+  const { data, error } = await client
+    .from("transactions")
+    .select("id, amount_minor")
+    .match({ type: "spending", hidden: false })
+    .is("transfer_pair_id", null)
+    .lt("amount_minor", -100)
+    .limit(1)
+    .single();
+  if (error) throw error;
+  check(
+    await client.rpc("set_split", {
+      p_transaction_id: data.id,
+      p_parts: [
+        { amount_minor: -100, type: "personal", note: "SAMPLE PART" },
+        { amount_minor: data.amount_minor + 100, type: "personal" },
+      ],
+    }),
+  );
+}
+
 async function backUp(client: SupabaseClient): Promise<{ bytes: Uint8Array; data: BackupData }> {
   const made = await makeBackup(client, new Date(), ignoreReports);
   if (!made.ok) throw new Error(made.message);
@@ -229,7 +251,10 @@ test("a backup restores into a new project through the real API", async ({ page 
   // It runs the script eleven times, each a new process.
   test.setTimeout(240_000);
   assertLocalSupabase(required("SANDBOX_URL"));
-  const original = await backUp(await signIn(OWNER, readTotpSecret(OWNER)));
+  const owner = await signIn(OWNER, readTotpSecret(OWNER));
+  await splitOnePayment(owner);
+  const original = await backUp(owner);
+  expect(original.data.counts.transaction_parts).toBe(2);
   const file = testInfo.outputPath("backup.zip");
   writeFileSync(file, original.bytes);
 

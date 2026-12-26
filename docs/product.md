@@ -21,7 +21,7 @@ It's also a portfolio project. The code is public, and a demo on fake data will 
 - **Budget.** Each category has a fixed monthly amount, set per country, with no rollover. A new month copies the nearest budgeted month.
 - **Report.** Overview shows the US, Germany and Combined views with a 12-month trend. The owner checks these on a phone.
 - **Back up.** One button on Settings downloads a single file holding a readable CSV for every table and an exact copy for restoring. A backup that would leave rows out fails instead. Settings shows when a backup was last tried and when one last worked.
-- **Delete.** Delete All Data clears transactions, rules, budget amounts and FX rates, all of it or none of it, after the owner types `DELETE` and enters a fresh MFA code. Accounts, categories, settings and the login stay, so the owner can import again straight away.
+- **Delete.** Delete All Data clears transactions, trips, savings balances, rules, budget amounts and FX rates, all of it or none of it, after the owner types `DELETE` and enters a fresh MFA code. Accounts, categories, settings and the login stay, so the owner can import again straight away.
 - **Restore.** A script in the repo loads a backup into a new Supabase project. It refuses a project that already holds rows.
 
 Screens: Overview, Budget, Transactions, Review Inbox, Import, Rules and Settings.

@@ -9,7 +9,7 @@ Each term is the word the screens show. Where the code or the database uses anot
 **Transaction type**:
 What a row is: Spending, Income, Transfer, Saved, Personal or Reimbursement. Only Spending counts against a budget, and only Spending holds a category. A rule or a group accept can give any of them but Reimbursement, which only Edit Row and Choose Payment give, to money in.
 _Avoid_: kind, class
-_In code_: `type` in the database and `TransactionType`, with the values `spending`, `income`, `transfer`, `saved`, `personal` and `reimbursement`. `TYPE_OPTIONS` lists all six, and `RULE_TYPE_OPTIONS` and `EDIT_TYPE_OPTIONS` the ones a rule and a plain edit can give. `set_reimbursement` gives the sixth.
+_In code_: `type` in the database and `TransactionType`, with the values `spending`, `income`, `transfer`, `saved`, `personal` and `reimbursement`. `TYPE_OPTIONS` lists all six, and `RULE_TYPE_OPTIONS` and `EDIT_TYPE_OPTIONS` the ones a rule and a plain edit can give. `set_reimbursement` gives the sixth. The database also allows `split`, which no screen offers yet.
 
 **Personal**:
 The transaction type for a personal purchase made from joint money. Personal rows sit in one bucket and never count against a budget.

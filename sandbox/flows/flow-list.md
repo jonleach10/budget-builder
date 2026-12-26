@@ -2118,7 +2118,7 @@ The owner marks one in Edit Row, and chooses its payments there or under Reimbur
 2. Open every screen in the sidebar.
 3. Open Transactions for each row's month.
 
-**Result**: every screen opens with its heading, and both rows are listed.
+**Result**: every screen opens with its heading and none says that something can't be loaded, and both rows are listed.
 
 ### RMB-03 Money paid back counts in every figure
 
@@ -2243,6 +2243,39 @@ The owner marks one in Edit Row, and chooses its payments there or under Reimbur
 4. After a reload, click Choose Payment... on the $100.00, and hold the reply for more than 30 seconds.
 
 **Result**: in step 2 the dialog still says it's loading, and nothing in it is about the $100.00. In step 3 it names the $150.00. In step 4 it says the payments can't be loaded because the server hasn't answered, with a Reload button, and says nothing about a change being saved. Save Payments is unavailable.
+
+## Splits
+
+No screen makes a split yet. The ticket that adds the form adds its flows here.
+
+### SPL-01 A split through the API
+
+- **Session**: Owner.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: The sandbox's database, through its API.
+- **Automated in**: `splitRow.spec.ts`, at desktop width.
+
+1. Split a payment into two parts that are one cent off.
+2. Split it into two parts that add up, and read the row back with its parts.
+3. Change the row's type by itself.
+4. Open every screen in the sidebar, then Transactions for the row's month.
+5. Take the split away.
+
+**Result**: steps 1 and 3 are refused, and nothing changes. In step 2 the row is Split, has no category, and has both parts in order. In step 4 every screen opens and none says that something can't be loaded, and the row is listed.
+
+### SPL-02 A split and a reimbursement at the same moment
+
+- **Session**: Second user, with rows made for this check and taken out after it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: The sandbox's database. There's no screen.
+- **Automated in**: `reimbursementLocks.spec.ts`.
+
+1. Link $100.00 back to a payment, and hold that save open for 2 seconds.
+2. Meanwhile, split the same payment.
+
+**Result**: the split waits for the link, then is refused, because the payment was paid back.
 
 ## A user with no rows
 

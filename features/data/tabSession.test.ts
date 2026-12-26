@@ -50,7 +50,13 @@ function reply(url: URL, init?: RequestInit): Response {
   tab.beforeReply();
   tab.readTokens.add(new Headers(init?.headers).get("authorization") ?? "none");
   if (tab.failReads) return Response.json({ message: "SYNTHETIC" }, { status: 500 });
-  const settings = { user_id: "synthetic-user", base_currency: "USD", countries: null };
+  const settings = {
+    user_id: "synthetic-user",
+    base_currency: "USD",
+    countries: null,
+    backup_attempted_at: null,
+    backup_succeeded_at: null,
+  };
   const rows = url.pathname.endsWith("/settings") ? [settings] : [];
   const headers = { "content-range": rows.length > 0 ? "0-0/1" : "*/0" };
   return init?.method === "HEAD"
