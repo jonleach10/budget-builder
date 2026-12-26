@@ -109,7 +109,7 @@ export type ReviewSource = {
    * or a possible duplicate. Any other row may be here too and changes nothing.
    */
   rows: readonly StoredTransaction[];
-  /** Every row whose category the owner confirmed, so past categories learn from all of them. */
+  /** Every row whose category the owner confirmed, and every one they split, for past categories to learn from. */
   confirmed: readonly ConfirmedRow[];
   /**
    * Every reimbursement that isn't hidden, and every link. Only the screen needs
@@ -140,7 +140,7 @@ export function reviewSourceFromAllRows({
       ({ type, hidden }) => type === "reimbursement" && !hidden,
     ),
     confirmed: source.rows.filter(
-      ({ categorySource }) => categorySource === "manual",
+      ({ categorySource, type }) => categorySource === "manual" || type === "split",
     ),
     anyStored: source.rows.length > 0,
   };
@@ -415,6 +415,7 @@ export function confirmedHistory(
     transaction: row,
     category: nameOf(row.categoryId),
     source: "manual",
+    isSplit: row.type === "split",
   }));
 }
 

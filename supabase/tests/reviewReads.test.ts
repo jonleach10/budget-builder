@@ -71,6 +71,40 @@ describe.each(MODES)("Review's narrow reads, with %s", (countries) => {
     },
   );
 
+  it("build it with split rows too, which leave review and make their shops mixed", async () => {
+    await addRandomRows(db, 10, 160);
+    const before = buildReviewInbox(await readReviewSource(client, THIS_MONTH, countries));
+    // One row of each shop that had a suggestion, so each split takes one away.
+    const suggested = before.groups.filter(({ suggestion }) => suggestion !== null);
+    const { rows } = await db.query<{ id: string; amount_minor: number }>(
+      `select id, amount_minor::float8 as amount_minor from public.transactions
+       where id = any($1::uuid[]) and abs(amount_minor) > 1 and transfer_pair_id is null`,
+      [suggested.map((group) => group.rows[0].id)],
+    );
+    for (const { id, amount_minor } of rows) {
+      const one = amount_minor < 0 ? -1 : 1;
+      const { error } = await client.rpc("set_split", {
+        p_transaction_id: id,
+        p_parts: [
+          { amount_minor: one, type: "personal" },
+          { amount_minor: amount_minor - one, type: "personal" },
+        ],
+      });
+      expect(error).toBeNull();
+    }
+    expect(rows.length).toBeGreaterThan(0);
+
+    const after = buildReviewInbox(await readReviewSource(client, THIS_MONTH, countries));
+
+    expect(after).toEqual(buildReviewInbox(await everyRowSource(countries)));
+    expect(after.left).toBe(before.left - rows.length);
+    const split = new Set(rows.map(({ id }) => id));
+    const mixed = suggested.filter((group) => split.has(group.rows[0].id)).map(({ key }) => key);
+    for (const { key, suggestion } of after.groups) {
+      if (mixed.includes(key)) expect(suggestion, key).toBeNull();
+    }
+  });
+
   it("give a rule's sort the same rows", async () => {
     await addRandomRows(db, 7, 200);
 

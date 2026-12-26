@@ -115,6 +115,14 @@ export function recordingClient(tables: Tables, options: RecordingOptions = {}) 
         keep(column, "in", `(${list.join(",")})`, (field) =>
           list.includes(field),
         ),
+      /** Takes `column.eq.value` alone, the one form the reads tested with it send. */
+      or(list: string) {
+        const wanted = list.split(",").map((filter) => filter.split(".eq."));
+        for (const [column] of wanted) check(column);
+        filters.push(`or=(${list})`);
+        tests.push((row) => wanted.some(([column, value]) => row[column] === value));
+        return builder;
+      },
       order(column: string, orderOptions: { ascending?: boolean } = {}) {
         check(column);
         orders.push({ column, ascending: orderOptions.ascending ?? true });

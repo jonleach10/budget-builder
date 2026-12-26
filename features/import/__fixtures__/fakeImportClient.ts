@@ -66,6 +66,14 @@ export function fakeImportClient(data: FakeImportData = {}) {
         keep(column, (row) => String(row[column]) >= value),
       lte: (column: string, value: string) =>
         keep(column, (row) => String(row[column]) <= value),
+      /** Takes `column.eq.value` alone, the one form an import sends. */
+      or(list: string) {
+        const wanted = list.split(",").map((filter) => filter.split(".eq."));
+        return keep(
+          wanted.map(([column]) => column).join(" or "),
+          (row) => wanted.some(([column, value]) => row[column] === value),
+        );
+      },
       order: () => builder,
       range(start: number, end: number) {
         first = start;

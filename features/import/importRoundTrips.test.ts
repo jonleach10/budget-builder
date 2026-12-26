@@ -113,7 +113,7 @@ const ALL_FILES = [chaseBankFileName, chaseCardFileName, commerzbankFileName];
 const FIRST_ROUND = [
   "rules",
   "categories",
-  "transactions by category_source",
+  "transactions by category_source or type",
   "accounts",
 ];
 
@@ -173,7 +173,7 @@ describe("an import's round trips to the database and the rate service", () => {
       total: 7,
       byRound: [
         FIRST_ROUND,
-        ["transactions by category_source from 1000", NEARBY],
+        ["transactions by category_source or type from 1000", NEARBY],
         ["import_transactions"],
       ],
     });

@@ -132,6 +132,37 @@ describe("importing a statement into the real schema", () => {
     );
   });
 
+  it("leaves a shop's next bill to review once one of its bills was split", async () => {
+    const bill = (day: string, minor: string) =>
+      oneRowFile(`DEBIT,10/${day}/2026,"CORNER BAKERY",${minor},DEBIT_CARD,988.00,,`);
+    await importCsv(db, bill("05", "-12.00"));
+    await importCsv(db, bill("12", "-13.00"));
+    const { rows } = await db.query<{ id: string }>(
+      "select id from public.transactions where fingerprint <> 'seeded' order by posted_on",
+    );
+    // The first was confirmed whole, and the second split.
+    await commitAs(db, withMfa(OWNER), async (tx) => {
+      await tx.query(
+        `update public.transactions set type = 'spending', category_id = $1, category_source = 'manual' where id = $2`,
+        [OWNER.categoryId, rows[0].id],
+      );
+      const parts = [
+        { amount_minor: -1000, type: "spending", category_id: OWNER.categoryId },
+        { amount_minor: -300, type: "personal" },
+      ];
+      await tx.query("select public.set_split($1, $2)", [rows[1].id, JSON.stringify(parts)]);
+    });
+
+    await importCsv(db, bill("20", "-14.00"));
+
+    const stored = await readStored(db);
+    expect(stored.map(({ type, category_source }) => `${type} ${category_source}`).sort()).toEqual([
+      "spending manual",
+      "spending null",
+      "split null",
+    ]);
+  });
+
   it("pairs a transfer across two uploads, one after the other", async () => {
     await addSavingsAccount(db);
 
