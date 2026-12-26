@@ -80,9 +80,15 @@ function fakeClient(rows: readonly StoredTransactionRow[], failing: boolean | st
       }
       const filters: ((row: StoredTransactionRow) => boolean)[] = [];
       let read = "confirmed rows";
+      if (table === "reimbursement_links") {
+        // No row is linked here. Which ones wait is in waitingReimbursements.test.ts.
+        filters.push(() => false);
+        read = "links";
+      }
       const builder = {
         select: () => builder,
         eq(column: keyof StoredTransactionRow, value: unknown) {
+          if (value === "reimbursement") read = "reimbursements";
           filters.push((row) => row[column] === value);
           return builder;
         },
@@ -179,6 +185,19 @@ describe("loadReviewInbox", () => {
     });
   });
 
+  it("lists waiting reimbursements of any month, on the shown accounts only", async () => {
+    const waiting = { type: "reimbursement", amount_minor: 4500, base_amount_minor: 4500 };
+    session.client = fakeClient([
+      storedRow("us-friend", "2025-03-02", waiting),
+      storedRow("de-friend", "2026-10-06", { ...waiting, account_id: "acct-de", currency: "EUR" }),
+    ]);
+    const ids = async (countries: "us-only" | "us-and-germany") =>
+      (await loadReviewInbox("2026-11", countries))?.waiting.rows.map(({ id }) => id);
+
+    expect(await ids("us-and-germany")).toEqual(["de-friend", "us-friend"]);
+    expect(await ids("us-only")).toEqual(["us-friend"]);
+  });
+
   it("stops on a failed settings read, so it's reported", async () => {
     session.client = fakeClient([storedRow("row-1", "2026-10-05")]);
     const failure = new DatabaseError("read-settings");
@@ -191,6 +210,8 @@ describe("loadReviewInbox", () => {
     ["categories", "read-categories"],
     ["open rows", "read-review-rows"],
     ["confirmed rows", "read-confirmed-rows"],
+    ["reimbursements", "read-reimbursements"],
+    ["links", "read-reimbursement-links"],
     // Asked only when nothing is open and nothing is confirmed.
     ["any row", "read-any-row"],
   ])("gives null and reports once, by name, when reading %s fails", async (read, code) => {

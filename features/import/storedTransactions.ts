@@ -204,6 +204,27 @@ export async function readReviewRows(
   return rows.map(fromReviewRow);
 }
 
+/**
+ * Every reimbursement that isn't hidden, on every account, in every month, in
+ * Review's columns. Its links say which ones still wait for a payment. Throws
+ * `ReadRowsError` if any page fails.
+ */
+export async function readReimbursementRows(
+  client: SupabaseClient,
+): Promise<StoredTransaction[]> {
+  const rows = await readAllRows(
+    (options) =>
+      client
+        .from("transactions")
+        .select(REVIEW_COLUMNS, options)
+        .eq("hidden", false)
+        .eq("type", "reimbursement") as unknown as RowQuery<ReviewRow>,
+    ["id"],
+    { operation: "read-reimbursements" },
+  );
+  return rows.map(fromReviewRow);
+}
+
 /** IDs per request, so the request's address stays short. */
 const IDS_PER_READ = 100;
 

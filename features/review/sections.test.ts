@@ -2,18 +2,19 @@ import { describe, expect, it } from "vitest";
 import { readReviewSection, SECTIONS, sectionHref } from "./sections";
 
 describe("SECTIONS", () => {
-  it("lists the four places in tab order, with the phone's shorter labels", () => {
+  it("lists the five places in tab order, with the phone's shorter labels", () => {
     expect(SECTIONS).toEqual([
       { value: "merchants", label: "Merchants", phoneLabel: "Merchants" },
       { value: "no-merchant", label: "No Merchant", phoneLabel: "No Merchant" },
       { value: "transfers", label: "Possible Transfers", phoneLabel: "Transfers" },
       { value: "duplicates", label: "Possible Duplicates", phoneLabel: "Duplicates" },
+      { value: "reimbursements", label: "Reimbursements", phoneLabel: "Reimbursements" },
     ]);
   });
 });
 
 describe("readReviewSection", () => {
-  it.each(["no-merchant", "transfers", "duplicates"] as const)(
+  it.each(["no-merchant", "transfers", "duplicates", "reimbursements"] as const)(
     "reads %s from the address",
     (section) => {
       expect(readReviewSection({ section })).toBe(section);
@@ -35,5 +36,6 @@ describe("sectionHref", () => {
     expect(sectionHref("no-merchant")).toBe("/review?section=no-merchant");
     expect(sectionHref("transfers")).toBe("/review?section=transfers");
     expect(sectionHref("duplicates")).toBe("/review?section=duplicates");
+    expect(sectionHref("reimbursements")).toBe("/review?section=reimbursements");
   });
 });

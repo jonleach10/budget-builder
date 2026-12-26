@@ -26,7 +26,7 @@ function SectionTabs({
   return (
     <nav
       aria-label="Review sections"
-      className="grid grid-cols-2 gap-1 rounded-[20px] bg-frost-wash p-1 shadow-hairline md:inline-flex md:gap-0.5 md:self-start md:rounded-full md:p-[3px]">
+      className="grid grid-cols-2 gap-1 rounded-[20px] bg-frost-wash p-1 shadow-hairline md:inline-flex md:flex-wrap md:gap-0.5 md:self-start md:p-[3px]">
       {SECTIONS.map(({ value, label, phoneLabel }) => {
         const selected = value === section;
         return (
