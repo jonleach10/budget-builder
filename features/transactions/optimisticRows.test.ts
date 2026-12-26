@@ -204,7 +204,7 @@ describe("an edit of a split row", () => {
     expect(await editRow(store, "split", edit)).toEqual({
       ok: false,
       message:
-        "This row wasn't saved, because it's split into parts and each part has its own type and category. Reload the page to see them.",
+        "This row wasn't saved, because it's split into parts and each part has its own type and category. You can see the parts on Transactions.",
     });
     expect(splitLine(rows())).toEqual(splitLine(ROWS));
   });

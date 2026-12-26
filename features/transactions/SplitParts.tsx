@@ -1,11 +1,22 @@
 import { useId, useState, type ReactNode } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, CircleAlert } from "lucide-react";
 import { AmountWithOriginal } from "@/features/budget/ScreenParts";
 import { cn } from "@/lib/utils";
 import type { RowSplit, TransactionLine } from "./transactionsScreenData";
 
 export function partsText({ parts }: RowSplit): string {
   return `${parts.length} Parts`;
+}
+
+/** Under the row's title, open or closed, when its parts are stored wrong. */
+export function SplitProblem({ split }: Pick<TransactionLine, "split">) {
+  if (!split?.doesntAddUp) return null;
+  return (
+    <div className="flex items-start gap-1.5 text-caption text-ember-glow">
+      <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+      The parts don&apos;t add up to this row.
+    </div>
+  );
 }
 
 function PartList({
@@ -32,6 +43,10 @@ function PartList({
           )}>
           <div className="[overflow-wrap:anywhere] md:pr-4">
             {part.name ?? <span className="text-muted-foreground">No Label</span>}
+            {found?.includes(part.id) && (
+              // The others are dimmed, which a screen reader can't tell.
+              <span className="sr-only">, matches the filters</span>
+            )}
           </div>
           <div className="row-start-2 text-caption text-moon-mist [overflow-wrap:anywhere] md:col-start-2 md:row-start-1 md:pr-4 md:text-body-sm">
             {part.detail}

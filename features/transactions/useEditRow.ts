@@ -3,7 +3,14 @@ import { saveReimbursementAction } from "@/features/reimbursements/actions";
 import { useSave } from "@/hooks/use-save";
 import { editRowAction } from "./actions";
 import type { RowEditChange } from "./optimisticRows";
-import { comparedWith, editFrom, reimbursementFrom, rowForm, shownRow } from "./rowEditForm";
+import {
+  comparedWith,
+  editFrom,
+  fieldsFor,
+  reimbursementFrom,
+  rowForm,
+  shownRow,
+} from "./rowEditForm";
 import type { RowEdit } from "./rowEdits";
 import type { TransactionLine } from "./transactionsScreenData";
 
@@ -28,7 +35,8 @@ export function useEditRow(
   { onClose, onSaved, onSaving }: EditRowEvents,
 ) {
   const [opened] = useState(() => rowForm(line));
-  const [form, setForm] = useState(opened);
+  const [typed, setForm] = useState(opened);
+  const form = fieldsFor(line, typed);
   // Every field a save from this dialog has sent, stored or not.
   const sentRef = useRef<RowEdit>({});
   const [saveError, setSaveError] = useState<string | null>(null);

@@ -282,7 +282,7 @@ describe("a save the database refuses", () => {
     expect(await saveReimbursementAction(FRIEND, { links: [link(DINNER)] })).toEqual({
       ok: false,
       message:
-        "This row wasn't saved as a reimbursement, because it's split into parts. Reload the page to see them.",
+        "This row wasn't saved as a reimbursement, because it's split into parts. You can see them on Transactions.",
     });
     expect((await stored(FRIEND)).type).toBe("split");
     expect(await storedLinks()).toEqual([]);

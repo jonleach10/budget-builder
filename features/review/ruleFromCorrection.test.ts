@@ -633,6 +633,17 @@ describe("inboxRuleOffer", () => {
     ).toBe("transfer");
   });
 
+  it("offers nothing for a merchant with a row that was split", () => {
+    const personal = { type: "personal", categoryId: null, categorySource: null } as const;
+    const accepted = row({ id: "a1", description: "SAMPLE APP STORE", ...personal });
+    const bill = row({ id: "bill", description: "SAMPLE APP STORE", ...personal, type: "split" });
+    const offer = (rows: StoredTransaction[]) =>
+      inboxRuleOffer(source(rows), [], ["a1"], { type: "personal" });
+
+    expect(offer([accepted])?.form.type).toBe("personal");
+    expect(offer([accepted, bill])).toBeNull();
+  });
+
   it("offers nothing when no accepted row is stored", () => {
     expect(inboxRuleOffer(source([waiting]), [], ["gone"], SHOPPING)).toBeNull();
   });

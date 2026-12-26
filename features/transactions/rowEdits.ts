@@ -180,7 +180,7 @@ const ONLY_PAIR_REMOVED: ActionResult = {
 const SPLIT_ROW: Failure = {
   ok: false,
   message:
-    "This row wasn't saved, because it's split into parts and each part has its own type and category. Reload the page to see them.",
+    "This row wasn't saved, because it's split into parts and each part has its own type and category. You can see the parts on Transactions.",
 };
 
 /** What `clearPair` leaves on a row. */

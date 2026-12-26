@@ -116,13 +116,55 @@ describe("a split row", () => {
     const withSplit = await requests([bill, coffee]);
     expect(withSplit).toEqual(await requests([coffee]));
     expect(withSplit.map(([table]) => table)).not.toContain("transaction_parts");
+    // The stand-in database gives back whole parts, whatever was asked for.
+    expect(withSplit).toContainEqual([
+      "transactions",
+      expect.stringContaining(
+        "parts:transaction_parts!parts_transaction_fkey(id, position, amount_minor, type, category_id, note)",
+      ),
+    ]);
   });
 
-  it("shows no month when its parts don't add up to it, and reports it", async () => {
-    const { screen } = await load([{ ...bill, parts: bill.parts.slice(1) }, coffee]);
+  describe("whose parts don't add up to it", () => {
+    it("is still listed with what's stored, says so, and is reported once", async () => {
+      const lines = await linesOf([
+        { ...bill, parts: bill.parts.slice(1) },
+        { ...shop, parts: shop.parts.slice(0, 2) },
+        coffee,
+      ]);
 
-    expect(screen).toBeNull();
-    expectReports(takeReports().reported, ["bad-split"]);
+      expect(lines.map(({ id, amount }) => [id, amount])).toEqual([
+        ["coffee", "-$6.50"],
+        ["bill", "-$37.96"],
+        ["shop", "-$32.51"],
+      ]);
+      expect(lines.map(({ split }) => split?.doesntAddUp)).toEqual([undefined, true, true]);
+      expect(lines[1].split?.parts.map(({ name, amount }) => [name, amount])).toEqual([
+        ["Cloud Storage", "-$2.99"],
+        ["Family Music", "-$16.99"],
+        ["Language Lessons", "-$12.99"],
+      ]);
+      // A part of a euro row has no share of the dollars, so it shows its euros.
+      expect(lines[2].split?.parts.map(({ amount, original }) => [amount, original])).toEqual([
+        ["-€10.00", null],
+        ["-€10.00", null],
+      ]);
+      expectReports(takeReports().reported, ["bad-split"]);
+    });
+
+    it("is still listed when it has no parts at all", async () => {
+      const [line] = await linesOf([{ ...bill, parts: [] }]);
+
+      expect(line.split).toEqual({ doesntAddUp: true, parts: [] });
+      expectReports(takeReports().reported, ["bad-split"]);
+    });
+
+    it("isn't said of one that's right, and nothing is reported", async () => {
+      const [line] = await linesOf([bill]);
+
+      expect(line.split).not.toHaveProperty("doesntAddUp");
+      expectReports(takeReports().reported, []);
+    });
   });
 });
 

@@ -13,6 +13,7 @@ import type { TransactionType } from "@/features/categorize/transactionType";
 import { reportFrom } from "@/features/monitoring/report";
 import { readNamedLinks } from "@/features/reimbursements/readLinks";
 import { withShownAccounts } from "@/features/settings/shownCountries";
+import { SplitError } from "@/features/splits/errors";
 import { PART_COLUMNS, type StoredPart } from "@/features/splits/readParts";
 import {
   readAllRows,
@@ -133,8 +134,12 @@ export async function loadTransactionsScreen(
     );
     const shown = unsettle(await countries);
     const [rows, accounts, categories, links] = unsettle(await reads);
-    return buildTransactionsScreen(
+    const screen = buildTransactionsScreen(
       withShownAccounts({ rows, accounts, categories, links }, shown),
     );
+    if (screen.lines.some(({ split }) => split?.doesntAddUp)) {
+      report(new SplitError("bad-split"));
+    }
+    return screen;
   }, report);
 }
