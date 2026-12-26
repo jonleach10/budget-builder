@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { glassField } from "@/components/ui/native-select";
 import { FieldError, Notice, type NoticeMessage } from "@/components/ui/notice";
+import { textInFields, useTakingOver } from "@/hooks/use-early-text";
 import { useServerAction } from "@/hooks/use-server-action";
 import type { ActionResult } from "@/lib/actionResult";
 import { cn } from "@/lib/utils";
@@ -107,6 +108,7 @@ function AmountCell({
         autoComplete="off"
         placeholder="0.00"
         aria-label={`Budget for ${line.name}`}
+        data-budget-for={line.categoryId}
         aria-invalid={error !== null}
         value={controls.textOf(line)}
         onChange={(event) => controls.setText(line, event.target.value)}
@@ -437,6 +439,18 @@ function BudgetCards({
   );
 }
 
+/** Amounts typed before the page's code loaded. A line has two fields, one for each layout. */
+function earlyAmounts(lines: readonly BudgetLine[]): AmountEdits {
+  return Object.fromEntries(
+    lines.flatMap(({ categoryId, amountInput }) => {
+      const typed = textInFields(`[data-budget-for="${categoryId}"]`).find(
+        (text) => text.trim() !== amountInput,
+      );
+      return typed === undefined ? [] : [[categoryId, typed]];
+    }),
+  );
+}
+
 function ReadyBudget({
   params,
   views,
@@ -453,9 +467,12 @@ function ReadyBudget({
   const { country, currency, lines, setup } = screen;
 
   // Only what's been typed, so saved amounts always come from the server.
-  const [edits, setEdits] = useState<AmountEdits>({});
+  const takingOver = useTakingOver();
+  const [edits, setEdits] = useState<AmountEdits>(() => (takingOver ? earlyAmounts(lines) : {}));
   // Kept by ID, because a deleted category's line, and its name, are gone.
-  const [typedNames, setTypedNames] = useState<Readonly<Record<string, string>>>({});
+  const [typedNames, setTypedNames] = useState<Readonly<Record<string, string>>>(() =>
+    Object.fromEntries(lines.map(({ categoryId, name }) => [categoryId, name])),
+  );
   const stored = Object.fromEntries(
     confirmed.lines.map((line) => [line.categoryId, line.amountInput]),
   );

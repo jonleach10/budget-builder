@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { totpCode } from "./totp.ts";
 import { readTotpSecret, type SandboxUser } from "./users.ts";
 
-/** Waits for the page to go quiet, because text typed before React attaches is lost. */
+/** Waits for the page to go quiet, because a Log In click before React attaches only reloads the page. */
 export async function openLogIn(page: Page): Promise<void> {
   await page.goto("/login", { waitUntil: "networkidle" });
 }

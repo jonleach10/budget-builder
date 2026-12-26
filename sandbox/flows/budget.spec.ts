@@ -77,7 +77,7 @@ test("a row with no label shows the bank text alone", async ({ page }) => {
 const amountFor = (page: Page, category: string) =>
   page.getByRole("textbox", { name: `Budget for ${category}` });
 
-/** Waits for the page to go quiet, because text typed before React attaches is lost. */
+/** Waits for the page to go quiet, because a click before React attaches is lost. */
 async function openBudget(page: Page, month: string): Promise<void> {
   await page.goto(`/budget?month=${month}&view=us`, { waitUntil: "networkidle" });
 }
