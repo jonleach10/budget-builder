@@ -153,11 +153,19 @@ describe("suggestParts", () => {
     ).toEqual({ filledIn: [], offered: ["Cloud Storage 200 GB"] });
   });
 
-  it("fills in a monthly purchase that ended a year ago, as the rule is written", () => {
-    // Due by the yearly days, and seen on two bills a month apart.
+  it("only offers a monthly purchase that ended a year ago", () => {
+    // Due by the yearly days, though it was on two bills a month apart.
     const past = history(splitBill(before(355), [CLOUD]), splitBill(before(385), [CLOUD]));
 
-    expect(names(past).filledIn).toEqual(["Cloud Storage 200 GB"]);
+    expect(names(past)).toEqual({ filledIn: [], offered: ["Cloud Storage 200 GB"] });
+  });
+
+  it("fills in a monthly purchase that's due, however long it has run", () => {
+    const past = history(
+      ...[30, 60, 90, 355, 385].map((days) => splitBill(before(days), [CLOUD])),
+    );
+
+    expect(names(past)).toEqual({ filledIn: ["Cloud Storage 200 GB"], offered: [] });
   });
 
   it("doesn't suggest a purchase again when an earlier bill in the month has it", () => {

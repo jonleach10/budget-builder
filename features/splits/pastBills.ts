@@ -35,7 +35,7 @@ type PartChoice = Pick<SplitPart, "type" | "category">;
 type SuggestedPart = Pick<SplitPart, "name" | "amount"> & PartChoice;
 
 type PartSuggestions = {
-  /** Due, and on two bills a month apart. */
+  /** On the bill a month before this one, and on one a month before that. */
   filledIn: SuggestedPart[];
   /** Due, with less behind it. The owner adds it or leaves it. */
   offered: SuggestedPart[];
@@ -133,13 +133,15 @@ export function suggestParts(bill: Bill, history: History): PartSuggestions {
 
   for (const { last, dates } of purchasesOn(earlierBills(bill, history))) {
     const [lastSeen] = dates;
-    const isDue =
-      isApart(lastSeen, bill.postedOn, MONTH_APART) ||
-      isApart(lastSeen, bill.postedOn, YEAR_APART);
-    if (!isDue) continue;
+    const isMonthlyDue = isApart(lastSeen, bill.postedOn, MONTH_APART);
+    const isYearlyDue = isApart(lastSeen, bill.postedOn, YEAR_APART);
+    if (!isMonthlyDue && !isYearlyDue) continue;
 
-    const wasRepeated = dates.some((date) => isApart(date, lastSeen, MONTH_APART));
-    suggestions[wasRepeated ? "filledIn" : "offered"].push(last);
+    // Never filled in by the yearly days: a monthly one that ended a year ago
+    // is due by them too.
+    const isFilledIn =
+      isMonthlyDue && dates.some((date) => isApart(date, lastSeen, MONTH_APART));
+    suggestions[isFilledIn ? "filledIn" : "offered"].push(last);
   }
   return suggestions;
 }

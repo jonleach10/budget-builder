@@ -253,7 +253,7 @@ _Avoid_: left over (that's a reimbursement's), remainder
 _In code_: `left` from `checkSplit`, `spreadLeft`.
 
 **Due**:
-Said of a purchase last seen on an earlier bill from the same shop 25 to 35 days ago, or 350 to 380 days for a yearly one. A due purchase is filled in if it was on two bills a month apart, and otherwise only offered. The same purchase means the same name, ignoring capitals and extra spaces. With no name, it means the same amount and category.
+Said of a purchase last seen on an earlier bill from the same shop 25 to 35 days ago, or 350 to 380 days for a yearly one. A due purchase is filled in if it was on last month's bill and on one a month before that. Otherwise it's only offered, as a yearly one always is. The same purchase means the same name, ignoring capitals and extra spaces. With no name, it means the same amount and category.
 _Avoid_: recurring, expected
 _In code_: `suggestParts`, with `filledIn` and `offered`. `choiceForName` gives the category a name had last.
 
