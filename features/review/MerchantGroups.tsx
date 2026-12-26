@@ -11,9 +11,9 @@ import { Notice, useNotice, type NoticeMessage } from "@/components/ui/notice";
 import { AmountWithOriginal } from "@/features/budget/ScreenParts";
 import type { TransactionType } from "@/features/categorize/transactionType";
 import { RuleDialog } from "@/features/rules/RuleDialog";
-import { TYPE_OPTIONS, type RuleItem } from "@/features/rules/rules";
+import type { RuleItem } from "@/features/rules/rules";
 import { EditRowDialog } from "@/features/transactions/EditRow";
-import type { RowEdit } from "@/features/transactions/rowEdits";
+import { EDIT_TYPE_OPTIONS, type RowEdit } from "@/features/transactions/rowEdits";
 import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
 import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/utils";
@@ -106,7 +106,7 @@ export function DecisionFields({
               withDecisionType(decision, event.target.value as TransactionType),
             )
           }>
-          {TYPE_OPTIONS.map(({ value, label }) => (
+          {EDIT_TYPE_OPTIONS.map(({ value, label }) => (
             <option key={value} value={value}>
               {label}
             </option>

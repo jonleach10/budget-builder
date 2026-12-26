@@ -181,6 +181,10 @@ describe("ruleOffer", () => {
       expect(ruleOffer(row(), { type: "spending" }, [])).toBeNull();
     });
 
+    it("for Reimbursement, which no rule gives", () => {
+      expect(ruleOffer(row(), { type: "reimbursement" }, [])).toBeNull();
+    });
+
     it("for an edit that's only a label or a hidden flag", () => {
       expect(ruleOffer(row(), { label: "Parcel shop" }, [])).toBeNull();
       expect(ruleOffer(row(), { hidden: true }, [])).toBeNull();

@@ -3,7 +3,8 @@ export type TransactionType =
   | "income"
   | "transfer"
   | "saved"
-  | "personal";
+  | "personal"
+  | "reimbursement";
 
 export function countsAgainstBudget(type: TransactionType): boolean {
   return type === "spending";

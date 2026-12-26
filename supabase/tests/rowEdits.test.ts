@@ -735,6 +735,7 @@ describe("an edit that can't be saved", () => {
 
   it.each<[string, unknown]>([
     ["an unknown type", { type: "refund" }],
+    ["Reimbursement, which only set_reimbursement gives", { type: "reimbursement" }],
     ["a type that isn't text", { type: 1 }],
     ["a category that isn't text", { categoryId: 1 }],
     ["a blank category", { categoryId: "" }],
@@ -928,6 +929,27 @@ describe("Save Row with the row as the screen showed it", () => {
       type: "spending",
       category_id: OWNER.categoryId,
       category_source: "manual",
+    });
+  });
+
+  it("writes a label on a reimbursement once too, with no read", async () => {
+    await addRow(ROW, {
+      type: "'reimbursement'",
+      amount_minor: "1250",
+      base_amount_minor: "1250",
+    });
+    const recorder = recordingClient(databaseClient(db));
+
+    await editRow(rowEditStore(recorder.client, ignoreReports), ROW, { label: "Sam's half" }, {
+      type: "reimbursement",
+      categoryId: null,
+      paired: false,
+    });
+
+    expect(recorder.requests.map(({ calls }) => calls[0].split("(")[0])).toEqual(["update"]);
+    await expect(decisionsOn(ROW)).resolves.toMatchObject({
+      type: "reimbursement",
+      note: "Sam's half",
     });
   });
 

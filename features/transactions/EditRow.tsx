@@ -15,7 +15,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { glassField, NativeSelect } from "@/components/ui/native-select";
 import { FieldError } from "@/components/ui/notice";
-import { TYPE_OPTIONS } from "@/features/rules/rules";
 import { useSave } from "@/hooks/use-save";
 import { cn } from "@/lib/utils";
 import { editRowAction } from "./actions";
@@ -31,7 +30,7 @@ import {
   type PairWarningText,
   type RowForm,
 } from "./rowEditForm";
-import { LABEL_LIMIT, type RowEdit } from "./rowEdits";
+import { EDIT_TYPE_OPTIONS, LABEL_LIMIT, type RowEdit } from "./rowEdits";
 import type {
   TransactionLine,
   TransactionsScreenData,
@@ -157,7 +156,7 @@ export function EditRowFields({
               )
             }>
             <option value="">No Type</option>
-            {TYPE_OPTIONS.map(({ value, label }) => (
+            {EDIT_TYPE_OPTIONS.map(({ value, label }) => (
               <option key={value} value={value}>
                 {label}
               </option>

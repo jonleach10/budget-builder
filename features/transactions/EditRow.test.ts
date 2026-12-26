@@ -198,7 +198,11 @@ describe("the editable fields", () => {
     expect(html).toContain('value="Corner shop"');
   });
 
-  it("offer every type and No Type", () => {
+  it("don't offer Reimbursement, which a plain edit can't save", () => {
+    expect(renderFields(line())).not.toContain("Reimbursement");
+  });
+
+  it("offer every other type and No Type", () => {
     const html = renderFields(line());
 
     for (const option of [
