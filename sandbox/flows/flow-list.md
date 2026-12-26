@@ -35,8 +35,8 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 
 | Route | Screen | Flows |
 | --- | --- | --- |
-| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, NAV-03, ERR-14 |
-| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, NAV-03, ERR-14 |
+| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, AUTH-10, NAV-03, ERR-14 |
+| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, AUTH-10, NAV-03, ERR-14 |
 | `/login/mfa/setup` | Set Up Authenticator | AUTH-05, AUTH-07, AUTH-08, NAV-03 |
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
@@ -184,11 +184,11 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 - **Automated in**: `loggedOutSave.spec.ts`.
 
 1. In the first tab, type a new category's name. In the second, click Log Out.
-2. In the first tab, click Add Category.
+2. In the first tab, click Add Category, then Back Up.
 3. Click Log In, and log in with the code in the tab it opens. An authenticator code works once, so wait for a new one.
 4. Go back to the first tab and click Add Category again.
 
-**Result**: step 2 stores nothing and says "This change wasn't saved, because you're logged out. Log in, then try again here.", with a Log In button. The name stays in the field, and the address stays `/settings`. Step 4 adds the category.
+**Result**: step 2 stores nothing and says "This change wasn't saved, because you're logged out. Log in, then try again here.", with a Log In button. Back Up says "No file was made, because you're logged out. Log in, then try the backup again.", with the same button. The name stays in the field, and the address stays `/settings`. Step 4 adds the category.
 
 A lost connection still says "The server can't be reached. Check your connection and try again." (AUTH-09).
 

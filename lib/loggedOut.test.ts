@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { asksToLogIn, isLoggedOut, LOGGED_OUT, LOGGED_OUT_REPLY } from "./loggedOut";
+import {
+  asksToLogIn,
+  isLoggedOut,
+  LOGGED_OUT,
+  LOGGED_OUT_BACKUP,
+  LOGGED_OUT_REPLY,
+} from "./loggedOut";
 import { NO_ANSWER } from "./outOfStep";
 
 describe("isLoggedOut", () => {
@@ -17,8 +23,9 @@ describe("isLoggedOut", () => {
 });
 
 describe("asksToLogIn", () => {
-  it("puts Log In beside the logged-out message and no other", () => {
+  it("puts Log In beside the two logged-out messages and no other", () => {
     expect(asksToLogIn(LOGGED_OUT.message)).toBe(true);
+    expect(asksToLogIn(LOGGED_OUT_BACKUP.message)).toBe(true);
     expect(asksToLogIn(NO_ANSWER.message)).toBe(false);
   });
 });
