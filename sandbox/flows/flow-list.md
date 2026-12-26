@@ -2117,7 +2117,7 @@ No screen makes a reimbursement yet. The tickets that add the screens add their 
 2. Open every screen in the sidebar.
 3. Open Transactions for each row's month.
 
-**Result**: every screen opens with its heading, and both rows are listed.
+**Result**: every screen opens with its heading and none says that something can't be loaded, and both rows are listed.
 
 ## Splits
 
@@ -2137,7 +2137,7 @@ No screen makes a split yet. The ticket that adds the form adds its flows here.
 4. Open every screen in the sidebar, then Transactions for the row's month.
 5. Take the split away.
 
-**Result**: steps 1 and 3 are refused, and nothing changes. In step 2 the row is Split, has no category, and has both parts in order. In step 4 every screen opens, and the row is listed.
+**Result**: steps 1 and 3 are refused, and nothing changes. In step 2 the row is Split, has no category, and has both parts in order. In step 4 every screen opens and none says that something can't be loaded, and the row is listed.
 
 ### SPL-02 A split and a reimbursement at the same moment
 
