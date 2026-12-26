@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * Runs sandbox/cli.ts as `sandbox:down` and `sandbox:prod` against a fake
  * machine: a process table, the processes listening on 127.0.0.1:3100, and
- * whether the local stack runs. lsof, ps, npx and colima are stubbed, and a
+ * whether the local stack runs. lsof, ss, ps, npx and colima are stubbed, and a
  * signal ends exactly the process it's sent to, so a worker left behind by a
  * stop that only reached `next dev` keeps the port, as it does for real.
  */
@@ -90,6 +90,10 @@ function fakeSpawnSync(command: string, args: readonly string[]) {
     return { status: listening.length > 0 ? 0 : 1, stdout: listening.map((pid) => `${pid}\n`).join("") };
   }
   if (command === "lsof") return { status: listening.length > 0 ? 0 : 1, stdout: "" };
+  if (command === "ss") {
+    const line = (pid: number) => `LISTEN 0 511 127.0.0.1:3100 0.0.0.0:* users:(("next-server (v1",pid=${pid},fd=21))\n`;
+    return { status: 0, stdout: listening.map(line).join("") };
+  }
   if (command === "ps") return { status: 0, stdout: psLine(args[1], args[3]) };
   if (command === "npx" && args.includes("status")) return { status: stackUp ? 0 : 1, stdout: "" };
   return { status: 0, stdout: "" };
@@ -208,6 +212,19 @@ describe("the machine", () => {
     expect((await callsOn("linux", "down"))("colima")).toEqual([]);
     expect(stackUp).toBe(false);
     expect(error).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["darwin", "lsof", "ss"],
+    ["linux", "ss", "lsof"],
+  ] as const)("finds the production server on %s with %s", async (name, used, unused) => {
+    start(PROD_SERVER);
+    listen(PROD_SERVER.pid);
+    const calls = await callsOn(name, "down");
+
+    expect(signals[0]).toEqual([-PROD_SERVER.pid, "SIGTERM"]);
+    expect(calls(used)).not.toEqual([]);
+    expect(calls(unused)).toEqual([]);
   });
 
   it.each(["darwin", "linux"] as const)("puts the sandbox on its own loopback network on %s", async (name) => {

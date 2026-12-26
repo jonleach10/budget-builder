@@ -70,16 +70,13 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # lsof is how the sandbox finds what holds its port. Without it, those
-      # checks would find nothing.
-      - name: Install WebKit and lsof
+      - name: Install WebKit
         run: |
           curl -sSfL -o "$RUNNER_TEMP/webkit.zip" "https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/${WEBKIT_REVISION}/webkit-ubuntu-24.04.zip"
           echo "${WEBKIT_SHA256}  $RUNNER_TEMP/webkit.zip" | sha256sum --check --strict
           mkdir -p "$HOME/.cache/ms-playwright"
           unzip -q "$RUNNER_TEMP/webkit.zip" -d "$HOME/.cache/ms-playwright/webkit-${WEBKIT_REVISION}"
           npx playwright install-deps webkit
-          sudo apt-get install --yes --no-install-recommends lsof
       # npm checks each download against these same values.
       - name: Check the Supabase tool's checksums
         run: |
@@ -122,12 +119,6 @@ jobs:
       # No retries: a flow that fails once fails the job.
       - name: Run the flows
         run: npm run sandbox:shard -- ${{ matrix.shard }} ${{ matrix.mode }}
-      # The sandbox finds the server with these two, so their answers show why it refused.
-      - name: Show what holds the port
-        if: ${{ failure() }}
-        run: |
-          lsof -nP -iTCP:3100 -sTCP:LISTEN || true
-          lsof -nP -t -iTCP@127.0.0.1:3100 -sTCP:LISTEN | xargs -I{} ps -p {} -o pid=,pgid=,command=
       - name: Show the server's log
         if: ${{ failure() }}
         run: cat "$RUNNER_TEMP/server.log"

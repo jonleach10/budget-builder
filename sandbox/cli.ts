@@ -10,6 +10,7 @@ import {
   developmentPidsFrom,
   isProductionServer,
   listenerPidsFrom,
+  listenerPidsFromSs,
   serverModeFrom,
 } from "./mode.ts";
 import { RATES_SETTING, startRatesStandIn } from "./ratesStandIn.ts";
@@ -29,8 +30,8 @@ import { WEIRD_ROWS, weirdRowsIn } from "./weirdRows.ts";
 
 const NETWORK = "budget-builder-sandbox";
 const SUPABASE = ["supabase@2.122.0", "--workdir", "sandbox", "--network-id", NETWORK];
-/** A Mac runs Docker inside colima. Linux, as on GitHub's machines, has Docker itself. */
-const IN_COLIMA = process.platform === "darwin";
+/** A Mac runs Docker inside colima. Linux, as on GitHub's machines, has Docker itself, and finds a port's holder with its own tool. */
+const ON_MAC = process.platform === "darwin";
 const VM_SIZE = ["--vm-type", "vz", "--cpu", "2", "--memory", "4", "--disk", "30"];
 const LOOPBACK_NETWORK = "com.docker.network.bridge.host_binding_ipv4=127.0.0.1";
 
@@ -71,7 +72,7 @@ function checkPorts(): void {
 }
 
 function up(): void {
-  if (IN_COLIMA && !succeeds("colima", ["status"])) run("colima", ["start", ...VM_SIZE]);
+  if (ON_MAC && !succeeds("colima", ["status"])) run("colima", ["start", ...VM_SIZE]);
 
   // Docker's own default bind doesn't reach this network, so it's set here.
   if (!succeeds("docker", ["network", "inspect", NETWORK])) {
@@ -82,7 +83,17 @@ function up(): void {
   checkPorts();
 }
 
+/**
+ * What `ss` on Linux shows listening on the sandbox's port. lsof there misses the
+ * app's server: Linux cuts its name to "next-server (v1", and lsof skips a
+ * process whose name has a bracket that never closes.
+ */
+function listeningOnLinux(host: string): string {
+  return spawnSync("ss", ["-Hltnp", `src ${host}:${PORT}`], { encoding: "utf8" }).stdout ?? "";
+}
+
 function portInUse(): boolean {
+  if (!ON_MAC) return listeningOnLinux("") !== "";
   return succeeds("lsof", ["-nP", `-iTCP:${PORT}`, "-sTCP:LISTEN"]);
 }
 
@@ -93,6 +104,8 @@ function sandboxRunning(): boolean {
 
 /** The processes listening on the sandbox's own address. */
 function sandboxListeners(): number[] {
+  if (!ON_MAC) return listenerPidsFromSs(listeningOnLinux(HOST));
+
   const listeners = spawnSync("lsof", ["-nP", "-t", `-iTCP@${HOST}:${PORT}`, "-sTCP:LISTEN"], {
     encoding: "utf8",
   }).stdout;
@@ -194,7 +207,7 @@ function stopServers(): void {
 function down(): void {
   stopServers();
   run("npx", [...SUPABASE, "stop"]);
-  if (IN_COLIMA) run("colima", ["stop"]);
+  if (ON_MAC) run("colima", ["stop"]);
   // sandbox:prod can start its server while the sandbox stops, too late for
   // the search above. It checks the sandbox once its server listens, so a
   // server that wasn't listening yet stops itself, and one that was is found here.
