@@ -15,7 +15,7 @@ const GROCERIES: CategoryRow = {
 };
 const PETS: CategoryRow = { id: "cat-pets", name: "Pets", position: 4 };
 
-const UNUSED: CategoryUsage = { transactions: 0, rules: 0, budgetAmounts: 0 };
+const UNUSED: CategoryUsage = { transactions: 0, splitParts: 0, rules: 0, budgetAmounts: 0 };
 
 function fakeStore(
   rows: readonly CategoryRow[] | null = [GROCERIES, PETS],
@@ -212,6 +212,7 @@ describe("deleteCategory", () => {
 
   it.each([
     ["a transaction", { ...UNUSED, transactions: 1 }],
+    ["a split part", { ...UNUSED, splitParts: 1 }],
     ["a rule", { ...UNUSED, rules: 1 }],
     ["a budget amount", { ...UNUSED, budgetAmounts: 1 }],
   ])("refuses when it has %s, without deleting", async (_use, usage) => {

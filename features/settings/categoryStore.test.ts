@@ -39,6 +39,7 @@ function fakeClient(replies: Readonly<Record<string, Reply>>) {
 
 const COUNTS = {
   transactions: { count: 3 },
+  transaction_parts: { count: 4 },
   rules: { count: 2 },
   budget_amounts: { count: 1 },
 };
@@ -49,10 +50,12 @@ describe("categoryStore usage", () => {
 
     expect(await categoryStore(client, ignoreReports).usage("cat-1")).toEqual({
       transactions: 3,
+      splitParts: 4,
       rules: 2,
       budgetAmounts: 1,
     });
     expect(filters.rules).toEqual(["category_id=cat-1"]);
+    expect(filters.transaction_parts).toEqual(["category_id=cat-1"]);
     expect(filters.budget_amounts).toEqual(["category_id=cat-1"]);
   });
 
@@ -69,18 +72,20 @@ describe("categoryStore usage", () => {
   it("keeps a zero count as zero", async () => {
     const { client } = fakeClient({
       transactions: { count: 0 },
+      transaction_parts: { count: 0 },
       rules: { count: 0 },
       budget_amounts: { count: 0 },
     });
 
     expect(await categoryStore(client, ignoreReports).usage("cat-1")).toEqual({
       transactions: 0,
+      splitParts: 0,
       rules: 0,
       budgetAmounts: 0,
     });
   });
 
-  it.each(["transactions", "rules", "budget_amounts"])(
+  it.each(["transactions", "transaction_parts", "rules", "budget_amounts"])(
     "is unknown, not zero, when counting %s fails",
     async (table) => {
       const { client } = fakeClient({

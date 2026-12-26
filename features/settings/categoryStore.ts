@@ -38,11 +38,12 @@ export function categoryStore(client: SupabaseClient, report: Reporter): Categor
      * inside the filter text.
      */
     async usage(id) {
-      const [transactions, rules, budgetAmounts] = await Promise.all([
+      const [transactions, splitParts, rules, budgetAmounts] = await Promise.all([
         client
           .from("transactions")
           .select("id", COUNT_ONLY)
           .or(`category_id.eq.${id},suggested_category_id.eq.${id}`),
+        client.from("transaction_parts").select("id", COUNT_ONLY).eq("category_id", id),
         client.from("rules").select("id", COUNT_ONLY).eq("category_id", id),
         client
           .from("budget_amounts")
@@ -52,6 +53,7 @@ export function categoryStore(client: SupabaseClient, report: Reporter): Categor
 
       if (
         transactions.count === null ||
+        splitParts.count === null ||
         rules.count === null ||
         budgetAmounts.count === null
       ) {
@@ -60,6 +62,7 @@ export function categoryStore(client: SupabaseClient, report: Reporter): Categor
       }
       return {
         transactions: transactions.count,
+        splitParts: splitParts.count,
         rules: rules.count,
         budgetAmounts: budgetAmounts.count,
       };

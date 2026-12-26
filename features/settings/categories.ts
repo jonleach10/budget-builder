@@ -6,6 +6,8 @@ export type CategoryRow = { id: string; name: string; position: number };
 /** Everything stored that a category's deletion would change or remove. */
 export type CategoryUsage = {
   transactions: number;
+  /** Parts of split rows. The row itself has no category, so it isn't in `transactions`. */
+  splitParts: number;
   rules: number;
   budgetAmounts: number;
 };
@@ -52,14 +54,16 @@ function counted(count: number, noun: string): string {
  * A stored budget amount comes first, because it's final: clearing one stores 0
  * and keeps the row, so changing the rows and rules wouldn't help. The count
  * holds amounts of 0, and German amounts that US Only hides, so the message
- * gives no count, amount or country.
+ * gives no count, amount or country. Split parts are named only when there are
+ * some, because most owners never split a row.
  */
 export function deleteRefusal({
   transactions,
+  splitParts,
   rules,
   budgetAmounts,
 }: CategoryUsage): string | null {
-  if (transactions + rules + budgetAmounts === 0) return null;
+  if (transactions + splitParts + rules + budgetAmounts === 0) return null;
 
   if (budgetAmounts > 0) {
     return (
@@ -69,9 +73,10 @@ export function deleteRefusal({
     );
   }
 
+  const parts = splitParts === 0 ? "" : `, ${counted(splitParts, "split part")}`;
   return (
     "This category can't be deleted because it has " +
-    `${counted(transactions, "transaction")} and ${counted(rules, "rule")}. ` +
+    `${counted(transactions, "transaction")}${parts} and ${counted(rules, "rule")}. ` +
     "Change those first, then try again."
   );
 }
