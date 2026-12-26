@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/nextjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MoneyError } from "@/lib/money";
 import { startBrowserReports } from "./browser";
+import { sendRejection, sendUncaught, stubBrowserEvents } from "./__fixtures__/browserEvents";
 import { fakeSender, linesOf, PLANTED, PLANTED_MESSAGE, PLANTED_PATH, plantedError } from "./__fixtures__/plantedError";
 
 // The build gives the browser this file. Here Node would pick the server's.
@@ -30,7 +31,7 @@ function start(key: string | undefined = KEY): void {
 
 /** What the browser does with an error nothing caught. */
 function uncaught(error: unknown, file = `${ORIGIN}/${SCRIPT}`): void {
-  globalThis.onerror?.(String(error), file, 12, 3456, error as Error);
+  sendUncaught(error, file);
 }
 
 async function sent(): Promise<string[]> {
@@ -41,6 +42,7 @@ async function sent(): Promise<string[]> {
 beforeEach(() => {
   sender = fakeSender();
   vi.stubGlobal("location", new URL(PLANTED_PATH, ORIGIN));
+  stubBrowserEvents();
 });
 
 afterEach(async () => {
@@ -145,7 +147,7 @@ describe("a browser crash", () => {
 
   it("reports a rejected promise by its class and code", async () => {
     start();
-    globalThis.onunhandledrejection?.call(globalThis as unknown as Window, { reason: new MoneyError("malformed") } as PromiseRejectionEvent);
+    sendRejection(new MoneyError("malformed"));
 
     const [body] = await sent();
     expect(linesOf(body)[2]).toMatchObject({
