@@ -1,6 +1,8 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
+  applyMigration,
+  createDatabaseBefore,
   createTestDatabase,
   insertLinkedRows,
   insertTransaction,
@@ -264,7 +266,8 @@ describe("user_id", () => {
     expect(rows).toEqual([{ user_id: OWNER.id }]);
   });
 
-  it.each(TABLES.filter(({ name, locked }) => name !== "transactions" && !locked))(
+  // On the others, the owner can't update this column at all.
+  it.each(TABLES.filter(({ name, locked }) => name !== "transactions" && name !== "accounts" && !locked))(
     "can't be moved to another user on $name",
     async (table) => {
       await expect(
@@ -274,4 +277,66 @@ describe("user_id", () => {
       ).rejects.toThrow(/row-level security/);
     },
   );
+});
+
+// An import finds an account by these, so a changed one would orphan its rows.
+describe("a stored account", () => {
+  it("can be renamed", async () => {
+    const { rows } = await runAs(db, withMfa(OWNER), (tx) =>
+      tx.query("update public.accounts set name = 'Renamed' returning name"),
+    );
+    expect(rows).toEqual([{ name: "Renamed" }]);
+  });
+
+  it("allows an update of its name, and of no other column", async () => {
+    const { rows } = await db.query<{ column_name: string; allowed: boolean }>(
+      `select column_name,
+              has_column_privilege('authenticated', 'public.accounts', column_name, 'update') as allowed
+       from information_schema.columns
+       where table_schema = 'public' and table_name = 'accounts'`,
+    );
+    expect(rows.length).toBeGreaterThan(1);
+    expect(rows.filter(({ allowed }) => allowed)).toEqual([{ column_name: "name", allowed: true }]);
+  });
+
+  it.each([
+    ["format", "format = 'chase-card'"],
+    ["currency", "currency = 'EUR'"],
+    ["country", "country = 'DE'"],
+    ["savings flag", "is_savings = true"],
+    ["last four digits", "last_four = '9999'"],
+    ["owner", `user_id = '${OTHER.id}'`],
+  ])("keeps its %s", async (_name, change) => {
+    await expect(
+      runAs(db, withMfa(OWNER), (tx) => tx.query(`update public.accounts set ${change}`)),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("isn't changed by the migrations that hold this, and neither are its rows", async () => {
+    const [renameOnly, hiddenPairs] = [
+      "20261226150000_accounts_rename_only.sql",
+      "20261226150100_hidden_rows_stay_unpaired.sql",
+    ];
+    const older = await createDatabaseBefore(renameOnly);
+    await older.exec(`
+      insert into auth.users (id) values ('${OWNER.id}');
+      insert into public.accounts (id, user_id, name, last_four, format, currency, country)
+        values ('${OWNER.accountId}', '${OWNER.id}', 'Checking', '1111', 'chase-bank', 'USD', 'US');
+      ${insertTransaction(OWNER, "stored", { hidden: "true" })};
+    `);
+    const stored = async () => [
+      (await older.query("select * from public.accounts")).rows,
+      (await older.query("select * from public.transactions")).rows,
+    ];
+    const before = await stored();
+    expect(before.map(({ length }) => length)).toEqual([1, 1]);
+
+    await applyMigration(older, renameOnly);
+    await applyMigration(older, hiddenPairs);
+
+    expect(await stored()).toEqual(before);
+    await expect(
+      runAs(older, withMfa(OWNER), (tx) => tx.query("update public.accounts set currency = 'EUR'")),
+    ).rejects.toThrow(/permission denied/);
+  });
 });
