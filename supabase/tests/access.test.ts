@@ -2,7 +2,9 @@ import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   createTestDatabase,
+  insertLinkedRows,
   insertTransaction,
+  linkedIds,
   LOGGED_OUT,
   OTHER,
   OWNER,
@@ -21,6 +23,8 @@ type TableCase = {
   beforeInsert?: string;
   /** Clears what would stop the row being deleted. */
   beforeDelete?: string;
+  /** How many rows each user has here. One, unless it says otherwise. */
+  rows?: number;
 };
 
 const TABLES: readonly TableCase[] = [
@@ -42,6 +46,17 @@ const TABLES: readonly TableCase[] = [
     name: "transactions",
     insert: (user) => insertTransaction(user, "new-row"),
     change: "note = 'Changed'",
+    rows: 4,
+  },
+  {
+    name: "reimbursement_links",
+    insert: (user) => {
+      const { reimbursement, otherPayment } = linkedIds(user);
+      return `insert into public.reimbursement_links
+        (user_id, reimbursement_id, payment_id, amount_minor, currency, counted_minor, counted_currency)
+        values ('${user.id}', '${reimbursement}', '${otherPayment}', 100, 'USD', 100, 'USD')`;
+    },
+    change: "amount_minor = 1, counted_minor = 1",
   },
   {
     name: "rules",
@@ -77,6 +92,8 @@ let db: PGlite;
 
 beforeAll(async () => {
   db = await createTestDatabase();
+  await db.exec(insertLinkedRows(OWNER));
+  await db.exec(insertLinkedRows(OTHER));
 }, 60_000);
 
 describe("every table", () => {
@@ -116,6 +133,7 @@ describe("every table", () => {
 });
 
 describe.each(TABLES)("$name", (table) => {
+  const rowsEach = table.rows ?? 1;
   const selectAll = `select user_id from public.${table.name}`;
   const updateAll = `update public.${table.name} set ${table.change}`;
   const deleteAll = `delete from public.${table.name}`;
@@ -138,7 +156,7 @@ describe.each(TABLES)("$name", (table) => {
       const { rows } = await runAs(db, withMfa(OTHER), (tx) =>
         tx.query<{ user_id: string }>(selectAll),
       );
-      expect(rows).toEqual([{ user_id: OTHER.id }]);
+      expect(rows).toEqual(Array(rowsEach).fill({ user_id: OTHER.id }));
     });
 
     it("can't be inserted", async () => {
@@ -196,7 +214,7 @@ describe.each(TABLES)("$name", (table) => {
       const { rows } = await runAs(db, withMfa(OWNER), (tx) =>
         tx.query<{ user_id: string }>(selectAll),
       );
-      expect(rows).toEqual([{ user_id: OWNER.id }]);
+      expect(rows).toEqual(Array(rowsEach).fill({ user_id: OWNER.id }));
     });
 
     it("inserts", async () => {
@@ -213,7 +231,7 @@ describe.each(TABLES)("$name", (table) => {
       const { affectedRows } = await runAs(db, withMfa(OWNER), (tx) =>
         tx.query(updateAll),
       );
-      expect(affectedRows).toBe(1);
+      expect(affectedRows).toBe(rowsEach);
     });
 
     it("deletes their own row", async () => {
@@ -222,7 +240,7 @@ describe.each(TABLES)("$name", (table) => {
         const { affectedRows } = await tx.query(deleteAll);
         return affectedRows;
       });
-      expect(affected).toBe(1);
+      expect(affected).toBe(rowsEach);
     });
   });
 });

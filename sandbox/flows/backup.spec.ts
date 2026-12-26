@@ -17,6 +17,7 @@ const TABLES = [
   "accounts",
   "categories",
   "transactions",
+  "reimbursement_links",
   "rules",
   "budget_amounts",
   "fx_rates",
@@ -141,7 +142,7 @@ for (const width of WIDTHS) {
 
       const data = JSON.parse(files["data.json"]) as Data;
       const reads = requests.filter((request) => request.url().includes("/rest/v1/"));
-      expect(data.formatVersion).toBe(1);
+      expect(data.formatVersion).toBe(2);
       expect(Object.keys(data.rows).sort()).toEqual([...TABLES].sort());
       for (const table of TABLES) {
         const stored = await countStored(page, reads[0], table);

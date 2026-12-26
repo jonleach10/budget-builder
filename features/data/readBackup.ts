@@ -33,6 +33,8 @@ const LINKS = {
   account_id: "accounts",
   category_id: "categories",
   suggested_category_id: "categories",
+  reimbursement_id: "transactions",
+  payment_id: "transactions",
 } as const;
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -109,7 +111,7 @@ function isWhole(file: Fields): boolean {
 }
 
 /**
- * Whether every account and category a row names is in the file. The database
+ * Whether every account, category and linked row that a row names is in the file. The database
  * would refuse one that isn't, but only partway through a restore. Transfer
  * pairs aren't checked, because the app can store half of one.
  */
