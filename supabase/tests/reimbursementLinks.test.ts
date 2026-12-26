@@ -394,7 +394,8 @@ describe("the reimbursement type", () => {
   });
 });
 
-describe("the migration", () => {
+// Each builds a database from the migrations, which takes seconds on a busy machine.
+describe("the migration", { timeout: 30_000 }, () => {
   it("replaces the one check on a row's type, and changes no stored row", async () => {
     const older = await createDatabaseBefore(MIGRATION);
     await older.exec(`
