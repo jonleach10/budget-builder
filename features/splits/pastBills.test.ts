@@ -243,9 +243,26 @@ describe("suggestParts", () => {
         splitBill(before(30), [["Lingo Learn", -1299, "Education"], NOTES]),
       )),
     ).toEqual({ filledIn: ["Lingo Learn"], offered: ["Paper Notes"] });
-    expect(
-      suggestParts(BILL, history(wholeBill(before(60), -1299), wholeBill(before(30), -1299))).filledIn,
-    ).toEqual([
+  });
+
+  // The same amount twice a month apart, as a whole bill or as a part of one.
+  const whole = (days: number, name: string | null = null) => wholeBill(before(days), -1299, { name });
+  const part = (days: number) => splitBill(before(days), [[null, -1299, "Education"]]);
+
+  it.each<[string, Past, "filledIn" | "offered"]>([
+    ["only offers a whole bill with no name", history(whole(60), whole(30)), "offered"],
+    ["only offers one after a part like it", history(part(60), whole(30)), "offered"],
+    ["fills in a part with no name after a whole bill like it", history(whole(60), part(30)), "filledIn"],
+    ["fills in a whole bill the owner labelled", history(whole(60, "Lingo Learn"), whole(30, "Lingo Learn")), "filledIn"],
+  ])("%s", (_name, past, where) => {
+    const suggested = suggestParts(BILL, past);
+
+    expect(suggested[where].map(({ amount }) => amount.minor)).toEqual([-1299]);
+    expect(suggested.filledIn.length + suggested.offered.length).toBe(1);
+  });
+
+  it("offers a whole bill with no name as a part with nothing extra on it", () => {
+    expect(suggestParts(BILL, history(whole(60), whole(30))).offered).toEqual([
       { name: null, amount: { minor: -1299, currency: "USD" }, type: "spending", category: "Education" },
     ]);
   });
