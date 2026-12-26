@@ -1,6 +1,6 @@
 import { createBrowserClient } from "@supabase/ssr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
+import { fakeReporter, ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { downloadBackup } from "./downloadBackup";
 import { makeBackupInTab } from "./tabSession";
 
@@ -139,6 +139,38 @@ async function leaveOpen(): Promise<void> {
     await vi.advanceTimersByTimeAsync(HOUR);
   }
 }
+
+describe("a backup with no login session", () => {
+  const LOGGED_OUT = "No file was made, because you're logged out. Log in, then try the backup again.";
+
+  it("says so, and reads and reports nothing", async () => {
+    // As a log out in another tab leaves it.
+    vi.stubGlobal("document", { ...document, cookie: "" });
+    const { report, reported } = fakeReporter();
+
+    const result = await finish(makeBackupInTab(newClient(), new Date(), report));
+
+    expect(result).toEqual({ ok: false, message: LOGGED_OUT });
+    expect(tab.readTokens.size).toBe(0);
+    expect(reported).toEqual([]);
+  });
+
+  it("doesn't say so when a session ran out and the login service can't be reached", async () => {
+    await vi.advanceTimersByTimeAsync(2 * HOUR);
+    vi.stubGlobal("fetch", async () => {
+      throw new TypeError("Load failed");
+    });
+
+    const backup = makeBackupInTab(newClient(), new Date(), ignoreReports);
+    // Supabase's client tries for about 30 seconds.
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+
+    await expect(backup).resolves.toMatchObject({
+      ok: false,
+      message: expect.stringContaining("Check your connection"),
+    });
+  });
+});
 
 describe("the login session, after a backup in this tab", () => {
   it("is left alone after Back Up, as the button runs it", async () => {
