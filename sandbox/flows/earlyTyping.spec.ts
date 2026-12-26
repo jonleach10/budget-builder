@@ -1,11 +1,23 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Page } from "./test.ts";
 import { SECOND_USER } from "../users.ts";
-import { WIDTHS } from "./widths.ts";
+import { shotName, WIDTHS } from "./widths.ts";
 
 /**
  * AUTH-11 and BUD-10: text typed while a page's code is still on its way. Other
  * flows wait for the page to go quiet before they type, which hides this.
  */
+
+/** Only on request, for a PR's Proof. */
+async function picture(page: Page, name: string): Promise<void> {
+  const folder = process.env.SANDBOX_SHOT_DIR;
+  if (!folder) return;
+  mkdirSync(folder, { recursive: true });
+  // Next's dev badge floats over the page, and it isn't part of the app.
+  await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
+  await page.screenshot({ path: join(folder, `${name}.png`), animations: "disabled" });
+}
 
 /** Opens the page with its scripts held back, as on a slow phone. */
 async function openWithoutItsCode(page: Page, address: string): Promise<() => Promise<void>> {
@@ -45,6 +57,7 @@ for (const width of WIDTHS) {
       await expect(amount).toHaveValue(typed);
       await page.getByRole("button", { name: "Save Budget" }).filter({ visible: true }).click();
       await expect(page.getByText("Budget saved.")).toBeVisible();
+      await picture(page, shotName("bud-10-saved", width));
       await page.reload({ waitUntil: "networkidle" });
       await expect(amount).toHaveValue(typed);
 
@@ -75,6 +88,7 @@ for (const width of WIDTHS) {
         await loadTheCode();
         await expect(page.getByLabel("Email")).toHaveValue(SECOND_USER.email);
         await expect(page.getByLabel("Password")).toHaveValue(SECOND_USER.password);
+        await picture(page, shotName("auth-11-kept", width));
         await page.getByRole("button", { name: "Log In" }).click();
         await page.waitForURL("**/login/mfa");
         await expect(page.getByRole("heading", { name: "Enter Code" })).toBeVisible();
