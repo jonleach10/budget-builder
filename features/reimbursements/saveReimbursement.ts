@@ -37,6 +37,8 @@ const REFUSED: Record<Refusal | "failed", string> = {
     "The reimbursement wasn't linked. A selected payment is hidden, deleted or no longer Spending. Choose another payment, then try again.",
   "row-unfit":
     "This row wasn't saved as a reimbursement, because it was hidden or made part of a transfer since. Reload the page to check the row, then try again.",
+  "row-split":
+    "This row wasn't saved as a reimbursement, because it's split into parts. Reload the page to see them.",
   failed: "The reimbursement wasn't saved. Try again.",
 };
 

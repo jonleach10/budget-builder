@@ -13,6 +13,7 @@ import type { TransactionType } from "@/features/categorize/transactionType";
 import { reportFrom } from "@/features/monitoring/report";
 import { readNamedLinks } from "@/features/reimbursements/readLinks";
 import { withShownAccounts } from "@/features/settings/shownCountries";
+import { PART_COLUMNS, type StoredPart } from "@/features/splits/readParts";
 import {
   readAllRows,
   type CountOption,
@@ -40,7 +41,7 @@ const LIST_COLUMNS =
   "id, account_id, posted_on, amount_minor, currency, description, purpose, " +
   "original_amount_minor, original_currency, bank_type, bank_category, " +
   "base_amount_minor, base_currency, type, category_id, note, hidden, " +
-  "transfer_pair_id";
+  `transfer_pair_id, ${PART_COLUMNS}`;
 
 type ListRow = Pick<
   StoredTransactionRow,
@@ -62,7 +63,7 @@ type ListRow = Pick<
   | "note"
   | "hidden"
   | "transfer_pair_id"
->;
+> & { parts: readonly StoredPart[] };
 
 /** As `toStoredTransaction` reads a stored row, for the columns the list shows. */
 function toListRow(row: ListRow): TransactionsRow {
@@ -86,6 +87,7 @@ function toListRow(row: ListRow): TransactionsRow {
     categoryId: row.category_id,
     hidden: row.hidden,
     transferPairId: row.transfer_pair_id,
+    parts: row.parts,
   };
 }
 

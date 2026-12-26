@@ -177,6 +177,12 @@ const ONLY_PAIR_REMOVED: ActionResult = {
     "The pair was removed, but the rest of this edit wasn't saved. Both rows are back in review. Try again.",
 };
 
+const SPLIT_ROW: Failure = {
+  ok: false,
+  message:
+    "This row wasn't saved, because it's split into parts and each part has its own type and category. Reload the page to see them.",
+};
+
 /** What `clearPair` leaves on a row. */
 export const IN_REVIEW: RowState = { type: null, category_id: null, transfer_pair_id: null };
 
@@ -233,6 +239,15 @@ export function typeAfter(row: RowState, edit: RowEdit): TransactionType | null 
   return edit.type === undefined ? row.type : edit.type;
 }
 
+/**
+ * Whether the edit names a type or a category for a split row, even the one it
+ * has. Its parts hold both, and a new type would leave them on a row that isn't
+ * split. The database refuses that too.
+ */
+export function overridesParts(row: Pick<RowState, "type">, edit: RowEdit): boolean {
+  return row.type === "split" && (edit.type !== undefined || edit.categoryId !== undefined);
+}
+
 /** The schema refuses a category on any type but spending. */
 function categoryChanges(
   row: RowState,
@@ -270,7 +285,7 @@ export type ShownRow = {
 function unpairedState(shown: unknown): RowState | null {
   if (typeof shown !== "object" || shown === null) return null;
   const { type, categoryId, paired } = shown as Record<string, unknown>;
-  const validType = type === null || isTransactionType(type);
+  const validType = type === null || type === "split" || isTransactionType(type);
   const validCategory =
     categoryId === null ||
     (typeof categoryId === "string" && categoryId !== "" && type === "spending");
@@ -279,14 +294,33 @@ function unpairedState(shown: unknown): RowState | null {
 }
 
 /**
+ * Writes an unpaired row with no read, guarded on the type, category and pair
+ * shown, so it lands only where reading first would have found that state and
+ * written the same. Null when it didn't land, and the row has to be read.
+ */
+async function editAsShown(
+  store: RowEditStore,
+  id: string,
+  edit: RowEdit,
+  shown: ShownRow | undefined,
+): Promise<ActionResult | null> {
+  const row = unpairedState(shown);
+  if (row === null) return null;
+  if (overridesParts(row, edit)) return SPLIT_ROW;
+
+  const changes = changesFor(row, edit);
+  if (Object.keys(changes).length === 0) return null;
+  return (await store.updateAsShown(id, row, changes)) === "done" ? OK : null;
+}
+
+/**
  * The one way a stored row's review columns change. Changing a paired row's
  * type clears the pair from both rows first, in one update, so a failure can't
  * leave one row holding half a pair. The owner's choice then lands on a row
- * that's back in review.
+ * that's back in review. A split row takes a label or hiding, and no type or
+ * category, because its parts have those.
  *
- * With `shown`, an unpaired row is first written with no read, guarded on the
- * type, category and pair shown, so it lands only where reading first would
- * have found that state and written the same. If the row changed since the
+ * With `shown`, the row is first written with no read. If it changed since the
  * screen loaded, that write finds nothing and the edit goes on as without it.
  */
 export async function editRow(
@@ -301,19 +335,12 @@ export async function editRow(
   }
   if (!isValidEdit(edit)) return NOT_SAVED;
 
-  const asShown = unpairedState(shown);
-  if (asShown !== null) {
-    const changes = changesFor(asShown, edit);
-    if (
-      Object.keys(changes).length > 0 &&
-      (await store.updateAsShown(id, asShown, changes)) === "done"
-    ) {
-      return OK;
-    }
-  }
+  const quick = await editAsShown(store, id, edit, shown);
+  if (quick !== null) return quick;
 
   const row = await store.read(id);
   if (row === null) return NOT_SAVED;
+  if (overridesParts(row, edit)) return SPLIT_ROW;
 
   const pairId = row.transfer_pair_id;
   const breaksPair = pairId !== null && typeAfter(row, edit) !== row.type;
