@@ -1,3 +1,5 @@
+import { settle, unsettle } from "./settled";
+
 /** The parts of the window the guard uses. */
 export type PageWindow = {
   fetch: typeof fetch;
@@ -17,20 +19,36 @@ function isPageRequest(init: RequestInit | undefined): boolean {
 }
 
 /**
+ * Waits for the whole reply, because Safari can cancel one that has started. No
+ * screen shows part of its page, so nothing shows later than it did.
+ */
+async function whole(reply: Response): Promise<Response> {
+  const bytes = await reply.arrayBuffer();
+  const copy = new Response(bytes.byteLength === 0 ? null : bytes, reply);
+  // Next reads these two as well, and a new Response has neither.
+  return Object.defineProperties(copy, {
+    url: { value: reply.url },
+    redirected: { value: reply.redirected },
+  });
+}
+
+/**
  * Keeps the owner on the page they chose last when a page request is lost.
  *
  * Next 16.5 gets this wrong in two ways. It loads the lost request's address in
- * full without checking for a newer choice, so an older request can undo the
- * last choice. And when a click uses a page that's still being fetched ahead,
- * and that fetch is lost, Next shows an empty page and asks for nothing more.
+ * full without checking for a newer choice, and Safari cancels every other
+ * request as a full load starts, so an older request can undo the last choice.
+ * And when a click uses a page that's still being fetched ahead, and that fetch
+ * is lost or refused, Next shows an empty page and asks for nothing more.
  *
- * So while a choice is still waiting for its page, any lost page request loads
- * that choice in full, and Next never hears about it. If the connection is gone,
- * the browser shows its own error at that address, and a reload tries again.
+ * So while a choice is still waiting for its page, any page request that brings
+ * no page loads that choice in full, and Next never hears about it. If the
+ * connection is gone, the browser shows its own error at that address, and a
+ * reload tries again.
  *
- * Replies pass through untouched, and so does every request that isn't the
- * router's: a save mustn't be sent twice. Gives the function to call as each
- * page change starts, which is Next's `onRouterTransitionStart`.
+ * Only the router's requests for pages are touched, never a save, which mustn't
+ * be sent twice. Gives the function to call as each page change starts, which is
+ * Next's `onRouterTransitionStart`.
  */
 export function keepLastPageChange(win: PageWindow, wait = pause): (url: string, type: string) => void {
   const send = win.fetch.bind(win);
@@ -55,21 +73,21 @@ export function keepLastPageChange(win: PageWindow, wait = pause): (url: string,
     const from = win.location.href;
 
     for (;;) {
-      try {
-        return await send(...request);
-      } catch (error) {
-        if (request[1]?.signal?.aborted) throw error;
-        const choice = waiting();
-        if (choice !== null) {
-          loadInFull(choice);
-          return new Promise(() => {});
-        }
-        // Nothing newer was chosen, so Next does the right thing with it.
-        if (during === last && from === win.location.href) throw error;
-        // A newer page shows already. Next would leave it for this older one, and
-        // would never ask again for a request that got no answer at all.
-        await wait();
+      const result = await settle(send(...request).then(whole));
+      if ("value" in result && result.value.ok) return result.value;
+      if (request[1]?.signal?.aborted) return unsettle(result);
+
+      const choice = waiting();
+      if (choice !== null) {
+        loadInFull(choice);
+        return new Promise(() => {});
       }
+      // Nothing newer was chosen, so Next does the right thing with a lost
+      // request. It does with a refused one too, which asking again won't change.
+      const isNewest = during === last && from === win.location.href;
+      if (isNewest || "value" in result) return unsettle(result);
+      // A newer page shows already, and Next would leave it for this older one.
+      await wait();
     }
   }
 

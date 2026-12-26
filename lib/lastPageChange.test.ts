@@ -84,6 +84,35 @@ describe("a page request lost while a choice waits for its page", () => {
     expect(loads).toEqual([`assign ${FIRST}`]);
   });
 
+  it("loads the choice in full when a reply is cut off partway", async () => {
+    const { win, replies, loads, chosen } = setUp();
+    chosen(FIRST, "push");
+    const first = win.fetch(FIRST, PAGE);
+    chosen(SECOND, "push");
+    let pulls = 0;
+    const cutOff = new ReadableStream({
+      pull(controller) {
+        pulls += 1;
+        if (pulls === 1) controller.enqueue(new TextEncoder().encode("half"));
+        else controller.error(LOST);
+      },
+    });
+    replies[0].give(new Response(cutOff));
+
+    expect(await stateOf(first)).toBe("waits");
+    expect(loads).toEqual([`assign ${SECOND}`]);
+  });
+
+  it("loads the choice in full when the server refuses its page", async () => {
+    const { win, replies, loads, chosen } = setUp();
+    const ahead = win.fetch(FIRST, PAGE);
+    chosen(FIRST, "push");
+    replies[0].give(new Response("no", { status: 503 }));
+
+    expect(await stateOf(ahead)).toBe("waits");
+    expect(loads).toEqual([`assign ${FIRST}`]);
+  });
+
   it("adds no history entry for a choice that replaces the page", async () => {
     const { win, replies, loads, chosen } = setUp();
     chosen("/setup/accounts", "replace");
@@ -134,9 +163,8 @@ describe("an older page request lost once a newer page shows", () => {
     expect(window.wait).toHaveBeenCalledTimes(1);
     expect(window.send.mock.calls).toEqual([[FIRST, PAGE], [FIRST, PAGE]]);
 
-    const reply = new Response("page");
-    window.replies[1].give(reply);
-    expect(await first).toBe(reply);
+    window.replies[1].give(new Response("page"));
+    expect(await (await first).text()).toBe("page");
   });
 });
 
@@ -150,14 +178,36 @@ describe("everything else goes through as it was", () => {
     expect(loads).toEqual([]);
   });
 
-  it("gives Next the reply itself, whatever its status", async () => {
+  it("gives Next everything it reads from a page's reply", async () => {
     const { win, replies, chosen } = setUp();
     chosen(FIRST, "push");
     const first = win.fetch(FIRST, PAGE);
-    const reply = new Response("no", { status: 500 });
+    const reply = new Response("page", { status: 201, headers: { vary: "rsc" } });
+    Object.defineProperties(reply, { url: { value: SECOND }, redirected: { value: true } });
     replies[0].give(reply);
 
-    expect(await first).toBe(reply);
+    const given = await first;
+    expect([given.url, given.redirected, given.status, given.ok]).toEqual([SECOND, true, 201, true]);
+    expect(given.headers.get("vary")).toBe("rsc");
+    expect(await given.text()).toBe("page");
+  });
+
+  it("gives Next a refused reply when no choice waits for it", async () => {
+    const { win, replies, loads } = setUp();
+    const ahead = win.fetch(FIRST, PAGE);
+    replies[0].give(new Response(null, { status: 503 }));
+
+    expect([(await ahead).status, (await ahead).body]).toEqual([503, null]);
+    expect(loads).toEqual([]);
+  });
+
+  it("gives a save's reply as it is", async () => {
+    const { win, replies } = setUp();
+    const save = win.fetch(HERE, SAVE);
+    const reply = new Response("saved");
+    replies[0].give(reply);
+
+    expect(await save).toBe(reply);
   });
 
   it("fails a lost save at once, even while a choice waits, and never sends it again", async () => {

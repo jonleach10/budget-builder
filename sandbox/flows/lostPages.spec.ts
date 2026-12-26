@@ -1,9 +1,7 @@
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./test.ts";
 import { holdPageAt } from "./heldPages.ts";
 import { letReplySettle } from "./heldSaves.ts";
-import { shotName, WIDTHS } from "./widths.ts";
+import { WIDTHS } from "./widths.ts";
 
 /**
  * NAV-04: a page request is lost, with one page change on its way or two. Before
@@ -116,16 +114,6 @@ async function expectAsOpenedAlone(page: Page): Promise<void> {
   await expect.poll(everything).toEqual(shown);
 }
 
-/** Only on request, for a PR's Proof: sandbox:shot can't lose a request. */
-async function picture(page: Page, name: string): Promise<void> {
-  const folder = process.env.SANDBOX_SHOT_DIR;
-  if (!folder) return;
-  mkdirSync(folder, { recursive: true });
-  // Next's dev badge floats over the page, and it isn't part of the app.
-  await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
-  await page.screenshot({ path: join(folder, `${name}.png`), animations: "disabled" });
-}
-
 for (const width of WIDTHS) {
   for (const screen of SCREENS) {
     test.describe(`NAV-04 on ${screen.name}, at ${width.name} width`, () => {
@@ -158,7 +146,6 @@ for (const width of WIDTHS) {
         await letReplySettle(page);
         await expect(page).toHaveURL(isAtSecond);
         await screen.expectSecond(page);
-        await picture(page, shotName(`nav-04-${screen.name.toLowerCase()}`, width));
         await expectAsOpenedAlone(page);
       });
 
