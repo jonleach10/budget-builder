@@ -19,7 +19,8 @@ alter table public.settings
 
 -- Deletes everything imported or entered, all of it or none of it, and only the
 -- caller's own. Accounts, categories, settings and the login stay, so the owner can
--- import again. It can't be undone: only a backup brings the rows back.
+-- import again. It can't be undone. The bank's rows can be imported again, but the
+-- owner's own work, such as each row's category, the rules and trips, is only in a backup.
 create function public.delete_all_data()
 returns void
 language plpgsql

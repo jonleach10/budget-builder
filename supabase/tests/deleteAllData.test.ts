@@ -169,9 +169,9 @@ describe("delete_all_data", () => {
   // ticket replaces this test with one of the button's own.
   it("is called by nothing in the app", () => {
     const root = fileURLToPath(new URL("../..", import.meta.url));
-    const code = ["app", "components", "features", "hooks", "lib"].flatMap((folder) =>
+    const code = ["app", "bench", "components", "features", "hooks", "lib", "sandbox", "scripts"].flatMap((folder) =>
       readdirSync(join(root, folder), { recursive: true, encoding: "utf8" })
-        .filter((file) => /\.tsx?$/.test(file))
+        .filter((file) => /\.(tsx?|js|sh)$/.test(file))
         .map((file) => join(folder, file)),
     );
     expect(code.length).toBeGreaterThan(200);
