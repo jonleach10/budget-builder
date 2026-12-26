@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { addRows, choosePayments, monthsAgo, sql, takeRowsOut, USER } from "./ownerRows.ts";
-import { expect, test, type Locator, type Page } from "./test.ts";
+import { expect, test, type Locator, type Page, type Response } from "./test.ts";
 import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
 /**
@@ -36,9 +36,10 @@ function rowOf(page: Page, name: string): Locator {
 }
 
 /** Waits for the page to go quiet, because a click before React attaches is lost. */
-async function openTransactions(page: Page, month: string): Promise<void> {
-  await page.goto(`/transactions?month=${month}`, { waitUntil: "networkidle" });
+async function openTransactions(page: Page, month: string): Promise<Response | null> {
+  const reply = await page.goto(`/transactions?month=${month}`, { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { level: 1, name: "Transactions" })).toBeVisible();
+  return reply;
 }
 
 async function openRow(page: Page, name: string): Promise<Locator> {
@@ -64,17 +65,28 @@ for (const width of WIDTHS) {
     await picture(page, shotName("rmb-04-transactions", width));
 
     // The dinner names the money that came back the month after, and leads there.
+    // A search only the dinner matches would hide that row, so it's cleared.
+    const search = page.getByRole("searchbox", { name: "Search this month" });
+    const showHidden = page.getByLabel("Show Hidden");
+    await search.fill("HARBOR");
+    await showHidden.check();
+    await expect(rowOf(page, "SAMPLE BISTRO")).toHaveCount(0);
     const paidBack = (await openRow(page, "SAMPLE HARBOR GRILL")).getByRole("region", {
       name: "Paid Back",
     });
     await expect(paidBack).toContainText("SAMPLE FRIEND B");
     await expect(paidBack).toContainText("Sandbox Savings");
+    await expect(paidBack).toContainText("$100.00Part used");
     await expect(paidBack).toContainText("Counted$100.00");
     await paidBack.scrollIntoViewIfNeeded();
     await picture(page, shotName("rmb-04-paid-back", width));
     await paidBack.getByRole("link", { name: `Show in ${longMonth(AFTER)}` }).click();
     await expect(page).toHaveURL(new RegExp(`/transactions\\?month=${AFTER}$`));
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(rowOf(page, "SAMPLE FRIEND B")).toBeVisible();
+    await expect(search).toHaveValue("");
+    await expect(showHidden).toBeChecked();
+    await showHidden.uncheck();
 
     await expect(rowOf(page, "SAMPLE FRIEND C")).toContainText("$20.00 left over, counted as income");
     await expect(rowOf(page, "SAMPLE FRIEND D")).toContainText("Waiting for a payment");
@@ -124,8 +136,11 @@ const GERMAN_HOTEL = "00000000-0000-4000-8000-00000000f051";
 const DOLLARS_BACK = "00000000-0000-4000-8000-00000000f052";
 const DINNER = "00000000-0000-4000-8000-00000000f053";
 const EUROS_BACK = "00000000-0000-4000-8000-00000000f054";
-const ADDED = [GERMAN_HOTEL, DOLLARS_BACK, DINNER, EUROS_BACK];
+const EURO_FRIEND = "00000000-0000-4000-8000-00000000f055";
+const ADDED = [GERMAN_HOTEL, DOLLARS_BACK, DINNER, EUROS_BACK, EURO_FRIEND];
 const MIXED = monthsAgo(28);
+/** Combined needs the rate on the first of its month, and the seed's rates start later. */
+const RATE_OF_MONTH = `user_id = ${USER} and rate_date = '${MIXED}-01'`;
 
 const setCountries = (countries: "us-only" | "us-and-germany") =>
   sql(`update public.settings set countries = '${countries}' where user_id = ${USER}`);
@@ -138,27 +153,83 @@ test.describe("with the other row on a German account", () => {
       { id: DOLLARS_BACK, lastFour: "4444", postedOn: `${MIXED}-06`, minor: 10_000, description: "SAMPLE DOLLARS BACK" },
       { id: DINNER, lastFour: "1111", postedOn: `${MIXED}-10`, minor: -20_000, description: "SAMPLE SHARED DINNER", category: "Dining" },
       { id: EUROS_BACK, lastFour: "3333", postedOn: `${MIXED}-12`, minor: 9_259, description: "MUSTER EUROS BACK", euro: { rate: "1.08", baseMinor: 10_000 } },
+      // At another day's rate than the hotel, as most days are.
+      { id: EURO_FRIEND, lastFour: "3333", postedOn: `${MIXED}-08`, minor: 5_000, description: "MUSTER FREUND", euro: { rate: "1.10", baseMinor: 5_500 } },
     ]);
     choosePayments(DOLLARS_BACK, [{ payment: GERMAN_HOTEL, amount: 10_000, counted: 9_259 }]);
     choosePayments(EUROS_BACK, [{ payment: DINNER, amount: 9_259, counted: 10_000 }]);
+    choosePayments(EURO_FRIEND, [{ payment: GERMAN_HOTEL, amount: 5_000 }]);
   });
 
   test.afterEach(() => {
     setCountries("us-and-germany");
     takeRowsOut(ADDED);
+    sql(`delete from public.fx_rates where ${RATE_OF_MONTH}`);
   });
 
   for (const width of WIDTHS) {
+    test(`RMB-05 two people under one payment, with the euros beside the dollars, at ${width.name} width`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(width.viewport);
+      await openTransactions(page, MIXED);
+      // 200.00 less 92.59 and 50.00 is €57.41.
+      await expect(rowOf(page, "MUSTER HOTEL")).toContainText("-$216.00-€200.00$62.00 counted");
+      await expectNoSidewaysScroll(page);
+      await picture(page, shotName("rmb-05-three-amounts", width));
+
+      const paidBack = (await openRow(page, "MUSTER HOTEL")).getByRole("region", {
+        name: "Paid Back",
+      });
+      const people = paidBack.getByRole("listitem");
+      await expect(people).toHaveCount(2);
+      await expect(people.nth(0)).toContainText("SAMPLE DOLLARS BACK");
+      await expect(people.nth(0)).toContainText("$100.00€92.59Part used");
+      await expect(people.nth(1)).toContainText("MUSTER FREUND");
+      await expect(people.nth(1)).toContainText("$54.00€50.00Part used");
+      await paidBack.scrollIntoViewIfNeeded();
+      await picture(page, shotName("rmb-05-two-people", width));
+      await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+
+      // The same €50.00 on its own row, at its own rate.
+      const paysBack = (await openRow(page, "MUSTER FREUND")).getByRole("region", {
+        name: "Pays Back",
+      });
+      await expect(paysBack).toContainText("-$216.00-€200.00Part $55.00 (€50.00)");
+      await paysBack.scrollIntoViewIfNeeded();
+      await picture(page, shotName("rmb-05-euros-back", width));
+
+      sql(`insert into public.fx_rates (user_id, rate_date, base, quote, rate)
+        values (${USER}, '${MIXED}-01', 'EUR', 'USD', '1.08')`);
+      await page.goto(`/budget?month=${MIXED}&view=combined`, { waitUntil: "networkidle" });
+      const toggle = page.getByRole("button", { name: "Dining transactions" });
+      // 62.00 for the hotel, and 100.00 for the dinner.
+      await expect(page.locator("tr, li").filter({ has: toggle })).toContainText("$162.00");
+      await toggle.click();
+      const shown = (text: string | RegExp) => page.getByText(text).filter({ visible: true });
+      await expect(shown(/^Paid back \$54\.00 on /)).toHaveCount(1);
+      await expect(shown("$62.00 counted")).toHaveCount(1);
+      await expectNoSidewaysScroll(page);
+      await picture(page, shotName("rmb-05-budget-combined", width));
+    });
+
     test(`RMB-05 US Only still counts it and names nothing German, at ${width.name} width`, async ({
       page,
     }) => {
       await page.setViewportSize(width.viewport);
       await openTransactions(page, MIXED);
-      await expect(rowOf(page, "MUSTER HOTEL")).toContainText("$116.00 counted");
-      await expect(rowOf(page, "MUSTER HOTEL")).toContainText("-€200.00");
+      await expect(rowOf(page, "MUSTER HOTEL")).toBeVisible();
 
       setCountries("us-only");
-      await openTransactions(page, MIXED);
+      const reply = await openTransactions(page, MIXED);
+      // Development adds what the server read to its replies, for its own tools.
+      if (process.env.SANDBOX_MODE === "production") {
+        const sent = (await reply?.text()) ?? "";
+        expect(sent).toContain(DINNER);
+        for (const hidden of ["MUSTER", GERMAN_HOTEL, EUROS_BACK, EURO_FRIEND]) {
+          expect(sent, "the page's data").not.toContain(hidden);
+        }
+      }
       const back = rowOf(page, "SAMPLE DOLLARS BACK");
       await expect(back).toContainText("Pays back a payment that isn't shown");
       await expect(rowOf(page, "SAMPLE SHARED DINNER")).toContainText("$100.00 counted");

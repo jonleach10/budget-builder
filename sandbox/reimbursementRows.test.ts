@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadBudgetViews, loadOverviewViews } from "@/features/budget/loadScreens";
 import { importStatements } from "@/features/import/importStatements";
 import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
@@ -7,6 +7,7 @@ import { loadTransactionsScreen } from "@/features/transactions/loadTransactions
 import { databaseClient } from "../supabase/tests/databaseClient";
 import { createTestDatabase, OWNER } from "../supabase/tests/harness";
 import { fakeRates } from "./fakeRates.ts";
+import { monthsAgo } from "./flows/ownerRows.ts";
 import {
   decideReimbursements,
   reimbursementMonths,
@@ -57,6 +58,27 @@ describe("the seed's reimbursements", () => {
       spent: "$0.00",
       income: "$65.00",
       incomeHint: "Includes $65.00 left over from reimbursements",
+    });
+  });
+
+  describe("near the end of a month, in a time zone where it's another month in UTC", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    });
+
+    it.each([
+      ["Europe/Berlin", "2026-12-31T23:30:00Z", "2027-01-01", "2025-11", "2025-12"],
+      ["America/New_York", "2026-12-01T03:00:00Z", "2026-11-30", "2025-09", "2025-10"],
+    ])("are where the flows look for them, in %s", (zone, now, today, paid, after) => {
+      vi.stubEnv("TZ", zone);
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+
+      // As seed.setup.ts takes today.
+      const seeded = new Date().toLocaleDateString("en-CA");
+      expect(seeded).toBe(today);
+      expect(reimbursementMonths(seeded)).toEqual({ paid, after });
+      expect([monthsAgo(14), monthsAgo(13)]).toEqual([paid, after]);
     });
   });
 

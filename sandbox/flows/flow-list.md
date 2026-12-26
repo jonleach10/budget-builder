@@ -1713,11 +1713,11 @@ What a save does to the form that sent it while it runs, and when its reply is l
 - **Automated in**: `lateReplies.spec.ts`.
 
 1. Open the dialog, change a field if it has one, and save with the connection held.
-2. Try Cancel, Escape, a click outside the dialog, and every field.
+2. Try Cancel, Escape, a click outside the dialog, every field, and the link to another month under Paid Back if it has one.
 3. Let the save fail.
 4. Click Cancel, then open the dialog again.
 
-**Result**: in step 2, nothing closes the dialog and nothing in it can be changed. The save button reads "Saving...", "Adding..." or "Deleting...". On a phone, Close is unavailable too. Step 3 says the server can't be reached in the dialog that sent the save, keeps what was typed, and makes Cancel and the fields available again. Focus goes back to the field the save was sent from. In step 4 the dialog opens with no message, and with what's stored, not what was typed.
+**Result**: in step 2, nothing closes the dialog, nothing in it can be changed, and the link leads nowhere. The save button reads "Saving...", "Adding..." or "Deleting...". On a phone, Close is unavailable too. Step 3 says the server can't be reached in the dialog that sent the save, keeps what was typed, and makes Cancel and the fields available again. Focus goes back to the field the save was sent from. In step 4 the dialog opens with no message, and with what's stored, not what was typed.
 
 ### LATE-02 A save with no answer
 
@@ -2049,27 +2049,29 @@ Screens show reimbursements, but none makes one yet. The ticket that adds it add
 - **Automated in**: `reimbursementScreens.spec.ts`, at both widths.
 
 1. Read the dinners and the friend's row.
-2. Click Edit on SAMPLE HARBOR GRILL, then the link to the other month under Paid Back.
+2. Search for HARBOR and select Show Hidden. Click Edit on SAMPLE HARBOR GRILL, then the link to the other month under Paid Back.
 3. Read that month's four rows.
 4. Click Edit on SAMPLE FRIEND B, then the link to the other month under Pays Back.
 5. Open Budget 14 months ago, and open Dining.
 6. Open Overview 13 months ago.
 
-**Result**: in step 1 a dinner that was paid back still shows the bank's -$200.00, with $100.00 counted under it and a Paid back tag. The friend's row has a Pays back tag. In step 2 Paid Back names SAMPLE FRIEND B, its date, its account and $100.00, and what counts. The link closes Edit Row and opens the month after. In step 3 one row says $20.00 is left over and counted as income, and one waits for a payment and has no tag. The pizza that was paid back in full has $0.00 counted. In step 4 Pays Back names SAMPLE HARBOR GRILL and the part it uses, and the link leads back with no dialog open. In step 5 Dining has $218.50 spent, and two rows say what was paid back and when. In step 6 Income says it includes $65.00 left over from reimbursements.
+**Result**: in step 1 a dinner that was paid back still shows the bank's -$200.00, with $100.00 counted under it and a Paid back tag. The friend's row has a Pays back tag. In step 2 Paid Back names SAMPLE FRIEND B, its date, its account and the $100.00 used, and what counts. The link closes Edit Row, clears the search and the filters, and opens the month after with SAMPLE FRIEND B in view. Show Hidden stays selected. In step 3 one row says $20.00 is left over and counted as income, and one waits for a payment and has no tag. The pizza that was paid back in full has $0.00 counted. In step 4 Pays Back names SAMPLE HARBOR GRILL and the part it uses, and the link leads back with no dialog open. In step 5 Dining has $218.50 spent, and two rows say what was paid back and when. In step 6 Income says it includes $65.00 left over from reimbursements.
 
 ### RMB-05 A reimbursement across to a hidden German account
 
-- **Session**: Fake owner, with four rows made for this check and taken out after it: a German hotel with dollars back, and a US dinner with euros back.
+- **Session**: Fake owner, with five rows and an exchange rate made for this check and taken out after it: a €200.00 German hotel with $100.00 back from one person and €50.00 from another, and a US dinner with euros back.
 - **Release**: Go-live.
 - **Changes**: Nothing, once it's done. Countries is set to US Only and back in the sandbox's database.
 - **Start**: `/transactions`, 28 months ago.
 - **Automated in**: `reimbursementScreens.spec.ts`, at both widths.
 
-1. Read the hotel with US and Germany.
-2. Change to US Only, and read the month again.
-3. Click Edit on the dinner.
+1. Read the hotel with US and Germany, and click Edit on it.
+2. Click Cancel, then click Edit on the €50.00.
+3. Open Budget for the month in Combined, and open Dining.
+4. Change to US Only, and read the month on Transactions again.
+5. Click Edit on the dinner.
 
-**Result**: in step 1 the hotel shows dollars, then euros, then what counts in dollars. In step 2 the dollars back say they pay back a payment that isn't shown, the dinner still has $100.00 counted, and nothing on the page is German. In step 3 Paid Back has only the date and the part, with no account and no link.
+**Result**: in step 1 the hotel shows -$216.00, -€200.00 and $62.00 counted. Paid Back names both people, with $100.00 and €92.59, then $54.00 and €50.00. In step 2 Pays Back shows the hotel's dollars and euros, and the part as $55.00 and €50.00, because that row has a rate of its own. In step 3 the hotel says $54.00 and $100.00 were paid back, and $62.00 counts. In step 4 the dollars back say they pay back a payment that isn't shown, the dinner still has $100.00 counted, and nothing on the page is German. In production mode, the page's data doesn't hold the German rows' text or IDs either. In step 5 Paid Back has only the date and the part, with no account and no link.
 
 ## A user with no rows
 

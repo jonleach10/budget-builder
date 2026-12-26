@@ -74,8 +74,11 @@ export function choosePayments(reimbursement: string, parts: readonly Part[]): v
     commit;`);
 }
 
-/** Such as "2025-10", this many months before this one. */
+/**
+ * Such as "2025-10", this many months before this one. By this machine's own
+ * calendar, as the seed dates its rows, so both mean the same month at any hour.
+ */
 export function monthsAgo(count: number): string {
   const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - count, 1)).toISOString().slice(0, 7);
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth() - count, 1)).toISOString().slice(0, 7);
 }
