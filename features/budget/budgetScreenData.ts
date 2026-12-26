@@ -13,7 +13,7 @@ import {
   reviewText,
 } from "./screenText";
 import {
-  amountInView,
+  bankAmountInView,
   compareView,
   inView,
   monthOf,
@@ -147,7 +147,7 @@ function transactionLines(
       date: shortDate(row.postedOn),
       ...rowTitle(row),
       account: row.account,
-      amount: formatMoney(amountInView(row, view)),
+      amount: formatMoney(bankAmountInView(row, view)),
       original:
         view === "combined" && row.country === "DE"
           ? formatMoney(row.amount)

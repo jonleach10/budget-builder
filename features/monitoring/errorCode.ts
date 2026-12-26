@@ -3,6 +3,7 @@ import type { BudgetErrorCode } from "@/features/budget/errors";
 import type { BackupErrorCode } from "@/features/data/backupError";
 import type { FxErrorReason } from "@/features/fx/errors";
 import type { StatementErrorCode } from "@/features/import/errors";
+import type { ReimbursementErrorCode } from "@/features/reimbursements/errors";
 import type { DatabaseOperation } from "@/lib/databaseError";
 import type { MoneyErrorReason } from "@/lib/money";
 
@@ -43,6 +44,14 @@ const BUDGET: Record<BudgetErrorCode, boolean> = {
   "comparison-mismatch": true,
   "conversion-currency-mismatch": true,
   "unknown-account": true,
+};
+
+/** Stored links that don't add up, which set_reimbursement refuses to save. */
+const REIMBURSEMENT: Record<ReimbursementErrorCode, boolean> = {
+  "payment-overfilled": true,
+  "reimbursement-overused": true,
+  "negative-side": true,
+  "currency-mismatch": true,
 };
 
 /** The statement or its account's setup, which the message explains. */
@@ -89,6 +98,7 @@ const DATABASE: Record<DatabaseOperation, boolean> = {
   "read-nearby-rows": true,
   "read-nearest-budget-amounts": true,
   "read-rates": true,
+  "read-reimbursement-links": true,
   "read-review-rows": true,
   "read-row": true,
   "read-rows-by-id": true,
@@ -133,6 +143,7 @@ const TABLES = new Map<unknown, Readonly<Record<string, boolean>>>([
   ["FxError", FX],
   ["MoneyError", MONEY],
   ["BudgetError", BUDGET],
+  ["ReimbursementError", REIMBURSEMENT],
   ["StatementError", STATEMENT],
   ["DatabaseError", DATABASE],
   ["ReadRowsError", DATABASE],

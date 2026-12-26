@@ -80,6 +80,7 @@ function before(tables: ScreenTables) {
         .sort(byId),
       accounts,
       categories,
+      [],
     );
   const ratesFor = (month: string) =>
     ratesByDate(
@@ -372,7 +373,7 @@ describe("loadOverviewViews", () => {
   });
 
   it("gives null for every view when a read they share fails", async () => {
-    for (const table of ["transactions", "budget_amounts", "accounts"]) {
+    for (const table of ["transactions", "budget_amounts", "accounts", "reimbursement_links"]) {
       session.client = recordingClient(screenTables(SEED), {
         failingTable: table,
       }).client;
@@ -495,7 +496,7 @@ describe("loadBudgetViews", () => {
   });
 
   it("gives null for every view when a read they share fails", async () => {
-    for (const table of ["transactions", "budget_amounts", "categories"]) {
+    for (const table of ["transactions", "budget_amounts", "categories", "reimbursement_links"]) {
       session.client = recordingClient(screenTables(SEED), {
         failingTable: table,
       }).client;

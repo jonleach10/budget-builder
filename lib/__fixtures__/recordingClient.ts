@@ -44,6 +44,17 @@ function compare(a: unknown, b: unknown): number {
 }
 
 /**
+ * The names a reply gives its columns. A joined row, `name:table!key(columns)`,
+ * comes back under its name, so a table in memory holds it there.
+ */
+function namesIn(list: string): string[] {
+  return list
+    .replace(/\([^)]*\)/g, "")
+    .split(",")
+    .map((column) => column.trim().split(":")[0]);
+}
+
+/**
  * Answers reads the way Supabase's API does, from tables in memory: no reply
  * holds more than the server limit, a reply holds only the columns asked for,
  * and a column the table doesn't have fails the request. Each request answers
@@ -128,8 +139,7 @@ export function recordingClient(tables: Tables, options: RecordingOptions = {}) 
         onFailed: (reason: unknown) => unknown,
       ) {
         const wave = answeredWave + 1;
-        const picked =
-          columns === "*" ? null : columns.split(",").map((name) => name.trim());
+        const picked = columns === "*" ? null : namesIn(columns);
         for (const column of picked ?? []) check(column);
 
         const failed =

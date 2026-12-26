@@ -27,6 +27,7 @@ export type DatabaseOperation =
   | "read-nearby-rows"
   | "read-nearest-budget-amounts"
   | "read-rates"
+  | "read-reimbursement-links"
   | "read-review-rows"
   | "read-row"
   | "read-rows-by-id"

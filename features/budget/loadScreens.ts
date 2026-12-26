@@ -8,6 +8,9 @@ import { FxError } from "@/features/fx/errors";
 import type { RatesByDate } from "@/features/fx/findRate";
 import { reportFrom } from "@/features/monitoring/report";
 import type { Reporter } from "@/features/monitoring/reporter";
+import type { ReimbursementLink } from "@/features/reimbursements/countedAmounts";
+import { ReimbursementError } from "@/features/reimbursements/errors";
+import { readReimbursementLinks } from "@/features/reimbursements/readLinks";
 import type { DatabaseOperation } from "@/lib/databaseError";
 import { MoneyError } from "@/lib/money";
 import { inPositionOrder } from "@/lib/ordering";
@@ -271,6 +274,7 @@ export async function orNull<Screen>(
     const known =
       error instanceof ReadRowsError ||
       error instanceof BudgetError ||
+      error instanceof ReimbursementError ||
       error instanceof MoneyError ||
       error instanceof FxError;
     if (!known) throw error;
@@ -337,6 +341,7 @@ type BudgetReads = {
   neighbours: Record<Country, Settled<BudgetAmountRow[]>>;
   rates: Settled<RatesByDate>;
   rows: TransactionRow[];
+  links: ReimbursementLink[];
 };
 
 /**
@@ -373,7 +378,7 @@ export async function loadBudgetViews(
     countriesRead,
     async (): Promise<BudgetReads> => {
       const client = await serverClient();
-      const [accounts, categories, monthAmounts, us, de, rates, rows] =
+      const [accounts, categories, monthAmounts, us, de, rates, rows, links] =
         await Promise.all([
           readAccounts(client),
           readCategories(client),
@@ -387,6 +392,7 @@ export async function loadBudgetViews(
             month,
             addMonths(month, 1),
           ),
+          readReimbursementLinks(client),
         ]);
       return {
         accounts,
@@ -394,6 +400,7 @@ export async function loadBudgetViews(
         monthAmounts,
         neighbours: { US: us, DE: de },
         rates,
+        links,
         rows,
       };
     },
@@ -404,7 +411,8 @@ export async function loadBudgetViews(
     reads === null
       ? null
       : await orNull(
-          async () => toLedger(reads.rows, reads.accounts, reads.categories),
+          async () =>
+            toLedger(reads.rows, reads.accounts, reads.categories, reads.links),
           reportBudget,
         );
 
@@ -437,6 +445,7 @@ type OverviewReads = {
   rates: Settled<RatesByDate>;
   trendRows: FigureRow[];
   monthRows: FigureRow[];
+  links: ReimbursementLink[];
 };
 
 /**
@@ -452,7 +461,7 @@ async function readOverview(
   const trendEnd = addMonths(current, 1);
   const inTrend = month >= trendFirst && month < trendEnd;
 
-  const [accounts, categories, amounts, rates, trendRows, outsideRows] =
+  const [accounts, categories, amounts, rates, trendRows, links, outsideRows] =
     await Promise.all([
       readAccounts(client),
       readCategories(client),
@@ -464,6 +473,7 @@ async function readOverview(
         trendFirst,
         trendEnd,
       ),
+      readReimbursementLinks(client),
       inTrend
         ? Promise.resolve(null)
         : readShownRows<FigureRow>(
@@ -479,6 +489,7 @@ async function readOverview(
     categories,
     amounts,
     rates,
+    links,
     trendRows,
     monthRows:
       outsideRows ??
@@ -507,7 +518,7 @@ export async function loadOverviewViews(
     reads === null
       ? null
       : await orNull(async () => {
-          const { client, accounts, categories, trendRows, monthRows } = reads;
+          const { client, accounts, categories, trendRows, monthRows, links } = reads;
           const shownIds = new Set(
             shownAccounts(accounts, countries).map(({ id }) => id),
           );
@@ -516,7 +527,7 @@ export async function loadOverviewViews(
               shownIds.has(row.account_id),
             ) || (await hasAnyTransaction(client, accounts, countries));
           const ledgerOf = (rows: readonly FigureRow[]) =>
-            toLedger(rows.map(withoutText), accounts, categories);
+            toLedger(rows.map(withoutText), accounts, categories, links);
           return {
             hasTransactions,
             ledger: ledgerOf(monthRows),

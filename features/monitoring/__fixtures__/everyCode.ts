@@ -3,6 +3,7 @@ import { BudgetError, type BudgetErrorCode } from "@/features/budget/errors";
 import { BackupError, type BackupErrorCode } from "@/features/data/backupError";
 import { FxError, type FxErrorReason } from "@/features/fx/errors";
 import { StatementError, type StatementErrorCode } from "@/features/import/errors";
+import { ReimbursementError, type ReimbursementErrorCode } from "@/features/reimbursements/errors";
 import { DatabaseError, type DatabaseOperation } from "@/lib/databaseError";
 import { MoneyError, type MoneyErrorReason } from "@/lib/money";
 import { ReadRowsError } from "@/lib/readAllRows";
@@ -37,6 +38,13 @@ const BUDGET = {
   "conversion-currency-mismatch": true,
   "unknown-account": true,
 } satisfies Record<BudgetErrorCode, boolean>;
+
+const REIMBURSEMENT = {
+  "payment-overfilled": true,
+  "reimbursement-overused": true,
+  "negative-side": true,
+  "currency-mismatch": true,
+} satisfies Record<ReimbursementErrorCode, boolean>;
 
 const STATEMENT = {
   "unknown-format": false,
@@ -80,6 +88,7 @@ const DATABASE = {
   "read-nearby-rows": true,
   "read-nearest-budget-amounts": true,
   "read-rates": true,
+  "read-reimbursement-links": true,
   "read-review-rows": true,
   "read-row": true,
   "read-rows-by-id": true,
@@ -128,6 +137,7 @@ export const EVERY_CODE = [
   ...cases(FX, (code) => new FxError(code)),
   ...cases(MONEY, (code) => new MoneyError(code)),
   ...cases(BUDGET, (code) => new BudgetError(code)),
+  ...cases(REIMBURSEMENT, (code) => new ReimbursementError(code)),
   ...cases(STATEMENT, (code) => new StatementError(code)),
   ...cases(DATABASE, (code) => new DatabaseError(code)),
   ...cases(DATABASE, (code) => new ReadRowsError(code)),
