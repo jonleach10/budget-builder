@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * Runs sandbox/cli.ts as `sandbox:down` and `sandbox:prod` against a fake
  * machine: a process table, the processes listening on 127.0.0.1:3100, and
- * whether the local stack runs. lsof, ps, npx and colima are stubbed, and a
+ * whether the local stack runs. lsof, ss, ps, npx and colima are stubbed, and a
  * signal ends exactly the process it's sent to, so a worker left behind by a
  * stop that only reached `next dev` keeps the port, as it does for real.
  */
@@ -90,6 +90,10 @@ function fakeSpawnSync(command: string, args: readonly string[]) {
     return { status: listening.length > 0 ? 0 : 1, stdout: listening.map((pid) => `${pid}\n`).join("") };
   }
   if (command === "lsof") return { status: listening.length > 0 ? 0 : 1, stdout: "" };
+  if (command === "ss") {
+    const line = (pid: number) => `LISTEN 0 511 127.0.0.1:3100 0.0.0.0:* users:(("next-server (v1",pid=${pid},fd=21))\n`;
+    return { status: 0, stdout: listening.map(line).join("") };
+  }
   if (command === "ps") return { status: 0, stdout: psLine(args[1], args[3]) };
   if (command === "npx" && args.includes("status")) return { status: stackUp ? 0 : 1, stdout: "" };
   return { status: 0, stdout: "" };
@@ -167,6 +171,93 @@ async function sandbox(name: string, ...flags: string[]): Promise<void> {
   vi.resetModules();
   await import("./cli.ts");
 }
+
+// A Mac runs Docker inside colima. GitHub's Linux machines have Docker itself.
+describe("the machine", () => {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform") as PropertyDescriptor;
+
+  /** Runs the command as on this platform, and gives the first arguments of each call to a tool. */
+  async function callsOn(name: NodeJS.Platform, command: string) {
+    Object.defineProperty(process, "platform", { ...platform, value: name });
+    await sandbox(command);
+    return (tool: string) =>
+      [...child.spawnSync.mock.calls, ...child.execFileSync.mock.calls]
+        .filter(([called]) => called === tool)
+        .map(([, args]) => args.slice(0, 2).join(" "));
+  }
+
+  /** Nothing has run yet: colima is stopped, and the network isn't there. */
+  function coldMachine(): void {
+    child.spawnSync.mockImplementation((command: string, args: readonly string[]) =>
+      command === "colima" || command === "docker" ? { status: 1, stdout: "" } : fakeSpawnSync(command, args),
+    );
+  }
+
+  afterEach(() => {
+    Object.defineProperty(process, "platform", platform);
+  });
+
+  it("starts colima on a Mac, and stops it", async () => {
+    coldMachine();
+    expect((await callsOn("darwin", "up"))("colima")).toEqual(["status", "start --vm-type"]);
+
+    child.spawnSync.mockClear();
+    child.execFileSync.mockClear();
+    expect((await callsOn("darwin", "down"))("colima")).toEqual(["stop"]);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("never calls colima on Linux", async () => {
+    coldMachine();
+    expect((await callsOn("linux", "up"))("colima")).toEqual([]);
+    expect((await callsOn("linux", "down"))("colima")).toEqual([]);
+    expect(stackUp).toBe(false);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  // The address matters: another project's server can hold the port on every address.
+  it.each([
+    ["darwin", "lsof", "ss", ["-nP", "-t", "-iTCP@127.0.0.1:3100", "-sTCP:LISTEN"]],
+    ["linux", "ss", "lsof", ["-Hltnp", "src 127.0.0.1:3100"]],
+  ] as const)("finds the production server on %s with %s", async (name, used, unused, search) => {
+    start(PROD_SERVER);
+    listen(PROD_SERVER.pid);
+    const calls = await callsOn(name, "down");
+
+    expect(signals[0]).toEqual([-PROD_SERVER.pid, "SIGTERM"]);
+    expect(child.spawnSync).toHaveBeenCalledWith(used, search, expect.anything());
+    expect(calls(unused)).toEqual([]);
+  });
+
+  it.each(["darwin", "linux"] as const)("puts the sandbox on its own loopback network on %s", async (name) => {
+    coldMachine();
+    await callsOn(name, "up");
+
+    expect(child.execFileSync).toHaveBeenCalledWith(
+      "docker",
+      [
+        "network",
+        "create",
+        "--opt",
+        "com.docker.network.bridge.host_binding_ipv4=127.0.0.1",
+        "budget-builder-sandbox",
+      ],
+      expect.anything(),
+    );
+  });
+
+  it.each(["darwin", "linux"] as const)("refuses a port open to other machines on %s", async (name) => {
+    child.execFileSync.mockImplementation((command: string, args: readonly string[]) =>
+      command === "docker"
+        ? "127.0.0.1:54321->8000/tcp, 0.0.0.0:54322->5432/tcp"
+        : fakeExecFileSync(command, args),
+    );
+    await callsOn(name, "up");
+
+    expect(error).toHaveBeenCalledWith("Refused: port 54322 isn't on loopback only.");
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+});
 
 describe("sandbox:down", () => {
   it("stops a running dev server and its worker, by their own IDs", async () => {
