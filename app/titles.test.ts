@@ -20,6 +20,7 @@ const TITLES: Record<string, string> = {
   "/login": "Log In · Budget Builder",
   "/login/mfa": "Enter Code · Budget Builder",
   "/login/mfa/setup": "Set Up Authenticator · Budget Builder",
+  "/login/unavailable": "Login Unavailable · Budget Builder",
   "/review": "Review Inbox · Budget Builder",
   "/rules": "Rules · Budget Builder",
   "/settings": "Settings · Budget Builder",

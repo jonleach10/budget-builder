@@ -7,7 +7,9 @@ export function proxy(request: NextRequest) {
   const { url, key } = supabaseEnv();
   return routeRequest(
     request,
-    (cookies) => createServerClient(url, key, { cookies }).auth,
+    (cookies, limitedFetch) =>
+      createServerClient(url, key, { cookies, global: { fetch: limitedFetch } })
+        .auth,
   );
 }
 

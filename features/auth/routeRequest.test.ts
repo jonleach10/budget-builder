@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthReader } from "./readAuthStage";
 import { routeRequest, type CookieAdapter } from "./routeRequest";
 
@@ -109,5 +109,79 @@ describe("routeRequest", () => {
     );
 
     expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+});
+
+describe("routeRequest when the login service never answers", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const never = () => new Promise<never>(() => {});
+  const HTML = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+
+  async function outage(
+    path: string,
+    init: { method?: string; accept: string },
+    refreshes = false,
+  ) {
+    const request = new NextRequest(`http://localhost:3000${path}`, {
+      method: init.method ?? "GET",
+      headers: { cookie: "sb-session=stale", accept: init.accept },
+    });
+    const answer = routeRequest(request, (cookies) => ({
+      getClaims: () => {
+        if (refreshes) cookies.setAll(REFRESHED, CACHE_HEADERS);
+        return never();
+      },
+      getUser: never,
+    }));
+    await vi.advanceTimersByTimeAsync(3_000);
+    return answer;
+  }
+
+  /** Nothing behind the proxy runs for this request, except the outage page. */
+  function expectRefused(response: Response) {
+    expect(response.status).toBe(503);
+    expect(response.headers.get("x-middleware-next")).toBeNull();
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("cache-control")).toContain("no-store");
+  }
+
+  it.each(["/", "/budget?month=2026-10", "/login", "/login/mfa"])(
+    "shows the outage page in place of %s",
+    async (path) => {
+      const response = await outage(path, { accept: HTML });
+
+      expectRefused(response);
+      expect(response.headers.get("x-middleware-rewrite")).toBe(
+        "http://localhost:3000/login/unavailable",
+      );
+    },
+  );
+
+  it.each([
+    ["a save", { method: "POST", accept: "text/x-component" }],
+    ["a form sent without scripts", { method: "POST", accept: HTML }],
+    ["a click inside the app", { accept: "*/*" }],
+  ])("refuses %s without running any page", async (_name, init) => {
+    const response = await outage("/budget", init);
+
+    expectRefused(response);
+    expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+  });
+
+  it.each([
+    ["the outage page", { accept: HTML }],
+    ["a bare refusal", { accept: "*/*" }],
+  ])("keeps a session refreshed just before the limit on %s", async (_name, init) => {
+    const response = await outage("/budget", init, true);
+
+    expectRefused(response);
+    expect(response.headers.get("set-cookie")).toContain("sb-session=fresh");
   });
 });
