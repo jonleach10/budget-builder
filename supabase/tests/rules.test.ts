@@ -44,6 +44,8 @@ const EDITABLE_COLUMNS = [
   "hidden",
   "possible_duplicate",
   "transfer_pair_id",
+  "trip_id",
+  "trip_category_id",
 ];
 
 let db: PGlite;

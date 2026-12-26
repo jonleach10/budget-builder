@@ -7,12 +7,14 @@ import {
   insertLinkedRows,
   insertSplitRow,
   insertTransaction,
+  insertTrip,
   linkedIds,
   LOGGED_OUT,
   OTHER,
   OWNER,
   passwordOnly,
   runAs,
+  tripIds,
   withMfa,
   type TestUser,
 } from "./harness";
@@ -52,7 +54,7 @@ const TABLES: readonly TableCase[] = [
     name: "transactions",
     insert: (user) => insertTransaction(user, "new-row"),
     change: "note = 'Changed'",
-    rows: 5,
+    rows: 6,
   },
   {
     name: "reimbursement_links",
@@ -70,9 +72,20 @@ const TABLES: readonly TableCase[] = [
     insert: (user) => `insert into public.transaction_parts
       (user_id, transaction_id, position, amount_minor, currency, type)
       values ('${user.id}', '${linkedIds(user).otherPayment}', 0, -100, 'USD', 'personal')`,
-    change: "note = 'Changed'",
-    locked: true,
+    change: "trip_category_id = null",
     rows: 2,
+  },
+  {
+    name: "trips",
+    insert: (user) => `insert into public.trips (user_id, name)
+      values ('${user.id}', 'Synthetic Trip Two')`,
+    change: "name = 'Changed'",
+  },
+  {
+    name: "trip_categories",
+    insert: (user) => `insert into public.trip_categories (user_id, trip_id, name)
+      values ('${user.id}', '${tripIds(user).trip}', 'Food')`,
+    change: "position = 9",
   },
   {
     name: "rules",
@@ -104,13 +117,18 @@ const TABLES: readonly TableCase[] = [
   },
 ];
 
+/** Tables where only some columns can be updated, and user_id isn't one. */
+const OWNER_FIXED = ["accounts", "transactions", "transaction_parts"];
+
 let db: PGlite;
 
 beforeAll(async () => {
   db = await createTestDatabase();
   await db.exec(insertLinkedRows(OWNER));
   await db.exec(insertSplitRow(OWNER));
+  await db.exec(insertTrip(OWNER));
   await db.exec(insertLinkedRows(OTHER));
+  await db.exec(insertTrip(OTHER));
   await db.exec(insertSplitRow(OTHER));
 }, 60_000);
 
@@ -280,7 +298,7 @@ describe("user_id", () => {
   });
 
   // On the others, the owner can't update this column at all.
-  it.each(TABLES.filter(({ name, locked }) => name !== "transactions" && name !== "accounts" && !locked))(
+  it.each(TABLES.filter(({ name, locked }) => !locked && !OWNER_FIXED.includes(name)))(
     "can't be moved to another user on $name",
     async (table) => {
       await expect(

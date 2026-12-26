@@ -1,9 +1,9 @@
 -- Splits: one bank charge divided into parts, each with its own category. Adds
--- one more type for a row, one table, two functions and three triggers. The bank row keeps its
+-- one more type for a row, one table, two functions and four triggers. The bank row keeps its
 -- amount. No stored row changes, and the app that's live before this works with it.
 --
 -- Undo: a new migration with the lines below, once the app is back on a version
--- from before this one. Undo this before the reimbursements. Save a copy of
+-- from before this one. Undo this before trips and reimbursements. Save a copy of
 -- transaction_parts first, because nothing else holds the parts.
 -- undo: begin;
 -- undo: drop trigger new_split_adds_up on public.transactions;
@@ -13,6 +13,7 @@
 -- undo: drop function public.check_split_adds_up();
 -- undo: update public.transactions set type = 'spending' where type = 'split';
 -- undo: alter table public.transactions
+-- undo:   drop constraint split_row_has_no_trip,
 -- undo:   drop constraint transactions_type_check,
 -- undo:   add constraint transactions_type_check check (
 -- undo:     type in ('spending', 'income', 'transfer', 'saved', 'personal', 'reimbursement')
@@ -23,7 +24,10 @@ alter table public.transactions
   drop constraint transactions_type_check,
   add constraint transactions_type_check check (
     type in ('spending', 'income', 'transfer', 'saved', 'personal', 'reimbursement', 'split')
-  );
+  ),
+  -- Its parts have trips instead, so no trip can count the charge twice.
+  add constraint split_row_has_no_trip
+    check (type is distinct from 'split' or trip_id is null);
 
 create table public.transaction_parts (
   id uuid primary key default gen_random_uuid(),
@@ -37,11 +41,20 @@ create table public.transaction_parts (
   category_id uuid,
   -- The owner's name for it, as a row's note is.
   note public.filled_text,
+  -- Its own, so parts of one charge can belong to different trips.
+  trip_id uuid,
+  trip_category_id uuid,
   unique (user_id, transaction_id, position),
   constraint parts_transaction_fkey foreign key (user_id, transaction_id, currency)
     references public.transactions (user_id, id, currency) on delete cascade,
   constraint parts_category_fkey foreign key (user_id, category_id)
     references public.categories (user_id, id) on delete restrict,
+  constraint parts_trip_fkey foreign key (user_id, trip_id)
+    references public.trips (user_id, id) on delete set null (trip_id),
+  constraint parts_trip_category_fkey foreign key (user_id, trip_id, trip_category_id)
+    references public.trip_categories (user_id, trip_id, id) on delete set null (trip_category_id),
+  constraint part_trip_category_needs_a_trip
+    check (trip_category_id is null or trip_id is not null),
   constraint spending_parts_have_a_category
     check ((type = 'spending') = (category_id is not null))
 );
@@ -49,7 +62,17 @@ create table public.transaction_parts (
 create index transaction_parts_by_category
   on public.transaction_parts (user_id, category_id);
 
--- The same access as every other table, but no update: a row's parts are replaced whole.
+create index transaction_parts_by_trip on public.transaction_parts (user_id, trip_id)
+  where trip_id is not null;
+
+create trigger part_trip_category_follows_trip
+  before update of trip_id on public.transaction_parts
+  for each row
+  when (new.trip_id is null)
+  execute function public.clear_trip_category();
+
+-- The same access as every other table, but only a part's trip can be changed in
+-- place. Everything else is replaced whole.
 revoke all on public.transaction_parts from anon, authenticated;
 alter table public.transaction_parts enable row level security;
 
@@ -65,6 +88,7 @@ create policy requires_mfa on public.transaction_parts
   with check ((select auth.jwt() ->> 'aal') = 'aal2');
 
 grant select, insert, delete on public.transaction_parts to authenticated;
+grant update (trip_id, trip_category_id) on public.transaction_parts to authenticated;
 
 -- Runs as a save ends, whoever made it: a split row has two or more parts, all
 -- with its sign, that add up to it, and any other row has none.
@@ -134,13 +158,14 @@ create constraint trigger new_split_adds_up
   execute function public.check_split_adds_up();
 
 create constraint trigger changed_split_adds_up
-  after update of type on public.transactions
+  after update of type, amount_minor on public.transactions
   deferrable initially deferred
   for each row when (old.type = 'split' or new.type = 'split')
   execute function public.check_split_adds_up();
 
 -- Replaces a row's parts, all or nothing. p_parts is a list, in order, of
--- { amount_minor, type, category_id, note }. An empty list takes the split away
+-- { amount_minor, type, category_id, note, trip_id, trip_category_id }. A part that
+-- doesn't mention a trip gets the row's own. An empty list takes the split away
 -- and leaves the row in review, as spending with no category.
 create function public.set_split(p_transaction_id uuid, p_parts jsonb)
 returns void
@@ -183,18 +208,24 @@ begin
   delete from public.transaction_parts where transaction_id = p_transaction_id;
 
   insert into public.transaction_parts
-    (transaction_id, position, amount_minor, currency, type, category_id, note)
+    (transaction_id, position, amount_minor, currency, type, category_id, note,
+     trip_id, trip_category_id)
   select p_transaction_id, element.position - 1,
     (element.part ->> 'amount_minor')::bigint, v_row.currency,
     element.part ->> 'type', (element.part ->> 'category_id')::uuid,
-    element.part ->> 'note'
+    element.part ->> 'note',
+    case when element.part ? 'trip_id'
+      then (element.part ->> 'trip_id')::uuid else v_row.trip_id end,
+    case when element.part ? 'trip_id'
+      then (element.part ->> 'trip_category_id')::uuid else v_row.trip_category_id end
   from jsonb_array_elements(p_parts) with ordinality as element (part, position);
 
   update public.transactions
   set type = case when jsonb_array_length(p_parts) = 0 then 'spending' else 'split' end,
       category_id = null,
       category_source = null,
-      suggested_category_id = null
+      suggested_category_id = null,
+      trip_id = null
   where id = p_transaction_id;
 end
 $$;

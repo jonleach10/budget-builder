@@ -10,11 +10,13 @@ const USER = "00000000-0000-4000-8000-00000000000a";
 
 const DATA_JSON = strToU8(
   JSON.stringify({
-    formatVersion: 3,
+    formatVersion: 4,
     madeAt: "2026-12-24T08:15:30.000Z",
     counts: {
       accounts: 0,
       categories: 1,
+      trips: 0,
+      trip_categories: 0,
       transactions: 0,
       reimbursement_links: 0,
       transaction_parts: 0,
@@ -26,6 +28,8 @@ const DATA_JSON = strToU8(
     rows: {
       accounts: [],
       categories: [{ id: USER, user_id: USER, name: "SYNTHETIC CATEGORY", position: 0 }],
+      trips: [],
+      trip_categories: [],
       transactions: [],
       reimbursement_links: [],
       transaction_parts: [],
@@ -87,6 +91,8 @@ describe("the restore command", () => {
         "Backup made 2026-12-24 at 08:15 UTC. Rows in it:",
         "  accounts             0",
         "  categories           1",
+        "  trips                0",
+        "  trip_categories      0",
         "  transactions         0",
         "  reimbursement_links  0",
         "  transaction_parts    0",
@@ -101,6 +107,8 @@ describe("the restore command", () => {
         "Restore finished. Rows now in the project:",
         "  accounts             0",
         "  categories           1",
+        "  trips                0",
+        "  trip_categories      0",
         "  transactions         0",
         "  reimbursement_links  0",
         "  transaction_parts    0",

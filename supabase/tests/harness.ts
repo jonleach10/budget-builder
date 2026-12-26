@@ -108,6 +108,27 @@ export function insertSplitRow(user: TestUser): string {
         ('${user.id}', '${splitId}', 1, -250, 'USD', 'personal', null, null)`;
 }
 
+/** The IDs of a trip, its one category and a row in it. */
+export function tripIds(user: TestUser) {
+  const id = (last: string) => `${user.accountId.slice(0, -1)}${last}`;
+  return { trip: id("8"), category: id("9"), row: id("3") };
+}
+
+/** A trip with one planned category, and a $12.50 payment in it. */
+export function insertTrip(user: TestUser): string {
+  const { trip, category, row } = tripIds(user);
+  return `
+    insert into public.trips (id, user_id, name) values ('${trip}', '${user.id}', 'Synthetic Trip');
+    insert into public.trip_categories (id, user_id, trip_id, name, planned_minor)
+      values ('${category}', '${user.id}', '${trip}', 'Lodging', 60000);
+    ${insertTransaction(user, "in-trip", {
+      id: `'${row}'`,
+      type: "'spending'",
+      trip_id: `'${trip}'`,
+      trip_category_id: `'${category}'`,
+    })}`;
+}
+
 /** A login with one account and one category, for a schema stopped part way. */
 export function insertUser(user: TestUser): string {
   return `
@@ -256,11 +277,18 @@ export async function commitAs<T>(
   return result as T;
 }
 
-/** Every table, rule, trigger, function and right the app's schema has, as text. */
+/** Every table, column, rule, policy, trigger, function and right the app's schema has, as text. */
 export async function schemaOf(db: PGlite): Promise<unknown[]> {
   const { rows } = await db.query(`
     select conrelid::regclass::text as on_table, conname as name, pg_get_constraintdef(oid) as what
       from pg_constraint where connamespace = 'public'::regnamespace
+    union all
+    select attrelid::regclass::text, attname, format_type(atttypid, atttypmod) || attnotnull || coalesce(attacl::text, '')
+      from pg_attribute join pg_class on pg_class.oid = attrelid
+      where relnamespace = 'public'::regnamespace and relkind = 'r' and attnum > 0 and not attisdropped
+    union all
+    select polrelid::regclass::text, polname, polpermissive || polcmd::text || polroles::regrole[]::text
+      || pg_get_expr(polqual, polrelid) || pg_get_expr(polwithcheck, polrelid) from pg_policy
     union all
     select tgrelid::regclass::text, tgname, pg_get_triggerdef(oid) from pg_trigger where not tgisinternal
     union all

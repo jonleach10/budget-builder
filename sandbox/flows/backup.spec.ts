@@ -16,6 +16,8 @@ import {
 const TABLES = [
   "accounts",
   "categories",
+  "trips",
+  "trip_categories",
   "transactions",
   "reimbursement_links",
   "transaction_parts",
@@ -25,8 +27,13 @@ const TABLES = [
   "settings",
 ] as const;
 
-/** No seeded row is a reimbursement or split yet. */
-const EMPTY_TABLES: readonly string[] = ["reimbursement_links", "transaction_parts"];
+/** The seed has no trip, reimbursement or split yet. */
+const EMPTY_TABLES: readonly string[] = [
+  "trips",
+  "trip_categories",
+  "reimbursement_links",
+  "transaction_parts",
+];
 
 /** The seed's merchants, US and German, so a match is bank text. */
 const BANK_TEXT = /SAMPLE|Muster|Beispiel/;
@@ -146,7 +153,7 @@ for (const width of WIDTHS) {
 
       const data = JSON.parse(files["data.json"]) as Data;
       const reads = requests.filter((request) => request.url().includes("/rest/v1/"));
-      expect(data.formatVersion).toBe(3);
+      expect(data.formatVersion).toBe(4);
       expect(Object.keys(data.rows).sort()).toEqual([...TABLES].sort());
       for (const table of TABLES) {
         const stored = await countStored(page, reads[0], table);

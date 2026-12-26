@@ -5,7 +5,7 @@
  */
 
 /** Raise this with any change to what the file holds, a new table or column included. */
-export const BACKUP_FORMAT_VERSION = 3;
+export const BACKUP_FORMAT_VERSION = 4;
 
 /** The exact copy's name inside the zip. */
 export const BACKUP_DATA_FILE = "data.json";
@@ -54,6 +54,18 @@ export const BACKUP_TABLES = [
     order: ["id"],
   },
   {
+    name: "trips",
+    columns: ["id", "user_id", "name", "created_at"],
+    generated: [],
+    order: ["id"],
+  },
+  {
+    name: "trip_categories",
+    columns: ["id", "user_id", "trip_id", "name", "position", "planned_minor", "currency"],
+    generated: [],
+    order: ["id"],
+  },
+  {
     name: "transactions",
     columns: [
       "id",
@@ -87,6 +99,8 @@ export const BACKUP_TABLES = [
       "possible_duplicate",
       "transfer_pair_id",
       "created_at",
+      "trip_id",
+      "trip_category_id",
     ],
     generated: [],
     order: ["posted_on", "id"],
@@ -117,6 +131,8 @@ export const BACKUP_TABLES = [
       "type",
       "category_id",
       "note",
+      "trip_id",
+      "trip_category_id",
     ],
     generated: [],
     order: ["id"],

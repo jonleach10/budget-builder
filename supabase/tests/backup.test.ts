@@ -18,6 +18,7 @@ import {
   insertLinkedRows,
   insertSplitRow,
   insertTransaction,
+  insertTrip,
   LOGGED_OUT,
   OTHER,
   OWNER,
@@ -62,6 +63,7 @@ async function seededDatabase(): Promise<PGlite> {
     ${insertTransaction(OWNER, "hidden-row", { hidden: "true", note: "'Not ours'" })};
     ${insertLinkedRows(OWNER)};
     ${insertSplitRow(OWNER)};
+    ${insertTrip(OWNER)};
     ${Array.from({ length: EXTRA_ROWS }, (_, index) =>
       insertTransaction(OWNER, `extra-${index}`),
     ).join(";\n")};
@@ -129,13 +131,15 @@ describe("a backup", () => {
       "settings.csv",
       "transaction_parts.csv",
       "transactions.csv",
+      "trip_categories.csv",
+      "trips.csv",
     ]);
   });
 
   it("keeps every stored value of every row in data.json, hidden rows and labels included", async () => {
     const data = dataIn(await backUp());
 
-    expect(data.formatVersion).toBe(3);
+    expect(data.formatVersion).toBe(4);
     expect(data.madeAt).toBe("2026-12-24T08:15:30.000Z");
     for (const { name } of BACKUP_TABLES) {
       const stored = await storedRows(db, name, OWNER.id);

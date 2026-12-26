@@ -8,6 +8,7 @@ import {
   insertLinkedRows,
   insertSplitRow,
   insertTransaction,
+  insertTrip,
   insertUser,
   linkedIds,
   LOGGED_OUT,
@@ -18,6 +19,7 @@ import {
   schemaOf,
   SECRET_KEY,
   splitIdOf,
+  tripIds,
   undoLinesIn,
   withMfa,
   type Session,
@@ -46,7 +48,14 @@ const idOf = (row: RowName) => ROWS[row][0];
 /** Another user's row, which the owner can't see. */
 const NOT_MINE = id("f1");
 
-type Part = { amount: number; type?: string; category?: string | null; note?: string | null };
+type Part = {
+  amount: number;
+  type?: string;
+  category?: string | null;
+  note?: string | null;
+  /** Left out, the part gets the row's own trip. */
+  trip?: { trip_id: string | null; trip_category_id?: string | null };
+};
 type StoredPart = {
   position: number;
   amount_minor: number;
@@ -82,6 +91,8 @@ beforeAll(async () => {
     );
   }
   await db.exec(insertLinkedRows(OWNER));
+  await db.exec(insertTrip(OWNER));
+  await db.exec(insertTrip(OTHER));
   await db.exec(insertTransaction(OTHER, "not-mine", { id: `'${NOT_MINE}'`, type: "'spending'" }));
 }, 60_000);
 
@@ -89,11 +100,12 @@ afterAll(() => db.close());
 
 function listOf(parts: readonly Part[]): string {
   return JSON.stringify(
-    parts.map(({ amount, type = "spending", category = null, note = null }) => ({
+    parts.map(({ amount, type = "spending", category = null, note = null, trip = {} }) => ({
       amount_minor: amount,
       type,
       category_id: category,
       note,
+      ...trip,
     })),
   );
 }
@@ -269,6 +281,7 @@ describe("a split row, whoever writes to it", () => {
     ["taking one part away", "delete from public.transaction_parts where position = 1", /don't add up/],
     ["taking all parts away", "delete from public.transaction_parts", /don't add up/],
     ["one part more", `${insertPart} values ('${idOf("bill")}', 2, -1, 'USD', 'personal')`, /don't add up/],
+    ["another name for a part", "update public.transaction_parts set note = 'Changed'", /permission denied/],
     ["a part on another row", `${insertPart} values ('${idOf("inReview")}', 0, -1, 'USD', 'personal')`, /Only a split row/],
     ["a part in another currency", `${insertPart} values ('${idOf("bill")}', 2, -1, 'EUR', 'personal')`, /parts_transaction_fkey/],
     ["a part on another user's row", `${insertPart} values ('${NOT_MINE}', 0, -1, 'USD', 'personal')`, /parts_transaction_fkey/],
@@ -319,7 +332,138 @@ describe("a split row, whoever writes to it", () => {
   });
 });
 
+describe("a split row that something else reaches", () => {
+  it("keeps its parts when its file is imported again", async () => {
+    await asOwner(async (tx) => {
+      await setSplit(tx, idOf("bill"), [BOOK, SOAP]);
+      const again = {
+        account_id: OWNER.accountId,
+        fingerprint: "bill",
+        posted_on: "2026-10-01",
+        amount_minor: -3796,
+        currency: "USD",
+        description: "SYNTHETIC SHOP",
+        base_amount_minor: -3796,
+        base_currency: "USD",
+        base_rate: "1",
+        possible_duplicate: false,
+        type: "income",
+      };
+      const { rows } = await tx.query("select public.import_transactions($1::jsonb, '[]', '[]') as counts", [
+        JSON.stringify([again]),
+      ]);
+
+      expect(rows).toEqual([{ counts: { new: 0, skipped: 1, possible_duplicates: 0 } }]);
+      expect(await rowOf(tx, idOf("bill"))).toEqual({ type: "split", ...NOT_SORTED });
+      expect((await partsOf(tx, idOf("bill"))).map(({ note }) => note)).toEqual(["Book", "Dish soap"]);
+    });
+  });
+
+  it("can't become a reimbursement while it has parts", async () => {
+    await expect(
+      asOwner(async (tx) => {
+        await setSplit(tx, idOf("refund"), [{ ...BOOK, amount: 1500 }, { ...SOAP, amount: 500 }]);
+        await tx.query("select public.set_reimbursement($1, '[]')", [idOf("refund")]);
+      }),
+    ).rejects.toThrow(/Only a split row/);
+  });
+
+  it("can be made from a payment whose old link holds nothing", async () => {
+    await asOwner(async (tx) => {
+      const { payment, reimbursement } = linkedIds(OWNER);
+      await tx.query("update public.transactions set type = 'income' where id = $1", [reimbursement]);
+      await setSplit(tx, payment, [{ ...BOOK, amount: -1000 }, { ...SOAP, amount: -250 }]);
+      expect(await partsOf(tx, payment)).toHaveLength(2);
+    });
+  });
+});
+
+describe("a part's trip", () => {
+  const { trip: TRIP, category: LODGING, row: HOTEL } = tripIds(OWNER);
+  const halves: Part[] = [{ ...BOOK, amount: -1000 }, { ...SOAP, amount: -250 }];
+
+  async function tripsOf(tx: Transaction, rowId: string) {
+    const { rows } = await tx.query(
+      "select trip_id, trip_category_id from public.transaction_parts where transaction_id = $1 order by position",
+      [rowId],
+    );
+    return rows;
+  }
+
+  it("is the row's own when the split doesn't mention one, and the row leaves the trip", async () => {
+    await asOwner(async (tx) => {
+      await setSplit(tx, HOTEL, halves);
+
+      expect(await tripsOf(tx, HOTEL)).toEqual(Array(2).fill({ trip_id: TRIP, trip_category_id: LODGING }));
+      const { rows } = await tx.query("select trip_id, trip_category_id from public.transactions where id = $1", [HOTEL]);
+      expect(rows).toEqual([{ trip_id: null, trip_category_id: null }]);
+    });
+  });
+
+  it("can be another one, or none", async () => {
+    await asOwner(async (tx) => {
+      await setSplit(tx, HOTEL, [
+        { ...halves[0], trip: { trip_id: TRIP } },
+        { ...halves[1], trip: { trip_id: null } },
+      ]);
+
+      expect(await tripsOf(tx, HOTEL)).toEqual([
+        { trip_id: TRIP, trip_category_id: null },
+        { trip_id: null, trip_category_id: null },
+      ]);
+    });
+  });
+
+  it("can be changed in place, and takes its trip category with it when it's cleared", async () => {
+    await asOwner(async (tx) => {
+      await setSplit(tx, HOTEL, halves);
+      await tx.exec("update public.transaction_parts set trip_id = null where position = 0");
+
+      expect(await tripsOf(tx, HOTEL)).toEqual([
+        { trip_id: null, trip_category_id: null },
+        { trip_id: TRIP, trip_category_id: LODGING },
+      ]);
+    });
+  });
+
+  it("goes when the trip is deleted, and the part stays", async () => {
+    await asOwner(async (tx) => {
+      await setSplit(tx, HOTEL, halves);
+      await tx.query("delete from public.trips where id = $1", [TRIP]);
+      await endSave(tx);
+
+      expect(await tripsOf(tx, HOTEL)).toEqual(Array(2).fill({ trip_id: null, trip_category_id: null }));
+      expect(await rowOf(tx, HOTEL)).toMatchObject({ type: "split" });
+    });
+  });
+
+  it("can't be another user's", async () => {
+    await refusesAndChangesNothing(
+      (tx) => setSplit(tx, HOTEL, [{ ...halves[0], trip: { trip_id: tripIds(OTHER).trip } }, halves[1]]),
+      /parts_trip_fkey/,
+    );
+  });
+
+  it("can't be put on the split row itself", async () => {
+    await refusesAndChangesNothing(async (tx) => {
+      await setSplit(tx, HOTEL, halves);
+      await tx.query("update public.transactions set trip_id = $1 where id = $2", [TRIP, HOTEL]);
+    }, /split_row_has_no_trip/);
+  });
+});
+
 describe("the check", () => {
+  it("refuses a changed amount on a split row, even by the database's owner", async () => {
+    const own = (await db.clone()) as PGlite;
+    await commitAs(own, withMfa(OWNER), (tx) => setSplit(tx, idOf("bill"), [BOOK, SOAP]));
+
+    await expect(
+      own.exec(`update public.transactions set amount_minor = -3797 where id = '${idOf("bill")}'`),
+    ).rejects.toThrow(/don't add up/);
+    await own.exec(`update public.transactions set amount_minor = -3797 where id = '${idOf("inReview")}'`);
+    await own.close();
+  });
+
   it("leaves out the secret key alone, which a restore uses", async () => {
     const own = (await db.clone()) as PGlite;
     await own.exec("grant select, insert, update on public.transactions to service_role");
@@ -344,7 +488,8 @@ describe("the check", () => {
   });
 });
 
-describe("the migration", () => {
+// Each builds a database from the migrations, which takes seconds on a busy machine.
+describe("the migration", { timeout: 30_000 }, () => {
   it("changes no stored row, linked ones included", async () => {
     const own = await createDatabaseBefore(MIGRATION);
     await own.exec(insertUser(OWNER));
