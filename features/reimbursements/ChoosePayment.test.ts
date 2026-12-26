@@ -48,6 +48,7 @@ function payments(
     payments: list,
     suggested: list.length,
     start,
+    unfit: 0,
   };
 }
 
@@ -183,6 +184,17 @@ describe("Choose Payment", () => {
 
     expect(html).toMatch(/>\$55\.00<div[^>]*>€50\.00<\/div>/);
     expect(partLabels(html)).toEqual(["Part in EUR for SAMPLE HOTEL, Oct 10 · Card"]);
+  });
+
+  it("says which stored link Save Payments removes, and leaves that to Edit Row for Done", () => {
+    const data = payments([TRATTORIA]);
+    const unfit = { payments: { ...data, unfit: 1 } };
+    const text =
+      "A payment linked to this row is hidden, paid back in full or no longer Spending. Saving removes that link.";
+
+    expect(render(unfit)).toContain(text);
+    expect(render(unfit, { submitText: "Done" })).not.toContain(text);
+    expect(render({ payments: data })).not.toContain("Saving removes");
   });
 
   it("waits for its payments, and can't be saved without them", () => {

@@ -32,6 +32,7 @@ import {
   type PaymentsToChoose,
   type PaymentToChoose,
 } from "./choosePayments";
+import { droppedLinksText } from "./linkTexts";
 import type { OpenPayments } from "./usePaymentsToChoose";
 
 const CAPTION = "text-caption text-muted-foreground";
@@ -299,6 +300,9 @@ export function ChoosePaymentForm({
   const [changed, setChanged] = useState<PaymentChoice | null>(start ?? null);
   const choice = changed ?? payments?.start ?? null;
   const back = payments === null || choice === null ? null : handBack(payments, choice);
+  // From Edit Row nothing is stored here, and Edit Row says it before Save Row.
+  const saves = submitText === "Save Payments";
+  const dropped = saves ? droppedLinksText(payments?.unfit ?? 0) : null;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -325,6 +329,7 @@ export function ChoosePaymentForm({
             onChange={setChanged}
           />
         )}
+        {dropped !== null && <p className="text-caption text-moon-mist">{dropped}</p>}
         <FieldError message={saveError ?? error} />
 
         <DialogFooter className="max-md:flex-col-reverse">

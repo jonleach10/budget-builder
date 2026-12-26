@@ -1,5 +1,6 @@
 import type { TransactionType } from "@/features/categorize/transactionType";
 import type { HandedBack } from "@/features/reimbursements/choosePayments";
+import { droppedLinksText } from "@/features/reimbursements/linkTexts";
 import type { ReimbursementSave } from "@/features/reimbursements/saveReimbursement";
 import { TYPE_OPTIONS } from "@/features/rules/rules";
 import {
@@ -129,12 +130,9 @@ export function reimbursementFrom(
  * more. Null when it removes none, or leaves the links alone.
  */
 export function droppedLinks(line: TransactionLine, form: RowForm): string | null {
-  const count = line.unfitPayments ?? 0;
   const replacesLinks = form.payments !== undefined || line.type !== "reimbursement";
-  if (form.type !== "reimbursement" || !replacesLinks || count === 0) return null;
-  return count === 1
-    ? "A payment linked to this row is hidden, paid back in full or no longer Spending. Saving removes that link."
-    : `${count} payments linked to this row are hidden, paid back in full or no longer Spending. Saving removes those links.`;
+  if (form.type !== "reimbursement" || !replacesLinks) return null;
+  return droppedLinksText(line.unfitPayments ?? 0);
 }
 
 /**

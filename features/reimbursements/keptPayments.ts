@@ -32,11 +32,12 @@ export function keptPaymentsFrom(
       accounts: shownAccounts,
     });
     const payments = handBack(data, data.start);
-    const fitting = payments?.links.length ?? 0;
     const counts = row.type === "reimbursement" && !row.hidden;
     return {
-      ...(counts || payments === null || fitting === 0 ? {} : { keptPayments: payments }),
-      ...(fitting === kept.length ? {} : { unfitPayments: kept.length - fitting }),
+      ...(counts || payments === null || payments.links.length === 0
+        ? {}
+        : { keptPayments: payments }),
+      ...(data.unfit === 0 ? {} : { unfitPayments: data.unfit }),
     };
   };
 }

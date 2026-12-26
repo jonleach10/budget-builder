@@ -29,3 +29,11 @@ export function partText({ amount, original }: ShownAmount): string {
 export function leftOverText(amount: string): string {
   return `${amount} left over, counted as income`;
 }
+
+/** Says how many stored links a save removes because their payment no longer fits. */
+export function droppedLinksText(count: number): string | null {
+  if (count === 0) return null;
+  return count === 1
+    ? "A payment linked to this row is hidden, paid back in full or no longer Spending. Saving removes that link."
+    : `${count} payments linked to this row are hidden, paid back in full or no longer Spending. Saving removes those links.`;
+}

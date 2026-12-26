@@ -122,4 +122,3 @@ export async function saveReimbursement(
   const now: ShownRow = { type: "reimbursement", categoryId: null, paired: false };
   return (await editRow(rows, id, { hidden: true }, now)).ok ? { ok: true } : NOT_HIDDEN;
 }
-

@@ -57,9 +57,11 @@ export type PaymentsToChoose = {
   suggested: number;
   /** What to open with: the stored parts, where their payments still fit. */
   start: PaymentChoice;
+  /** How many stored links `start` leaves out, because their payment no longer fits. */
+  unfit: number;
 };
 
-type Choosable = Omit<PaymentsToChoose, "start">;
+type Choosable = Omit<PaymentsToChoose, "start" | "unfit">;
 
 /** A selected payment and its part, as the dialog shows them. */
 export type ChosenPart = {

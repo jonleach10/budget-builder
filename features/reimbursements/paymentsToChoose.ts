@@ -4,6 +4,7 @@ import { rowTitle } from "@/features/transactions/rowTitle";
 import { formatMoney, type Money } from "@/lib/money";
 import {
   choiceFrom,
+  handBack,
   type PaymentsToChoose,
   type PaymentToChoose,
 } from "./choosePayments";
@@ -121,5 +122,7 @@ export function paymentsToChoose({
     payments: [...suggested, ...others].map(toChoose),
     suggested: suggested.length,
   };
-  return { ...data, start: choiceFrom(data, stored) };
+  const start = choiceFrom(data, stored);
+  const fitting = handBack(data, start)?.links.length ?? 0;
+  return { ...data, start, unfit: stored.length - fitting };
 }
