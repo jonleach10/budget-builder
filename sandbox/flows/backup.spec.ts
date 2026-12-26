@@ -82,7 +82,7 @@ async function oneDownload(downloads: Download[]): Promise<void> {
 }
 
 function csvRows(text: string): Record<string, string>[] {
-  return Papa.parse<Record<string, string>>(text, { header: true }).data;
+  return Papa.parse<Record<string, string>>(text, { header: true, skipEmptyLines: true }).data;
 }
 
 /** Asks the database itself how many rows a table has, as the same session. */
