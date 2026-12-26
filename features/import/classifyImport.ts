@@ -68,8 +68,9 @@ function keyOf({ accountId, fingerprint }: RowId): string {
 }
 
 /**
- * Matches the guard in `import_transactions`, and leaves out hidden rows, which
- * that guard doesn't check: the owner took them out of every total.
+ * Matches the guard in `import_transactions`. Hidden rows are out, because the
+ * owner took them out of every total. The guard checks that too, since a row can
+ * be hidden between this read and the save.
  */
 export function isOpenToPairing(row: StoredTransaction): boolean {
   return (
