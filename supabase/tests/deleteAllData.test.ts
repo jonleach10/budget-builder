@@ -128,6 +128,8 @@ describe("delete_all_data", () => {
   it("deletes nobody's rows with the secret key, even with every right", async () => {
     await db.exec(`
       grant all on all tables in schema public to service_role;
+      grant usage on schema auth to service_role;
+      grant execute on all functions in schema auth to service_role;
       grant execute on function public.delete_all_data() to service_role`);
     const before = await everything();
 
