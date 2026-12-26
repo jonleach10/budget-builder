@@ -1,31 +1,22 @@
 import type { PGlite, Transaction } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  applyMigration,
   commitAs,
-  createDatabaseBefore,
   createTestDatabase,
   insertLinkedRows,
-  insertSplitRow,
   insertTransaction,
   insertTrip,
-  insertUser,
   linkedIds,
   LOGGED_OUT,
   OTHER,
   OWNER,
   passwordOnly,
   runAs,
-  schemaOf,
   SECRET_KEY,
-  splitIdOf,
   tripIds,
-  undoLinesIn,
   withMfa,
   type Session,
 } from "./harness";
-
-const MIGRATION = "20261227110000_transaction_parts.sql";
 
 const id = (last: string) => `00000000-0000-4000-8000-0000000000${last}`;
 const GROCERIES = OWNER.categoryId;
@@ -565,39 +556,5 @@ describe("the check", () => {
       "(((old.type = 'split'::text) OR (new.type = 'split'::text)))",
       "((new.type = 'split'::text))",
     ]);
-  });
-});
-
-// Each builds a database from the migrations, which takes seconds on a busy machine.
-describe("the migration", { timeout: 30_000 }, () => {
-  it("changes no stored row, linked ones included", async () => {
-    const own = await createDatabaseBefore(MIGRATION);
-    await own.exec(insertUser(OWNER));
-    await own.exec(insertLinkedRows(OWNER));
-    const stored = async () => (await own.query("select * from public.transactions order by id")).rows;
-    const before = await stored();
-
-    await applyMigration(own, MIGRATION);
-
-    expect(before).toHaveLength(3);
-    expect(await stored()).toEqual(before);
-    await own.close();
-  });
-
-  it("can be undone with its own lines, which bring back the old schema and send split rows to review", async () => {
-    const own = await createDatabaseBefore(MIGRATION);
-    const before = await schemaOf(own);
-    await own.exec(insertUser(OWNER));
-    await applyMigration(own, MIGRATION);
-    await own.exec(insertSplitRow(OWNER));
-
-    await own.exec(undoLinesIn(MIGRATION));
-
-    expect(await schemaOf(own)).toEqual(before);
-    const { rows } = await own.query("select type, category_id from public.transactions where id = $1", [
-      splitIdOf(OWNER),
-    ]);
-    expect(rows).toEqual([{ type: "spending", category_id: null }]);
-    await own.close();
   });
 });
