@@ -2117,7 +2117,7 @@ No screen makes a reimbursement yet. The tickets that add the screens add their 
 2. Open every screen in the sidebar.
 3. Open Transactions for each row's month.
 
-**Result**: every screen opens with its heading, and both rows are listed.
+**Result**: every screen opens with its heading and none says that something can't be loaded, and both rows are listed.
 
 ## A user with no rows
 
