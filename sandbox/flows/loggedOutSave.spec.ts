@@ -7,7 +7,7 @@ import { DESKTOP, expectNoSidewaysScroll, PHONE } from "./widths.ts";
 
 /** AUTH-10: a save from a page that's still open after a log out in another tab. */
 
-const LOGGED_OUT = "You're logged out, so this wasn't saved. Log in again, then save it here.";
+const LOGGED_OUT = "This change wasn't saved, because you're logged out. Log in, then try again here.";
 const TYPED = "Logged out category";
 /** An authenticator code lasts this long, and works once. */
 const CODE_MS = 30_000;
@@ -47,7 +47,15 @@ test("AUTH-10 a save after logging out in another tab says so, and works after l
   await expect(name).toHaveValue(TYPED);
   await expect(page).toHaveURL(/\/settings$/);
   await picture(page, "auth-10-logged-out");
+
+  // On a phone the form is another one, with a message of its own.
   await page.setViewportSize(PHONE);
+  await expect(message).toHaveCount(0);
+  await name.fill(TYPED);
+  await save.click();
+  await expect(message).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Log In" })).toBeVisible();
+  await expect(name).toHaveValue(TYPED);
   await expectNoSidewaysScroll(page);
   await picture(page, "auth-10-logged-out-phone");
   await page.setViewportSize(DESKTOP);

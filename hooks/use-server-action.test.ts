@@ -98,7 +98,7 @@ describe("runServerAction", () => {
 
     expect(results).toEqual([LOGGED_OUT]);
     expect(LOGGED_OUT.message).toBe(
-      "You're logged out, so this wasn't saved. Log in again, then save it here.",
+      "This change wasn't saved, because you're logged out. Log in, then try again here.",
     );
   });
 

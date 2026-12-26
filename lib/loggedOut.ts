@@ -7,7 +7,7 @@ export const LOGGED_OUT_REPLY = "logged-out";
 /** What a save says when the owner is logged out, such as from another tab. */
 export const LOGGED_OUT = {
   ok: false,
-  message: "You're logged out, so this wasn't saved. Log in again, then save it here.",
+  message: "This change wasn't saved, because you're logged out. Log in, then try again here.",
 } as const;
 
 /** Whether a failed save failed because of the session, not the connection. */

@@ -188,7 +188,7 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 3. Click Log In, and log in with the code in the tab it opens. An authenticator code works once, so wait for a new one.
 4. Go back to the first tab and click Add Category again.
 
-**Result**: step 2 stores nothing and says "You're logged out, so this wasn't saved. Log in again, then save it here.", with a Log In button. The name stays in the field, and the address stays `/settings`. Step 4 adds the category.
+**Result**: step 2 stores nothing and says "This change wasn't saved, because you're logged out. Log in, then try again here.", with a Log In button. The name stays in the field, and the address stays `/settings`. Step 4 adds the category.
 
 A lost connection still says "The server can't be reached. Check your connection and try again." (AUTH-09).
 
