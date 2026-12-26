@@ -165,8 +165,9 @@ create constraint trigger changed_split_adds_up
 
 -- Replaces a row's parts, all or nothing. p_parts is a list, in order, of
 -- { amount_minor, type, category_id, note, trip_id, trip_category_id }. A part that
--- mentions neither trip field gets the row's trip. An empty list takes the split away
--- and leaves the row in review, as spending with no category.
+-- mentions neither trip field gets the row's trip, and is refused when the stored
+-- parts are in different ones. An empty list takes the split away and leaves the row
+-- in review, as spending with no category.
 create function public.set_split(p_transaction_id uuid, p_parts jsonb)
 returns void
 language plpgsql
@@ -216,6 +217,23 @@ begin
     into v_row.trip_id, v_row.trip_category_id
     from public.transaction_parts
     where transaction_id = p_transaction_id;
+
+    -- When the parts differ there is no one trip to keep, so a part that mentions
+    -- none would lose its own without a word.
+    if exists (
+      select 1
+      from public.transaction_parts as part
+      where part.transaction_id = p_transaction_id
+        and (part.trip_id is distinct from v_row.trip_id
+          or part.trip_category_id is distinct from v_row.trip_category_id)
+    ) and exists (
+      select 1
+      from jsonb_array_elements(p_parts) as element (part)
+      where not element.part ?| array['trip_id', 'trip_category_id']
+    ) then
+      raise exception 'The parts are in different trips, so each one has to name its trip.'
+        using errcode = '23514';
+    end if;
   end if;
 
   delete from public.transaction_parts where transaction_id = p_transaction_id;

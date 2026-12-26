@@ -290,7 +290,11 @@ describe("a split row, whoever writes to it", () => {
   ])("refuses %s", async (name, sql, reason) => {
     await expect(
       asOwner(async (tx) => {
-        if (!name.includes("no parts")) await split(tx);
+        if (!name.includes("no parts")) {
+          await split(tx);
+          // Checks the split now, so only the write below can be what's refused.
+          await endSave(tx);
+        }
         await tx.query(sql);
       }),
     ).rejects.toThrow(reason);
@@ -410,6 +414,41 @@ describe("a part's trip", () => {
       await setSplit(tx, HOTEL, [{ ...BOOK, amount: -1200 }, { ...SOAP, amount: -50 }]);
 
       expect(await tripsOf(tx, HOTEL)).toEqual(Array(2).fill({ trip_id: TRIP, trip_category_id: LODGING }));
+    });
+  });
+
+  describe("when the parts differ", () => {
+    const inLodging = { trip_id: TRIP, trip_category_id: LODGING };
+
+    it.each<[string, Part["trip"]]>([
+      ["one part is in no trip", { trip_id: null }],
+      ["one part has no trip category", { trip_id: TRIP }],
+    ])("isn't dropped by an edit that doesn't mention it: %s", async (_name, second) => {
+      const parts = [{ ...halves[0], trip: inLodging }, { ...halves[1], trip: second }];
+
+      await refusesAndChangesNothing(async (tx) => {
+        await setSplit(tx, HOTEL, parts);
+        await setSplit(tx, HOTEL, halves);
+      }, /each one has to name its trip/);
+      await refusesAndChangesNothing(async (tx) => {
+        await setSplit(tx, HOTEL, parts);
+        await setSplit(tx, HOTEL, [parts[0], halves[1]]);
+      }, /each one has to name its trip/);
+    });
+
+    it("stays through an edit that names each one", async () => {
+      await asOwner(async (tx) => {
+        await setSplit(tx, HOTEL, [
+          { ...halves[0], trip: inLodging },
+          { ...halves[1], trip: { trip_id: null } },
+        ]);
+        await setSplit(tx, HOTEL, [
+          { ...BOOK, amount: -1200, trip: inLodging },
+          { ...SOAP, amount: -50, trip: { trip_id: null } },
+        ]);
+
+        expect(await tripsOf(tx, HOTEL)).toEqual([inLodging, { trip_id: null, trip_category_id: null }]);
+      });
     });
   });
 
