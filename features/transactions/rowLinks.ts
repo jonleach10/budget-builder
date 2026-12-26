@@ -14,13 +14,14 @@ import { transactionsHref } from "./transactionsParams";
 
 /** The other row of a link, as Edit Row lists it. */
 export type LinkedLine = {
-  id: string;
   title: string;
   /** Its date and account, or null on an account that isn't shown. */
   detail: string | null;
   amount: string;
-  /** The part this link uses, when `amount` is the whole row's. */
-  part: string | null;
+  /** The bank's own currency under a dollar amount, when either row is foreign. */
+  original: string | null;
+  /** Says whether `amount` is the part this link uses, or names that part. */
+  part: string;
   /** Where to see it, when it's in another month and on a shown account. */
   month: { href: string; text: string } | null;
 };
@@ -45,6 +46,7 @@ export type RowLinks =
 
 const WAITING = "Waiting for a payment";
 const PAYMENT_NOT_SHOWN = "Pays back a payment that isn't shown";
+const PART_USED = "Part used";
 
 type NamedRow = NamedLink["payment"];
 
@@ -56,11 +58,19 @@ function shownOf({ amount, base }: NamedRow, money: CountedMoney): Money {
   return amount.currency === base.currency ? money.amount : money.base;
 }
 
-/** Part of a row, in the currency the row shows first. */
-function partOf(row: NamedRow, minor: number): string {
+/** Money on a row as the list shows it, with a foreign row's own amount under the dollars. */
+function amountsOf(row: NamedRow, money: CountedMoney) {
+  return {
+    amount: formatMoney(shownOf(row, money)),
+    original:
+      row.amount.currency === row.base.currency ? null : formatMoney(money.amount),
+  };
+}
+
+function partOf(row: NamedRow, minor: number) {
   const amount = { minor, currency: row.amount.currency };
   const base = convertMoney(amount, row.baseRate, row.base.currency);
-  return formatMoney(shownOf(row, { amount, base }));
+  return amountsOf(row, { amount, base });
 }
 
 function monthOf({ postedOn }: { postedOn: string }): string {
@@ -86,26 +96,37 @@ function nameOf(other: NamedRow, month: string, accounts: AccountNames) {
   };
 }
 
-/** Shows what came off the payment. Of a row that isn't shown, only the date and the part. */
+/**
+ * Shows what came off the payment, in dollars at the payment's rate, so the parts
+ * add up to what counts. The money back can show other dollars at its own rate, so
+ * the euros go with them. Of a row that isn't shown, only the date and the part.
+ */
 function paidBackLine(link: NamedLink, month: string, accounts: AccountNames): LinkedLine {
-  const { reimbursementId: id, reimbursement, payment, countedMinor } = link;
-  const name = nameOf(reimbursement, month, accounts) ?? {
-    title: shortDateAsOf(reimbursement.postedOn, month),
-    detail: null,
-    month: null,
+  const { reimbursement, payment, amountMinor, countedMinor } = link;
+  const cameOff = partOf(payment, countedMinor);
+  const name = nameOf(reimbursement, month, accounts);
+  if (name === null) {
+    const title = shortDateAsOf(reimbursement.postedOn, month);
+    return { title, detail: null, month: null, ...cameOff, part: PART_USED };
+  }
+  return {
+    ...name,
+    amount: cameOff.amount,
+    original: cameOff.original ?? partOf(reimbursement, amountMinor).original,
+    part: PART_USED,
   };
-  return { id, ...name, amount: partOf(payment, countedMinor), part: null };
 }
 
 /** Shows the payment's own amount and the part of the reimbursement it uses. */
 function paysBackLine(link: NamedLink, month: string, accounts: AccountNames): LinkedLine {
-  const { paymentId: id, payment, reimbursement, amountMinor } = link;
-  const part = partOf(reimbursement, amountMinor);
+  const { payment, reimbursement, amountMinor } = link;
+  const used = partOf(reimbursement, amountMinor);
   const name = nameOf(payment, month, accounts);
   if (name === null) {
-    return { id, title: PAYMENT_NOT_SHOWN, detail: null, month: null, amount: part, part: null };
+    return { title: PAYMENT_NOT_SHOWN, detail: null, month: null, ...used, part: PART_USED };
   }
-  return { id, ...name, amount: formatMoney(shownOf(payment, payment)), part };
+  const own = used.original === null ? "" : ` (${used.original})`;
+  return { ...name, ...amountsOf(payment, payment), part: `Part ${used.amount}${own}` };
 }
 
 function paymentLinks(

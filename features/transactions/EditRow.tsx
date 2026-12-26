@@ -111,6 +111,7 @@ export function EditRowFields({
   form,
   categories,
   fieldId,
+  saving,
   onChange,
   onLeave,
 }: {
@@ -118,6 +119,7 @@ export function EditRowFields({
   form: RowForm;
   categories: TransactionsScreenData["categories"];
   fieldId: string;
+  saving: boolean;
   onChange: (form: RowForm) => void;
   /** Called as the owner goes to a linked row's month. */
   onLeave: () => void;
@@ -192,7 +194,7 @@ export function EditRowFields({
 
       <PairWarning text={pairWarning(line, form)} />
 
-      <LinkedRows links={line.links} onLeave={onLeave} />
+      <LinkedRows links={line.links} saving={saving} onLeave={onLeave} />
 
       <CheckField
         id={`${fieldId}-hidden`}
@@ -208,6 +210,8 @@ type EditRowProps = {
   line: TransactionLine;
   categories: TransactionsScreenData["categories"];
   onClose: () => void;
+  /** Called instead of `onClose` as the owner goes to a linked row's month. */
+  onLeave?: () => void;
   /** Called with the row after it saved, before the dialog closes. */
   onSaved?: (line: TransactionLine) => void;
   /**
@@ -226,6 +230,7 @@ export function EditRowForm({
   line,
   categories,
   onClose,
+  onLeave = onClose,
   onSaved,
   onSaving,
 }: EditRowProps) {
@@ -277,8 +282,9 @@ export function EditRowForm({
           form={form}
           categories={categories}
           fieldId={fieldId}
+          saving={saving}
           onChange={setForm}
-          onLeave={onClose}
+          onLeave={onLeave}
         />
 
         <FieldError message={saveError} />
@@ -302,6 +308,7 @@ export function EditRowDialog({
   line,
   categories,
   onClose,
+  onLeave,
   onSaved,
   onSaving,
 }: Omit<EditRowProps, "line"> & { line: TransactionLine | null }) {
@@ -320,6 +327,7 @@ export function EditRowDialog({
             line={line}
             categories={categories}
             onClose={onClose}
+            onLeave={onLeave}
             onSaved={onSaved}
             onSaving={onSaving}
           />

@@ -97,6 +97,7 @@ describe("a reimbursement saved by set_reimbursement", () => {
     const reimbursement = {
       type: "reimbursement",
       hidden: false,
+      postedOn: "2026-11-03",
       amount: { minor: 15400, currency: "USD" },
       base: { minor: 15400, currency: "USD" },
       baseRate: "1",
@@ -114,6 +115,7 @@ describe("a reimbursement saved by set_reimbursement", () => {
           payment: {
             type: "spending",
             hidden: false,
+            postedOn: "2026-10-28",
             amount: { minor: -20000, currency: "USD" },
             base: { minor: -20000, currency: "USD" },
             baseRate: "1",
@@ -128,6 +130,7 @@ describe("a reimbursement saved by set_reimbursement", () => {
           payment: {
             type: "spending",
             hidden: false,
+            postedOn: "2026-10-10",
             amount: { minor: -10000, currency: "EUR" },
             base: { minor: -10800, currency: "USD" },
             baseRate: "1.08",
@@ -159,16 +162,16 @@ describe("a reimbursement saved by set_reimbursement", () => {
     const october = await linksOn("2026-10", "us-and-germany");
     expect(october.get(DINNER)).toMatchObject({
       counted: "$100.00",
-      paidBack: [{ detail: "Nov 3 · Checking", amount: "$100.00" }],
+      paidBack: [{ detail: "Nov 3 · Checking", amount: "$100.00", original: null }],
     });
     expect(october.get(HOTEL)).toMatchObject({
       counted: "$54.00",
-      paidBack: [{ detail: "Nov 3 · Checking", amount: "$54.00" }],
+      paidBack: [{ detail: "Nov 3 · Checking", amount: "$54.00", original: "€50.00" }],
     });
     expect((await linksOn("2026-11", "us-and-germany")).get(FRIEND)).toMatchObject({
       paysBack: [
-        { detail: "Oct 10 · Girokonto", amount: "-$108.00", part: "$54.00" },
-        { detail: "Oct 28 · Checking", amount: "-$200.00", part: "$100.00" },
+        { detail: "Oct 10 · Girokonto", amount: "-$108.00", original: "-€100.00", part: "Part $54.00" },
+        { detail: "Oct 28 · Checking", amount: "-$200.00", part: "Part $100.00" },
       ],
       leftOver: null,
     });

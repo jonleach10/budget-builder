@@ -1,9 +1,43 @@
 "use client";
 
+import type { MouseEvent } from "react";
 import { IntentLink } from "@/components/intent-link";
+import { cn } from "@/lib/utils";
 import type { LinkedLine, RowLinks } from "./rowLinks";
 
-function LinkedRow({ line, onLeave }: { line: LinkedLine; onLeave: () => void }) {
+type Leaving = {
+  /** While its form saves, a link does nothing, so the reply finds the form. */
+  saving: boolean;
+  /** Called as the owner goes to another month. */
+  onLeave: () => void;
+};
+
+function MonthLink({
+  month,
+  saving,
+  onLeave,
+}: Leaving & { month: NonNullable<LinkedLine["month"]> }) {
+  function handleClick(event: MouseEvent) {
+    if (saving) event.preventDefault();
+    // Edit Row would open again on this row when its month does.
+    else onLeave();
+  }
+
+  return (
+    <IntentLink
+      href={month.href}
+      onClick={handleClick}
+      aria-disabled={saving || undefined}
+      className={cn(
+        "inline-flex min-h-11 items-center rounded-sm text-caption text-foreground underline underline-offset-2 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-ring md:min-h-0",
+        saving && "cursor-not-allowed opacity-50",
+      )}>
+      {month.text}
+    </IntentLink>
+  );
+}
+
+function LinkedRow({ line, ...leaving }: Leaving & { line: LinkedLine }) {
   return (
     <li className="flex items-start justify-between gap-3 py-2 first:pt-0">
       <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -11,21 +45,14 @@ function LinkedRow({ line, onLeave }: { line: LinkedLine; onLeave: () => void })
         {line.detail !== null && (
           <div className="text-caption text-muted-foreground">{line.detail}</div>
         )}
-        {line.month !== null && (
-          <IntentLink
-            href={line.month.href}
-            // Edit Row would open again on this row when its month does.
-            onClick={onLeave}
-            className="inline-flex min-h-11 items-center rounded-sm text-caption text-foreground underline underline-offset-2 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-ring md:min-h-0">
-            {line.month.text}
-          </IntentLink>
-        )}
+        {line.month !== null && <MonthLink month={line.month} {...leaving} />}
       </div>
       <div className="shrink-0 text-right tabular-nums">
         <div className="text-foreground">{line.amount}</div>
-        {line.part !== null && (
-          <div className="text-caption text-muted-foreground">{`Part ${line.part}`}</div>
+        {line.original !== null && (
+          <div className="text-caption text-muted-foreground">{line.original}</div>
         )}
+        <div className="text-caption text-muted-foreground">{line.part}</div>
       </div>
     </li>
   );
@@ -37,12 +64,8 @@ function LinkedRow({ line, onLeave }: { line: LinkedLine; onLeave: () => void })
  */
 export function LinkedRows({
   links,
-  onLeave,
-}: {
-  links: RowLinks | null;
-  /** Called as the owner goes to another month. */
-  onLeave: () => void;
-}) {
+  ...leaving
+}: Leaving & { links: RowLinks | null }) {
   if (links === null) return null;
   const isPayment = links.kind === "payment";
   const lines = isPayment ? links.paidBack : links.paysBack;
@@ -55,8 +78,9 @@ export function LinkedRows({
       className="rounded-xl bg-frost-wash px-4 py-3 text-body-sm shadow-hairline">
       <h3 className="mb-2 text-caption font-medium text-muted-foreground">{title}</h3>
       <ul className="divide-y divide-border">
-        {lines.map((line) => (
-          <LinkedRow key={line.id} line={line} onLeave={onLeave} />
+        {lines.map((line, index) => (
+          // A row on a hidden account has no ID here, and the order never changes.
+          <LinkedRow key={index} line={line} {...leaving} />
         ))}
       </ul>
       {isPayment ? (
@@ -66,7 +90,7 @@ export function LinkedRows({
         </div>
       ) : (
         <p className="text-caption text-muted-foreground">
-          {links.leftOver ?? "Nothing left over."}
+          {`${links.leftOver ?? "Nothing left over"}.`}
         </p>
       )}
     </section>

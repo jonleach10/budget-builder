@@ -63,6 +63,7 @@ function fieldsProps(row: TransactionLine, form: RowForm = rowForm(row)) {
     form,
     categories: CATEGORIES,
     fieldId: "edit",
+    saving: false,
     onChange: () => {},
     onLeave: () => {},
   };
@@ -182,11 +183,11 @@ describe("the bank's fields", () => {
 
 describe("the linked rows", () => {
   const other = {
-    id: "other",
     title: "SAMPLE OTHER",
     detail: "Nov 3 · Savings",
-    amount: "$100.00",
-    part: null,
+    amount: "$108.00",
+    original: "€100.00",
+    part: "Part used",
     month: { href: "/transactions?month=2026-11", text: "Show in November 2026" },
   };
 
@@ -196,10 +197,22 @@ describe("the linked rows", () => {
     );
 
     expect(html).toMatch(/<section aria-label="Paid Back"/);
-    for (const text of ["SAMPLE OTHER", "Nov 3 · Savings", "$100.00", ">Counted<", ">$60.00<"]) {
+    for (const text of ["SAMPLE OTHER", "Nov 3 · Savings", ">Counted<", ">$60.00<"]) {
       expect(html).toContain(text);
     }
+    expect(html).toMatch(/>\$108\.00<\/div><div[^>]*>€100\.00<\/div><div[^>]*>Part used</);
     expect(html).toMatch(/<a[^>]*href="\/transactions\?month=2026-11"[^>]*>Show in November 2026</);
+    expect(html).not.toContain("aria-disabled");
+  });
+
+  it("say their link is unavailable while the row saves", () => {
+    const row = line({ links: { kind: "payment", counted: "$60.00", paidBack: [other] } });
+    const html = renderToStaticMarkup(
+      createElement(EditRowFields, { ...fieldsProps(row), saving: true }),
+    );
+
+    const [link] = html.match(/<a[^>]*>Show in November 2026</) ?? [];
+    expect(link).toContain('aria-disabled="true"');
   });
 
   it("list what a reimbursement pays back, with the part it uses", () => {
@@ -207,7 +220,7 @@ describe("the linked rows", () => {
       line({
         links: {
           kind: "reimbursement",
-          paysBack: [{ ...other, amount: "-$200.00", part: "$100.00", month: null }],
+          paysBack: [{ ...other, amount: "-$200.00", part: "Part $100.00", month: null }],
           leftOver: null,
           notes: [],
         },
@@ -229,7 +242,7 @@ describe("the linked rows", () => {
       }),
     );
 
-    expect(html).toContain(leftOver);
+    expect(html).toContain(`${leftOver}.`);
     expect(html).not.toContain("Nothing left over.");
   });
 

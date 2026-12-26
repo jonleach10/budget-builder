@@ -1,6 +1,6 @@
 import { convertMoney } from "@/features/fx/convertMoney";
 import { countingLinksByRow } from "@/features/reimbursements/countedAmounts";
-import type { NamedLink } from "@/features/reimbursements/readLinks";
+import type { DatedLink } from "@/features/reimbursements/readLinks";
 import { formatMoney } from "@/lib/money";
 import { shortDateAsOf } from "./months";
 import type { LedgerRow } from "./rows";
@@ -16,7 +16,7 @@ export type PaidBack = {
 };
 
 /** Names no account, so it reads the same when US Only hides the money back's. */
-function noteOf(link: NamedLink, { view, month }: ScreenParams): string {
+function noteOf(link: DatedLink, { view, month }: ScreenParams): string {
   const { payment, reimbursement, countedMinor } = link;
   const amount = { minor: countedMinor, currency: payment.amount.currency };
   const cameOff =
@@ -26,7 +26,7 @@ function noteOf(link: NamedLink, { view, month }: ScreenParams): string {
   return `Paid back ${formatMoney(cameOff)} on ${shortDateAsOf(reimbursement.postedOn, month)}`;
 }
 
-export function paidBackFrom(links: readonly NamedLink[], params: ScreenParams) {
+export function paidBackFrom(links: readonly DatedLink[], params: ScreenParams) {
   const linksById = countingLinksByRow(links);
 
   return (row: LedgerRow): PaidBack | null => {

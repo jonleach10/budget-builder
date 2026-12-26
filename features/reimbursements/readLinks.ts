@@ -6,6 +6,7 @@ import type { ReimbursementLink } from "./countedAmounts";
 type StoredLinkedRow = {
   type: string | null;
   hidden: boolean;
+  posted_on: string;
   amount_minor: number;
   currency: string;
   base_amount_minor: number;
@@ -14,7 +15,6 @@ type StoredLinkedRow = {
 };
 
 type StoredNamedRow = StoredLinkedRow & {
-  posted_on: string;
   account_id: string;
   description: string;
   note: string | null;
@@ -29,11 +29,16 @@ type StoredLink<Row> = {
   payment: Row;
 };
 
-type LinkedRow = ReimbursementLink["payment"];
+type LinkedRow = ReimbursementLink["payment"] & { postedOn: string };
+
+/** A link with the day each row posted, and none of their text. */
+export type DatedLink = ReimbursementLink & {
+  reimbursement: LinkedRow;
+  payment: LinkedRow;
+};
 
 /** What a screen says about a link's other row, beside what its figures need. */
 type NamedRow = LinkedRow & {
-  postedOn: string;
   accountId: string;
   description: string;
   note: string | null;
@@ -46,14 +51,16 @@ export type NamedLink = ReimbursementLink & {
 };
 
 const LINKED_ROW_COLUMNS =
-  "type, hidden, amount_minor, currency, base_amount_minor, base_currency, base_rate";
+  "type, hidden, posted_on, amount_minor, currency, " +
+  "base_amount_minor, base_currency, base_rate";
 
-const NAMED_ROW_COLUMNS = `${LINKED_ROW_COLUMNS}, posted_on, account_id, description, note`;
+const NAMED_ROW_COLUMNS = `${LINKED_ROW_COLUMNS}, account_id, description, note`;
 
 function toLinkedRow(row: StoredLinkedRow): LinkedRow {
   return {
     type: row.type,
     hidden: row.hidden,
+    postedOn: row.posted_on,
     amount: { minor: row.amount_minor, currency: row.currency },
     base: { minor: row.base_amount_minor, currency: row.base_currency },
     baseRate: row.base_rate,
@@ -63,7 +70,6 @@ function toLinkedRow(row: StoredLinkedRow): LinkedRow {
 function toNamedRow(row: StoredNamedRow): NamedRow {
   return {
     ...toLinkedRow(row),
-    postedOn: row.posted_on,
     accountId: row.account_id,
     description: row.description,
     note: row.note,
@@ -103,9 +109,7 @@ async function readLinks<Stored, Row>(
  * and the money back for it can be in different ones. Both rows come with each
  * link, so a screen can read this alongside its own rows.
  */
-export function readReimbursementLinks(
-  client: SupabaseClient,
-): Promise<ReimbursementLink[]> {
+export function readReimbursementLinks(client: SupabaseClient): Promise<DatedLink[]> {
   return readLinks(client, LINKED_ROW_COLUMNS, toLinkedRow);
 }
 

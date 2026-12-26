@@ -271,11 +271,11 @@ describe("TransactionsScreen", () => {
 
   describe("reimbursements", () => {
     const friend = {
-      id: "friend",
       title: "SAMPLE FRIEND",
       detail: "Nov 3 · Savings",
       amount: "$100.00",
-      part: null,
+      original: null,
+      part: "Part used",
       month: null,
     };
     const moneyIn = (links: TransactionLine["links"]) =>

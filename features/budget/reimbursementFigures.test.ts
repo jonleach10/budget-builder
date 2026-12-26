@@ -324,6 +324,8 @@ describe("the links read", () => {
 
     const reads = recording.requests.filter(({ table }) => table === "reimbursement_links");
     expect(reads.map(({ wave, rows }) => [wave, rows])).toEqual([[1, 1]]);
+    // No screen here shows the other row's text or account, so none reads it.
+    expect(reads[0].columns).not.toMatch(/description|note|account_id/);
     expect(recording.serialRoundTrips()).toBe(1);
   });
 });

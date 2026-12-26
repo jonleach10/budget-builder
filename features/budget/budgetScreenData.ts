@@ -1,4 +1,4 @@
-import type { NamedLink } from "@/features/reimbursements/readLinks";
+import type { DatedLink } from "@/features/reimbursements/readLinks";
 import { rowTitle, type RowTitle } from "@/features/transactions/rowTitle";
 import { formatMoney, formatPlainAmount, sumMinor } from "@/lib/money";
 import type { Country } from "./budget";
@@ -37,7 +37,7 @@ export type TransactionLine = RowTitle & {
 
 export type BudgetData = ViewData & {
   /** Every link. The money back can be in another month. */
-  links: readonly NamedLink[];
+  links: readonly DatedLink[];
 };
 
 export type BudgetLine = {

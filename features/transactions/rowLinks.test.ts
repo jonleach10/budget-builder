@@ -84,11 +84,11 @@ describe("a pair in different months", () => {
       counted: "$100.00",
       paidBack: [
         {
-          id: "friend",
           title: "SAMPLE FRIEND",
           detail: "Nov 3 · Sandbox Savings",
           amount: "$100.00",
-          part: null,
+          original: null,
+          part: "Part used",
           month: { href: "/transactions?month=2026-11", text: "Show in November 2026" },
         },
       ],
@@ -100,11 +100,11 @@ describe("a pair in different months", () => {
       kind: "reimbursement",
       paysBack: [
         {
-          id: "dinner",
           title: "SAMPLE DINNER",
           detail: "Oct 28 · Sandbox Checking",
           amount: "-$200.00",
-          part: "$100.00",
+          original: null,
+          part: "Part $100.00",
           month: { href: "/transactions?month=2026-10", text: "Show in October 2026" },
         },
       ],
@@ -192,22 +192,44 @@ describe("nothing", () => {
 });
 
 describe("two currencies", () => {
-  it("shows what came off a euro payment in dollars, as its amount is", async () => {
+  it("shows what came off a euro payment in dollars, as its amount is, with the euros", async () => {
     const links = [storedLink(friend, hotel, 10000, 9259)];
 
     expect(await linksOf(hotel, [hotel, friend], links)).toMatchObject({
       counted: "$116.00",
-      paidBack: [{ amount: "$100.00" }],
+      paidBack: [{ amount: "$100.00", original: "€92.59", part: "Part used" }],
+    });
+    expect(await linksOf(friend, [hotel, friend], links)).toMatchObject({
+      paysBack: [{ amount: "-$216.00", original: "-€200.00", part: "Part $100.00" }],
     });
   });
 
-  it("shows a euro reimbursement's part and what's left over in dollars", async () => {
+  it("shows a euro reimbursement's part in dollars, with the euros, on both rows", async () => {
     const bill = { ...dinner, amount_minor: -10000, base_amount_minor: -10000 };
     const links = [storedLink(euros, bill, 9091, 10000)];
 
     expect(await linksOf(euros, [bill, euros], links)).toMatchObject({
-      paysBack: [{ amount: "-$100.00", part: "$100.00" }],
+      paysBack: [{ amount: "-$100.00", original: null, part: "Part $100.00 (€90.91)" }],
       leftOver: "$21.00 left over, counted as income",
+    });
+    expect(await linksOf(bill, [bill, euros], links)).toMatchObject({
+      paidBack: [{ amount: "$100.00", original: "€90.91", part: "Part used" }],
+    });
+  });
+
+  it("holds the same euros on both rows when their rates make the dollars differ", async () => {
+    // €50.00 is $55.00 on its own row at 1.10, and takes $54.00 off the hotel at 1.08.
+    const guest = { ...euros, amount_minor: 5000, base_amount_minor: 5500 };
+    const links = [storedLink(guest, hotel, 5000)];
+
+    expect(await linksOf(hotel, [hotel, guest], links)).toMatchObject({
+      counted: "$162.00",
+      paidBack: [{ amount: "$54.00", original: "€50.00", part: "Part used" }],
+    });
+    expect(await linksOf(guest, [hotel, guest], links)).toMatchObject({
+      paysBack: [
+        { amount: "-$216.00", original: "-€200.00", part: "Part $55.00 (€50.00)" },
+      ],
     });
   });
 });
@@ -220,9 +242,27 @@ describe("US Only, with the other row on a German account", () => {
       kind: "payment",
       counted: "$100.00",
       paidBack: [
-        { id: "euros", title: "Oct 30", detail: null, amount: "$100.00", part: null, month: null },
+        {
+          title: "Oct 30",
+          detail: null,
+          amount: "$100.00",
+          original: null,
+          part: "Part used",
+          month: null,
+        },
       ],
     });
+  });
+
+  it("sends the browser no ID, name or account of a hidden row", async () => {
+    const rows = [dinner, friend, hotel, euros];
+    const links = [storedLink(euros, dinner, 9091, 10000), storedLink(friend, hotel, 10000, 9259)];
+
+    for (const month of [OCTOBER, NOVEMBER]) {
+      const { lines } = await load(month, rows, links, "us-only");
+      expect(lines).toHaveLength(1);
+      expect(JSON.stringify(lines)).not.toMatch(/euros|hotel|giro|€/i);
+    }
   });
 
   it("says the payment isn't shown, and names neither it nor its account", async () => {

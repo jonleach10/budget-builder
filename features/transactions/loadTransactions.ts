@@ -110,8 +110,9 @@ async function readMonthRows(
 
 /**
  * With US Only, German accounts and their rows are left out of the list and the
- * filters. A link to one of those rows still counts, and doesn't name it. The countries setting is read alongside the rows, and a failed
- * settings read throws, as it did when the page read it first.
+ * filters. A link to one of those rows still counts, and doesn't name it. The
+ * countries setting is read alongside the rows, and a failed settings read
+ * throws, as it did when the page read it first.
  */
 export async function loadTransactionsScreen(
   month: string,

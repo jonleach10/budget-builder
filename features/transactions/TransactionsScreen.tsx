@@ -538,6 +538,13 @@ function ReadyTransactions({
       window.history.replaceState(null, "", href);
     }
   }
+
+  /** A linked row's month opens for that one row, so no filter may leave it out. */
+  function showOtherMonth() {
+    setEditingId(null);
+    setHeld((current) => ({ ...current, filters: clearFilters(current.filters) }));
+  }
+
   // The controls follow each keystroke at once. The rows follow the deferred
   // filters, which React lets a newer keystroke interrupt, so typing on a phone
   // doesn't wait for a long month's rows.
@@ -581,6 +588,7 @@ function ReadyTransactions({
             line={editing}
             categories={screen.categories}
             onClose={() => setEditingId(null)}
+            onLeave={showOtherMonth}
             onSaving={showEdit}
           />
         </>
