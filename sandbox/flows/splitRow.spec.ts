@@ -67,6 +67,8 @@ test("SPL-01 parts that don't add up are refused, a split reads back with its ro
     for (const [name, path] of SCREENS) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1, name }), path).toBeVisible();
+      // A screen keeps its heading when its rows can't be read.
+      await expect(page.getByText("can't be loaded"), path).toHaveCount(0);
     }
     await page.goto(`/transactions?month=${row.posted_on.slice(0, 7)}`);
     await expect(page.getByText(row.description).first()).toBeVisible();

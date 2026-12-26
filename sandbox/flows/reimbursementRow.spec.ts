@@ -32,6 +32,8 @@ test("RMB-02 every screen opens with a reimbursement stored, and its row is stil
     for (const [name, path] of SCREENS) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1, name }), path).toBeVisible();
+      // A screen keeps its heading when its rows can't be read.
+      await expect(page.getByText("can't be loaded"), path).toHaveCount(0);
     }
     for (const { posted_on, description } of [payment, moneyIn]) {
       await page.goto(`/transactions?month=${posted_on.slice(0, 7)}`);
