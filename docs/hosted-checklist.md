@@ -179,8 +179,8 @@ Run this part during go-live (#72), straight after the deploy steps create the V
 
 ### G9. Logged-out visitors reach only the intro and Log In
 
-- **Where:** a Safari private window, at your app's address, then at the address followed by `/overview`, then by `/transactions`.
-- **Pass:** the first shows the public intro, with no figures. The other two show Log In, and no budget screen.
+- **Where:** a Safari private window, at your app's address, then at the address followed by `/overview`, then by `/transactions`. After that, two addresses that Next turns into the intro's before it checks the login: `/.rsc` and `/_next/data/x/index/overview.json`. The app's own server refuses both, but Vercel handles such addresses itself.
+- **Pass:** the first shows the public intro, with no figures. `/overview` and `/transactions` show Log In, and no budget screen. The last two show no figure and no budget screen, whatever else they show.
 - **On a fail:** use off switch A below, then file a fix ticket that blocks #72.
 
 ### G10. Security headers
