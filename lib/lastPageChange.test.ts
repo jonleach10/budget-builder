@@ -1,198 +1,185 @@
 import { describe, expect, it, vi } from "vitest";
-import { keepLastPageChange, type PageWindow } from "./lastPageChange";
+import { keepLastPageChange } from "./lastPageChange";
 
-/** The headers Next's router sends for a page, and for a page fetched ahead. */
+const HERE = "https://app.example/accounts";
+const FIRST = "https://app.example/accounts?account=a";
+const SECOND = "https://app.example/accounts?account=b";
+
+/** The headers Next's router sends for a page. A page fetched ahead in full has the same. */
 const PAGE = { headers: { rsc: "1", "next-router-state-tree": "x" } };
-const AHEAD = { headers: { rsc: "1", "next-router-prefetch": "1" } };
+const SAVE = { method: "POST", headers: { "next-action": "x" } };
 
 const LOST = new TypeError("Load failed");
 
-/** One answer the test gives by hand. */
-function answer() {
-  let give: (response: Response) => void = () => {};
-  let lose: (error: unknown) => void = () => {};
-  const reply = new Promise<Response>((resolve, reject) => {
-    give = resolve;
-    lose = reject;
-  });
-  return { reply, give, lose };
-}
-
-/** A window whose replies the test gives in turn, with no real waiting between tries. */
-function setUp(...replies: Promise<Response>[]) {
-  const sent = vi.fn<typeof fetch>(() => replies.shift() ?? new Promise(() => {}));
-  const win: PageWindow = { fetch: sent, location: { href: "https://app.example/accounts" } };
-  const waits: number[] = [];
-  const pageChanged = keepLastPageChange(win, async (milliseconds) => {
-    waits.push(milliseconds);
-  });
-  return { win, sent, waits, pageChanged };
-}
-
-/** Whether the promise has settled, once everything already due has run. */
-async function settled(promise: Promise<unknown>): Promise<boolean> {
-  let done = false;
-  const mark = () => {
-    done = true;
-  };
-  promise.then(mark, mark);
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  return done;
-}
-
-/** A reply whose connection drops after its first bytes. */
-function cutOff(): Response {
-  let pulls = 0;
-  return new Response(
-    new ReadableStream({
-      pull(controller) {
-        pulls += 1;
-        if (pulls === 1) controller.enqueue(new TextEncoder().encode("half"));
-        else controller.error(LOST);
-      },
-    }),
+/** A window whose requests the test answers or loses by hand, in the order they were sent. */
+function setUp() {
+  const replies: { give: (reply: Response) => void; lose: () => void }[] = [];
+  const send = vi.fn<typeof fetch>(
+    () =>
+      new Promise((resolve, reject) => {
+        replies.push({ give: resolve, lose: () => reject(LOST) });
+      }),
   );
+  const loads: string[] = [];
+  const win = {
+    fetch: send as typeof fetch,
+    location: {
+      href: HERE,
+      assign: (url: string) => void loads.push(`assign ${url}`),
+      replace: (url: string) => void loads.push(`replace ${url}`),
+    },
+  };
+  const wait = vi.fn(async () => {});
+  const chosen = keepLastPageChange(win, wait);
+  return { win, send, replies, loads, wait, chosen };
 }
 
-describe("a page request that's lost", () => {
-  it("fails for the latest page change, so Next loads that address in full", async () => {
-    const { win, sent, pageChanged } = setUp(Promise.reject(LOST));
-    pageChanged();
+/** What has become of a request, once everything already due has run. */
+async function stateOf(request: Promise<Response>): Promise<"waits" | "answered" | "failed"> {
+  let state: "waits" | "answered" | "failed" = "waits";
+  request.then(
+    () => (state = "answered"),
+    () => (state = "failed"),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  return state;
+}
 
-    await expect(win.fetch("/accounts?account=a", PAGE)).rejects.toBe(LOST);
-    expect(sent).toHaveBeenCalledTimes(1);
+describe("a page request lost while a choice waits for its page", () => {
+  it("loads that choice in full, once, whichever request was lost", async () => {
+    const { win, replies, loads, chosen } = setUp();
+    chosen(FIRST, "push");
+    const first = win.fetch(FIRST, PAGE);
+    chosen(SECOND, "push");
+    const second = win.fetch(SECOND, PAGE);
+
+    replies[1].lose();
+    expect(await stateOf(second)).toBe("waits");
+    expect(loads).toEqual([`assign ${SECOND}`]);
+
+    // Safari cancels the other request as the full load starts.
+    replies[0].lose();
+    expect(await stateOf(first)).toBe("waits");
+    expect(loads).toEqual([`assign ${SECOND}`]);
   });
 
-  it("is asked for again once there's a newer page change, and never fails", async () => {
-    const first = answer();
-    const { win, sent, waits, pageChanged } = setUp(
-      first.reply,
-      Promise.reject(LOST),
-      Promise.resolve(new Response("page")),
-    );
-    pageChanged();
-    const older = win.fetch("/accounts?account=a", PAGE);
-    pageChanged();
-    first.lose(LOST);
+  it("loads the second choice when it's the first one's request that's lost", async () => {
+    const { win, replies, loads, chosen } = setUp();
+    chosen(FIRST, "push");
+    const first = win.fetch(FIRST, PAGE);
+    chosen(SECOND, "push");
+    replies[0].lose();
 
-    expect(await (await older).text()).toBe("page");
-    expect(sent.mock.calls).toEqual(Array(3).fill(["/accounts?account=a", PAGE]));
-    expect(waits).toEqual([250, 500]);
+    expect(await stateOf(first)).toBe("waits");
+    expect(loads).toEqual([`assign ${SECOND}`]);
   });
 
-  it("is asked for again when the address changed with no request, as a view does", async () => {
-    const first = answer();
-    const { win, sent, pageChanged } = setUp(first.reply, Promise.resolve(new Response("page")));
-    pageChanged();
-    const older = win.fetch("/budget?month=2026-10", PAGE);
-    win.location.href = "https://app.example/budget?view=combined";
-    first.lose(LOST);
+  it("loads a page in full when it was still being fetched ahead as it was chosen", async () => {
+    const { win, replies, loads, chosen } = setUp();
+    const ahead = win.fetch(FIRST, PAGE);
+    chosen(FIRST, "push");
+    replies[0].lose();
 
-    expect(await (await older).text()).toBe("page");
-    expect(sent).toHaveBeenCalledTimes(2);
+    expect(await stateOf(ahead)).toBe("waits");
+    expect(loads).toEqual([`assign ${FIRST}`]);
   });
 
-  it("waits longer between tries, up to 3 seconds", async () => {
-    const lost = Array.from({ length: 7 }, () => answer());
-    const { win, waits, pageChanged } = setUp(...lost.map(({ reply }) => reply));
-    pageChanged();
-    const older = win.fetch("/accounts?account=a", PAGE);
-    pageChanged();
-    for (const { lose } of lost) lose(LOST);
-
-    expect(await settled(older)).toBe(false);
-    expect(waits).toEqual([250, 500, 1000, 2000, 3000, 3000, 3000]);
+  it("adds no history entry for a choice that replaces the page", async () => {
+    const { win, replies, loads, chosen } = setUp();
+    chosen("/setup/accounts", "replace");
+    void win.fetch("/setup/accounts", PAGE);
+    replies[0].lose();
+    await vi.waitFor(() => expect(loads).toEqual(["replace https://app.example/setup/accounts"]));
   });
 
-  it("counts as lost when its reply is cut off partway", async () => {
-    const latest = setUp(Promise.resolve(cutOff()));
-    latest.pageChanged();
-    await expect(latest.win.fetch("/accounts", PAGE)).rejects.toBe(LOST);
+  it("follows a third choice made while the second loads in full", async () => {
+    const { win, replies, loads, chosen } = setUp();
+    chosen(FIRST, "push");
+    void win.fetch(FIRST, PAGE);
+    replies[0].lose();
+    await vi.waitFor(() => expect(loads).toHaveLength(1));
 
-    const first = answer();
-    const older = setUp(first.reply, Promise.resolve(new Response("whole")));
-    older.pageChanged();
-    const asked = older.win.fetch("/accounts", PAGE);
-    older.pageChanged();
-    first.give(cutOff());
-    expect(await (await asked).text()).toBe("whole");
-  });
-});
-
-describe("a page request that's answered", () => {
-  it("gives Next the reply it reads: address, status, headers and body", async () => {
-    const reply = new Response("page", { status: 201, headers: { vary: "rsc" } });
-    Object.defineProperties(reply, {
-      url: { value: "https://app.example/accounts?_rsc=1" },
-      redirected: { value: true },
-    });
-    const { win, pageChanged } = setUp(Promise.resolve(reply));
-    pageChanged();
-    const given = await win.fetch("/accounts", PAGE);
-
-    expect(given.url).toBe("https://app.example/accounts?_rsc=1");
-    expect([given.status, given.ok, given.redirected]).toEqual([201, true, true]);
-    expect(given.headers.get("vary")).toBe("rsc");
-    expect(given.body).toBeInstanceOf(ReadableStream);
-    expect(await given.text()).toBe("page");
-  });
-
-  it("can have no body", async () => {
-    const { win } = setUp(Promise.resolve(new Response(null, { status: 204 })));
-    const given = await win.fetch("/accounts", PAGE);
-
-    expect([given.status, given.body]).toEqual([204, null]);
-  });
-
-  it("isn't asked for again when the server refuses it", async () => {
-    const first = answer();
-    const { win, sent, pageChanged } = setUp(first.reply);
-    pageChanged();
-    const older = win.fetch("/accounts", PAGE);
-    pageChanged();
-    first.give(new Response("no", { status: 500 }));
-
-    expect((await older).status).toBe(500);
-    expect(sent).toHaveBeenCalledTimes(1);
+    chosen(SECOND, "push");
+    void win.fetch(SECOND, PAGE);
+    replies[1].lose();
+    await vi.waitFor(() => expect(loads).toEqual([`assign ${FIRST}`, `assign ${SECOND}`]));
   });
 });
 
-describe("every other request", () => {
+describe("an older page request lost once a newer page shows", () => {
   it.each([
-    ["a page fetched ahead", AHEAD],
-    ["a save", { method: "POST", headers: { "next-action": "x" } }],
-    ["a request with no headers", undefined],
-  ])("goes through as it was, once: %s", async (_name, init) => {
-    const reply = new Response("reply");
-    const { win, sent, pageChanged } = setUp(Promise.resolve(reply));
-    const asked = win.fetch("/accounts", init);
-    pageChanged();
+    ["the next choice", (window: ReturnType<typeof setUp>) => {
+      window.chosen(SECOND, "push");
+      window.win.location.href = SECOND;
+    }],
+    ["the page they started on, chosen again", (window: ReturnType<typeof setUp>) => {
+      window.chosen(HERE, "push");
+    }],
+    ["a view chosen in place, which Next doesn't announce", (window: ReturnType<typeof setUp>) => {
+      window.win.location.href = `${HERE}?view=combined`;
+    }],
+    ["the page before, with Back", (window: ReturnType<typeof setUp>) => {
+      window.win.location.href = SECOND;
+      window.chosen(SECOND, "traverse");
+    }],
+  ])("is asked for again, and leaves the page alone: %s", async (_name, showNewer) => {
+    const window = setUp();
+    window.chosen(FIRST, "push");
+    const first = window.win.fetch(FIRST, PAGE);
+    showNewer(window);
+    window.replies[0].lose();
 
-    expect(await asked).toBe(reply);
-    expect(sent.mock.calls).toEqual([["/accounts", init]]);
+    expect(await stateOf(first)).toBe("waits");
+    expect(window.loads).toEqual([]);
+    expect(window.wait).toHaveBeenCalledTimes(1);
+    expect(window.send.mock.calls).toEqual([[FIRST, PAGE], [FIRST, PAGE]]);
+
+    const reply = new Response("page");
+    window.replies[1].give(reply);
+    expect(await first).toBe(reply);
+  });
+});
+
+describe("everything else goes through as it was", () => {
+  it("fails a page fetched ahead that nobody chose, so Next asks again on a click", async () => {
+    const { win, replies, loads } = setUp();
+    const ahead = win.fetch(FIRST, PAGE);
+    replies[0].lose();
+
+    await expect(ahead).rejects.toBe(LOST);
+    expect(loads).toEqual([]);
   });
 
-  it("still fails as it did, so a lost save is never sent twice", async () => {
-    const first = answer();
-    const { win, sent, pageChanged } = setUp(first.reply);
-    const save = win.fetch("/accounts", { method: "POST", headers: { "next-action": "x" } });
-    pageChanged();
-    first.lose(LOST);
+  it("gives Next the reply itself, whatever its status", async () => {
+    const { win, replies, chosen } = setUp();
+    chosen(FIRST, "push");
+    const first = win.fetch(FIRST, PAGE);
+    const reply = new Response("no", { status: 500 });
+    replies[0].give(reply);
+
+    expect(await first).toBe(reply);
+  });
+
+  it("fails a lost save at once, even while a choice waits, and never sends it again", async () => {
+    const { win, send, replies, loads, chosen } = setUp();
+    const save = win.fetch(HERE, SAVE);
+    chosen(FIRST, "push");
+    replies[0].lose();
 
     await expect(save).rejects.toBe(LOST);
-    expect(sent).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls).toEqual([[HERE, SAVE]]);
+    expect(loads).toEqual([]);
   });
 
-  it("stops when its caller cancels it", async () => {
-    const first = answer();
-    const { win, sent, pageChanged } = setUp(first.reply);
+  it("fails a request its caller cancelled", async () => {
+    const { win, replies, loads, chosen } = setUp();
     const caller = new AbortController();
-    const asked = win.fetch("/accounts", { ...PAGE, signal: caller.signal });
-    pageChanged();
+    const asked = win.fetch(FIRST, { ...PAGE, signal: caller.signal });
+    chosen(FIRST, "push");
     caller.abort();
-    first.lose(LOST);
+    replies[0].lose();
 
     await expect(asked).rejects.toBe(LOST);
-    expect(sent).toHaveBeenCalledTimes(1);
+    expect(loads).toEqual([]);
   });
 });

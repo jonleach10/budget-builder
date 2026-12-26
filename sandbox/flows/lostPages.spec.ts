@@ -1,16 +1,19 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "./test.ts";
+import { expect, test, type Locator, type Page } from "./test.ts";
 import { holdPageAt } from "./heldPages.ts";
 import { letReplySettle } from "./heldSaves.ts";
 import { shotName, WIDTHS } from "./widths.ts";
 
 /**
- * NAV-04: two quick page changes, and one of their requests is lost. Before
- * `lib/lastPageChange.ts`, the app could go back to the first one, or show
- * nothing. Both screens change page through the same router, in the two ways
- * the app has: a select or shortcut on Accounts, and a link on Budget.
+ * NAV-04: a page request is lost, with one page change on its way or two. Before
+ * `lib/lastPageChange.ts`, the app could go back to the first one, or show an
+ * empty page. Every screen changes page through the same router, so two do here:
+ * Accounts, with a select and a link, and Budget, with links alone.
  */
+
+/** Next fetches pages ahead only in production mode. */
+const FETCHES_AHEAD = process.env.SANDBOX_MODE === "production";
 
 const GIROKONTO = "Sandbox Girokonto · Ending 3333";
 
@@ -31,7 +34,11 @@ type Screen = {
   /** The addresses the two choices open. */
   addresses: (page: Page) => Promise<{ first: Address; second: Address }>;
   chooseFirst: (page: Page) => Promise<unknown>;
-  chooseSecond: (page: Page) => Promise<unknown>;
+  /** The link that makes the second choice, and what its address always names. */
+  link: (page: Page) => Locator;
+  linkAddress: Address;
+  /** The page the link opens shows, whatever was chosen before it. */
+  expectLink: (page: Page) => Promise<void>;
   /** The screen's own controls and figures show the second choice. */
   expectSecond: (page: Page) => Promise<void>;
 };
@@ -50,6 +57,12 @@ const monthName = (month: string) =>
     timeZone: "UTC",
   });
 
+/** Budget's month, beside its arrows. */
+async function expectLastMonth(page: Page): Promise<void> {
+  const shown = page.getByText(monthName(monthKey(-1)), { exact: true });
+  await expect(shown.filter({ visible: true }).first()).toBeVisible();
+}
+
 const SCREENS: readonly Screen[] = [
   {
     name: "Accounts",
@@ -65,7 +78,9 @@ const SCREENS: readonly Screen[] = [
       };
     },
     chooseFirst: (page) => picker(page).selectOption({ label: GIROKONTO }),
-    chooseSecond: (page) => thisMonth(page).click(),
+    link: thisMonth,
+    linkAddress: { from: monthKey(0), to: monthKey(0) },
+    expectLink: (page) => expect(thisMonth(page)).toHaveAttribute("aria-current", "page"),
     async expectSecond(page) {
       await expect(page.getByText(/^Amounts are in EUR, /)).toBeVisible();
       await expect(thisMonth(page)).toHaveAttribute("aria-current", "page");
@@ -80,11 +95,10 @@ const SCREENS: readonly Screen[] = [
       second: { month: monthKey(-1), view: "us" },
     }),
     chooseFirst: (page) => page.getByRole("link", { name: "Previous month" }).click(),
-    chooseSecond: (page) => page.getByRole("link", { name: "Next month" }).click(),
-    async expectSecond(page) {
-      const shown = page.getByText(monthName(monthKey(-1)), { exact: true });
-      await expect(shown.filter({ visible: true }).first()).toBeVisible();
-    },
+    link: (page) => page.getByRole("link", { name: "Next month" }),
+    linkAddress: { month: monthKey(-1), view: "us" },
+    expectLink: expectLastMonth,
+    expectSecond: expectLastMonth,
   },
 ];
 
@@ -128,7 +142,7 @@ for (const width of WIDTHS) {
         };
         await screen.chooseFirst(page);
         await pages.first.asked;
-        await screen.chooseSecond(page);
+        await screen.link(page).click();
         await pages.second.asked;
         return { ...pages, isAtSecond: isAt(screen, second) };
       }
@@ -158,6 +172,25 @@ for (const width of WIDTHS) {
         await screen.expectSecond(page);
         await letReplySettle(page);
         await expect(page).toHaveURL(isAtSecond);
+        await expectAsOpenedAlone(page);
+      });
+
+      test("losing a page that was still being fetched ahead when it was clicked isn't an empty page", async ({
+        page,
+      }) => {
+        await page.goto(screen.start, { waitUntil: "networkidle" });
+        const isAtLink = isAt(screen, screen.linkAddress);
+        const chosen = await holdPageAt(page, isAtLink);
+        await screen.link(page).hover();
+        // The click finds the hover's fetch on its way, and asks for nothing itself.
+        if (FETCHES_AHEAD) await chosen.asked;
+        await screen.link(page).click();
+        await chosen.asked;
+        await chosen.lose();
+
+        await expect(page).toHaveURL(isAtLink);
+        await screen.expectLink(page);
+        await letReplySettle(page);
         await expectAsOpenedAlone(page);
       });
     });

@@ -1,70 +1,82 @@
 /** The parts of the window the guard uses. */
 export type PageWindow = {
   fetch: typeof fetch;
-  location: { href: string };
+  location: { href: string; assign: (url: string) => void; replace: (url: string) => void };
 };
 
-/** How long to wait before asking again: each time longer, then every 3 seconds. */
-const WAITS_MS = [250, 500, 1000, 2000, 3000];
+/** The page the owner chose last, and the address that showed when they did. */
+type Choice = { url: string; from: string; replaces: boolean; loading: boolean };
 
-const pause = (milliseconds: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+const RETRY_MS = 3_000;
 
-/** Next's router asks for a page with this header, and marks the ones it fetches ahead. */
+const pause = () => new Promise<void>((resolve) => setTimeout(resolve, RETRY_MS));
+
+/** Every request Next's router makes for a page, fetched ahead or not. A save isn't one. */
 function isPageRequest(init: RequestInit | undefined): boolean {
-  const headers = new Headers(init?.headers);
-  return headers.has("rsc") && !headers.has("next-router-prefetch");
-}
-
-/** Waits for the whole reply, so one that's cut off partway fails here, not in Next. */
-async function whole(reply: Response): Promise<Response> {
-  const bytes = await reply.arrayBuffer();
-  const copy = new Response(bytes.byteLength === 0 ? null : bytes, reply);
-  // Next reads these two as well, and a new Response has neither.
-  return Object.defineProperties(copy, {
-    url: { value: reply.url },
-    redirected: { value: reply.redirected },
-  });
+  return new Headers(init?.headers).has("rsc");
 }
 
 /**
  * Keeps the owner on the page they chose last when a page request is lost.
  *
- * When a page request fails, Next loads that request's address in full, and
- * doesn't check for a newer page change. Safari also cancels every other
- * request as a full load starts, which Next takes for more lost requests. So
- * with two page changes on their way, one lost request could undo the second.
+ * Next 16.5 gets this wrong in two ways. It loads the lost request's address in
+ * full without checking for a newer choice, so an older request can undo the
+ * last choice. And when a click uses a page that's still being fetched ahead,
+ * and that fetch is lost, Next shows an empty page and asks for nothing more.
  *
- * Here, a lost request only fails if it belongs to the latest page change, and
- * then the full load goes to the right place. An older one is asked for again,
- * quietly, until it's answered or the page goes. It can't just be dropped: a
- * newer page can share parts that the older request is still to bring.
+ * So while a choice is still waiting for its page, any lost page request loads
+ * that choice in full, and Next never hears about it. If the connection is gone,
+ * the browser shows its own error at that address, and a reload tries again.
  *
- * Only the router's own page requests are touched, never a save, which mustn't
- * be sent twice. Gives the function to call as each page change starts.
+ * Replies pass through untouched, and so does every request that isn't the
+ * router's: a save mustn't be sent twice. Gives the function to call as each
+ * page change starts, which is Next's `onRouterTransitionStart`.
  */
-export function keepLastPageChange(win: PageWindow, wait = pause): () => void {
+export function keepLastPageChange(win: PageWindow, wait = pause): (url: string, type: string) => void {
   const send = win.fetch.bind(win);
-  let changes = 0;
+  let last: Choice | null = null;
+
+  /** The choice that hasn't shown yet: its address isn't the page's until it does. */
+  function waiting(): Choice | null {
+    const here = win.location.href;
+    return last !== null && last.from === here && last.url !== here ? last : null;
+  }
+
+  function loadInFull(choice: Choice): void {
+    // Safari cancels every other request as a full load starts, and each one lands here.
+    if (choice.loading) return;
+    choice.loading = true;
+    if (choice.replaces) win.location.replace(choice.url);
+    else win.location.assign(choice.url);
+  }
 
   async function askForPage(...request: Parameters<typeof fetch>): Promise<Response> {
-    const change = changes;
+    const during = last;
     const from = win.location.href;
-    // A view chosen in place changes the address without a page change.
-    const isLatest = () => change === changes && from === win.location.href;
 
-    for (let tries = 0; ; tries += 1) {
+    for (;;) {
       try {
-        return await whole(await send(...request));
+        return await send(...request);
       } catch (error) {
-        if (isLatest() || request[1]?.signal?.aborted) throw error;
-        await wait(WAITS_MS[Math.min(tries, WAITS_MS.length - 1)]);
+        if (request[1]?.signal?.aborted) throw error;
+        const choice = waiting();
+        if (choice !== null) {
+          loadInFull(choice);
+          return new Promise(() => {});
+        }
+        // Nothing newer was chosen, so Next does the right thing with it.
+        if (during === last && from === win.location.href) throw error;
+        // A newer page shows already. Next would leave it for this older one, and
+        // would never ask again for a request that got no answer at all.
+        await wait();
       }
     }
   }
 
   win.fetch = (...request) => (isPageRequest(request[1]) ? askForPage(...request) : send(...request));
-  return () => {
-    changes += 1;
+
+  return (url, type) => {
+    const from = win.location.href;
+    last = { url: new URL(url, from).href, from, replaces: type === "replace", loading: false };
   };
 }

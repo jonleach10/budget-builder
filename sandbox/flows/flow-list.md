@@ -220,7 +220,7 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 
 **Result**: the browser's tab reads the screen's name, then the app's, such as "Budget · Budget Builder". The name is the one in the sidebar, or the screen's heading where the sidebar doesn't list it: "Enter Code", "Set Up Authenticator", "Choose Your Countries" and "Add Your Accounts". Log In's tab reads "Log In · Budget Builder". After each click in step 2, a screen reader hears the new screen's name, with or without the app's name after it. Step 3 brings back the title of the screen before. No title names an account, a month or an amount.
 
-### NAV-04 Two quick page changes, with one lost
+### NAV-04 A page change whose request is lost
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
@@ -232,8 +232,9 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 2. Do step 1 again from the start, but lose the request for Sandbox Girokonto instead. Then let This Month arrive.
 3. On Budget, click Previous month and, before its page arrives, click Next month. Lose the request for the next month.
 4. Do step 3 again from the start, but lose the request for the previous month instead. Then let the next month arrive.
+5. On each screen, hover over the same link, This Month or Next month, and click it before its page arrives. Lose the request.
 
-**Result**: the app always ends on the second choice, and stays there: Sandbox Girokonto for This Month in steps 1 and 2, and last month's budget in steps 3 and 4. The address, the controls and the figures agree, just as when that address is opened on its own. The page is never empty. When it's the second request that's lost, the browser loads the page in full.
+**Result**: the app always ends on the last choice, and stays there: Sandbox Girokonto for This Month in steps 1 and 2, last month's budget in steps 3 and 4, and the page the link names in step 5. The address, the controls and the figures agree, just as when that address is opened on its own. The page is never empty. The browser loads the last choice in full. In production mode the hover in step 5 fetches the page ahead, so the lost request is the hover's own. In development mode it's the click's.
 
 ## Overview
 
