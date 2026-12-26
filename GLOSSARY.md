@@ -9,7 +9,7 @@ Each term is the word the screens show. Where the code or the database uses anot
 **Transaction type**:
 What a row is: Spending, Income, Transfer, Saved or Personal. Only Spending counts against a budget, and only Spending holds a category.
 _Avoid_: kind, class
-_In code_: `type` in the database and `TransactionType`, with the values `spending`, `income`, `transfer`, `saved` and `personal`.
+_In code_: `type` in the database and `TransactionType`, with the values `spending`, `income`, `transfer`, `saved` and `personal`. The database also allows `reimbursement`, which no screen offers yet.
 
 **Personal**:
 The transaction type for a personal purchase made from joint money. Personal rows sit in one bucket and never count against a budget.
