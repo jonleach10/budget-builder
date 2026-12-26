@@ -164,10 +164,10 @@ create constraint trigger changed_split_adds_up
   execute function public.check_split_adds_up();
 
 -- Replaces a row's parts, all or nothing. p_parts is a list, in order, of
--- { amount_minor, type, category_id, note, trip_id, trip_category_id }. A part that
--- mentions neither trip field gets the row's trip, and is refused when the stored
--- parts are in different ones. An empty list takes the split away and leaves the row
--- in review, as spending with no category.
+-- { amount_minor, type, category_id, note, trip_id, trip_category_id }. A part has
+-- both trip fields, null for none, or neither. With neither it gets the row's trip,
+-- and is refused when the stored parts are in different ones. An empty list takes the
+-- split away and leaves the row in review, as spending with no category.
 create function public.set_split(p_transaction_id uuid, p_parts jsonb)
 returns void
 language plpgsql
@@ -195,6 +195,15 @@ begin
   -- An old tab can ask for this, and it would clear the row's category.
   if jsonb_array_length(p_parts) = 0 and v_row.type is distinct from 'split' then
     raise exception 'That row isn''t split.' using errcode = '23514';
+  end if;
+  -- One field without the other would clear the other without a word.
+  if exists (
+    select 1
+    from jsonb_array_elements(p_parts) as element (part)
+    where (element.part ? 'trip_id') <> (element.part ? 'trip_category_id')
+  ) then
+    raise exception 'A part has to name both its trip and its trip category, or neither.'
+      using errcode = '23514';
   end if;
   if exists (
     select 1
@@ -229,9 +238,9 @@ begin
     ) and exists (
       select 1
       from jsonb_array_elements(p_parts) as element (part)
-      where not element.part ?| array['trip_id', 'trip_category_id']
+      where not element.part ? 'trip_id'
     ) then
-      raise exception 'The parts are in different trips, so each one has to name its trip.'
+      raise exception 'The parts differ in trip or trip category, so each one has to name its own.'
         using errcode = '23514';
     end if;
   end if;
@@ -245,9 +254,9 @@ begin
     (element.part ->> 'amount_minor')::bigint, v_row.currency,
     element.part ->> 'type', (element.part ->> 'category_id')::uuid,
     element.part ->> 'note',
-    case when element.part ?| array['trip_id', 'trip_category_id']
+    case when element.part ? 'trip_id'
       then (element.part ->> 'trip_id')::uuid else v_row.trip_id end,
-    case when element.part ?| array['trip_id', 'trip_category_id']
+    case when element.part ? 'trip_id'
       then (element.part ->> 'trip_category_id')::uuid else v_row.trip_category_id end
   from jsonb_array_elements(p_parts) with ordinality as element (part, position);
 
