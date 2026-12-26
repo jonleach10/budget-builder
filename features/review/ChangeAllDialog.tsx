@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogFields,
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -15,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { glassField } from "@/components/ui/native-select";
 import { FieldError } from "@/components/ui/notice";
 import { LABEL_LIMIT } from "@/features/transactions/rowEdits";
-import { useServerAction } from "@/hooks/use-server-action";
+import { useSave } from "@/hooks/use-save";
 import { labelGroupAction } from "./actions";
 import { checkGroupLabel, groupLabelStart } from "./groupLabel";
 import type { MerchantGroup } from "./reviewInbox";
@@ -57,7 +58,7 @@ type ChangeAllProps = {
 function ChangeAllForm({ group, onClose, onSaved, onSaving }: ChangeAllProps) {
   const [label, setLabel] = useState(() => groupLabelStart(group.rows));
   const [saveError, setSaveError] = useState<string | null>(null);
-  const { pending, run } = useServerAction();
+  const { saving, run } = useSave();
   const fieldId = useId();
   const check = checkGroupLabel(group.rows, label);
 
@@ -81,67 +82,69 @@ function ChangeAllForm({ group, onClose, onSaved, onSaving }: ChangeAllProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <IconButton
-          label="Close"
-          icon={X}
-          className="-ml-2 md:hidden"
-          onClick={onClose}
-        />
-        <DialogTitle>Label All Rows</DialogTitle>
-      </div>
-
-      <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 rounded-xl bg-frost-wash px-4 py-3 text-body-sm shadow-hairline">
-        <div className="min-w-0">
-          <dt className="text-caption font-medium text-muted-foreground">Bank Text</dt>
-          <dd className="mt-0.5 font-eyebrow text-foreground [overflow-wrap:anywhere]">
-            {group.name}
-          </dd>
+    <form onSubmit={handleSubmit}>
+      <DialogFields saving={saving}>
+        <div className="flex items-center gap-2">
+          <IconButton
+            label="Close"
+            icon={X}
+            className="-ml-2 md:hidden"
+            onClick={onClose}
+          />
+          <DialogTitle>Label All Rows</DialogTitle>
         </div>
-        <div className="text-right">
-          <dt className="text-caption font-medium text-muted-foreground">Rows</dt>
-          <dd className="mt-0.5 text-foreground tabular-nums">
-            {group.count.toLocaleString("en-US")}
-          </dd>
+
+        <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 rounded-xl bg-frost-wash px-4 py-3 text-body-sm shadow-hairline">
+          <div className="min-w-0">
+            <dt className="text-caption font-medium text-muted-foreground">Bank Text</dt>
+            <dd className="mt-0.5 font-eyebrow text-foreground [overflow-wrap:anywhere]">
+              {group.name}
+            </dd>
+          </div>
+          <div className="text-right">
+            <dt className="text-caption font-medium text-muted-foreground">Rows</dt>
+            <dd className="mt-0.5 text-foreground tabular-nums">
+              {group.count.toLocaleString("en-US")}
+            </dd>
+          </div>
+        </dl>
+
+        <div className="space-y-1.5">
+          <Label htmlFor={`${fieldId}-label`} className="text-caption text-moon-mist">
+            Label
+          </Label>
+          <Input
+            id={`${fieldId}-label`}
+            className={glassField}
+            maxLength={LABEL_LIMIT}
+            placeholder="Corner Market"
+            autoComplete="off"
+            value={label}
+            aria-describedby={`${fieldId}-label-hint`}
+            onChange={(event) => setLabel(event.target.value)}
+          />
+          <p id={`${fieldId}-label-hint`} className="text-caption text-muted-foreground">
+            Shows first on every row in this group. Type and category stay as they
+            are, and the rows stay in review.
+          </p>
         </div>
-      </dl>
 
-      <div className="space-y-1.5">
-        <Label htmlFor={`${fieldId}-label`} className="text-caption text-moon-mist">
-          Label
-        </Label>
-        <Input
-          id={`${fieldId}-label`}
-          className={glassField}
-          maxLength={LABEL_LIMIT}
-          placeholder="Corner Market"
-          autoComplete="off"
-          value={label}
-          aria-describedby={`${fieldId}-label-hint`}
-          onChange={(event) => setLabel(event.target.value)}
-        />
-        <p id={`${fieldId}-label-hint`} className="text-caption text-muted-foreground">
-          Shows first on every row in this group. Type and category stay as they
-          are, and the rows stay in review.
-        </p>
-      </div>
+        <Warning text={check.warning} />
 
-      <Warning text={check.warning} />
+        <FieldError message={saveError} />
 
-      <FieldError message={saveError} />
-
-      <DialogFooter className="max-md:flex-col-reverse">
-        <OutlineButton className="max-md:w-full" onClick={onClose}>
-          Cancel
-        </OutlineButton>
-        <Button
-          type="submit"
-          className="h-11 max-md:w-full md:h-9"
-          disabled={pending || !check.canSave}>
-          {pending ? "Saving..." : check.saveText}
-        </Button>
-      </DialogFooter>
+        <DialogFooter className="max-md:flex-col-reverse">
+          <OutlineButton className="max-md:w-full" onClick={onClose}>
+            Cancel
+          </OutlineButton>
+          <Button
+            type="submit"
+            className="h-11 max-md:w-full md:h-9"
+            disabled={!check.canSave}>
+            {saving ? "Saving..." : check.saveText}
+          </Button>
+        </DialogFooter>
+      </DialogFields>
     </form>
   );
 }

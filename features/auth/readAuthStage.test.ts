@@ -1,5 +1,9 @@
+import { AuthRetryableFetchError } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 import { readAuthStage, type AuthReader } from "./readAuthStage";
+
+/** What Supabase's client gives for a lost connection or a server error. */
+const OUTAGE = new AuthRetryableFetchError("fetch failed", 503);
 
 type FakeOptions = {
   aal?: string;
@@ -42,6 +46,22 @@ describe("readAuthStage", () => {
       },
     };
     expect(await readAuthStage(auth)).toBe("signed-out");
+  });
+
+  it("reads a login service that can't be reached as unchecked", async () => {
+    const auth: AuthReader = {
+      ...fakeAuth({}),
+      getClaims: async () => ({ data: null, error: OUTAGE }),
+    };
+    expect(await readAuthStage(auth)).toBe("unchecked");
+  });
+
+  it("reads a service lost between the two calls as unchecked", async () => {
+    const auth: AuthReader = {
+      ...fakeAuth({ aal: "aal1" }),
+      getUser: async () => ({ data: { user: null }, error: OUTAGE }),
+    };
+    expect(await readAuthStage(auth)).toBe("unchecked");
   });
 
   it("reads aal2 as signed in", async () => {

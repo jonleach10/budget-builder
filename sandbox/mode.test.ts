@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  assertCanServe,
   assertServerMode,
+  developmentPidsFrom,
   isProductionServer,
   listenerPidsFrom,
+  listenerPidsFromSs,
   serverModeFrom,
 } from "./mode.ts";
 
@@ -37,6 +40,33 @@ describe("assertServerMode", () => {
   });
 });
 
+// sandbox:prod checks again once the build ends, because sandbox:down or
+// another server can come in during the build.
+describe("assertCanServe", () => {
+  it("lets the server start when the sandbox runs and the port is free", () => {
+    expect(() => assertCanServe({ sandboxRunning: true, portInUse: false })).not.toThrow();
+  });
+
+  it("refuses when the sandbox stopped during the build", () => {
+    expect(() => assertCanServe({ sandboxRunning: false, portInUse: false })).toThrow(
+      "Refused: the sandbox stopped during the build, so the server didn't start. Start it with npm run sandbox:up.",
+    );
+  });
+
+  it("refuses when a server took the port during the build", () => {
+    expect(() => assertCanServe({ sandboxRunning: true, portInUse: true })).toThrow(
+      "Refused: port 3100 was taken during the build, so the server didn't start. Stop the server on it with Control-C in its terminal first.",
+    );
+  });
+
+  // The stopped sandbox is the cause to fix first, whatever holds the port.
+  it("names the stopped sandbox when both are true", () => {
+    expect(() => assertCanServe({ sandboxRunning: false, portInUse: true })).toThrow(
+      /the sandbox stopped/,
+    );
+  });
+});
+
 // Output as `lsof -t` prints it: one process ID a line, or nothing.
 describe("listenerPidsFrom", () => {
   it("reads the process listening on the port", () => {
@@ -61,6 +91,67 @@ describe("listenerPidsFrom", () => {
     ["a fraction", "482.13"],
   ])("skips %s", (_name, line) => {
     expect(listenerPidsFrom(`${line}\n48213\n`)).toEqual([48213]);
+  });
+});
+
+// Lines as `ss -Hltnp` prints them. Linux cuts a process's name to 15 characters.
+describe("listenerPidsFromSs", () => {
+  const line = (users: string) => `LISTEN 0      511        127.0.0.1:3100      0.0.0.0:*    ${users}\n`;
+
+  it("reads the app's server, whose name is cut inside its bracket", () => {
+    expect(listenerPidsFromSs(line('users:(("next-server (v1",pid=9225,fd=21))'))).toEqual([9225]);
+  });
+
+  it("reads each process once", () => {
+    const users = 'users:(("node",pid=48213,fd=21),("node",pid=48213,fd=22),("node",pid=48990,fd=21))';
+    expect(listenerPidsFromSs(line(users))).toEqual([48213, 48990]);
+  });
+
+  it("finds none when nothing listens, or when it's another user's", () => {
+    expect(listenerPidsFromSs("")).toEqual([]);
+    expect(listenerPidsFromSs(line(""))).toEqual([]);
+  });
+});
+
+// Lines as `ps -o pid=,ppid=,command=` prints them, for the process listening
+// on the port and for its parent. `next dev` forks the worker that listens.
+describe("developmentPidsFrom", () => {
+  const devParent =
+    "11746 11703 /usr/local/bin/node /repo/node_modules/.bin/next dev -H 127.0.0.1 -p 3100";
+  const devWorker = "11759 11746 next-server (v16.4.6)";
+
+  it("finds next dev and its worker when the worker listens", () => {
+    expect(developmentPidsFrom(devWorker, devParent)).toEqual([11746, 11759]);
+  });
+
+  it("finds next dev when it listens itself", () => {
+    expect(developmentPidsFrom(devParent, "11703 11690 npm exec next dev -H 127.0.0.1 -p 3100")).toEqual([
+      11746,
+    ]);
+  });
+
+  it("finds next dev when the dev server's binary path is used", () => {
+    const parent = "11746 11703 node /repo/node_modules/next/dist/bin/next dev -H 127.0.0.1 -p 3100";
+    expect(developmentPidsFrom(devWorker, parent)).toEqual([11746, 11759]);
+  });
+
+  it.each([
+    ["a process that has ended", "", devParent],
+    // sandbox:prod's server is started by the sandbox's own command, not next dev.
+    [
+      "the production server",
+      "95243 95240 next-server (v16.4.6)",
+      "95240 95230 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts prod",
+    ],
+    ["a worker whose parent has ended", devWorker, ""],
+    ["a worker under another parent", devWorker, "11746 11703 /usr/bin/ssh-agent -l"],
+    // The parent line has to be the listener's own parent.
+    ["a parent line for another process", devWorker, devParent.replace("11746", "22222")],
+    ["a reused ID", "48213 1 /usr/bin/ssh-agent -l", devParent],
+    ["a line with no IDs", "next-server (v16.4.6)", devParent],
+    ["the first process", "1 0 /sbin/launchd", ""],
+  ])("finds nothing for %s", (_name, listener, parent) => {
+    expect(developmentPidsFrom(listener, parent)).toEqual([]);
   });
 });
 

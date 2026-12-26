@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { AuthCard } from "@/features/auth/AuthCard";
 import { LogOutButton } from "@/features/auth/LogOutButton";
 import { MfaSetupForm } from "@/features/auth/MfaSetupForm";
+
+export const metadata: Metadata = { title: "Set Up Authenticator" };
 
 export default function Page() {
   return (

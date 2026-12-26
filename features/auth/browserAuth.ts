@@ -1,9 +1,12 @@
 import { createBrowserClient } from "@supabase/ssr";
-import { authErrorMessage } from "./authErrorMessage";
+import { reportInBrowser } from "@/features/monitoring/reportInBrowser";
+import { authErrorMessage, ownerCanFix } from "./authErrorMessage";
+import { LoginError } from "./loginError";
 import type { AuthResult, MfaClient } from "./mfa";
 import { supabaseEnv } from "./supabaseEnv";
 
-function browserClient() {
+/** Reads as the signed-in session, so row-level security applies. */
+export function browserClient() {
   const { url, key } = supabaseEnv();
   return createBrowserClient(url, key);
 }
@@ -20,14 +23,14 @@ export async function signIn(
     email,
     password,
   });
-  return error
-    ? { ok: false, message: authErrorMessage(error) }
-    : { ok: true };
+  if (!error) return { ok: true };
+  if (!ownerCanFix(error)) reportInBrowser(new LoginError("log-in"));
+  return { ok: false, message: authErrorMessage(error) };
 }
 
 export async function signOut(): Promise<AuthResult> {
   const { error } = await browserClient().auth.signOut();
-  return error
-    ? { ok: false, message: authErrorMessage(error) }
-    : { ok: true };
+  if (!error) return { ok: true };
+  if (!ownerCanFix(error)) reportInBrowser(new LoginError("log-out"));
+  return { ok: false, message: authErrorMessage(error) };
 }

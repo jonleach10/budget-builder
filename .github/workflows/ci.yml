@@ -13,8 +13,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
-    name: Lint, typecheck, test, build
+  # Not required by name, but `verify` below fails unless this passes. Add new
+  # checks as steps here.
+  checks:
+    name: Checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -22,16 +24,149 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: placeholder
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      # The structure checks. Needs no secrets: it only reads the code.
+      - run: npm run gates
       - run: npm run test
       - run: npm run build
+
+  # The sandbox's browser flows (docs/adr/0018). Each machine starts a sandbox of
+  # its own, on made-up rows. A pull request from anyone runs its own code here,
+  # so this job has no secrets, and its token can only read a public repo.
+  flows:
+    name: Flows (${{ matrix.shard }}, ${{ matrix.mode }})
+    # A fixed version, because the browser is built for it.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      # One shard's failure doesn't hide another's.
+      fail-fast: false
+      matrix:
+        # The shards in sandbox/shards.ts. ci.test.ts compares the two.
+        shard: [accounts, saves, screens]
+        mode: [development, production]
+    env:
+      # The browser build that the locked Playwright version names. Playwright
+      # publishes no checksum, so this one was taken from its download on 2026-12-24.
+      WEBKIT_REVISION: 2413
+      WEBKIT_SHA256: 16c5b6a01d0208bb79e554f0d18d43099c98530ad0598f3b594e71e759c801ea
+      # The version sandbox/cli.ts runs, with npm's own checksums for it.
+      SUPABASE_VERSION: 2.122.0
+      SUPABASE_INTEGRITY: sha512-6IQOuHnRFyUgQxi6j6WfxJ6R4sh6vgcyhKxapv/CCDqs3+O/UxMggPxGAPr2eTEt1MhAOpa6xftiNRHIsB7afQ==
+      SUPABASE_LINUX_INTEGRITY: sha512-w1fuRWCry1gfMGGTUCLwBgNpLgVjvNRq6MfnkJa89hYpITWVIjYo/6VcfFFsbiwx1uPFAYXfHNuocF4m6jyPfA==
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install WebKit
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/webkit.zip" "https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/${WEBKIT_REVISION}/webkit-ubuntu-24.04.zip"
+          echo "${WEBKIT_SHA256}  $RUNNER_TEMP/webkit.zip" | sha256sum --check --strict
+          mkdir -p "$HOME/.cache/ms-playwright"
+          unzip -q "$RUNNER_TEMP/webkit.zip" -d "$HOME/.cache/ms-playwright/webkit-${WEBKIT_REVISION}"
+          npx playwright install-deps webkit
+      # npm checks each download against these same values.
+      - name: Check the Supabase tool's checksums
+        run: |
+          test "$(npm view "supabase@${SUPABASE_VERSION}" dist.integrity)" = "$SUPABASE_INTEGRITY"
+          test "$(npm view "@supabase/cli-linux-x64@${SUPABASE_VERSION}" dist.integrity)" = "$SUPABASE_LINUX_INTEGRITY"
+      # The Supabase tool uses an image that's already here under its name, so
+      # each is fetched by its checksum first, then given that name. They come from
+      # Supabase's copies on GitHub's registry: Amazon's, which the tool uses, limits
+      # how much an address may download, and GitHub's machines share addresses. A
+      # refused download waits and tries again, up to 7 times.
+      - name: Get the sandbox's images
+        run: |
+          while read -r image digest; do
+            tries=0
+            copy="ghcr.io/${image#*/}"
+            until docker pull --quiet "${copy%:*}@${digest}"; do
+              tries=$((tries + 1))
+              test "$tries" -lt 8
+              sleep $((tries * 5))
+            done
+            docker tag "${copy%:*}@${digest}" "$image"
+          done < .github/sandbox-images.txt
+      - run: npm run sandbox:up
+      - run: npm run sandbox:seed
+      # Compares image IDs, which Docker computes from what's in an image, so
+      # another image under the same name doesn't pass.
+      - name: Check that the sandbox runs those images and no others
+        run: |
+          while read -r image digest; do
+            copy="ghcr.io/${image#*/}"
+            docker image inspect --format '{{.Id}}' "${copy%:*}@${digest}"
+          done < .github/sandbox-images.txt | sort > "$RUNNER_TEMP/pinned.txt"
+          docker ps --all --quiet | xargs docker container inspect --format '{{.Image}}' | sort --unique | diff "$RUNNER_TEMP/pinned.txt" -
+      - name: Start the development server
+        if: ${{ matrix.mode == 'development' }}
+        run: npm run sandbox:dev > "$RUNNER_TEMP/server.log" 2>&1 &
+      # With a made-up report key, so the flows that read crash reports run too.
+      # Reports go to a collector on the same machine.
+      - name: Build the app and start it
+        if: ${{ matrix.mode == 'production' }}
+        run: npm run sandbox:prod -- --reports > "$RUNNER_TEMP/server.log" 2>&1 &
+      - name: Wait for the app
+        run: curl -sSf -o /dev/null --retry 90 --retry-delay 4 --retry-connrefused http://127.0.0.1:3100/login
+      # The development server builds a screen when it's first opened, which can
+      # take longer than a flow waits. Reading each one once gets that done.
+      - name: Open every screen once
+        if: ${{ matrix.mode == 'development' }}
+        env:
+          # Keeps a picture of a failure. sandbox:shard deletes this step's report.
+          SANDBOX_REPORT: "yes"
+        run: npm run sandbox:flows -- flows/screens.spec.ts
+      # No retries: a flow that fails once fails the job.
+      - name: Run the flows
+        run: npm run sandbox:shard -- ${{ matrix.shard }} ${{ matrix.mode }}
+      - name: Show the server's log
+        if: ${{ failure() }}
+        run: test ! -f "$RUNNER_TEMP/server.log" || cat "$RUNNER_TEMP/server.log"
+      # Public, like the repo. Everything in it comes from the made-up rows.
+      - name: Keep pictures of the failures
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: failed-flows-${{ matrix.shard }}-${{ matrix.mode }}-${{ github.run_attempt }}
+          path: sandbox/.results
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 3
+
+  verify:
+    # The main branch ruleset requires this check by its name. Renaming the job
+    # breaks that: every PR waits on a check that never reports. It passes only
+    # when every job it needs passed, so a job added here is required too.
+    name: Lint, typecheck, test, build
+    needs: [checks, flows]
+    # Without this, a failed job above would skip this one, and GitHub counts a
+    # skipped check as passed.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      CHECKS: ${{ needs.checks.result }}
+      # Success only when every shard succeeded in both modes.
+      FLOWS: ${{ needs.flows.result }}
+    steps:
+      - name: Check that every job passed
+        run: |
+          echo "Checks: $CHECKS. Flows: $FLOWS."
+          test "$CHECKS" = success
+          test "$FLOWS" = success
 
   secret-scan:
     name: Secret scan
@@ -42,7 +177,7 @@ jobs:
       # From gitleaks_8.30.1_checksums.txt on the release page.
       GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false

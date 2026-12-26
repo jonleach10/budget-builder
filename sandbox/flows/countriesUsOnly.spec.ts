@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test.ts";
 import { generateStatements } from "../generate.ts";
 import { sessionFile } from "../users.ts";
 import {
@@ -10,6 +10,8 @@ import {
   openMenu,
   PHONE,
   shotName,
+  skipUnlessTouchOnly,
+  TOUCH_PHONE,
   WIDTHS,
 } from "./widths.ts";
 
@@ -223,12 +225,31 @@ test("Import names Chase alone and refuses a Commerzbank file, saying how to tur
   await picture(page, "cty-07-import-refused");
 });
 
-// CTY-07, on a phone: there's no file picker, so no bank is named at all.
-test.describe("on a phone", () => {
+// CTY-07, in a narrow laptop window: the file picker, naming Chase alone.
+test.describe("in a narrow laptop window", () => {
   test.use({ viewport: PHONE });
+
+  test("Import offers the file picker and names Chase alone", async ({ page }) => {
+    await page.goto("/");
+    await openFromMenu(page, "Import");
+    await expect(
+      page.getByText("Add Chase CSV files. Rows already stored are skipped, and the files aren't kept."),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Choose Files" })).toBeVisible();
+    await expect(page.getByText("Import Works on a Laptop")).toBeHidden();
+    expect(await bodyText(page)).not.toMatch(GERMANY);
+    await expectNoSidewaysScroll(page);
+    await picture(page, "cty-07-import-narrow");
+  });
+});
+
+// CTY-07, on a touch phone: there's no file picker, so no bank is named at all.
+test.describe("on a touch phone", () => {
+  test.use(TOUCH_PHONE);
 
   test("Import says it works on a laptop, and names no German bank", async ({ page }) => {
     await page.goto("/");
+    await skipUnlessTouchOnly(page);
     await openFromMenu(page, "Import");
     await expect(page.getByText("Import Works on a Laptop")).toBeVisible();
     await expect(page.getByRole("button", { name: "Choose Files" })).toHaveCount(0);

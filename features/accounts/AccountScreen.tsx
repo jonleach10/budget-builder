@@ -16,6 +16,7 @@ import { Notice } from "@/components/ui/notice";
 import { EmptyPanel } from "@/features/budget/ScreenParts";
 import { cn } from "@/lib/utils";
 import { FirstAccountForm, PickerAndButtons } from "./AccountButtons";
+import { AccountChoices } from "./AccountChoices";
 import type { KindOption } from "./accountKinds";
 import { PeriodControl } from "./PeriodControl";
 import { SpendingDonut, Swatch } from "./SpendingDonut";
@@ -634,12 +635,21 @@ export function AccountScreen({
   screen: AccountScreenData | null;
   kinds: readonly KindOption[];
 }) {
-  return (
+  const picker = screen?.picker;
+  const frame = (
     <PageFrame
       title="Accounts"
       subtitle={screen?.subtitle ?? ""}
-      action={screen?.picker && <HeaderActions picker={screen.picker} kinds={kinds} />}>
+      action={picker && <HeaderActions picker={picker} kinds={kinds} />}>
       <AccountBody screen={screen} kinds={kinds} />
     </PageFrame>
+  );
+  if (!picker) return frame;
+
+  // Around the whole page, because the picker is in its header and the period isn't.
+  return (
+    <AccountChoices page={{ accountId: picker.selected, period: picker.period }}>
+      {frame}
+    </AccountChoices>
   );
 }

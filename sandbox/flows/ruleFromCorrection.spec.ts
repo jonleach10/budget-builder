@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test.ts";
 
 /**
  * A rule from a correction, through the real screen. The sandbox's PARCELPOINT
@@ -36,7 +36,8 @@ const groupButtons = (page: Page) =>
     .getByRole("region", { name: "Merchants" })
     .getByRole("button", { name: new RegExp(`^${PARCEL}`) });
 
-const notice = (page: Page) => page.getByRole("status");
+// Inside the page, because Next's dev badge is a status too while it renders.
+const notice = (page: Page) => page.getByRole("main").getByRole("status");
 
 /** Accepts the first PARCELPOINT group as Shopping, which offers a rule. */
 async function acceptFirstParcel(page: Page): Promise<void> {

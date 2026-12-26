@@ -1,5 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
+import { expectReports } from "@/features/monitoring/__fixtures__/expectReports";
+import { fakeReporter, ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
+import { REFUSED, replyingClient } from "@/lib/__fixtures__/replyingClient";
+import type { RowEditStore } from "./rowEdits";
 import { rowEditStore } from "./rowEditStore";
 
 /** Writes down each request's calls and answers with no rows. */
@@ -38,7 +42,7 @@ const GUARDS = [
 describe("the write to a row as the screen showed it", () => {
   it("is guarded on the row's type, category and pair", async () => {
     const { client, requests } = callRecorder();
-    const store = rowEditStore(client);
+    const store = rowEditStore(client, ignoreReports);
 
     await store.updateAsShown(
       "a",
@@ -74,11 +78,43 @@ describe("the write to a row as the screen showed it", () => {
   });
 });
 
+describe("a request that fails", () => {
+  const SHOWN = { type: null, category_id: null, transfer_pair_id: null };
+  const CHANGES = { note: "SAMPLE REWE 12.50" };
+  const REQUESTS: [string, (store: RowEditStore) => Promise<unknown>, unknown, string][] = [
+    ["reading the row", (store) => store.read("a"), null, "read-row"],
+    ["clearing its pair", (store) => store.clearPair("pair-1"), "failed", "clear-transfer-pair"],
+    ["the write", (store) => store.update("a", null, CHANGES), "failed", "change-row"],
+    ["the write as shown", (store) => store.updateAsShown("a", SHOWN, CHANGES), "failed", "change-row"],
+    ["the write in review", (store) => store.updateInReview(["a"], [null], CHANGES), "failed", "change-review-rows"],
+    [
+      "undoing a sort",
+      (store) => store.undoSort(["a"], { type: "transfer", categoryId: null }, null),
+      "failed",
+      "undo-rule-sort",
+    ],
+  ];
+
+  it.each(REQUESTS)("is reported by name alone when it's %s", async (_what, ask, answer, code) => {
+    const { report, reported } = fakeReporter();
+
+    expect(await ask(rowEditStore(replyingClient(REFUSED), report))).toEqual(answer);
+    expectReports(reported, [code]);
+  });
+
+  it.each(REQUESTS)("isn't reported when %s finds no row, which changed meanwhile", async (_what, ask) => {
+    const { report, reported } = fakeReporter();
+
+    await ask(rowEditStore(replyingClient({ data: [] }), report));
+    expectReports(reported, []);
+  });
+});
+
 describe("the write to rows in review", () => {
   it("takes both kinds in one update, with either type", async () => {
     const { client, requests } = callRecorder();
 
-    await rowEditStore(client).updateInReview(["a", "b"], ["spending", null], { note: "x" });
+    await rowEditStore(client, ignoreReports).updateInReview(["a", "b"], ["spending", null], { note: "x" });
 
     expect(requests).toEqual([
       [
@@ -93,7 +129,7 @@ describe("the write to rows in review", () => {
 
   it("takes one kind with that type alone, as before", async () => {
     const { client, requests } = callRecorder();
-    const store = rowEditStore(client);
+    const store = rowEditStore(client, ignoreReports);
 
     await store.updateInReview(["a", "b"], ["spending"], { note: "x" });
     await store.updateInReview(["a", "b"], [null], { note: "x" });
@@ -108,7 +144,7 @@ describe("the write to rows in review", () => {
     const { client, requests } = callRecorder();
 
     await expect(
-      rowEditStore(client).updateInReview(["a"], [], { note: "x" }),
+      rowEditStore(client, ignoreReports).updateInReview(["a"], [], { note: "x" }),
     ).resolves.toEqual([]);
     expect(requests).toEqual([]);
   });

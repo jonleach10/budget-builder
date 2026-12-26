@@ -1,0 +1,211 @@
+{
+  "bench/args.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "bench/bench.spec.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "bench/cli.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "features/accounts/AccountScreen.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "features/accounts/AccountScreen.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "features/accounts/AddAccountForm.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "features/accounts/accountScreenData.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "features/accounts/accountScreenData.ts": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "features/budget/BudgetScreen.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "features/budget/LineChart.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "features/budget/lineChartLayout.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "features/budget/loadScreens.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "features/categorize/pairTransfers.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "features/fx/fetchRates.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "features/import/importStatements.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "features/review/ChangeAllDialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "features/review/MerchantGroups.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "features/review/NoMerchantRows.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "features/review/loadReviewInbox.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "features/review/reviewInbox.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "features/review/reviewInbox.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "features/review/ruleFromCorrection.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "features/review/ruleSort.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "features/review/ruleSort.ts": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "features/rules/RuleDialog.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "features/rules/RulesScreen.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "features/settings/SettingsScreen.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "features/transactions/EditRow.tsx": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "features/transactions/TransactionsScreen.tsx": {
+    "max-lines": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "features/transactions/rowEditStore.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "features/transactions/rowEdits.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "lib/urlChoice.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "sandbox/flows/accounts.spec.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "sandbox/generate.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "supabase/tests/importTransactions.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "supabase/tests/rowBatches.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  },
+  "supabase/tests/rowEdits.test.ts": {
+    "max-lines": {
+      "count": 1
+    }
+  }
+}

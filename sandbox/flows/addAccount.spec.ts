@@ -3,22 +3,28 @@ import { join } from "node:path";
 import {
   expect,
   test,
+  watchPolicy,
   type Browser,
   type Locator,
   type Page,
-} from "@playwright/test";
+} from "./test.ts";
+import { openLogIn } from "../signIn.ts";
 import { totpCode } from "../totp.ts";
 import { readTotpSecret, SECOND_USER } from "../users.ts";
+import { holdNextSave, letReplySettle } from "./heldSaves.ts";
 import {
   DESKTOP,
   expectFillsWidth,
   expectNoSidewaysScroll,
+  NARROWEST,
   openFromMenu,
   PHONE,
+  skipUnlessTouchOnly,
+  TOUCH_PHONE,
 } from "./widths.ts";
 
 /**
- * ACT-01 to ACT-06, as the second user, who starts with no settings, accounts or
+ * ACT-01 to ACT-07, as the second user, who starts with no settings, accounts or
  * rows, so adding accounts never changes what the owner's flows count. The tests
  * share one page and one sign-in, because a second sign-in within 30 seconds
  * would reuse the same code, and each builds on the accounts the last one added.
@@ -34,18 +40,21 @@ const DUPLICATE =
   "There's already a Chase checking or savings account with these last four digits. Check the digits, then try again.";
 
 let page: Page;
+/** What the security policy blocked on the shared page, sign-in included. */
+let blockedOnPage: string[] = [];
 
 async function signInAsSecondUser(browser: Browser): Promise<Page> {
   const context = await browser.newContext({
     storageState: { cookies: [], origins: [] },
   });
+  blockedOnPage = await watchPolicy(context);
   const opened = await context.newPage();
-  await opened.goto("/login");
+  await openLogIn(opened);
   await opened.getByLabel("Email").fill(SECOND_USER.email);
   await opened.getByLabel("Password").fill(SECOND_USER.password);
   await opened.getByRole("button", { name: "Log In" }).click();
 
-  await opened.waitForURL("**/login/mfa");
+  await opened.waitForURL("**/login/mfa", { waitUntil: "networkidle" });
   await opened
     .getByLabel("Code")
     .fill(totpCode(readTotpSecret(SECOND_USER), Date.now() / 1000));
@@ -103,6 +112,10 @@ test.beforeAll(async ({ browser }) => {
   }
 });
 
+test.afterEach(() => {
+  expect(blockedOnPage).toEqual([]);
+});
+
 test.afterAll(async () => {
   await page.context().close();
 });
@@ -140,7 +153,7 @@ test("ACT-02 first run lists the accounts so far and adds another", async () => 
 
   await fillAccount(addForm(), "Chase Savings", "First Savings", "4444");
 
-  await expect(page.getByRole("status")).toContainText("First Savings added.");
+  await expect(page.getByRole("status").filter({ hasText: "First Savings added." })).toBeVisible();
   await expect(list).toContainText("Chase Savings · Ending 4444");
   await expect(addForm().getByLabel("Name", { exact: true })).toHaveValue("");
   await picture("act-02-setup-accounts");
@@ -214,9 +227,10 @@ test("ACT-05 a statement imports once its account is added", async () => {
     buffer: text,
   });
   await page.getByRole("button", { name: "Import", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Add the account on Accounts");
+  await expect(page.getByRole("main").getByRole("status")).toContainText("Add the account on Accounts");
   const goToAccounts = page.getByRole("link", { name: "Go to Accounts" });
-  await expect(goToAccounts).toHaveAttribute("href", "/accounts");
+  // ACT-01 showed an account in this browser, so the link names it.
+  await expect(goToAccounts).toHaveAttribute("href", /^\/accounts\?account=[0-9a-f-]{36}$/);
   await picture("act-05-unknown-account");
 
   await page.getByRole("button", { name: /^Remove / }).click();
@@ -297,11 +311,18 @@ test("ACT-02 on a phone: first run lists the accounts so far and adds another", 
   await expectFillsWidth(addForm().getByRole("button", { name: "Add Account" }));
   await expectFillsWidth(page.getByRole("link", { name: "Continue" }));
 
+  // The next account's name, typed while this one is being added, stays.
+  const name = addForm().getByLabel("Name", { exact: true });
+  const save = await holdNextSave(page);
   await fillAccount(addForm(), "Chase Savings", "Phone Savings", "6666");
+  await save.sent;
+  await name.fill("Next Account");
+  await save.send();
 
-  await expect(page.getByRole("status")).toContainText("Phone Savings added.");
+  await expect(page.getByRole("status").filter({ hasText: "Phone Savings added." })).toBeVisible();
   await expect(list).toContainText("Chase Savings · Ending 6666");
-  await expect(addForm().getByLabel("Name", { exact: true })).toHaveValue("");
+  await expect(name).toHaveValue("Next Account");
+  await expect(addForm().getByLabel("Last Four Digits")).toHaveValue("");
   await expectNoSidewaysScroll(page);
   await picture("act-02-setup-accounts-phone");
 
@@ -309,13 +330,70 @@ test("ACT-02 on a phone: first run lists the accounts so far and adds another", 
   await page.waitForURL(({ pathname }) => pathname === "/");
 });
 
-test("ACT-05 on a phone: Import says it works on a laptop", async () => {
+test("ACT-05 in a narrow laptop window: Import takes a file at any width", async () => {
+  // A phone's width, but a mouse: the window decides nothing.
   await page.setViewportSize(PHONE);
   await openFromMenu(page, "Import");
-  await expect(page.getByText("Import Works on a Laptop")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Choose Files" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Choose Files" })).toBeVisible();
+  await expect(page.getByText("Import Works on a Laptop")).toBeHidden();
   await expectNoSidewaysScroll(page);
 
-  await page.getByRole("link", { name: "Go to Review Inbox" }).click();
-  await page.waitForURL(({ pathname }) => pathname === "/review");
+  await page.setViewportSize(NARROWEST);
+  await expect(page.getByRole("button", { name: "Choose Files" })).toBeVisible();
+  // The file ACT-05 imported on a desktop, so its rows are only skipped.
+  await page.locator('input[type="file"]').setInputFiles(join(STATEMENTS, CHECKING_FILE));
+  await expect(page.getByText(CHECKING_FILE)).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await picture("act-05-import-narrow");
+
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Import Finished" })).toBeVisible();
+  await expect(page.getByText("Imported 1 file. Nothing was overwritten.")).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await picture("act-05-import-narrow-finished");
+});
+
+test("ACT-07 an account added as its page is left doesn't bring the page back", async () => {
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/budget");
+  await page.getByRole("link", { name: "Accounts", exact: true }).click();
+  const dialog = await openAddDialog();
+
+  const save = await holdNextSave(page);
+  await fillAccount(addForm(dialog), "Chase Credit Card", "Left Card", "7777");
+  await save.sent;
+  await page.goBack();
+  await expect(page).toHaveURL(/\/budget$/);
+  await save.send();
+  await expect(page.getByRole("heading", { level: 1, name: "Budget" })).toBeVisible();
+  await letReplySettle(page);
+  await expect(page).toHaveURL(/\/budget$/);
+
+  // The save had been sent, so the account is there.
+  await page.goto("/accounts");
+  await expect(picker().locator("option", { hasText: "Left Card · Ending 7777" })).toHaveCount(1);
+});
+
+test("ACT-05 on a touch phone: Import says it works on a laptop", async ({ browser }) => {
+  // The same session in a phone, so it needs no second sign-in.
+  const context = await browser.newContext({
+    ...TOUCH_PHONE,
+    storageState: await page.context().storageState(),
+  });
+  const blocked = await watchPolicy(context);
+  const phone = await context.newPage();
+  try {
+    await phone.goto("/");
+    await skipUnlessTouchOnly(phone);
+    await openFromMenu(phone, "Import");
+    await expect(phone.getByText("Import Works on a Laptop")).toBeVisible();
+    await expect(phone.getByRole("button", { name: "Choose Files" })).toHaveCount(0);
+    await expectNoSidewaysScroll(phone);
+
+    await phone.getByRole("link", { name: "Go to Review Inbox" }).click();
+    await phone.waitForURL(({ pathname }) => pathname === "/review");
+    expect(blocked).toEqual([]);
+  } finally {
+    await context.close();
+  }
 });

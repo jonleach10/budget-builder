@@ -1,5 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { isCountries, SETUP_PATH, setupRedirect } from "./countries";
+import { expectReports } from "@/features/monitoring/__fixtures__/expectReports";
+import { fakeReporter } from "@/features/monitoring/__fixtures__/fakeReporter";
+import { REFUSED, replyingClient } from "@/lib/__fixtures__/replyingClient";
+import { isCountries, saveCountries, SETUP_PATH, setupRedirect } from "./countries";
+
+describe("saveCountries", () => {
+  it("reports a failed save by name alone", async () => {
+    const { report, reported } = fakeReporter();
+
+    expect(await saveCountries(replyingClient(REFUSED), "us-only", report)).toBe("failed");
+    expectReports(reported, ["save-countries"]);
+  });
+
+  it("reports nothing when it's saved", async () => {
+    const { report, reported } = fakeReporter();
+
+    expect(await saveCountries(replyingClient({}), "us-only", report)).toBe("done");
+    expectReports(reported, []);
+  });
+});
 
 describe("setupRedirect", () => {
   it("sends an owner who hasn't chosen to the setup page", () => {

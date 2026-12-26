@@ -2,9 +2,7 @@ import { isCurrencyCode } from "./convertMoney";
 import { isIsoDate } from "./dates";
 import { FxError } from "./errors";
 import type { RatesByDate } from "./findRate";
-
-// Frankfurter blends many sources by default, and the product uses the ECB rate.
-const ECB_RATES_URL = "https://api.frankfurter.dev/v2/providers/ecb/rates";
+import { ratesServiceUrl } from "./ratesAddress";
 
 // A hanging rate service would otherwise run until the host stops the function.
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -90,7 +88,11 @@ async function requestRates(
   return Object.fromEntries(body.map((row) => readRow(row, base, target)));
 }
 
-/** Rate requests carry dates and currency codes, never anything from a row. */
+/**
+ * Rate requests carry dates and currency codes, never anything from a row. They
+ * go to the ECB provider unless `FX_RATES_URL` names a loopback stand-in; any
+ * other setting is refused before anything is sent.
+ */
 export async function fetchRates({
   from,
   to,
@@ -107,6 +109,7 @@ export async function fetchRates({
     throw new FxError("bad-request");
   }
 
+  const serviceUrl = ratesServiceUrl(process.env.FX_RATES_URL);
   const query = new URLSearchParams({ from, to, base, quotes: target });
 
   // The race fails on time even if the fetch ignores the signal or the body
@@ -123,7 +126,7 @@ export async function fetchRates({
   try {
     return await Promise.race([
       requestRates(
-        `${ECB_RATES_URL}?${query}`,
+        `${serviceUrl}?${query}`,
         controller.signal,
         base,
         target,

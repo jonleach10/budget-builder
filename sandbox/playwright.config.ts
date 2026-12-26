@@ -6,6 +6,9 @@ const SHOT_SESSION = sessionFile(
   signInNameFrom(process.env.SANDBOX_AS ? ["--as", process.env.SANDBOX_AS] : []),
 );
 
+/** Set by sandbox:shard, which reads the report, and in ci.yml. Keeps a picture of each failure. */
+const REPORTED = process.env.SANDBOX_REPORT === "yes";
+
 const signedIn = (device: keyof typeof devices, session: string) => ({
   dependencies: ["sign-in"],
   use: { ...devices[device], storageState: session },
@@ -15,11 +18,16 @@ export default defineConfig({
   testDir: ".",
   outputDir: ".results",
   workers: 1,
-  reporter: "line",
+  reporter: REPORTED ? [["line"], ["json", { outputFile: ".results/report.json" }]] : "line",
   timeout: 60_000,
-  use: { baseURL: "http://127.0.0.1:3100" },
+  use: { baseURL: "http://127.0.0.1:3100", screenshot: REPORTED ? "only-on-failure" : "off" },
   projects: [
     { name: "seed", testMatch: "seed.setup.ts" },
+    {
+      name: "restore",
+      testMatch: "restore.check.ts",
+      use: { ...devices["Desktop Safari"] },
+    },
     {
       name: "sign-in",
       testMatch: "signIn.setup.ts",

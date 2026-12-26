@@ -1,12 +1,13 @@
 "use client";
 
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CircleAlert, X } from "lucide-react";
 import { IconButton, OutlineButton } from "@/components/ui/action-buttons";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogFields,
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -15,12 +16,13 @@ import { Label } from "@/components/ui/label";
 import { glassField, NativeSelect } from "@/components/ui/native-select";
 import { FieldError } from "@/components/ui/notice";
 import { TYPE_OPTIONS } from "@/features/rules/rules";
-import { useServerAction } from "@/hooks/use-server-action";
+import { useSave } from "@/hooks/use-save";
 import { cn } from "@/lib/utils";
 import { editRowAction } from "./actions";
 import { CheckField } from "./CheckField";
 import type { RowEditChange } from "./optimisticRows";
 import {
+  comparedWith,
   editFrom,
   pairWarning,
   rowForm,
@@ -29,7 +31,7 @@ import {
   type PairWarningText,
   type RowForm,
 } from "./rowEditForm";
-import { LABEL_LIMIT } from "./rowEdits";
+import { LABEL_LIMIT, type RowEdit } from "./rowEdits";
 import type {
   TransactionLine,
   TransactionsScreenData,
@@ -221,18 +223,24 @@ export function EditRowForm({
   onSaved,
   onSaving,
 }: EditRowProps) {
-  const [form, setForm] = useState(() => rowForm(line));
+  const [opened] = useState(() => rowForm(line));
+  const [form, setForm] = useState(opened);
+  // Every field a save from this dialog has sent, stored or not.
+  const sentRef = useRef<RowEdit>({});
   const [saveError, setSaveError] = useState<string | null>(null);
-  const { pending, run } = useServerAction();
+  const { saving, run } = useSave();
   const fieldId = useId();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaveError(null);
-    const edit = editFrom(line, form);
+    const edit = editFrom(comparedWith(opened, line, sentRef.current), form);
 
     run(
-      () => editRowAction(line.id, edit, shownRow(line)),
+      () => {
+        sentRef.current = { ...sentRef.current, ...edit };
+        return editRowAction(line.id, edit, shownRow(line));
+      },
       (result) => {
         if (!result.ok) {
           setSaveError(result.message);
@@ -246,38 +254,39 @@ export function EditRowForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      <div className="flex items-center gap-2">
-        <IconButton
-          label="Close"
-          icon={X}
-          className="-ml-2 md:hidden"
-          onClick={onClose}
+    <form onSubmit={handleSubmit}>
+      <DialogFields saving={saving}>
+        <div className="flex items-center gap-2">
+          <IconButton
+            label="Close"
+            icon={X}
+            className="-ml-2 md:hidden"
+            onClick={onClose}
+          />
+          <DialogTitle>Edit Row</DialogTitle>
+        </div>
+
+        <EditRowFields
+          line={line}
+          form={form}
+          categories={categories}
+          fieldId={fieldId}
+          onChange={setForm}
         />
-        <DialogTitle>Edit Row</DialogTitle>
-      </div>
 
-      <EditRowFields
-        line={line}
-        form={form}
-        categories={categories}
-        fieldId={fieldId}
-        onChange={setForm}
-      />
+        <FieldError message={saveError} />
 
-      <FieldError message={saveError} />
-
-      <DialogFooter className="max-md:flex-col-reverse">
-        <OutlineButton className="max-md:w-full" onClick={onClose}>
-          Cancel
-        </OutlineButton>
-        <Button
-          type="submit"
-          className="h-11 max-md:w-full md:h-9"
-          disabled={pending}>
-          {pending ? "Saving..." : "Save Row"}
-        </Button>
-      </DialogFooter>
+        <DialogFooter className="max-md:flex-col-reverse">
+          <OutlineButton className="max-md:w-full" onClick={onClose}>
+            Cancel
+          </OutlineButton>
+          <Button
+            type="submit"
+            className="h-11 max-md:w-full md:h-9">
+            {saving ? "Saving..." : "Save Row"}
+          </Button>
+        </DialogFooter>
+      </DialogFields>
     </form>
   );
 }

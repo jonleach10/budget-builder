@@ -12,6 +12,14 @@ import { useServerAction } from "@/hooks/use-server-action";
 import type { ActionResult } from "@/lib/actionResult";
 import { cn } from "@/lib/utils";
 import { copyMonthAction, saveBudgetAction } from "./actions";
+import {
+  type AmountEdits,
+  editAmount,
+  editsToSend,
+  goneEdits,
+  withoutSent,
+  withoutUnchanged,
+} from "./amountEdits";
 import { checkAmount } from "./amountInput";
 import { withSavedAmounts } from "./optimisticBudget";
 import type {
@@ -32,6 +40,7 @@ import {
 import type { BudgetView, ScreenParams } from "./screenParams";
 import {
   copyButtonText,
+  deletedCategoryText,
   saveButtonText,
   type BudgetAction,
 } from "./screenText";
@@ -444,7 +453,12 @@ function ReadyBudget({
   const { country, currency, lines, setup } = screen;
 
   // Only what's been typed, so saved amounts always come from the server.
-  const [edits, setEdits] = useState<Readonly<Record<string, string>>>({});
+  const [edits, setEdits] = useState<AmountEdits>({});
+  // Kept by ID, because a deleted category's line, and its name, are gone.
+  const [typedNames, setTypedNames] = useState<Readonly<Record<string, string>>>({});
+  const stored = Object.fromEntries(
+    confirmed.lines.map((line) => [line.categoryId, line.amountInput]),
+  );
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
   const [showErrors, setShowErrors] = useState(false);
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
@@ -464,8 +478,10 @@ function ReadyBudget({
       const check = checkAmount(textOf(line), currency);
       return check.ok ? null : check.message;
     },
-    setText(line, text) {
-      setEdits({ ...edits, [line.categoryId]: text });
+    setText({ categoryId, name, amountInput }, text) {
+      const shown = [amountInput, stored[categoryId] ?? amountInput];
+      setEdits((current) => editAmount(current, categoryId, text, shown));
+      setTypedNames((current) => ({ ...current, [categoryId]: name }));
     },
     isOpen: (line) => openIds.has(line.categoryId),
     toggle(line) {
@@ -482,26 +498,32 @@ function ReadyBudget({
         ? { tone: "done", text: result.notice ?? "" }
         : { tone: "error", text: result.message },
     );
-    if (result.ok) {
-      setEdits({});
-      setShowErrors(false);
-    }
   }
 
   function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (country === null) return;
 
-    const amounts = Object.fromEntries(
-      lines.map((line) => [line.categoryId, textOf(line)]),
-    );
+    // Only the edits, because another device may have changed the other amounts
+    // since this page loaded.
+    const sent = editsToSend(edits, stored);
     setShowErrors(true);
     setNotice(null);
     setAction("save");
     run(
-      () => saveBudgetAction(month, country, amounts),
-      report,
-      () => showSaved(amounts),
+      () => saveBudgetAction(month, country, sent),
+      (result) => {
+        report(result);
+        if (!result.ok) {
+          setEdits((current) => withoutUnchanged(current, stored));
+          return;
+        }
+        // All the edits, not only the ones sent, so the message about a
+        // deleted category goes once the others are saved.
+        setEdits((current) => withoutSent(current, edits));
+        setShowErrors(false);
+      },
+      () => showSaved(sent),
     );
   }
 
@@ -536,6 +558,11 @@ function ReadyBudget({
         </div>
       }>
       <Notice message={notice} />
+      <div role="status" className="flex flex-col gap-4 empty:absolute">
+        {Object.entries(goneEdits(edits, stored)).map(([id, text]) => (
+          <InfoNotice key={id} text={deletedCategoryText(typedNames[id], text)} />
+        ))}
+      </div>
       <InfoNotice text={screen.review} href={screen.reviewHref} />
 
       {setup.kind === "copy" && (

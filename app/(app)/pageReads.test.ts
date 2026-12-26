@@ -66,8 +66,10 @@ vi.mock("@/features/review/loadReviewInbox", () => ({
 }));
 
 vi.mock("@/features/rules/ruleStore", () => ({
-  loadRulesScreen: async () => {
-    page.events.push("rules reads");
+  loadRulesScreen: async (_client: unknown, _month: string, countries: unknown) => {
+    page.events.push(
+      countries instanceof Promise ? "rules reads, countries running" : "rules reads",
+    );
     return null;
   },
 }));
@@ -161,8 +163,20 @@ describe("an app page", () => {
     page.recording = recording;
     page.events = [];
 
-    await expect(SettingsPage()).rejects.toThrow("Couldn't read settings.");
+    await expect(SettingsPage()).rejects.toMatchObject({ code: "read-settings" });
   });
+
+  it.each([...PAGES, ["Settings", () => SettingsPage()]] as const)(
+    "%s stops on a failed settings read, so it's reported, and never says it can't be shown",
+    async (_name, render) => {
+      page.recording = recordingClient(
+        { ...screenTables(SEED), settings: [{ countries: "us-only" }] },
+        { failingTable: "settings" },
+      );
+
+      await expect(render()).rejects.toMatchObject({ name: "DatabaseError", code: "read-settings" });
+    },
+  );
 
   it("starts Review's reads with the countries setting still running", async () => {
     setUp("us-and-germany");
@@ -170,6 +184,14 @@ describe("an app page", () => {
     await ReviewPage({ searchParams: searchParams({}) });
 
     expect(page.events).toContain("review reads, countries running");
+  });
+
+  it("starts Rules' reads with the countries setting still running", async () => {
+    setUp("us-only");
+
+    await RulesPage();
+
+    expect(page.events).toContain("rules reads, countries running");
   });
 
   it.each(["us-only", "us-and-germany"] as const)(

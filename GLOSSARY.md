@@ -140,9 +140,14 @@ _Avoid_: Category, auto-category
 _In code_: `suggested_category_id`, `Suggestion`. The screens show it as "Suggested:".
 
 **Category source**:
-Where a row's category came from: manual (the owner's choice, the only one that counts as confirmed), rule, past category (a category the owner confirmed for the same merchant), or bank type. The screens don't show it.
+Where a row's category came from: manual (the owner's choice, the only one that counts as confirmed), rule, past category (a category the owner confirmed for the same merchant), or bank type. No screen shows a row's source. Rules shows the sources only as shares of a month, in Sorted Automatically, where the owner's choice reads "Chosen by You".
 _Avoid_: history
 _In code_: `category_source`, `CategorySource`, with the values `manual`, `rule`, `history` for a past category, and `bank-type`.
+
+**Sorted automatically**:
+The share of a month's Spending rows with a category whose category came from a rule, a past category or the bank type rather than the owner's choice, with its split by those three sources. Rows in review and hidden rows aren't counted, nor are rows on German accounts with US Only, and a month with no rows to count has no share rather than 0%. Rules shows the current month and the 11 before it.
+_Avoid_: auto-categorized, which is the spec's name for it, and history
+_In code_: `autoShare`, `AutoShare`, `MonthShare`.
 
 **Rule**:
 An owner-made match that gives a row a transaction type or a category at import. An ID rule matches a PPD ID or an Ordering Party ID and is always tried first. A text rule matches bank text with Starts With or Contains. The first match wins, a rule with a category also makes the row Spending, and a Spending rule with no category sends the row to review.
@@ -262,3 +267,20 @@ _In code_: `netSaved`.
 The total of the month's rows of type Saved, shown on Overview.
 _Avoid_: Net saved, savings
 _In code_: `moneySaved`, from rows with the `type` `saved`.
+
+## Data
+
+**Backup**:
+One zip of everything the owner has stored, made and downloaded with Back Up on Settings: a CSV for each table, to read, and the exact copy. It holds every row, hidden rows and German rows under US Only included. Everything is read twice, and the backup is made only if both reads match. It holds nothing about the login's password or authenticator.
+_Avoid_: export, snapshot
+_In code_: `makeBackup`, `BackupFile`, in `features/data/`.
+
+**Exact copy**:
+The `data.json` file in a backup, which a restore reads. It holds every stored value as it was read, with a format version, the time it was made and each table's count. The CSVs differ from it: they show amounts as decimals and make formula-like text safe.
+_Avoid_: dump, raw data
+_In code_: `BackupData`, `BACKUP_TABLES` and `BACKUP_FORMAT_VERSION` in `features/data/backupFormat.ts`.
+
+**Restore**:
+Loading a backup into a new, empty Supabase project, under that project's one login, with every ID, pair, label and bank value as it was. The owner runs it from a terminal, and there is none in the app. It only adds rows, and refuses a project that already holds one. Restoring a paused project is Supabase's own button, and loads no backup.
+_Avoid_: import, recover
+_In code_: `restoreBackup`, in `features/data/`, run by `scripts/restore.ts`.

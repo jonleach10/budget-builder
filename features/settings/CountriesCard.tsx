@@ -9,11 +9,12 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFields,
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/notice";
-import { useServerAction } from "@/hooks/use-server-action";
+import { useSave } from "@/hooks/use-save";
 import type { Countries } from "./countries";
 import { chooseCountriesAction } from "./countriesActions";
 import { countriesSwitch } from "./countriesText";
@@ -32,7 +33,7 @@ export function CountriesCard({
   const offer = countriesSwitch(countries);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { pending, run } = useServerAction();
+  const { saving, run } = useSave();
 
   function close() {
     setError(null);
@@ -77,17 +78,16 @@ export function CountriesCard({
         <DialogContent>
           <DialogTitle>{offer.title}</DialogTitle>
           <DialogDescription>{offer.text}</DialogDescription>
-          <FieldError message={error} />
-          {/* On a phone the buttons stack and fill the width, confirm on top. */}
-          <DialogFooter className="max-md:flex-col-reverse">
-            <OutlineButton onClick={close}>Cancel</OutlineButton>
-            <Button
-              className="h-11 md:h-9"
-              disabled={pending}
-              onClick={handleSwitch}>
-              {pending ? "Saving..." : offer.confirm}
-            </Button>
-          </DialogFooter>
+          <DialogFields saving={saving}>
+            <FieldError message={error} />
+            {/* On a phone the buttons stack and fill the width, confirm on top. */}
+            <DialogFooter className="max-md:flex-col-reverse">
+              <OutlineButton onClick={close}>Cancel</OutlineButton>
+              <Button className="h-11 md:h-9" onClick={handleSwitch}>
+                {saving ? "Saving..." : offer.confirm}
+              </Button>
+            </DialogFooter>
+          </DialogFields>
         </DialogContent>
       </Dialog>
     </Card>

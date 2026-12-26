@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copyButtonText, reviewText, saveButtonText } from "./screenText";
+import { copyButtonText, deletedCategoryText, reviewText, saveButtonText } from "./screenText";
 
 describe("reviewText", () => {
   it("says when nothing needs review", () => {
@@ -41,5 +41,13 @@ describe("copyButtonText", () => {
       "Copy September 2026",
     );
     expect(copyButtonText(null, "September 2026")).toBe("Copy September 2026");
+  });
+});
+
+describe("deletedCategoryText", () => {
+  it("names the category and what was typed for it", () => {
+    expect(deletedCategoryText("Pets", " 1,200 ")).toBe(
+      "Pets was deleted, so the amount typed for it (1,200) isn't saved.",
+    );
   });
 });

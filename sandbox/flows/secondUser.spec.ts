@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test.ts";
 import { signInThroughPages } from "../signIn.ts";
 import { SECOND_USER } from "../users.ts";
 
@@ -16,4 +16,12 @@ test("the second user signs in with their own MFA and sees none of the owner's r
   await expect(page.getByRole("heading", { name: "Transactions" })).toBeVisible();
   // Every seeded row is the owner's, and SAMPLE starts most of their text.
   await expect(page.getByText(/SAMPLE/)).toHaveCount(0);
+
+  // RUL-06: the owner's rows don't count in the second user's share.
+  await page.goto("/rules");
+  await expect(
+    page.getByText(
+      "No Spending rows from the last 12 months have a category. The share shows here once they do.",
+    ),
+  ).toBeVisible();
 });

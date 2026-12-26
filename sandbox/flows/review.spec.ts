@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test.ts";
 
 /**
  * Each test saves through the real screen, then reloads to prove it was stored.
@@ -70,7 +70,7 @@ test("accepting a group saves every row in it, and they leave the inbox", async 
   await page.getByLabel("Category").selectOption({ label: "Dining" });
   await accept.click();
 
-  await expect(page.getByRole("status")).toHaveText(`${count} rows were saved.`);
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(`${count} rows were saved.`);
   await expect(groupButton(page, "SAMPLE DELI")).toHaveCount(0);
 
   await page.reload();
@@ -143,7 +143,7 @@ test("a redacted group asks for its rows to be checked, and can be accepted whol
   await page.getByLabel("Category").selectOption({ label: "Shopping" });
   await accept.click();
 
-  await expect(page.getByRole("status")).toHaveText(`${count} rows were saved.`);
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(`${count} rows were saved.`);
   await page.reload();
   await expect(groupButton(page, redacted)).toHaveCount(0);
   expect(await rowsLeft(page)).toBe(before - count);
@@ -211,7 +211,7 @@ test("a pair of possible transfers can be marked, and leaves the inbox", async (
 
   await markButton(pair).click();
 
-  await expect(page.getByRole("status")).toHaveText("The rows are marked as a transfer.");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("The rows are marked as a transfer.");
   await page.reload();
   expect(await rowsLeft(page)).toBe(before.left - 2);
   expect(await matchCount(page)).toBe(before.matches - 1);
@@ -233,7 +233,7 @@ test("a card payment with two candidates waits for two rows to be picked", async
 
   const before = await matchCount(page);
   await markButton(card).click();
-  await expect(page.getByRole("status")).toHaveText("The rows are marked as a transfer.");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("The rows are marked as a transfer.");
 
   // The row left over has no other side, so it waits under Merchants.
   await page.reload();

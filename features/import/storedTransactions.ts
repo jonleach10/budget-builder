@@ -135,6 +135,8 @@ export async function readStoredTransactions(
   const rows = await readAllRows(
     (options) => storedRowsQuery(client, filter, options),
     ["id"],
+    // Import is the only caller, for the rows near an upload's dates.
+    { operation: "read-nearby-rows" },
   );
   return rows.map(toStoredTransaction);
 }
@@ -176,7 +178,10 @@ export const OPEN_IN_REVIEW =
  * to 4,999 open rows (years of statements at ten times the seed) takes one
  * round trip. A short inbox costs empty requests in the same round.
  */
-const REVIEW_READ: ReadOptions = { firstWave: 1 + PAGE_CONCURRENCY };
+const REVIEW_READ: ReadOptions = {
+  firstWave: 1 + PAGE_CONCURRENCY,
+  operation: "read-review-rows",
+};
 
 /**
  * The rows the Review inbox can show, on every account, in every month. Rows
@@ -231,6 +236,7 @@ export async function readReviewRowsById(
             .select(REVIEW_COLUMNS)
             .in("id", batch) as unknown as RowQuery<ReviewRow>,
         ["id"],
+        { operation: "read-rows-by-id" },
       ),
     ),
   );
@@ -271,7 +277,7 @@ export async function readConfirmedRows(
         .eq("category_source", "manual") as unknown as RowQuery<ConfirmedRowColumns>,
     ["id"],
     // Every confirmed row of every date, so it often passes a page.
-    LONG_READ,
+    { ...LONG_READ, operation: "read-confirmed-rows" },
   );
   return rows.map((row) => ({
     accountId: row.account_id,
@@ -296,6 +302,6 @@ export async function hasStoredRows(
     ? query
     : query.in("account_id", [...accountIds])
   ).limit(1);
-  if (error || data === null) throw new ReadRowsError();
+  if (error || data === null) throw new ReadRowsError("read-any-row");
   return data.length > 0;
 }

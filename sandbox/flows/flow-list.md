@@ -1,6 +1,6 @@
 # Flow list
 
-Every user flow in Budget Builder, written as behavior. The launch check's features line runs each flow here, at phone and desktop widths, in the local sandbox. The sandbox flows in this folder automate some of them.
+Every user flow in Budget Builder, written as behavior. The launch check's features line runs each flow here, at phone and desktop widths, in the local sandbox. The sandbox flows in this folder automate some of them. GitHub runs those on every pull request, in development and production mode, in WebKit on Linux. The owner's Mac runs them in WebKit on macOS.
 
 A flow names where it starts, what the user does, and what they should see. It names screens, buttons and messages as the screens show them. It never names a selector.
 
@@ -11,6 +11,7 @@ The first two rules are also review criteria in `CLAUDE.md`, so a review checks 
 - A ticket that adds a screen, a route or a new way through a screen adds its flows here, in the same PR.
 - A ticket that changes what a flow does or shows updates that flow.
 - A screen the features line reaches that isn't on this list is reported as a missing flow.
+- A ticket that adds a flow file, or adds or removes a test in one, updates `sandbox/shards.ts`, in the same PR. GitHub's check fails until it does.
 
 ## How to read a flow
 
@@ -25,7 +26,7 @@ The first two rules are also review criteria in `CLAUDE.md`, so a review checks 
   - **Go-live**: before the app goes live with the owner's data (#72).
   - **Before public launch**: before the public intro and demo go live (#79). These screens aren't built yet.
 - **Changes**: what the flow stores. A run resets the rows after any flow that changes something. "Nothing" means the flow only reads.
-- **Widths**: every flow runs at a phone width (390 wide) and a desktop width (1280 wide). Where the phone shows something different, the flow says so.
+- **Widths**: every flow runs at a phone width (390 wide) and a desktop width (1280 wide). Where the phone shows something different, the flow says so. The sandbox flows run in desktop Safari, so phone width there is a narrow window with a mouse. Only Import tells the two apart: it decides by the pointer, so a touch phone gets IMP-05 and a narrow laptop window gets IMP-06.
 - **Automated in**: the sandbox flow file that already covers it, if one does.
 
 Months in the sandbox: the seed fills the 12 months up to the current one. "Last month" means the month before the current one, which is complete.
@@ -34,20 +35,21 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 
 | Route | Screen | Flows |
 | --- | --- | --- |
-| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08 |
-| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08 |
-| `/login/mfa/setup` | Set Up Authenticator | AUTH-05, AUTH-07, AUTH-08 |
-| `/setup` | Choose Your Countries | CTY-01 |
-| `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01 |
-| `/` | Overview | AUTH-01, NAV-01, OVR-01 to OVR-04, EMPTY-01, CTY-02 |
-| `/budget` | Budget | NAV-01, BUD-01 to BUD-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
-| `/accounts` | Accounts | NAV-01, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30, ACT-01, ACT-03 to ACT-06, EMPTY-01, CTY-04, CTY-09 |
-| `/transactions` | Transactions | NAV-01, TXN-01 to TXN-09, ACC-30, EMPTY-01, CTY-05, CTY-09 |
-| `/review` | Review Inbox | NAV-01, REV-01 to REV-14, EMPTY-01, CTY-06 |
-| `/import` | Import | NAV-01, IMP-01 to IMP-05, ACT-05, EMPTY-01, CTY-07 |
-| `/rules` | Rules | NAV-01, RUL-01 to RUL-06, EMPTY-01, CTY-06 |
-| `/settings` | Settings | NAV-01, SET-01 to SET-05, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
-| Any other address | None | NAV-02 |
+| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, NAV-03, ERR-14 |
+| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, NAV-03, ERR-14 |
+| `/login/mfa/setup` | Set Up Authenticator | AUTH-05, AUTH-07, AUTH-08, NAV-03 |
+| Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
+| `/setup` | Choose Your Countries | CTY-01, NAV-03 |
+| `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
+| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, SEC-01 |
+| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04 |
+| `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09 |
+| `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
+| `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
+| `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
+| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13 |
+| Any other address | None | NAV-02, SEC-01 |
 
 Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public launch](#before-public-launch).
 
@@ -107,13 +109,14 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 - **Release**: Go-live.
 - **Changes**: adds a verified authenticator to the setup user.
 - **Start**: `/login`.
+- **Automated in**: `setupUser.spec.ts`. The setup works once per seed, so it runs at desktop width, and step 4 at phone width.
 
 1. Log in with the setup user's email and password.
 2. Set Up Authenticator opens, with a QR code and a key to enter by hand.
 3. Add the key to an authenticator, enter the 6-digit code it shows, then click Verify Code.
 4. Log out, then log in again.
 
-**Result**: step 3 opens the Overview. In step 4, the password now leads to Enter Code, not Set Up Authenticator. A wrong code at step 3 shows the same message as AUTH-03. Log Out on Set Up Authenticator opens Log In.
+**Result**: step 3 opens Choose Your Countries, because the setup user hasn't chosen any. In step 4, the password now leads to Enter Code, not Set Up Authenticator. A wrong code at step 3 shows the same message as AUTH-03. Log Out on Set Up Authenticator opens Log In.
 
 ### AUTH-06 Log out from the sidebar
 
@@ -155,6 +158,23 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 
 **Result**: as in steps 2 and 4.
 
+### AUTH-09 The login service is out
+
+- **Session**: Fake owner, with a session that has just expired.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/budget`, with the sandbox's login service paused so that it never answers.
+- **Automated in**: `authOutage.spec.ts`.
+
+1. Open `/budget`, then `/login`.
+2. Open `/budget` again. Start the login service, then click Try Again.
+3. On Settings, type a new category's name. Pause the login service, then click Add Category.
+4. With the login service paused, click Rules in the sidebar. On a phone, open the menu at the top left first.
+
+**Result**: in step 1, each address shows Login Unavailable within about 3 seconds, with "The login service can't be reached, so this page can't open. Try again in a few minutes." The address stays the same, and no figure or sidebar shows. Step 2 opens Budget, still logged in. Step 3 shows "The server can't be reached. Check your connection and try again.", the name stays in the field, and nothing is stored. Step 4 ends on Login Unavailable at `/rules`.
+
+With no saved session there's nothing to check, so Log In opens as usual. If a run is stopped halfway, the login service can stay paused: `docker unpause supabase_auth_budget-builder-sandbox` starts it again.
+
 ## Moving around
 
 ### NAV-01 The sidebar reaches every screen
@@ -182,6 +202,23 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 2. Logged out, go to the same address.
 
 **Result**: step 1 shows a page saying it can't be found. The app has no page of its own for this yet, so it's Next's default. Step 2 opens Log In.
+
+### NAV-03 Every screen names its tab
+
+- **Session**: Fake owner for steps 1 to 3. None, then the second user, for step 4. Setup user for step 5. New owner for step 6.
+- **Release**: Go-live.
+- **Changes**: Nothing, except step 6, which runs as part of CTY-01 and chooses the new owner's countries.
+- **Start**: `/`.
+- **Automated in**: `titles.spec.ts` (steps 1 to 4), `setupUser.spec.ts` (step 5) and `countriesSetup.spec.ts` (step 6).
+
+1. Go to each sidebar screen by its address.
+2. From the Overview, click each sidebar item in turn, ending on Overview. On a phone, open the menu at the top left before each click.
+3. Use the browser's Back button.
+4. Logged out, go to `/login`. Log in with the second user's email and password, and stop at Enter Code.
+5. Log in with the setup user's email and password, and stop at Set Up Authenticator.
+6. Log in as the new owner, choose countries, and stop at Add Your Accounts.
+
+**Result**: the browser's tab reads the screen's name, then the app's, such as "Budget · Budget Builder". The name is the one in the sidebar, or the screen's heading where the sidebar doesn't list it: "Enter Code", "Set Up Authenticator", "Choose Your Countries" and "Add Your Accounts". Log In's tab reads "Log In · Budget Builder". After each click in step 2, a screen reader hears the new screen's name, with or without the app's name after it. Step 3 brings back the title of the screen before. No title names an account, a month or an amount.
 
 ## Overview
 
@@ -264,13 +301,15 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
-- **Changes**: Nothing.
-- **Start**: `/budget`, current month, US view.
+- **Changes**: two US budget amounts for the month a year back, in step 3.
+- **Start**: `/budget`, last month, US view.
+- **Automated in**: `budget.spec.ts`.
 
-1. Enter `abc` for one category and `-5` for another.
-2. Click Save Budget.
+1. Enter `abc` for one category, `-5` for another and `10,000,000.01` for a third.
+2. Click Save Budget, then reload.
+3. Go back to the month a year ago, enter `10,000,000.00` for two categories and click Save Budget. Reload.
 
-**Result**: under each field, an error asks for a valid amount: "Enter an amount such as 450.00." and "Enter an amount of 0.00 or more." Nothing is saved. A reload shows the old amounts.
+**Result**: under each field, an error asks for a valid amount: "Enter an amount such as 450.00.", "Enter an amount of 0.00 or more." and "Enter 10,000,000.00 or less." Nothing is saved, and the reload shows the old amounts. Step 3 saves both, because 10,000,000.00 is the largest amount a category can have. After its reload the month still opens, with a Budgeted total of $20,000,000.00. On a phone, nothing scrolls sideways.
 
 ### BUD-04 Copy a month's amounts
 
@@ -282,7 +321,7 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 1. Click Next month.
 2. A panel says there's no budget for that month and offers to copy the current month. Click its Copy button.
 
-**Result**: a notice says the amounts were copied from the current month. The table shows the copied amounts. Germany for next month still offers its own copy.
+**Result**: a notice says the amounts were copied from the current month. The table shows the copied amounts. Germany for next month still offers its own copy. An amount typed before clicking Copy is in BUD-09.
 
 ### BUD-05 Germany and Combined
 
@@ -318,6 +357,40 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 1. Open Combined for that month.
 
 **Result**: a panel says Combined figures need a saved EUR rate for that month. The month and view controls still work.
+
+### BUD-08 Save from a page left open on another device
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: adds every US budget amount for next month and for an earlier month that had none, and changes US amounts for Dining, Groceries and Gas in other months before the current one. Step 6 adds a category and deletes it, and changes Germany's Groceries for last month.
+- **Start**: `/budget`, US view, open in two windows on the same month. The second window stands in for the other device.
+- **Automated in**: `budgetSaves.spec.ts`. The first step runs at phone width and the others at desktop width. Step 6's message is checked at both.
+
+1. On next month, copy the amounts in the second window. In the first, still blank, enter an amount for Dining and click Save Budget. Reload it.
+2. On another month with no budget, do the same, but first type a digit in Groceries in the first window and delete it.
+3. On a month with a budget, change Groceries and save in the second window. In the first, change Dining and save. Reload it.
+4. On another month with a budget, change Groceries and save in the second window. In the first, change Groceries to a different amount and save. Reload it.
+5. On another month with a budget, clear Gas and save. Reload the page.
+6. Add a category, Pets, in Settings in the second window. In the first, open last month in the Germany view and enter 50 for Pets. Delete Pets in the second window. In the first, change Groceries and click Save Budget, then click it again. Reload the page.
+
+**Result**: a save changes only the amounts edited on that page. Steps 1 and 2 keep every copied amount and store the new one for Dining. Step 3 keeps both changes. Step 4 keeps the amount saved last, with no warning. Step 5 shows Gas as 0.00. In step 6, the first save says "The budget wasn't saved. Try again.", Pets leaves the page, and a message says "Pets was deleted, so the amount typed for it (50) isn't saved." The second save stores Groceries, and the message goes.
+
+### BUD-09 Type during a save or before a copy
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: three US budget amounts for last month, the Germany budget amounts for next month, and every US budget amount for two months that had none.
+- **Start**: `/budget`, last month, US view, on a connection slow enough to type while the button says "Saving...".
+- **Automated in**: `budgetSaves.spec.ts`, at desktop width.
+
+1. Change Dining and Gas and click Save Budget. While it saves, change Groceries, and change Dining again.
+2. Click Save Budget again and reload the page.
+3. Open next month in the Germany view. Enter an amount for Groceries, then click the panel's Copy button.
+4. Click Save Budget and reload the page.
+5. On a US month with no budget, enter an amount for Groceries and click Save Budget. While it saves, empty Groceries again, then cut the connection so the save fails. Reconnect. Copy the month's amounts in a second window. In the first, enter an amount for Dining and save. Reload it.
+6. On another US month with no budget, enter an amount for Dining and click Save Budget. While it saves, copy the month's amounts in a second window. In the first, type a digit in Groceries and delete it, and change Shopping. When the save is done, save again and reload.
+
+**Result**: after step 1's notice says "Budget saved.", Groceries and Dining still show what was typed last, Gas shows its saved amount, and the Total counts only what was saved. Step 2 stores the rest. After step 3, Groceries still shows the typed amount, and the other categories show the copied ones. Step 4 stores the typed amount. Steps 5 and 6 keep the copied Groceries amount and store Dining. Step 6 also stores the typed Shopping amount. In step 6, the Copy button is gone while the save runs.
 
 ## Accounts
 
@@ -402,11 +475,15 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 
 1. Select Sandbox Girokonto · Ending 3333 in the Account picker.
 2. Type the Overview's address (`/`), then click Accounts in the sidebar.
-3. In the browser's settings, set the `last-account` cookie to an ID that isn't an account, then go to `/accounts`.
+3. In the browser's settings, set the `last-account` cookie to an ID that isn't an account, then go to `/accounts`. Set it again, go to `/`, and click Accounts in the sidebar. Then set it to a value that isn't an ID, such as `not-an-account`, go to `/`, and click Accounts in the sidebar.
 4. Within a minute, and without reloading: click Overview in the sidebar, then hover over Accounts and click it.
 5. Select Sandbox Girokonto · Ending 3333, then repeat step 4. Select Sandbox Card · Ending 2222, then repeat step 4 again.
+6. Select Sandbox Girokonto again. Open `/` in a new tab, then hover over Accounts in the sidebar and click it.
+7. Clear the `last-account` cookie and open `/` in one tab. Hover over Accounts in the sidebar. In a second tab, go to `/accounts` and select Sandbox Girokonto. Within a minute, go back to the first tab and click Accounts.
+8. In the second tab, select Sandbox Card, then go back to the first tab and click Accounts.
+9. Clear the `last-account` cookie, set one with the path `/accounts` to Sandbox Girokonto's ID, go to `/`, and click Accounts in the sidebar. Then add one with the path `/accounts` and Sandbox Card's ID beside the new one, and go to `/accounts`.
 
-**Result**: step 2 opens the Account page at `/accounts` on Sandbox Girokonto. The `last-account` cookie holds only the account's ID, with no name or figures. Step 3 opens the first account, Sandbox Card, as it does with no cookie. Step 4 opens Sandbox Card at `/accounts?account=` and its ID: once the tab has shown an account, links to Accounts name it. Step 5 opens Sandbox Girokonto, in EUR, then Sandbox Card, in USD: each time the account shown last, never a kept copy of the one before.
+**Result**: step 2 opens the Account page on Sandbox Girokonto, at `/accounts?account=` and its ID: on every screen, the sidebar's Accounts link names the account viewed last. The `last-account` cookie holds only the account's ID, with no name or figures, and its path is `/`. Step 3 opens the first account, Sandbox Card, each time, as it does with no cookie, and the value that isn't an ID never shows in the link, which is `/accounts`. Step 4 opens Sandbox Card. Step 5 opens Sandbox Girokonto, in EUR, then Sandbox Card, in USD: each time the account shown last, never a kept copy of the one before. Step 6 opens Sandbox Girokonto, and in production mode at once, because the hover fetched it ahead. Step 7 opens Sandbox Girokonto, never the copy of `/accounts` the first tab fetched on Sandbox Card. Step 8 opens Sandbox Card. In step 9, the old cookie opens Sandbox Girokonto, then one cookie is left, with the path `/`. Beside the new one, the old cookie is ignored and removed, so the page stays on Sandbox Girokonto.
 
 ### ACC-07 Go back to the period before
 
@@ -626,11 +703,110 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 
 **Result**: Open in Transactions is an outlined pill with an arrow, after everything else on the page; on a phone it fills the width and nothing scrolls sideways. An account with no rows doesn't show it (ACC-03). Transactions shows one month at a time, so the links open the period's To month. Step 1 opens Transactions on last month, the end of Last 3 Months, with Sandbox Card selected in Account, the address naming the month and the account, and only that account's rows, such as "38 rows in October 2026." Step 2 keeps the filter. Step 3 opens the same month with Sandbox Card, Spending and that category selected, and only those rows. Each category name in the list is a link, underlined, muted rows included, and on a phone too. The Other row isn't a link, because it isn't one category, but each category under it is, and a screen reader reads it as part of Other, such as "Other: Health". Step 4 opens that category's rows. The donut's slices aren't links. Step 5 opens the last month the account has rows in.
 
+### ACC-31 Choose an account and a period quickly
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/accounts`, on a slow connection.
+- **Automated in**: `quickAccountChoices.spec.ts`.
+
+1. Select Sandbox Girokonto · Ending 3333 in the Account picker.
+2. Before its page arrives, click Rename Account, then Cancel.
+3. Still before it arrives, click This Month.
+4. Once the page has settled, click Rename Account, then Cancel.
+5. Go to `/accounts?account=` and Sandbox Card's ID. Click This Month and, before its page arrives, select Sandbox Girokonto.
+6. Go to `/accounts?account=` and Sandbox Card's ID again. As soon as the picker shows, before the page has finished loading, select Sandbox Girokonto.
+
+**Result**: while Girokonto's page is on its way, the picker already shows it, but Sandbox Card's figures still show, so step 2 offers to rename Sandbox Card. Step 3 opens Sandbox Girokonto for This Month: the picker, From, To, the lit shortcut, the address, the subtitle and the figures all agree, just as when that address is opened on its own. Step 4 offers to rename Sandbox Girokonto. Step 5 opens the same page as step 3. A page chosen first that arrives late changes nothing. In step 6, the page can't act on the choice yet, so once it has loaded the picker goes back to Sandbox Card, whose figures show. Selecting Sandbox Girokonto then opens it.
+
+### ACC-32 Choose From and To quickly
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/accounts`, on a slow connection.
+- **Automated in**: `quickAccountChoices.spec.ts`.
+
+1. Select the month 4 months ago in From.
+2. Before its page arrives, select the month 2 months ago in To.
+3. Go to `/accounts`. Select the current month in From and, before its page arrives, the month 2 months ago in From.
+
+**Result**: step 2 opens the range the two selects show, from 4 months ago to 2 months ago, and the selects, the address, the subtitle and the figures all agree. In step 3, the first choice is after To, so To moves up to the current month at once, before the page arrives. The second choice then opens 2 months ago to the current month, as the same choices do when each page arrives first.
+
+### ACC-33 Go back and forward around quick choices
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/accounts`, on a slow connection.
+- **Automated in**: `quickAccountChoices.spec.ts`.
+
+1. Click This Month, and let its page arrive.
+2. Select Sandbox Girokonto and, before its page arrives, use the browser's back button. Then use the forward button.
+3. Go to `/accounts`. Select Sandbox Girokonto and, before its page arrives, click This Month. Once the page has settled, use the back button, then the forward button.
+
+**Result**: in step 2, back opens Sandbox Card for Last 3 Months and the picker shows Sandbox Card again. It stays there when Girokonto's page would have arrived. Forward opens Sandbox Card for This Month. In step 3, back opens Sandbox Card for Last 3 Months, skipping the page that never opened, and forward opens Sandbox Girokonto for This Month. Each time the picker, From and To show the account and range of the page that's open.
+
+### ACC-34 Use a shortcut as a link
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/accounts`, on a slow connection.
+- **Automated in**: `quickAccountChoices.spec.ts`.
+
+1. On a desktop, select Sandbox Girokonto and, before its page arrives, Command-click This Month.
+2. Go to `/accounts` and scroll down a little, so the shortcuts still show. Hover over Last 12 Months, then click it.
+
+**Result**: step 1 opens Sandbox Girokonto for This Month in a new tab. The first tab doesn't change: it still waits for Sandbox Girokonto, then opens it for Last 3 Months. Step 2 opens Last 12 Months without moving the page, and in production mode at once, because the hover fetched it ahead. A phone has no Command key, so step 1 is for a desktop only. On Linux, where GitHub runs this flow, the key is Control.
+
+### ACC-35 A quick choice whose page fails to load
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/accounts`, on a connection that drops one request.
+- **Automated in**: `quickAccountChoices.spec.ts`.
+
+1. Select Sandbox Girokonto, and lose the request for its page.
+2. Go to `/accounts?account=` and Sandbox Card's ID. Select Sandbox Girokonto and, before its page arrives, click This Month. Let the first page's reply arrive, then lose the request for This Month.
+
+**Result**: the browser loads the chosen address itself, as a full page load. Step 1 settles on Sandbox Girokonto for Last 3 Months, and step 2 on Sandbox Girokonto for This Month. The picker, From, To, the address and the figures all agree.
+
+### ACC-36 All Months, then another account and month quickly
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/accounts`, on a slow connection.
+- **Automated in**: `quickAccountChoices.spec.ts`.
+
+1. Click All Months, and let its page arrive.
+2. Select Sandbox Girokonto and, before its page arrives, select the month 2 months ago in From. Repeat from `/accounts` with To in place of From.
+3. Repeat from `/accounts` with Sandbox Commerzbank Savings, which has no rows, and From. Then select Sandbox Card.
+
+**Result**: From and To keep Sandbox Card's first and last months until the other account's page arrives, because its own aren't known yet. Step 2 opens Sandbox Girokonto for the range the two selects show. Step 3 opens "No rows in Sandbox Commerzbank Savings" with Sandbox Card's last month as To in the address, and Sandbox Card then opens for that same range.
+
+### ACC-37 Rename an account while another one's page loads
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Renames Sandbox Card, then puts its name back.
+- **Start**: `/accounts`, on a slow connection.
+- **Automated in**: `quickAccountChoices.spec.ts`.
+
+1. Select Sandbox Girokonto and, before its page arrives, click Rename Account. Type Sandbox Card Renamed, then click Save.
+2. Let the page arrive.
+3. Select Sandbox Card Renamed, click Rename Account and put the name back.
+
+**Result**: step 1 offers to rename Sandbox Card, whose figures show, and that's the account renamed. After step 2 the dialog is closed, the page shows Sandbox Girokonto under its own name, and the picker lists Sandbox Card Renamed. The picker, the address and the figures agree. Step 3 puts the name back.
+
 ## Adding accounts
 
 The owner adds each bank account in the app: its type, a name and its last four digits. The type sets the statement format, currency and country, which import matches on, so only the name can change later. There's no way to delete an account.
 
-These flows run as the second user, in this order, because each builds on the accounts the one before added. ACT-06 comes first. `addAccount.spec.ts` runs them at a desktop width, then runs ACT-01 to ACT-05 again at a phone width, adding a Chase Credit Card ending 5555 and a Chase Savings account ending 6666 of their own. ACT-06 adds the first account once, so its phone check only looks at the page. The seed gives the second user US and Germany, so they skip the setup step; on an older seed they choose US and Germany at the start. CTY-01 walks the setup step itself, as the new owner.
+These flows run as the second user, in this order, because each builds on the accounts the one before added. ACT-06 comes first. `addAccount.spec.ts` runs them at a desktop width, then runs ACT-01 to ACT-05 again at a phone width, adding a Chase Credit Card ending 5555 and a Chase Savings account ending 6666 of their own. ACT-07 adds a Chase Credit Card ending 7777, at a desktop width only. ACT-06 adds the first account once, so its phone check only looks at the page. The seed gives the second user US and Germany, so they skip the setup step; on an older seed they choose US and Germany at the start. CTY-01 walks the setup step itself, as the new owner.
 
 ### ACT-01 Add an account from Accounts
 
@@ -658,7 +834,7 @@ These flows run as the second user, in this order, because each builds on the ac
 2. Add a Chase Savings account with the last four digits 4444.
 3. Click Continue.
 
-**Result**: Add Your Accounts lists each account added so far, with its type and last four, such as "Chase Checking · Ending 1111", or says "No accounts added yet." Its link says Skip for Now while there are none, and Continue once there's one. Step 2 says the account was added, lists it and empties the form, keeping the type. Step 3 opens the Overview. An owner who hasn't chosen countries is sent to `/setup` instead. On a phone, Add Account and Continue fill the card's width, and nothing scrolls sideways.
+**Result**: Add Your Accounts lists each account added so far, with its type and last four, such as "Chase Checking · Ending 1111", or says "No accounts added yet." Its link says Skip for Now while there are none, and Continue once there's one. Step 2 says the account was added, lists it and empties the form, keeping the type. A name typed for the next account before the reply stays, which the phone run checks. Step 3 opens the Overview. An owner who hasn't chosen countries is sent to `/setup` instead. On a phone, Add Account and Continue fill the card's width, and nothing scrolls sideways.
 
 ### ACT-03 Rename an account
 
@@ -700,7 +876,7 @@ These flows run as the second user, in this order, because each builds on the ac
 2. Remove it, then import the synthetic Chase1111_Activity_20261031.csv.
 3. Open Accounts and select the Chase Checking account ending 1111.
 
-**Result**: step 1 says Budget Builder can't match the file to one account, that nothing was stored, and to add the account on Accounts with its last four digits, with Go to Accounts beside the message. Step 2 shows Import Finished. Step 3 shows the account's Spending by Category, not "No rows in". Import works on a laptop, so on a phone, Import from the menu says "Import Works on a Laptop", with no file picker, as IMP-05 does, and Go to Review Inbox opens the inbox.
+**Result**: step 1 says Budget Builder can't match the file to one account, that nothing was stored, and to add the account on Accounts with its last four digits, with Go to Accounts beside the message. Step 2 shows Import Finished. Step 3 shows the account's Spending by Category, not "No rows in". In a laptop window at phone width, and at 320 wide, Import from the menu shows the file picker, as IMP-06 does: the same file imports again, with its rows skipped, and nothing scrolls sideways. On a touch phone, Import from the menu says "Import Works on a Laptop", with no file picker, as IMP-05 does, and Go to Review Inbox opens the inbox.
 
 ### ACT-06 Add the first account
 
@@ -714,6 +890,20 @@ These flows run as the second user, in this order, because each builds on the ac
 2. Select Chase Checking, type a name and the last four digits 1111, then click Add Account.
 
 **Result**: step 1 shows Add Your First Account in place of the page, with no Account picker. It says import matches each statement to its account by the last four digits, and has the Add Account form. Step 2 opens the new account, with "No rows in" its name, and the picker, Rename Account and Add Account at the top. On a phone, the form's Add Account fills its width, and nothing scrolls sideways.
+
+### ACT-07 Leave the page while an account is added
+
+- **Session**: Second user, after ACT-06.
+- **Release**: Go-live.
+- **Changes**: adds one account.
+- **Start**: `/budget`.
+- **Automated in**: `addAccount.spec.ts`.
+
+1. Open Accounts from the sidebar, fill in Add Account and click Add Account, with the connection held.
+2. Click the browser's Back button, then let the reply arrive.
+3. Open Accounts.
+
+**Result**: step 2 shows Budget and stays there. In step 3 the picker lists the new account, because its save had already been sent.
 
 ## Transactions
 
@@ -847,6 +1037,19 @@ These flows run as the second user, in this order, because each builds on the ac
 6. Go to the address with `type=income` and Groceries' category.
 
 **Result**: each choice in step 1 changes the address at once, with no new page: `account`, then `type=spending`, then `category`. The choices replace the address rather than adding to the browser's history, so Back doesn't step through them. The reload in step 2 keeps all three, and every row shown is on Sandbox Card in Groceries. Step 3 keeps them for the month before. Step 4 shows every account, with All Accounts selected, as with no account in the address. Step 5 keeps Spending, with All Categories. Step 6 shows Income and no Category filter, because a category only applies to Spending.
+
+### TXN-10 A row's new category counts on Rules
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: one row's category.
+- **Start**: `/rules`.
+
+1. Note the current month's figure under Sorted Automatically, and its row count.
+2. Open Transactions in the current month, edit a Spending row with a category, other than the Shopping row the seed set by hand, select another category, and click Save Row.
+3. Open Rules from the sidebar.
+
+**Result**: in step 3, with no reload, the current month counts the same number of rows, one fewer of them sorted, so the figure drops and Chosen by You rises.
 
 ## Review Inbox
 
@@ -1056,6 +1259,7 @@ These flows run as the second user, in this order, because each builds on the ac
 - **Release**: Go-live.
 - **Changes**: adds the new rows from the files, and any exchange rates they need.
 - **Start**: `/import`, desktop width.
+- **Automated in**: `ratesStandIn.spec.ts` (a Commerzbank file from before the seed).
 
 1. Click Choose Files and pick synthetic CSV statements for several accounts, Chase and Commerzbank.
 2. The files are listed with their sizes, and a line shows the total against the 1 MB limit.
@@ -1064,7 +1268,7 @@ These flows run as the second user, in this order, because each builds on the ac
 
 **Result**: step 3 shows Import Finished, how many files were imported, and that nothing was overwritten. It counts New, Skipped, Possible Duplicates and Ignored Pending rows. Step 4 opens the Review Inbox with any new rows that need a decision.
 
-A Commerzbank file dated inside the seeded months uses saved rates. One dated outside them asks the rates service, so the run needs that service or a stand-in. See the PR's open points.
+A Commerzbank file dated inside the seeded months uses saved rates. One dated outside them, such as the `leap-day` file from `sandbox:weird`, asks for rates. In the sandbox, a stand-in on the machine answers, with the seed's made-up rate of 1.08 USD per EUR, so the run never reaches the real rates service and gets the same rates every time. On Transactions for February of that year, the file's Muster Schalttag Markt row shows -$13.93 over -€12.90.
 
 ### IMP-02 Import the same files again
 
@@ -1104,17 +1308,47 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 
 **Result**: step 2 says the second file isn't a format Budget Builder can read, that nothing was stored, and to export a CSV from Chase or Commerzbank. The good file isn't stored either. Step 3 says how big the upload is, that the limit is 1 MB and that nothing was sent.
 
-### IMP-05 Import on a phone
+### IMP-05 Import on a touch phone
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
 - **Changes**: Nothing.
-- **Start**: `/import`, phone width.
+- **Start**: `/import`, on a touch-only phone, where the main pointer is a finger.
+- **Automated in**: `addAccount.spec.ts` and `countriesUsOnly.spec.ts`, as ACT-05 and CTY-07 on a touch phone. Both skip, and say so in the report, where the sandbox browser can't emulate a touch-only phone. On GitHub, a skip fails the check.
 
 1. Look at the screen.
 2. Click Go to Review Inbox.
 
-**Result**: the screen says "Import Works on a Laptop", with no file picker. Step 2 opens the Review Inbox.
+**Result**: the screen says "Import Works on a Laptop", with no file picker. Step 2 opens the Review Inbox. Import decides by the pointer, not the width: a phone that's wider than 768, such as one turned sideways, and a tablet, say the same.
+
+### IMP-06 Import in a narrow laptop window
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: adds the file's rows, as IMP-01 does.
+- **Start**: `/import`, with a mouse or trackpad, in a window at phone width, then 320 wide.
+- **Automated in**: `addAccount.spec.ts` and `countriesUsOnly.spec.ts`, as ACT-05 and CTY-07 in a narrow laptop window.
+
+1. Look at the screen at phone width, then at 320 wide.
+2. Choose a synthetic CSV statement.
+3. Click Import.
+
+**Result**: at both widths the screen shows the file picker, as on a desktop, and no "Import Works on a Laptop". Step 2 lists the file with its size. Step 3 shows Import Finished. Nothing scrolls sideways at any step.
+
+### IMP-07 A hidden row isn't paired
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: adds five rows in a month before the seed's, hides two, and makes one a Transfer.
+- **Start**: `/import`, desktop width.
+- **Automated in**: `hiddenPairs.spec.ts`.
+
+1. Import a synthetic checking statement with one transfer to savings, and one payment entered twice.
+2. On Transactions, for that month, hide the transfer and one of the two payments.
+3. Import a savings statement and a card statement with the other side of each.
+4. On Transactions, for the same month, select Show Hidden.
+
+**Result**: the savings row shows Needs Review, because its only other side is hidden. The card's payment and the payment that isn't hidden both show Paired. Neither hidden row shows Paired. On a phone, the rows are cards with the same facts, and nothing scrolls sideways.
 
 ## Rules
 
@@ -1127,7 +1361,7 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 
 1. Look at the screen.
 
-**Result**: the subtitle says rules apply to future imports. ID Rules comes first and says "No ID rules yet." Text Rules lists the seeded rules top to bottom, each with Match, Value and what it Gives. On a phone, each rule is a card.
+**Result**: the subtitle says rules apply to future imports. ID Rules comes first and says "No ID rules yet." Text Rules lists the seeded rules top to bottom, each with Match, Value and what it Gives. Sorted Automatically comes last, as in RUL-07. On a phone, each rule is a card.
 
 ### RUL-02 Add a rule
 
@@ -1187,7 +1421,19 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 
 1. Look at the screen.
 
-**Result**: a panel says "No Rules Yet", with Add Rule.
+**Result**: a panel says "No Rules Yet", with Add Rule. Under it, Sorted Automatically says "Nothing to count yet" and "No Spending rows from the last 12 months have a category. The share shows here once they do.", with no table: none of the fake owner's rows count.
+
+### RUL-07 Read Sorted Automatically
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/rules`.
+- **Automated in**: `rulesShare.spec.ts`.
+
+1. Scroll to the end of the screen.
+
+**Result**: Sorted Automatically is last, after Text Rules, and always open. It shows the current month's name, the share of its categorized Spending rows sorted automatically as a percentage, and "N of N rows so far". A bar splits the share into Rule, Past Category and Bank Type, and four keys give each part and Chosen by You a percentage. Last 12 Months lists the current month, tagged "so far", and the 11 before it, newest first, each with Sorted, its own bar, Rule, Past Category, Bank Type and Rows Counted. A month with no categorized Spending rows says "Nothing to count. No Spending rows have a category." and shows no percentage. The screen never says "history". On a phone, the keys are two by two, and the months are a list: each month with its row count and share, its bar, then its parts as text. Nothing scrolls sideways.
 
 ## Settings
 
@@ -1233,13 +1479,16 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
-- **Changes**: removes one unused category.
+- **Changes**: adds two categories that then can't be deleted, each with a budget amount for the current month, one US and one German. Switches the owner's countries to US Only and back. Adds an unused category and removes it.
 - **Start**: `/settings`.
+- **Automated in**: `categoryDelete.spec.ts` for steps 1 to 3, and `lateReplies.spec.ts` for step 4.
 
-1. Click the delete button on Groceries, which has rows, a rule and budget amounts.
-2. Add a new category, then click its delete button.
+1. Click the delete button on Health, which has rows and a rule and no budget amount.
+2. Add a category. On Budget, US view, save an amount for it, then clear the amount and save again. On Settings, click its delete button.
+3. Add another category and save an amount for it in the Germany view. Switch to US Only, then click its delete button. Switch back.
+4. Add a new category, then click its delete button.
 
-**Result**: step 1 says the category can't be deleted, how many transactions, rules and budget amounts it has, and to change those first. Nothing is deleted. Step 2 says the category was deleted, and it leaves the list.
+**Result**: step 1 says the category can't be deleted, how many transactions and rules it has, and to change those first. Step 2 says "This category can't be deleted because it's been used in a budget. Budgets keep every category they've used, even at 0.00. You can rename it instead." A category with rows, rules and a budget amount says the same. Step 3 says the same too, and nothing on the screen but the switch button names Germany. Nothing is deleted in steps 1 to 3. Step 4 says the category was deleted, and it leaves the list.
 
 ### SET-05 Base currency
 
@@ -1251,6 +1500,63 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 1. Look at Base Currency.
 
 **Result**: it shows USD, with no way to change it. On a phone, it comes first.
+
+### SET-06 Back up all data
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing stored. Downloads one file.
+- **Start**: `/settings`. On a phone, open it from the menu at the top left.
+- **Automated in**: `backup.spec.ts`.
+
+1. Look at Data, the last section.
+2. Click Back Up.
+3. Open the zip.
+
+**Result**: Data holds one card, Backup, which says what the file holds and to keep it in a folder that isn't synced. Step 2 downloads one zip named by the date and time in UTC, such as `budget-builder-backup-2026-12-24-0815-utc.zip`. The page scrolls to a message at the top, "Backup made. Look for the file in your downloads, then move it to a folder that isn't synced." The zip holds a CSV for each of the seven tables and `data.json`, each with every stored row. The CSVs show amounts as decimals beside their currency. The browser only reads from the database, and sends nothing anywhere else. On a phone, Back Up fills the card's width, and nothing scrolls sideways.
+
+### SET-07 A backup that comes back short
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing stored. Step 3 downloads one file.
+- **Start**: `/settings`. On a phone, open it from the menu at the top left.
+- **Automated in**: `backup.spec.ts`, which drops one row from the database's reply.
+
+1. Click Back Up with the reply for transactions held.
+2. Let a reply through with a row missing.
+3. Click Back Up again, with nothing held.
+
+**Result**: in step 1 the button says "Backing Up..." and is unavailable. Step 2 says "The transactions table came back incomplete, so no file was made. Try the backup again." at the top, scrolled into view, and nothing downloads. Step 3 downloads the file, as in SET-06.
+
+### SET-08 A change during a backup
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: the order of two categories. The automated flow puts it back. Step 4 downloads one file.
+- **Start**: `/settings`, in two tabs. On a phone, open it from the menu at the top left.
+- **Automated in**: `backup.spec.ts`.
+
+1. In the first tab, click Back Up, with the second read of the categories held.
+2. In the second tab, click the down arrow on Groceries.
+3. Let the read through.
+4. In the first tab, click Back Up again.
+
+**Result**: a backup reads everything twice, so step 3 says "Something changed while the backup was being made, so no file was made. Try the backup again." at the top, scrolled into view, and nothing downloads. Step 4 downloads the file, with Groceries in its new place.
+
+### SET-09 A backup when the app and its database are out of step
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing stored. Step 3 downloads one file.
+- **Start**: `/settings`. On a phone, open it from the menu at the top left.
+- **Automated in**: `backup.spec.ts`, which changes the columns in the database's reply.
+
+1. Click Back Up when the database has a column the app doesn't know, as between a migration and its deployment.
+2. Click Back Up when the database is missing a column the app knows.
+3. Click Back Up when the two are in step.
+
+**Result**: step 1 says "The app is older than its database, so no file was made. Update the app, then try the backup again." at the top, scrolled into view. Step 2 says "The app is newer than its database, so no file was made. Run the new migrations, then try the backup again." Neither downloads anything. Step 3 downloads the file, as in SET-06.
 
 ## Countries
 
@@ -1289,14 +1595,15 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 
 - **Session**: US Only owner.
 - **Release**: Go-live.
-- **Changes**: Nothing.
+- **Changes**: adds the budget amounts for next month.
 - **Start**: `/budget`.
-- **Automated in**: `countriesUsOnly.spec.ts`.
+- **Automated in**: `countriesUsOnly.spec.ts`, and `budgetSaves.spec.ts` for step 3, at desktop width.
 
 1. Look at the current month.
 2. Go to `/budget?view=germany`, then `/budget?view=combined`.
+3. Open next month in two windows and copy the amounts in the second. In the first, still blank, enter an amount for Dining and click Save Budget. While it saves, enter an amount for Gas. When it's done, save again and reload.
 
-**Result**: Budget shows the US budget in USD, which can be edited and saved as in BUD-02, with the month control and no view switcher. Step 2 shows the US budget too. There's no panel about a missing EUR rate. On a phone, the same, with the menu as in CTY-02.
+**Result**: Budget shows the US budget in USD, which can be edited and saved as in BUD-02, with the month control and no view switcher. Step 2 shows the US budget too. There's no panel about a missing EUR rate. Step 3 keeps every copied amount and stores Dining and Gas, as in BUD-08 and BUD-09. On a phone, the same, with the menu as in CTY-02.
 
 ### CTY-04 Accounts with US Only
 
@@ -1347,7 +1654,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 1. Look at the subtitle.
 2. Choose a synthetic Commerzbank CSV and click Import.
 
-**Result**: the subtitle says "Add Chase CSV files. Rows already stored are skipped, and the files aren't kept." Step 2 says the file "is a Commerzbank statement, and German accounts are off. Nothing was stored. To import it, switch to US and Germany under Countries in Settings, then import the file again." Nothing is stored, whether or not the owner has a German account. Chase files import as in IMP-01. A file that isn't a statement asks for a CSV from Chase alone. On a phone, Import from the menu says "Import Works on a Laptop" with no file picker, as IMP-05 does, and names no bank.
+**Result**: the subtitle says "Add Chase CSV files. Rows already stored are skipped, and the files aren't kept." Step 2 says the file "is a Commerzbank statement, and German accounts are off. Nothing was stored. To import it, switch to US and Germany under Countries in Settings, then import the file again." Nothing is stored, whether or not the owner has a German account. Chase files import as in IMP-01. A file that isn't a statement asks for a CSV from Chase alone. In a laptop window at phone width, Import from the menu shows the file picker and the same subtitle, as IMP-06 does. On a touch phone, Import from the menu says "Import Works on a Laptop" with no file picker, as IMP-05 does, and names no bank.
 
 ### CTY-08 Settings with US Only
 
@@ -1372,11 +1679,319 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 1. Select Sandbox Girokonto · Ending 3333 in the Account picker.
 2. On Settings, click Switch to US Only..., then Cancel.
 3. Click Switch to US Only... again, then Switch to US Only.
-4. Open Accounts, then `/accounts` with the Girokonto's ID in the address, then `/budget?view=germany` and Transactions.
+4. Open Accounts, then `/accounts` with the Girokonto's ID in the address, then `/budget?view=germany`, Transactions and `/setup/accounts`.
 5. On Settings, click Switch to US and Germany..., then Switch to US and Germany.
-6. Open `/accounts` with the Girokonto's ID in the address, then Budget.
+6. Open `/accounts` with the Girokonto's ID in the address, then Budget and `/setup/accounts`.
 
-**Result**: step 2's dialog, Switch to US Only, says every screen hides the Germany budget, the Combined view, and Commerzbank accounts with their rows, that nothing is deleted, and that switching back shows them all again. Cancel changes nothing. Step 3 says "Switched to US Only." and Countries shows US Only. In step 4, Accounts opens Sandbox Card, though the cookie remembers the Girokonto, which makes Sandbox Card the account viewed last, and the picker has no German account; the address with the Girokonto opens Sandbox Card too; Budget shows the US view with no switcher; and Transactions has no German account or row. Step 5's dialog says the Germany budget, the Combined view and any Commerzbank accounts with their rows show again, and that nothing was deleted while they were hidden. In step 6, Accounts opens the Girokonto with its rows in EUR, and Budget has its US, Germany and Combined switcher: nothing was deleted. On a phone, both dialogs stack their buttons to fill the width, Switch on top, step 4 opens Accounts from the menu at the top left, and nothing scrolls sideways. The flow runs at a desktop width, then again at a phone width.
+**Result**: step 2's dialog, Switch to US Only, says every screen hides the Germany budget, the Combined view, and Commerzbank accounts with their rows, that nothing is deleted, and that switching back shows them all again. Cancel changes nothing. Step 3 says "Switched to US Only." and Countries shows US Only. In step 4, Accounts opens Sandbox Card, though the cookie remembers the Girokonto, which makes Sandbox Card the account viewed last, and the picker has no German account; the address with the Girokonto opens Sandbox Card too; Budget shows the US view with no switcher; Transactions has no German account or row; and Add Your Accounts lists the Chase accounts alone. Step 5's dialog says the Germany budget, the Combined view and any Commerzbank accounts with their rows show again, and that nothing was deleted while they were hidden. In step 6, Accounts opens the Girokonto with its rows in EUR, Budget has its US, Germany and Combined switcher, and Add Your Accounts lists the Girokonto again: nothing was deleted. On a phone, both dialogs stack their buttons to fill the width, Switch on top, step 4 opens Accounts from the menu at the top left, and nothing scrolls sideways. The flow runs at a desktop width, then again at a phone width.
+
+### CTY-10 Sorted Automatically with US Only
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: one German row's type and category, and the owner's countries, switched to US Only and back.
+- **Start**: `/rules`.
+- **Automated in**: `rulesShare.spec.ts`.
+
+1. Note last month's Rows Counted under Last 12 Months.
+2. On Transactions, last month, choose Sandbox Girokonto in the Account filter, edit a row in Needs Review, select Spending and Groceries, and click Save Row. Open Rules.
+3. On Settings, switch to US Only. Open Rules.
+4. On Settings, switch to US and Germany. Open Rules.
+
+**Result**: step 2 counts one row more, because the seed's German rows all start in review. Step 3 leaves out every row on a German account, as Transactions does. Step 4 shows step 2's count again: nothing was deleted.
+
+## Slow and failed saves
+
+What a save does to the form that sent it while it runs, and when its reply is late or never comes. `lateReplies.spec.ts`, `lostReplies.spec.ts` and `behindTheMenu.spec.ts` hold each save in the browser, because the sandbox answers too fast to act in between.
+
+### LATE-01 A dialog that's saving
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: in turn, Add Account and Rename Account on `/accounts`, Switch to US Only on `/settings`, Edit Row on `/transactions`, Change All on `/review`, and Add Rule, Edit and delete on `/rules`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Open the dialog, change a field if it has one, and save with the connection held.
+2. Try Cancel, Escape, a click outside the dialog, and every field.
+3. Let the save fail.
+4. Click Cancel, then open the dialog again.
+
+**Result**: in step 2, nothing closes the dialog and nothing in it can be changed. The save button reads "Saving...", "Adding..." or "Deleting...". On a phone, Close is unavailable too. Step 3 says the server can't be reached in the dialog that sent the save, keeps what was typed, and makes Cancel and the fields available again. Focus goes back to the field the save was sent from. In step 4 the dialog opens with no message, and with what's stored, not what was typed.
+
+### LATE-02 A save with no answer
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/accounts`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Click Rename Account, then Save, with the connection held.
+2. Wait 30 seconds.
+3. Click Cancel, open Rename Account again and type a name.
+4. Let the reply arrive.
+
+**Result**: step 2 says "The server hasn't answered, so this change may still be saved. Reload the page to check.", with a Reload button, and the dialog can be used and closed again. The dialog in step 3 has no message. In step 4 it stays open and keeps the typed name.
+
+### LATE-03 A merchant group accepted while another is open
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: the type and category of every row in two groups.
+- **Start**: `/review`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Choose a category for a group and click Accept, with the connection held.
+2. Open another group and choose a category there.
+3. Let the reply arrive.
+4. Do the same with a save that fails.
+5. Do the same again, but in step 2 open Change on one of the other group's rows and start typing a label.
+6. On a phone, open Change on one of the other group's rows, let the accept fail behind it, then click Save Row. Do it again with Cancel.
+
+**Result**: in step 3 the notice says the rows were saved, and the other group stays open with its category. In step 4 the notice starts with the refused group's name, the group is back in the list, and the other one stays open with its category. In step 5 the notice shows behind the dialog, and typing goes on where it was. In step 6 the page shows the refused group's message once the dialog closes, not that the row was saved. The next row saved replaces it.
+
+### LATE-04 A category rename that's saving
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/settings`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Click Rename on a category, type a name and press Enter, with the connection held.
+2. Try Cancel, Escape, the field, and Rename on another category.
+3. Let the save fail.
+
+**Result**: in step 2 the field stays open and can't be changed, and no other category can be renamed. Step 3 shows the message under the field that sent it, with the typed name and focus still there, and every Rename button is available again.
+
+### LATE-05 The next category typed while one is added
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: adds two categories, then deletes them.
+- **Start**: `/settings`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Type a name and click Add Category, with the connection held.
+2. Type another name, then let the reply arrive.
+3. Add a third name and leave the field alone.
+
+**Result**: in step 2 the first category is listed and the field keeps the second name. In step 3 the field empties. ACT-02 checks the same on Add Your Accounts.
+
+### LATE-06 Saving again after a save with no answer
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/accounts`, then `/settings`.
+- **Automated in**: `lostReplies.spec.ts`.
+
+1. Click Rename Account, then Save, with the connection held. Wait 30 seconds and click Cancel.
+2. Open Rename Account again, type a name and click Save.
+3. Click Cancel. Do step 2 again, and click Reload.
+4. Do steps 1 and 2 again, and let the first reply arrive. Click Save.
+5. Do step 1 again, open Settings from the sidebar, and rename a category.
+6. On Settings, do step 1 with a category's rename. Then add a category, and delete one.
+
+**Result**: step 2 says at once "This change wasn't saved, because the server hasn't answered an earlier one. Reload the page, then try again.", with a Reload button. Nothing is sent, and the typed name stays. In step 3 the dialog closes, and after Reload a save works. In step 4 the save works with no reload. In step 5 the rename is saved, because only the page with the lost save stops. In step 6 both say the same as step 2, Add Category under its field and the delete in the page's notice, and nothing is sent.
+
+### LATE-07 The same rule saved twice
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: adds one rule, then deletes it.
+- **Start**: `/rules`.
+- **Automated in**: `lostReplies.spec.ts`.
+
+1. Click Add Rule, type a value and click Save Rule. Let the rule be saved, but lose the reply.
+2. Click Save Rule again.
+3. Click Cancel and reload.
+
+**Result**: step 1 says the server can't be reached. Step 2 says "This rule already exists, so it wasn't added again." In step 3 the rule is listed once.
+
+### LATE-08 A row edited again before a late reply
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: one row's label and category, then puts them back.
+- **Start**: `/transactions`, last month.
+- **Automated in**: `lostReplies.spec.ts`.
+
+1. Edit a row, type a label and click Save Row, with the connection held. Wait 30 seconds and click Cancel.
+2. Edit the same row again, then let the reply arrive.
+3. Select another category, click Save Row and reload.
+4. Do step 1 again on a row with no label, but don't click Cancel. Let the reply arrive, clear the label, click Save Row and reload.
+
+**Result**: in step 2 the dialog shows the row as it was, and the list behind it shows the label. After step 3 the row has the new category and the label. After step 4 it has no label.
+
+### LATE-09 A failure behind the Countries dialog
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: the countries, then switches them back.
+- **Start**: `/settings`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Delete a category that's in use, with the connection held.
+2. Click Switch to US Only..., and let the reply arrive.
+3. Click Switch to US Only.
+4. Switch back to US and Germany.
+
+**Result**: after step 3 Countries shows US Only, and the notice still says why the category can't be deleted, with focus, so a phone scrolls to it. Step 4 says "Switched to US and Germany."
+
+### LATE-10 A failure behind the phone's menu
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: the category of one row each time. Adds one rule and sorts the rows it matches, then Undo removes both.
+- **Start**: `/review`, then `/settings`, phone width.
+- **Automated in**: `behindTheMenu.spec.ts`.
+
+1. Accept a PARCELPOINT group, then add a rule that sorts the matching rows, as in REV-05.
+2. Click Undo with the connection held, open the menu at the top left, and let the save fail.
+3. Close the menu, then click Undo again.
+4. Do the same with Sort the Rest, after a rule that was saved without sorting its rows.
+5. On Settings, delete a category with the connection held. Open the menu, let the save fail, and close the menu.
+
+**Result**: once the menu closes in step 3, the notice says the server can't be reached, with Undo still beside it. After Undo works, the notice says the rule was deleted and the rows are back in review, and the failure is gone. In step 4 the notice says how many more rows were sorted, and Sort the Rest is gone. In step 5 the notice says the server can't be reached, in view and with focus.
+
+## When something crashes
+
+Until #77 adds the app's own error page, a crash still shows what it did before. These flows check what leaves the app. The build for ERR-01, ERR-02 and ERR-10 to ERR-14 has a made-up Sentry key whose address is a collector on this machine: start it with `npm run sandbox:prod -- --reports`, and add `--reports` to the flows. Nothing in the sandbox ever reaches Sentry.
+
+### ERR-01 A crash in the browser sends a scrubbed report
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/budget`, last month, US view, with made-up private text in the address, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths.
+
+1. Make the browser's history fail with an error that quotes the private text, then click Germany.
+
+**Result**: the collector gets one report. It names the class of error, the route `/budget`, and the app's own script, line and column. It holds no message, address, private text, browser name or breadcrumb, and it tells Sentry not to work out an IP address. The page asks nothing of any other address.
+
+### ERR-02 A crash on the server sends a scrubbed report
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing. The save never runs.
+- **Start**: as ERR-01.
+- **Automated in**: `errorReports.spec.ts`, at desktop width.
+
+1. Change an amount and click Save Budget, with the save's contents broken on the way, so the server's error quotes them.
+
+**Result**: the collector gets one report from the server, for the route `/budget`, with the same limits as ERR-01.
+
+### ERR-03 Without a key, a crash, a broken import or a failed save sends nothing
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: as ERR-01, on a server without `--reports`, which is the default.
+- **Automated in**: `errorReports.spec.ts`, at desktop width.
+
+1. Do step 1 of ERR-01, step 1 of ERR-02, step 2 of ERR-10, then step 2 of ERR-11.
+
+**Result**: the import and the save show the same messages as with a key. The page asks nothing of any address but the app's and the local Supabase's.
+
+### ERR-04 Source maps aren't served
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/budget`, in production mode.
+- **Automated in**: `errorReports.spec.ts`.
+
+1. Open the address of each script on the page, then the same address with `.map` at the end.
+
+**Result**: each script opens, and each `.map` address gives 404.
+
+### ERR-10 A broken import is reported, and a wrong file isn't
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/import`, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths.
+
+1. Import a CSV that isn't a bank statement.
+2. Take away the app's right to store an import in the sandbox's database, then import good statements.
+
+**Result**: step 1 shows the message from IMP-04, and nothing is sent. Step 2 shows "The import didn't finish. Try again. Rows already stored are skipped.", and the collector gets one report from the server, for the route `/import`. It says the class of error and that `import-transactions` failed. It holds no file name, no row and nothing the database said.
+
+If a run is stopped halfway, imports, adding a category or the Rules screen can stay broken in the sandbox. `npm run sandbox:flows -- errorReports.spec.ts` puts it right, because each test there gives every right back at its end.
+
+### ERR-11 A save the database refuses is reported, and a taken name isn't
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/settings`, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths.
+
+1. Add a category with the name of one that exists.
+2. Take away the app's right to add a category in the sandbox's database, then add one with a new name.
+
+**Result**: step 1 says the name is taken, as in SET-01, and nothing is sent. Step 2 says "The category wasn't saved. Try again.", and the collector gets one report from the server, for the route `/settings`. It says the class of error and that `add-category` failed. It holds neither name and nothing the database said.
+
+### ERR-12 A screen that can't be read is reported
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: any page, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths.
+
+1. Take away the app's right to read the rules in the sandbox's database, then open `/rules` by its address.
+
+**Result**: the screen says "The rules can't be loaded. Reload the page to try again.", and the collector gets one report from the server, for the route `/rules`. It says that `read-rules` failed, and holds nothing the database said.
+
+### ERR-13 A backup that comes back short is reported
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing. No file is downloaded.
+- **Start**: `/settings`, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths, which drops one row from the database's reply.
+
+1. Click Back Up, with a row missing from the reply for transactions.
+
+**Result**: the message is step 2's from SET-07. The collector gets one report from the browser, for the route `/settings`. It says the class of error and `table-incomplete`. It holds no merchant, no amount and no table's name.
+
+### ERR-14 A login service that can't be reached is reported, and a wrong password or code isn't
+
+- **Session**: None. Log in as the second user.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/login`, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths, which cuts the log-in request off in step 2.
+
+1. Log in with a wrong password.
+2. Log in with the right one while the login service can't be reached.
+3. Log in with the service back, and enter a wrong code.
+
+**Result**: steps 1 and 3 show the messages from AUTH-02 and AUTH-03, and nothing is sent. Step 2 says "The login service can't be reached. Check your connection and try again.", and the collector gets one report from the browser, for the route `/login`. It says the class of error and `log-in`. It holds no email address, no password and no code.
+
+## Security headers
+
+Every flow in this folder also fails if the security policy blocks something the app needs. They all take `test` from `test.ts`, which listens for it. The policy is only sent in production mode, because React needs `eval` in development.
+
+### SEC-01 The browser is told what it may load
+
+- **Session**: Fake owner, then no one.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/`, in production mode.
+- **Automated in**: `securityHeaders.spec.ts`, at desktop width. The headers don't depend on the width.
+
+1. Ask for every screen, an address that isn't one, a script file and `/favicon.ico`, and read the headers of each answer.
+2. Load the Overview twice.
+3. On the Overview, add a script to the page by hand, then ask for an address that isn't the app's or Supabase's.
+4. Logged out, ask for `/login`.
+
+**Result**: every answer in steps 1 and 4, redirects to Log In or from it included, has `strict-transport-security`, `x-content-type-options`, `referrer-policy` and `content-security-policy` once each, and the policy says no other site may show the app in a frame. An address with a slash too many, such as `/budget/`, gets a redirect without them: Next answers it by itself, and there's no page in it. Each page load has a new nonce, and every script on the page carries it. In step 3 the script doesn't run and nothing is sent.
 
 ## A user with no rows
 
@@ -1397,8 +2012,8 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 - Transactions says there are no rows in the month, with Go to Import.
 - Review Inbox says "Nothing to review yet", with Go to Import.
 - Import shows the file picker, as for the owner.
-- Rules says "No Rules Yet".
-- Settings says "No categories yet.", shows US and Germany under Countries, and shows USD.
+- Rules says "No Rules Yet", and Sorted Automatically says there's nothing to count yet.
+- Settings says "No categories yet.", shows US and Germany under Countries, shows USD, and still offers Back Up.
 
 ### EMPTY-02 A first budget
 
@@ -1490,7 +2105,7 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 2. Run it again.
 3. Open the demo Review Inbox and accept a group.
 
-**Result**: step 1 reports new and skipped rows. Step 2 reports them all as skipped. There's no way to pick a file of one's own. In step 3, the group's rows move into category totals on the demo Budget. At phone width, Import shows the laptop-only notice.
+**Result**: step 1 reports new and skipped rows. Step 2 reports them all as skipped. There's no way to pick a file of one's own. In step 3, the group's rows move into category totals on the demo Budget. On a touch phone, Import shows the laptop-only notice, as IMP-05 does.
 
 ### DEMO-04 Demo log out
 
@@ -1523,7 +2138,6 @@ These go-live features aren't built yet. Each ticket adds its flows here when it
 
 | Ticket | What it adds | Flows it adds |
 | --- | --- | --- |
-| #63 | Backup in Settings' Data section | Back up all data, and a backup that fails |
 | #64 | Last backup dates on Settings | When a backup was last tried, and when one last worked |
 | #66 | Delete All Data on Settings | Delete all with `DELETE` and a fresh code, a wrong code, and the empty screens after |
 | #77 | Error pages and the test-error trigger | A crash shows the app's error page and Try Again, and the trigger's routing for each log-in stage |

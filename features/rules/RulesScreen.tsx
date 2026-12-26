@@ -7,10 +7,11 @@ import { IconButton, OutlineButton } from "@/components/ui/action-buttons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Notice, type NoticeMessage } from "@/components/ui/notice";
+import { Notice, useNotice } from "@/components/ui/notice";
 import { useServerAction } from "@/hooks/use-server-action";
 import type { Direction } from "@/lib/ordering";
 import { moveRuleAction } from "./actions";
+import { AutoShareSection } from "./AutoShareSection";
 import { DeleteRuleDialog } from "./DeleteRuleDialog";
 import {
   withRuleChange,
@@ -250,7 +251,7 @@ function NoRules({ onAdd }: { onAdd: () => void }) {
 export function RulesScreen({ data }: { data: RulesScreenData | null }) {
   const [editing, setEditing] = useState<RuleItem | "new" | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
-  const [notice, setNotice] = useState<NoticeMessage | null>(null);
+  const { message: notice, show: setNotice, region } = useNotice();
   const { pending, run } = useServerAction();
   // A change shows at once and lasts until the server's lists arrive. If the
   // server refuses it, React drops it and the stored lists show again.
@@ -272,7 +273,7 @@ export function RulesScreen({ data }: { data: RulesScreenData | null }) {
     );
   }
 
-  const { idRules, textRules, categories } = shown;
+  const { idRules, textRules, categories, share } = shown;
   const hasRules = idRules.length + textRules.length > 0;
 
   const actions: RuleActions = {
@@ -305,7 +306,7 @@ export function RulesScreen({ data }: { data: RulesScreenData | null }) {
           </Button>
         )
       }>
-      <Notice message={notice} />
+      <Notice message={notice} region={region} />
 
       {hasRules ? (
         <>
@@ -327,6 +328,10 @@ export function RulesScreen({ data }: { data: RulesScreenData | null }) {
       ) : (
         <NoRules onAdd={() => setEditing("new")} />
       )}
+
+      {/* A past category or the bank type sorts rows with no rules, so the
+          share shows under No Rules Yet too. */}
+      <AutoShareSection share={share} />
 
       {/* Each dialog stays open, saving, until the server answers. The list
           behind it changes at once, so it's current when the dialog closes. */}

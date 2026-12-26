@@ -121,6 +121,26 @@ describe("addRule", () => {
 
     expect(await addRule(store, FORM)).toEqual(SAVE_FAILED);
   });
+
+  it("doesn't store the same rule twice, whatever its case and spacing", async () => {
+    const store = fakeStore();
+    const same = { ...FORM, value: " corner   market ", categoryId: "cat-groceries" };
+
+    expect(await addRule(store, same)).toEqual({
+      ok: false,
+      message: "This rule already exists, so it wasn't added again.",
+    });
+    expect(store.insert).not.toHaveBeenCalled();
+  });
+
+  it("stores a rule that differs only in what it gives", async () => {
+    const store = fakeStore();
+
+    expect(await addRule(store, { ...FORM, value: "CORNER MARKET" })).toEqual({
+      ok: true,
+      id: "rule-new",
+    });
+  });
 });
 
 describe("editRule", () => {
