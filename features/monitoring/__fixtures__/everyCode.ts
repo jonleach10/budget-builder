@@ -7,6 +7,7 @@ import { ReimbursementError, type ReimbursementErrorCode } from "@/features/reim
 import { DatabaseError, type DatabaseOperation } from "@/lib/databaseError";
 import { MoneyError, type MoneyErrorReason } from "@/lib/money";
 import { ReadRowsError } from "@/lib/readAllRows";
+import { TestError, type TestErrorCode } from "../testError";
 
 /**
  * The table in errorCode.ts once more, so a changed answer has to be changed
@@ -122,6 +123,8 @@ const LOGIN = {
   "remove-authenticator": true,
 } satisfies Record<LoginErrorCode, boolean>;
 
+const TEST = { "test-error": true } satisfies Record<TestErrorCode, boolean>;
+
 function cases<Code extends string>(
   table: Record<Code, boolean>,
   make: (code: Code) => Error,
@@ -143,4 +146,5 @@ export const EVERY_CODE = [
   ...cases(DATABASE, (code) => new ReadRowsError(code)),
   ...cases(BACKUP, (code) => new BackupError(code)),
   ...cases(LOGIN, (code) => new LoginError(code)),
+  ...cases(TEST, () => new TestError()),
 ];
