@@ -116,13 +116,15 @@ describe("partsInPlace", () => {
   });
 
   it("shares amounts whose product is past what a number holds exactly", () => {
-    const minor = -8_000_000_000_000_002;
-    const row = splitRow("shop", { postedOn: "2026-12-16", minor });
-    const parts = partsOf(row, [[null, minor / 2, "Dining"], [null, minor / 2, "Shopping"]]);
+    // 2^52 euro cents at 1.5. The first part runs to 742.5 at the end, which
+    // rounds away from zero to 743. Plain numbers lose the half and give 742.
+    const row = splitRow("shop", { postedOn: "2026-12-16", minor: -4_503_599_627_370_496, currency: "EUR", rate: "1.5" });
+    const parts = partsOf(row, [[null, -4_503_599_627_370_495, "Dining"], [null, -1, "Shopping"]]);
 
+    expect(row.base.minor).toBe(-6_755_399_441_055_744);
     expect(placed([row], parts).map(({ countedBase }) => countedBase.minor)).toEqual([
-      minor / 2,
-      minor / 2,
+      -6_755_399_441_055_743,
+      -1,
     ]);
   });
 

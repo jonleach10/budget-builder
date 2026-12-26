@@ -85,6 +85,14 @@ describe("spreadLeft", () => {
     expect(spread(-3796, [-299, -1699, -1299, -499])).toEqual([-299, -1699, -1299, -499]);
   });
 
+  it("spreads amounts whose product is past what a number holds exactly", () => {
+    // The parts add up to 2^51, and 2.5 times that is left. The first share is
+    // 112.5 at the end, which rounds up to 113. Plain numbers lose the half.
+    expect(
+      spread(-7_881_299_347_898_368, [-2_251_799_813_685_245, -3]),
+    ).toEqual([-7_881_299_347_898_358, -10]);
+  });
+
   it("adds up to the cent for any amount left, and never lowers a part", () => {
     const parts = [-99, -1, -1699, -333];
     for (let left = 0; left <= 300; left += 1) {
