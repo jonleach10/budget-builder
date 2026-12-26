@@ -22,5 +22,5 @@ export async function signInThroughPages(page: Page, user: SandboxUser): Promise
   await page.getByLabel("Code").fill(totpCode(readTotpSecret(user), Date.now() / 1000));
   await page.getByRole("button", { name: "Verify Code" }).click();
 
-  await page.waitForURL(({ pathname }) => pathname === "/" || pathname === "/setup");
+  await page.waitForURL(({ pathname }) => pathname === "/overview" || pathname === "/setup");
 }

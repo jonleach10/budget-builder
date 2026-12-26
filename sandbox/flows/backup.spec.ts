@@ -49,7 +49,7 @@ async function picture(page: Page, name: string, inView = false): Promise<void> 
 /** Waits for the page to go quiet, because a click before React attaches is lost. */
 async function openSettings(page: Page, width: Width): Promise<void> {
   if (width.name === "phone") {
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/overview", { waitUntil: "networkidle" });
     await openFromMenu(page, "Settings");
   } else {
     await page.goto("/settings", { waitUntil: "networkidle" });

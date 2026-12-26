@@ -24,7 +24,7 @@ The first two rules are also review criteria in `CLAUDE.md`, so a review checks 
   - **None**: no one is logged in.
 - **Release**: when the flow has to pass.
   - **Go-live**: before the app goes live with the owner's data (#72).
-  - **Before public launch**: before the public intro and demo go live (#79). These screens aren't built yet.
+  - **Before public launch**: before the public demo goes live (#79). Its screens aren't built yet.
 - **Changes**: what the flow stores. A run resets the rows after any flow that changes something. "Nothing" means the flow only reads.
 - **Widths**: every flow runs at a phone width (390 wide) and a desktop width (1280 wide). Where the phone shows something different, the flow says so. The sandbox flows run in desktop Safari, so phone width there is a narrow window with a mouse. Only Import tells the two apart: it decides by the pointer, so a touch phone gets IMP-05 and a narrow laptop window gets IMP-06.
 - **Automated in**: the sandbox flow file that already covers it, if one does.
@@ -41,7 +41,8 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
-| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01 |
+| `/` (logged out, or before the code) | The public intro | PUB-01, PUB-02, PUB-04 |
+| `/overview` | Overview | PUB-02, AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01 |
 | `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09 |
 | `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09 |
@@ -66,7 +67,7 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 1. Enter the owner's email and password, then click Log In.
 2. On Enter Code, enter the current 6-digit code from the authenticator, then click Verify Code.
 
-**Result**: the Overview opens at `/`. The sidebar lists every screen.
+**Result**: the Overview opens at `/overview`. The sidebar lists every screen.
 
 ### AUTH-02 Wrong password
 
@@ -141,7 +142,7 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 - **Start**: `/login`.
 
 1. Log in with the owner's email and password, and stop at Enter Code.
-2. Go to `/`, `/budget`, `/accounts`, `/transactions`, `/review`, `/import`, `/rules`, `/settings` and `/login/mfa/setup` in turn.
+2. Go to `/overview`, `/budget`, `/accounts`, `/transactions`, `/review`, `/import`, `/rules`, `/settings` and `/login/mfa/setup` in turn.
 
 **Result**: each address opens Enter Code at `/login/mfa`. No app screen shows.
 
@@ -153,8 +154,8 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 - **Start**: `/login`, logged in.
 
 1. Logged in, go to `/login`, `/login/mfa` and `/login/mfa/setup` in turn.
-2. Each one opens the Overview at `/`.
-3. Logged out, go to `/`, `/budget`, `/accounts`, `/transactions`, `/review`, `/import`, `/rules`, `/settings`, `/login/mfa` and `/login/mfa/setup` in turn.
+2. Each one opens the Overview at `/overview`.
+3. Logged out, go to `/overview`, `/budget`, `/accounts`, `/transactions`, `/review`, `/import`, `/rules`, `/settings`, `/login/mfa` and `/login/mfa/setup` in turn.
 4. Each one opens Log In at `/login`.
 
 **Result**: as in steps 2 and 4.
@@ -176,6 +177,50 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 
 With no saved session there's nothing to check, so Log In opens as usual. If a run is stopped halfway, the login service can stay paused: `docker unpause supabase_auth_budget-builder-sandbox` starts it again.
 
+## The public intro, and the app in the Dock
+
+### PUB-01 What a visitor sees
+
+- **Session**: None, then the second user stopped at Enter Code.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/`.
+- **Automated in**: `intro.spec.ts`, at both widths.
+
+1. Look at the page.
+2. Click Owner Log In.
+3. Log in with the second user's email and password, stop at Enter Code, then go to `/`, and after it to `/overview`.
+
+**Result**: the intro shows the product's name, a one-line description and three short points, and links to the code on GitHub. Its footer says it's a personal project with one user and no signup. No figure and no sidebar shows, and the page doesn't scroll sideways. The browser's tab reads "Budget Builder". Step 2 opens Log In. In step 3, `/` shows the intro again, and `/overview` opens Enter Code.
+
+### PUB-02 The owner's way in
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/`.
+- **Automated in**: `intro.spec.ts`, and step 2 in `authOutage.spec.ts`.
+
+1. Go to `/` while logged in.
+2. Pause the login service, let the session expire, then go to `/`.
+
+**Result**: step 1 opens the Overview at `/overview`. Step 2 shows the intro, because nobody can tell who's asking and it holds nothing of the owner's. Owner Log In then shows Login Unavailable.
+
+### PUB-04 The app in the Dock
+
+- **Session**: None for step 1. The owner, on the live site, for steps 2 to 4.
+- **Release**: Go-live.
+- **Changes**: Nothing stored.
+- **Start**: `/`.
+- **Automated in**: `intro.spec.ts`, step 1 only. The sandbox's browser can't add an app to the Dock.
+
+1. Logged out, ask for `/manifest.webmanifest` and each icon it names.
+2. On a Mac, open the app in Safari, log in, then select File, Add to Dock.
+3. Open Budget Builder from the Dock.
+4. On an iPhone, open the app in Safari, then select Share, Add to Home Screen, and open it from there.
+
+**Result**: step 1 gets the app's name, its colors and its icons without a login, and nothing else. In steps 3 and 4 the app opens on the Overview, in a window of its own with its icon. It can ask for a log in the first time.
+
 ## Moving around
 
 ### NAV-01 The sidebar reaches every screen
@@ -183,7 +228,7 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 - **Session**: Fake owner.
 - **Release**: Go-live.
 - **Changes**: Nothing.
-- **Start**: `/`.
+- **Start**: `/overview`.
 - **Automated in**: `screens.spec.ts` (each screen loads at both widths).
 
 1. Click each sidebar item in turn: Overview, Budget, Accounts, Transactions, Review Inbox, Import, Rules and Settings.
@@ -212,7 +257,7 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 - **Session**: Fake owner for steps 1 to 3. None, then the second user, for step 4. Setup user for step 5. New owner for step 6.
 - **Release**: Go-live.
 - **Changes**: Nothing, except step 6, which runs as part of CTY-01 and chooses the new owner's countries.
-- **Start**: `/`.
+- **Start**: `/overview`.
 - **Automated in**: `titles.spec.ts` (steps 1 to 4), `setupUser.spec.ts` (step 5) and `countriesSetup.spec.ts` (step 6).
 
 1. Go to each sidebar screen by its address.
@@ -231,7 +276,7 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 - **Session**: Fake owner.
 - **Release**: Go-live.
 - **Changes**: Nothing.
-- **Start**: `/`.
+- **Start**: `/overview`.
 
 1. Look at the current month in the US view.
 
@@ -242,7 +287,7 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 - **Session**: Fake owner.
 - **Release**: Go-live.
 - **Changes**: Nothing.
-- **Start**: `/`.
+- **Start**: `/overview`.
 
 1. Click Germany, then Combined, then US.
 2. Click Previous month twice, then Next month once.
@@ -255,7 +300,7 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 - **Session**: Fake owner.
 - **Release**: Go-live.
 - **Changes**: Nothing.
-- **Start**: `/`.
+- **Start**: `/overview`.
 
 1. In 12-Month Trend, click Show Table.
 2. Click Show Chart.
@@ -267,7 +312,7 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 - **Session**: Fake owner.
 - **Release**: Go-live.
 - **Changes**: Nothing.
-- **Start**: `/`, with the address set to Combined and a month before the seeded 12 months.
+- **Start**: `/overview`, with the address set to Combined and a month before the seeded 12 months.
 
 1. Open Combined for that month.
 
@@ -405,7 +450,7 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 - **Session**: Fake owner.
 - **Release**: Go-live.
 - **Changes**: Nothing.
-- **Start**: `/`.
+- **Start**: `/overview`.
 - **Automated in**: `accounts.spec.ts`.
 
 1. Click Accounts in the sidebar, between Budget and Transactions. On a phone, open the menu at the top left first.
@@ -478,14 +523,14 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 - **Automated in**: `accounts.spec.ts`.
 
 1. Select Sandbox Girokonto · Ending 3333 in the Account picker.
-2. Type the Overview's address (`/`), then click Accounts in the sidebar.
-3. In the browser's settings, set the `last-account` cookie to an ID that isn't an account, then go to `/accounts`. Set it again, go to `/`, and click Accounts in the sidebar. Then set it to a value that isn't an ID, such as `not-an-account`, go to `/`, and click Accounts in the sidebar.
+2. Type the Overview's address (`/overview`), then click Accounts in the sidebar.
+3. In the browser's settings, set the `last-account` cookie to an ID that isn't an account, then go to `/accounts`. Set it again, go to `/overview`, and click Accounts in the sidebar. Then set it to a value that isn't an ID, such as `not-an-account`, go to `/overview`, and click Accounts in the sidebar.
 4. Within a minute, and without reloading: click Overview in the sidebar, then hover over Accounts and click it.
 5. Select Sandbox Girokonto · Ending 3333, then repeat step 4. Select Sandbox Card · Ending 2222, then repeat step 4 again.
-6. Select Sandbox Girokonto again. Open `/` in a new tab, then hover over Accounts in the sidebar and click it.
-7. Clear the `last-account` cookie and open `/` in one tab. Hover over Accounts in the sidebar. In a second tab, go to `/accounts` and select Sandbox Girokonto. Within a minute, go back to the first tab and click Accounts.
+6. Select Sandbox Girokonto again. Open `/overview` in a new tab, then hover over Accounts in the sidebar and click it.
+7. Clear the `last-account` cookie and open `/overview` in one tab. Hover over Accounts in the sidebar. In a second tab, go to `/accounts` and select Sandbox Girokonto. Within a minute, go back to the first tab and click Accounts.
 8. In the second tab, select Sandbox Card, then go back to the first tab and click Accounts.
-9. Clear the `last-account` cookie, set one with the path `/accounts` to Sandbox Girokonto's ID, go to `/`, and click Accounts in the sidebar. Then add one with the path `/accounts` and Sandbox Card's ID beside the new one, and go to `/accounts`.
+9. Clear the `last-account` cookie, set one with the path `/accounts` to Sandbox Girokonto's ID, go to `/overview`, and click Accounts in the sidebar. Then add one with the path `/accounts` and Sandbox Card's ID beside the new one, and go to `/accounts`.
 
 **Result**: step 2 opens the Account page on Sandbox Girokonto, at `/accounts?account=` and its ID: on every screen, the sidebar's Accounts link names the account viewed last. The `last-account` cookie holds only the account's ID, with no name or figures, and its path is `/`. Step 3 opens the first account, Sandbox Card, each time, as it does with no cookie, and the value that isn't an ID never shows in the link, which is `/accounts`. Step 4 opens Sandbox Card. Step 5 opens Sandbox Girokonto, in EUR, then Sandbox Card, in USD: each time the account shown last, never a kept copy of the one before. Step 6 opens Sandbox Girokonto, and in production mode at once, because the hover fetched it ahead. Step 7 opens Sandbox Girokonto, never the copy of `/accounts` the first tab fetched on Sandbox Card. Step 8 opens Sandbox Card. In step 9, the old cookie opens Sandbox Girokonto, then one cookie is left, with the path `/`. Beside the new one, the old cookie is ignored and removed, so the page stays on Sandbox Girokonto.
 
@@ -1587,11 +1632,11 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 - **Session**: US Only owner.
 - **Release**: Go-live.
 - **Changes**: Nothing.
-- **Start**: `/`.
+- **Start**: `/overview`.
 - **Automated in**: `countriesUsOnly.spec.ts`.
 
 1. Look at the current month.
-2. Go to `/?view=germany`, then `/?view=combined`.
+2. Go to `/overview?view=germany`, then `/overview?view=combined`.
 
 **Result**: the Overview shows the US figures in USD, as OVR-01 does, with the month control and no US, Germany and Combined switcher. Step 2 shows the US view, as an address with no view does. No screen text names Germany, Commerzbank, the Combined view or EUR. On a phone, the menu at the top left lists the same eight screens and names no country either, and nothing scrolls sideways.
 
@@ -1961,10 +2006,10 @@ If a run is stopped halfway, every screen can stay broken in the sandbox. `npm r
 - **Session**: Fake owner.
 - **Release**: Go-live.
 - **Changes**: Nothing.
-- **Start**: `/`.
+- **Start**: `/overview`.
 - **Automated in**: `errorPages.spec.ts`, at both widths. Step 1 makes the part of Next that names each new page to a screen reader fail, because nothing outside the app can make its root layout fail.
 
-1. Make the app fail outside every page, then go to `/`.
+1. Make the app fail outside every page, then go to `/overview`.
 2. Let it work again, then click Try Again.
 
 **Result**: step 1 shows the words from ERR-07, in the system's own font, with nothing else on the page. Step 2 opens the Overview.
@@ -1980,7 +2025,7 @@ If a run is stopped halfway, every screen can stay broken in the sandbox. `npm r
 1. Go to `/test-error`.
 2. Make reading the settings fail, as in ERR-07, and go to `/budget`.
 3. Make Transactions fail while the browser draws it, with an error that quotes made-up private text, and go to `/transactions`.
-4. Make the whole app fail, as in ERR-08, with the same error, and go to `/`.
+4. Make the whole app fail, as in ERR-08, with the same error, and go to `/overview`.
 5. Go to `/no-such-page`.
 
 **Result**: steps 1 to 4 each send exactly one report, with the same limits as ERR-01. Step 1's comes from the server and says `TestError`, `test-error` and the route `/test-error`. Step 2's comes from the server and says that `read-settings` failed, though both the page and what's around it needed it. Those of steps 3 and 4 come from the browser, and hold none of the private text. Step 5 sends nothing.
@@ -2060,7 +2105,7 @@ Every flow in this folder also fails if the security policy blocks something the
 - **Session**: Fake owner, then no one.
 - **Release**: Go-live.
 - **Changes**: Nothing.
-- **Start**: `/`, in production mode.
+- **Start**: `/overview`, in production mode.
 - **Automated in**: `securityHeaders.spec.ts`, at desktop width. The headers don't depend on the width.
 
 1. Ask for every screen, an address that isn't one, a script file and `/favicon.ico`, and read the headers of each answer.
@@ -2077,7 +2122,7 @@ Every flow in this folder also fails if the security policy blocks something the
 - **Session**: Second user.
 - **Release**: Go-live.
 - **Changes**: Nothing.
-- **Start**: `/`.
+- **Start**: `/overview`.
 
 1. Open each screen from the sidebar.
 
@@ -2107,42 +2152,15 @@ Every flow in this folder also fails if the security policy blocks something the
 
 ## Before public launch
 
-These screens aren't built yet. Each ticket below writes or corrects its flows when it's built. Until then, these describe what its spec asks for.
-
-When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-01, AUTH-03, AUTH-05, AUTH-08, NAV-01 and the route table change with it.
+These screens aren't built yet. Each ticket below writes or corrects its flows when it's built. Until then, these describe what its spec asks for, and `/demo` opens Log In like any other address.
 
 | Route | Screen | Flows |
 | --- | --- | --- |
-| `/` (logged out) | Public intro | PUB-01, PUB-03 |
-| `/overview` | Overview | PUB-02 |
+| `/` (logged out) | The intro, with the demo on it | PUB-03 |
 | `/demo`, `/demo/login`, `/demo/login/mfa` | Demo log in and code | DEMO-01, DEMO-04 |
 | `/demo/overview` | Demo Overview | DEMO-01, PUB-03 |
 | `/demo/budget`, `/demo/transactions`, `/demo/rules`, `/demo/settings` | Demo screens | DEMO-02 |
 | `/demo/review`, `/demo/import` | Demo review and import | DEMO-03 |
-
-### PUB-01 The public intro
-
-- **Session**: None.
-- **Release**: Before public launch (#80).
-- **Changes**: Nothing.
-- **Start**: `/`.
-
-1. Look at the page.
-2. Click Owner log in.
-
-**Result**: the intro shows the product's name, a one-line description and three short points. Its footer says it's a personal project with one user and no signup. Step 2 opens Log In. A visitor who has entered a password but no code also sees the intro at `/`.
-
-### PUB-02 The owner's way in
-
-- **Session**: Fake owner.
-- **Release**: Before public launch (#80).
-- **Changes**: Nothing.
-- **Start**: `/`.
-
-1. Go to `/` while logged in.
-2. Log out, then log in again with a code.
-
-**Result**: step 1 opens the Overview at `/overview`. Step 2 lands on `/overview`. The sidebar's Overview item opens `/overview`.
 
 ### DEMO-01 Demo log in and code
 

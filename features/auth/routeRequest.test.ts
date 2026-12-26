@@ -36,7 +36,7 @@ function requestFor(path: string): NextRequest {
 
 describe("routeRequest", () => {
   it("redirects a logged-out request to the login page", async () => {
-    const response = await routeRequest(requestFor("/"), connectAs(null));
+    const response = await routeRequest(requestFor("/overview"), connectAs(null));
 
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(
@@ -45,7 +45,7 @@ describe("routeRequest", () => {
   });
 
   it("redirects a password-only session to setup", async () => {
-    const response = await routeRequest(requestFor("/"), connectAs("aal1"));
+    const response = await routeRequest(requestFor("/overview"), connectAs("aal1"));
 
     expect(response.headers.get("location")).toBe(
       "http://localhost:3000/login/mfa/setup",
@@ -53,7 +53,7 @@ describe("routeRequest", () => {
   });
 
   it("lets a full session through", async () => {
-    const response = await routeRequest(requestFor("/"), connectAs("aal2"));
+    const response = await routeRequest(requestFor("/overview"), connectAs("aal2"));
 
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("x-middleware-next")).toBe("1");
@@ -61,7 +61,7 @@ describe("routeRequest", () => {
 
   it("gives the cookie adapter the request's cookies", async () => {
     let seen: { name: string; value: string }[] = [];
-    await routeRequest(requestFor("/"), (cookies) => {
+    await routeRequest(requestFor("/overview"), (cookies) => {
       seen = cookies.getAll();
       return authFor("aal2", () => {});
     });
@@ -71,7 +71,7 @@ describe("routeRequest", () => {
 
   it("keeps a refreshed session on a page that loads", async () => {
     const response = await routeRequest(
-      requestFor("/"),
+      requestFor("/overview"),
       connectAs("aal2", true),
     );
 
@@ -80,7 +80,7 @@ describe("routeRequest", () => {
 
   it("passes a refreshed session on to the page's own request", async () => {
     const response = await routeRequest(
-      requestFor("/"),
+      requestFor("/overview"),
       connectAs("aal2", true),
     );
 
@@ -95,12 +95,12 @@ describe("routeRequest", () => {
       connectAs("aal2", true),
     );
 
-    expect(response.headers.get("location")).toBe("http://localhost:3000/");
+    expect(response.headers.get("location")).toBe("http://localhost:3000/overview");
     expect(response.cookies.get("sb-session")?.value).toBe("fresh");
   });
 
   it.each([
-    ["a page that loads", "/", "aal2"],
+    ["a page that loads", "/overview", "aal2"],
     ["a redirect", "/login", "aal2"],
   ])("sends the cache headers on %s", async (_name, path, aal) => {
     const response = await routeRequest(
@@ -109,6 +109,39 @@ describe("routeRequest", () => {
     );
 
     expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+
+  describe("at an address anyone may read", () => {
+    const PUBLIC = ["/", "/manifest.webmanifest"];
+    const BELOW_SIGNED_IN = [
+      ["logged out", null],
+      ["with a password only", "aal1"],
+    ] as const;
+
+    it.each(PUBLIC.flatMap((path) => BELOW_SIGNED_IN.map(([who, aal]) => [path, who, aal] as const)))(
+      "shows %s to someone %s",
+      async (path, _who, aal) => {
+        const response = await routeRequest(requestFor(path), connectAs(aal));
+
+        expect(response.status).toBe(200);
+        expect(response.headers.get("x-middleware-next")).toBe("1");
+      },
+    );
+
+    it("sends a full session from the intro to the Overview", async () => {
+      const response = await routeRequest(requestFor("/"), connectAs("aal2"));
+
+      expect(response.status).toBe(307);
+      expect(response.headers.get("location")).toBe("http://localhost:3000/overview");
+    });
+
+    it.each(PUBLIC)("still wants a login for a save sent to %s", async (path) => {
+      const save = new NextRequest(`http://localhost:3000${path}`, { method: "POST" });
+      const response = await routeRequest(save, connectAs(null));
+
+      expect(response.headers.get("x-middleware-next")).toBeNull();
+      expect(response.headers.get("location")).toBe("http://localhost:3000/login");
+    });
   });
 });
 
@@ -152,7 +185,7 @@ describe("routeRequest when the login service never answers", () => {
     expect(response.headers.get("cache-control")).toContain("no-store");
   }
 
-  it.each(["/", "/budget?month=2026-10", "/login", "/login/mfa"])(
+  it.each(["/overview", "/budget?month=2026-10", "/login", "/login/mfa"])(
     "shows the outage page in place of %s",
     async (path) => {
       const response = await outage(path, { accept: HTML });
@@ -173,6 +206,17 @@ describe("routeRequest when the login service never answers", () => {
 
     expectRefused(response);
     expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+  });
+
+  it("shows the intro all the same, because it holds nothing of the owner's", async () => {
+    const response = await outage("/", { accept: HTML });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("refuses a save sent to the intro's address", async () => {
+    expectRefused(await outage("/", { method: "POST", accept: "text/x-component" }));
   });
 
   it.each([

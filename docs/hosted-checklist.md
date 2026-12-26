@@ -177,10 +177,10 @@ Run this part during go-live (#72), straight after the deploy steps create the V
 - **Pass:** **Function Region** is the region the deploy steps chose, next to the Supabase project.
 - **On a fail:** select that region, click **Save**, and redeploy.
 
-### G9. Logged-out visitors reach only Log In
+### G9. Logged-out visitors reach only the intro and Log In
 
-- **Where:** a Safari private window, at your app's address followed by `/transactions`.
-- **Pass:** the Log In page shows, and no budget screen.
+- **Where:** a Safari private window, at your app's address, then at the address followed by `/overview`, then by `/transactions`.
+- **Pass:** the first shows the public intro, with no figures. The other two show Log In, and no budget screen.
 - **On a fail:** use off switch A below, then file a fix ticket that blocks #72.
 
 ### G10. Security headers

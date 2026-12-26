@@ -112,6 +112,6 @@ describe("the not-found page", () => {
     );
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html.match(/<a /g)).toHaveLength(1);
-    expect(html).toMatch(/<a [^>]*href="\/"[^>]*>Go to Overview<\/a>/);
+    expect(html).toMatch(/<a [^>]*href="\/overview"[^>]*>Go to Overview<\/a>/);
   });
 });

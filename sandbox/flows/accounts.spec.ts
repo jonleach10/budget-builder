@@ -128,7 +128,7 @@ async function overflow(page: Page): Promise<number> {
 }
 
 test("ACC-01: the sidebar opens the Account page on the first account", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/overview");
   await page.getByRole("link", { name: "Accounts" }).click();
 
   await expect(page).toHaveURL(/\/accounts$/);
@@ -147,7 +147,7 @@ test("ACC-01: the sidebar opens the Account page on the first account", async ({
 
 test("ACC-01: the sidebar opens the Account page on a phone", async ({ page }) => {
   await page.setViewportSize(PHONE);
-  await page.goto("/");
+  await page.goto("/overview");
   await page.getByRole("button", { name: "Toggle Sidebar" }).click();
   await page.getByRole("link", { name: "Accounts" }).click();
 
@@ -369,7 +369,7 @@ test("ACC-06: the page opens on the account viewed last", async ({ page, context
   const girokonto = await pickAccount(page, GIROKONTO, "EUR");
   expect(girokonto).toMatch(/^[0-9a-f-]{36}$/);
 
-  await page.goto("/");
+  await page.goto("/overview");
   await expect(sidebarAccounts(page)).toHaveAttribute("href", `/accounts?account=${girokonto}`);
   await sidebarAccounts(page).click();
   await expect(page).toHaveURL(new RegExp(`/accounts\\?account=${girokonto}$`));
@@ -386,7 +386,7 @@ test("ACC-06: the page opens on the account viewed last", async ({ page, context
   await expect(picker(page).locator("option:checked")).toHaveText(CARD);
   await cardRemembered();
   await setLastAccount(context, missing, "/");
-  await page.goto("/");
+  await page.goto("/overview");
   await expect(sidebarAccounts(page)).toHaveAttribute("href", `/accounts?account=${missing}`);
   await sidebarAccounts(page).click();
   await expect(picker(page).locator("option:checked")).toHaveText(CARD);
@@ -394,7 +394,7 @@ test("ACC-06: the page opens on the account viewed last", async ({ page, context
 
   // A value that isn't an ID never reaches the link.
   await setLastAccount(context, "not-an-account", "/");
-  await page.goto("/", { waitUntil: "networkidle" });
+  await page.goto("/overview", { waitUntil: "networkidle" });
   await expect(sidebarAccounts(page)).toHaveAttribute("href", "/accounts");
   await sidebarAccounts(page).click();
   await expect(picker(page).locator("option:checked")).toHaveText(CARD);
@@ -415,7 +415,7 @@ test("ACC-06: in a new tab, the sidebar names the account viewed last and fetche
   tab.on("console", (message) => {
     if (message.type() === "error") problems.push(message.text());
   });
-  await tab.goto("/");
+  await tab.goto("/overview");
   await expect(sidebarAccounts(tab)).toHaveAttribute("href", `/accounts?account=${girokonto}`);
   await hoverAccounts(tab);
   await picture(tab, "acc-06-new-tab-hover");
@@ -438,7 +438,7 @@ test("ACC-06: with two tabs, the sidebar follows the account picked in the other
   context,
 }) => {
   // Nothing is remembered yet, so this tab keeps a copy of the bare address, on Sandbox Card.
-  await page.goto("/", { waitUntil: "networkidle" });
+  await page.goto("/overview", { waitUntil: "networkidle" });
   await expect(sidebarAccounts(page)).toHaveAttribute("href", "/accounts");
   await hoverAccounts(page);
 
@@ -477,7 +477,7 @@ test("ACC-06: an old cookie kept for /accounts alone is used once, then replaced
   // Alone, as a browser from before this change has it: it still opens its account.
   await context.clearCookies({ name: "last-account" });
   await setLastAccount(context, girokonto, "/accounts");
-  await page.goto("/");
+  await page.goto("/overview");
   await sidebarAccounts(page).click();
   await expect(picker(page).locator("option:checked")).toHaveText(GIROKONTO);
   await expect

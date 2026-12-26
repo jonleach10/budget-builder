@@ -61,7 +61,7 @@ describe("AppSidebar", () => {
   });
 
   it.each([
-    ["Overview", "/"],
+    ["Overview", "/overview"],
     ["Budget", "/budget"],
     ["Accounts", "/accounts"],
     ["Transactions", "/transactions"],

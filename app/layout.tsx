@@ -22,6 +22,8 @@ const jetbrainsMono = JetBrains_Mono({
 // browser's history, so it never holds an account name, an amount or bank text.
 export const metadata: Metadata = {
   title: { template: "%s · Budget Builder", default: "Budget Builder" },
+  // Search engines stay out of every page but the intro, which says otherwise.
+  robots: { index: false, follow: false },
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

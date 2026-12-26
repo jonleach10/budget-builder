@@ -28,6 +28,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("a visitor with no session cookie", () => {
+  it.each(["/", "/manifest.webmanifest", "/overview"])(
+    "is answered at %s without a call to the login service",
+    async (path) => {
+      const network = vi.fn(async () => new Response("{}"));
+      vi.stubGlobal("fetch", network);
+
+      await ask(path);
+
+      expect(network).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe("the security policy", () => {
   it("is on a page, and passed on so Next puts its nonce on the scripts", async () => {
     const response = await ask("/login");

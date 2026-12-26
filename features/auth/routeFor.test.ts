@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { routeFor } from "./routeFor";
+import { isPublicPath, routeFor } from "./routeFor";
 
 describe("routeFor", () => {
   describe("with no session", () => {
-    it.each(["/", "/visualization", "/anything/else"])(
+    it.each(["/overview", "/visualization", "/anything/else"])(
       "sends %s to the login page",
       (path) => {
         expect(routeFor(path, "signed-out")).toBe("/login");
@@ -23,7 +23,7 @@ describe("routeFor", () => {
   });
 
   describe("with a password and no authenticator", () => {
-    it.each(["/", "/visualization", "/login", "/login/mfa"])(
+    it.each(["/overview", "/visualization", "/login", "/login/mfa"])(
       "sends %s to authenticator setup",
       (path) => {
         expect(routeFor(path, "needs-mfa-setup")).toBe("/login/mfa/setup");
@@ -36,7 +36,7 @@ describe("routeFor", () => {
   });
 
   describe("with a password and an authenticator", () => {
-    it.each(["/", "/visualization", "/login", "/login/mfa/setup"])(
+    it.each(["/overview", "/visualization", "/login", "/login/mfa/setup"])(
       "sends %s to code entry",
       (path) => {
         expect(routeFor(path, "needs-mfa-code")).toBe("/login/mfa");
@@ -49,23 +49,26 @@ describe("routeFor", () => {
   });
 
   describe("with a full session", () => {
-    it.each(["/login", "/login/mfa", "/login/mfa/setup"])(
+    it.each(["/", "/login", "/login/mfa", "/login/mfa/setup"])(
       "sends %s to the home page",
       (path) => {
-        expect(routeFor(path, "signed-in")).toBe("/");
+        expect(routeFor(path, "signed-in")).toBe("/overview");
       },
     );
 
-    it.each(["/", "/visualization", "/anything/else"])("allows %s", (path) => {
-      expect(routeFor(path, "signed-in")).toBeNull();
-    });
+    it.each(["/overview", "/visualization", "/anything/else", "/manifest.webmanifest"])(
+      "allows %s",
+      (path) => {
+        expect(routeFor(path, "signed-in")).toBeNull();
+      },
+    );
   });
 
   it.each([
     ["signed-out", "/login"],
     ["needs-mfa-setup", "/login/mfa/setup"],
     ["needs-mfa-code", "/login/mfa"],
-    ["signed-in", "/"],
+    ["signed-in", "/overview"],
   ] as const)("never opens the outage page by its address when %s", (stage, target) => {
     expect(routeFor("/login/unavailable", stage)).toBe(target);
   });
@@ -73,5 +76,25 @@ describe("routeFor", () => {
   it("doesn't treat a path that only starts with the same letters as login", () => {
     expect(routeFor("/loginhistory", "signed-out")).toBe("/login");
     expect(routeFor("/loginhistory", "signed-in")).toBeNull();
+  });
+});
+
+describe("isPublicPath", () => {
+  it.each(["/", "/manifest.webmanifest"])("lets anyone read %s", (path) => {
+    expect(isPublicPath(path)).toBe(true);
+  });
+
+  it.each([
+    "/overview",
+    "/login",
+    "/demo",
+    "//",
+    "/manifest.webmanifest/",
+    "/manifest.webmanifest/overview",
+    "/manifest",
+    "/MANIFEST.WEBMANIFEST",
+    "",
+  ])("keeps %j behind the login", (path) => {
+    expect(isPublicPath(path)).toBe(false);
   });
 });

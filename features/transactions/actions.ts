@@ -26,7 +26,7 @@ export async function editRowAction(
   // Budget, Overview, Accounts and Rules' share count these rows, and a failed
   // save can still clear a pair.
   revalidatePath("/budget");
-  revalidatePath("/");
+  revalidatePath("/overview");
   revalidatePath("/accounts");
   revalidatePath("/rules");
   return result;

@@ -72,7 +72,7 @@ test("SEC-01 every screen, redirect, file and unknown address has the security h
   expect(unknown.status()).toBe(404);
   await expectNonceOnEveryScript(unknown, "/no-such-page");
 
-  const home = await (await get("/")).text();
+  const home = await (await get("/overview")).text();
   const script = /src="(\/_next\/static\/[^"]+\.js)[^"]*"/.exec(home)?.[1];
   expect(script, "a script file on the Overview").toBeTruthy();
   for (const file of [script ?? "", "/favicon.ico"]) {
@@ -83,18 +83,18 @@ test("SEC-01 every screen, redirect, file and unknown address has the security h
 });
 
 test("SEC-01 each page load has a nonce of its own, on every script", async ({ page }) => {
-  const [first, second] = [await page.request.get(`${APP}/`), await page.request.get(`${APP}/`)];
+  const [first, second] = [await page.request.get(`${APP}/overview`), await page.request.get(`${APP}/overview`)];
 
-  await expectNonceOnEveryScript(first, "/");
-  await expectNonceOnEveryScript(second, "/");
-  expect(nonceOf(policyOf(first, "/"))).not.toBe(nonceOf(policyOf(second, "/")));
+  await expectNonceOnEveryScript(first, "/overview");
+  await expectNonceOnEveryScript(second, "/overview");
+  expect(nonceOf(policyOf(first, "/overview"))).not.toBe(nonceOf(policyOf(second, "/overview")));
 });
 
 test("SEC-01 the browser refuses a script and an address the policy doesn't name", async ({
   page,
   blocked,
 }) => {
-  const response = await page.goto("/");
+  const response = await page.goto("/overview");
   const policy = (await response?.allHeaders())?.[POLICY] ?? "";
   const allowed = ["'self'", SUPABASE, ...(REPORTS ? [new URL(COLLECTOR_URL).origin] : [])];
   expect(policy).toContain(`; connect-src ${allowed.join(" ")}; `);

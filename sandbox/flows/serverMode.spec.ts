@@ -8,10 +8,10 @@ const MODE = process.env.SANDBOX_MODE ?? "development";
  * the port really is that build, with the fake owner signed in.
  */
 test(`Overview loads for the fake owner in ${MODE} mode`, async ({ page }) => {
-  const response = await page.goto("/");
+  const response = await page.goto("/overview");
 
   expect(response?.status()).toBe(200);
-  await expect(page).toHaveURL(`http://${LOCAL_HOST}/`);
+  await expect(page).toHaveURL(`http://${LOCAL_HOST}/overview`);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
   // Next marks its built scripts immutable only in a production build.

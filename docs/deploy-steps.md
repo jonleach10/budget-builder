@@ -115,6 +115,17 @@ If the app isn't online yet, do items 1 to 5 before step 1 of this page. Part 1 
 
 ## After go-live
 
+### Put the app in your Dock
+
+It opens in a window of its own, with no terminal, and always shows the version that's live.
+
+1. In Safari, open your app's address and log in, so that the Overview shows.
+2. Choose **File**, then **Add to Dock**. Click **Add**. Pass: the Dock shows the app's icon, a ring with one slice lifted out.
+3. Open it from the Dock and log in once more: it doesn't share Safari's login. Pass: the Overview opens, with no address bar. Quit it and open it again. Pass: you're still logged in.
+4. On an iPhone, open the app in Safari, tap **Share**, then **Add to Home Screen**. Import stays on the Mac.
+
+To take it off the Mac, drag it to the Trash from the **Applications** folder inside your home folder. Your rows stay.
+
 ### 7. Run a migration
 
 Merging to `main` ships. So a pull request with a migration waits until you've run that migration on hosted. Each migration must also work with the code that's already live.
