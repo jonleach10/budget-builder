@@ -201,7 +201,7 @@ describe("withRowEdit", () => {
   it("shows a reimbursement as the function leaves it, with the rest of the edit", () => {
     const before = screenOf(ROWS);
     const saved = (id: string) =>
-      withRowEdit(before.lines, { id, edit: { label: "Sam" }, links: [] }, before.categories).find(
+      withRowEdit(before.lines, { id, edit: { label: "Sam" }, reimbursement: true }, before.categories).find(
         (line) => line.id === id,
       );
 

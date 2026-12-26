@@ -4,6 +4,7 @@ import {
   readList,
   type CountriesRead,
 } from "@/features/budget/loadScreens";
+import { isStoredId } from "@/features/import/storedTransactions";
 import type { Reporter } from "@/features/monitoring/reporter";
 import { shownAccounts } from "@/features/settings/shownCountries";
 import {
@@ -74,6 +75,7 @@ export async function loadPaymentsToChoose(
   countriesRead: CountriesRead,
   report: Reporter,
 ): Promise<PaymentsToChoose | null> {
+  if (!isStoredId(id)) return null;
   try {
     const [countries, found, payments, links, accounts] = await Promise.all([
       countriesRead,

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useSave } from "@/hooks/use-save";
+import { messageForRead } from "@/lib/outOfStep";
 import { loadPaymentsAction } from "./actions";
 import type { PaymentsToChoose } from "./choosePayments";
 
@@ -31,7 +32,11 @@ export function usePaymentsToChoose() {
           result.ok
             ? { id, payments: result.payments, error: null }
             : // After a refused save, what's on screen stays when the new read fails.
-              { id, payments: current?.payments ?? null, error: result.message },
+              {
+                id,
+                payments: current?.payments ?? null,
+                error: messageForRead(result.message),
+              },
         );
       },
     );

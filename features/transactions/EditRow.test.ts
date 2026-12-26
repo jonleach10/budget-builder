@@ -294,15 +294,19 @@ describe("the linked rows", () => {
       expect(html).toContain(">Change Payment...</button>");
     });
 
-    it("say to show a hidden row first, which can't take payments", () => {
-      const hidden = { ...income, hidden: true };
-      const hint = "Clear Hide this row from totals to choose its payments.";
-      const html = renderFields(hidden, { ...form, hidden: true });
+    it("can be chosen for a hidden row too, which counts as no income", () => {
+      const html = renderFields({ ...income, hidden: true }, { ...form, hidden: true });
 
-      expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Choose Payment\.\.\.</);
-      expect(html).toContain(hint);
-      expect(html).not.toContain(NONE);
-      expect(renderFields(hidden, { ...form, hidden: false })).not.toContain(hint);
+      expect(html).toMatch(/<button(?![^>]*disabled="")[^>]*>Choose Payment\.\.\.</);
+      expect(html).toContain("No payment chosen yet.");
+      expect(html).not.toContain("counts as income");
+    });
+
+    it("say which stored link the save removes", () => {
+      const dropped = "is hidden, paid back in full or no longer Spending. Saving removes that link.";
+
+      expect(renderFields({ ...income, unfitPayments: 1 }, form)).toContain(dropped);
+      expect(renderFields(income, form)).not.toContain(dropped);
     });
   });
 });

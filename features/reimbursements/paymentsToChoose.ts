@@ -1,13 +1,18 @@
 import { shortDateAsOf } from "@/features/budget/months";
 import type { AccountRow } from "@/features/budget/rows";
 import { rowTitle } from "@/features/transactions/rowTitle";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, type Money } from "@/lib/money";
 import {
   choiceFrom,
   type PaymentsToChoose,
   type PaymentToChoose,
 } from "./choosePayments";
-import type { CountableRow, ReimbursementLink } from "./countedAmounts";
+import {
+  countedAmount,
+  type CountableRow,
+  type ReimbursementLink,
+} from "./countedAmounts";
+import type { ShownAmount } from "./linkTexts";
 import {
   canBePaidBack,
   firstSuggestedDay,
@@ -35,6 +40,18 @@ type Source = {
 
 function newestFirst(a: NamedPostedRow, b: NamedPostedRow): number {
   return b.postedOn.localeCompare(a.postedOn) || a.id.localeCompare(b.id);
+}
+
+/** A row's dollars locked at import, with a foreign row's own amount under them. */
+function amountsOf({ amount, base }: NamedPostedRow): ShownAmount {
+  return {
+    amount: formatMoney(base),
+    original: amount.currency === base.currency ? null : formatMoney(amount),
+  };
+}
+
+function aboveZero(money: Money): Money {
+  return { ...money, minor: Math.abs(money.minor) };
 }
 
 /**
@@ -67,23 +84,27 @@ export function paymentsToChoose({
   const detailOf = (row: NamedPostedRow) =>
     `${shortDateAsOf(row.postedOn, month)} · ${names.get(row.accountId) ?? ""}`;
 
+  const otherLinks = links.filter(
+    ({ reimbursementId }) => reimbursementId !== reimbursement.id,
+  );
+
   function toChoose(row: NamedPostedRow): PaymentToChoose {
     const { amount, base, baseRate } = row;
-    const foreign = amount.currency !== base.currency;
-    const converts = amount.currency !== reimbursement.amount.currency;
+    const converts =
+      amount.currency !== base.currency && amount.currency !== reimbursement.amount.currency;
     return {
       id: row.id,
       postedOn: row.postedOn,
       shown: isShown(row)
         ? {
             ...rowTitle(row),
-            detail: `${detailOf(row)}${foreign && converts ? ` · rate ${baseRate}` : ""}`,
-            amount: formatMoney(base),
-            original: foreign ? formatMoney(amount) : null,
+            detail: `${detailOf(row)}${converts ? ` · rate ${baseRate}` : ""}`,
+            ...amountsOf(row),
           }
         : null,
-      total: { ...amount, minor: Math.abs(amount.minor) },
+      total: aboveZero(amount),
       room: roomLeft(row, links, reimbursement.id),
+      counted: aboveZero(countedAmount(row, otherLinks).amount),
       rate: baseRate,
       old: row.postedOn < firstDay,
     };
@@ -93,6 +114,7 @@ export function paymentsToChoose({
     reimbursement: {
       ...rowTitle(reimbursement),
       detail: detailOf(reimbursement),
+      shown: amountsOf(reimbursement),
       amount: reimbursement.amount,
       rate: reimbursement.baseRate,
     },

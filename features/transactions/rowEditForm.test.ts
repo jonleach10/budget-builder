@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   comparedWith,
   editFrom,
-  linksFrom,
+  droppedLinks,
   linksShown,
+  reimbursementFrom,
   rowForm,
   rowWarning,
   shownRow,
@@ -301,16 +302,37 @@ describe("a reimbursement in the form", () => {
     const start = rowForm(MONEY_IN);
     const form = { ...withFormType(start, "reimbursement"), label: "Sam", hidden: true };
 
-    expect(editFrom(start, form)).toEqual({ label: "Sam", hidden: true });
-    expect(linksFrom(start, form)).toEqual([]);
-    expect(linksFrom(start, { ...form, payments: PAYMENTS })).toEqual(PAYMENTS.links);
+    const edit = { label: "Sam", hidden: true };
+    expect(editFrom(start, form)).toEqual(edit);
+    expect(reimbursementFrom(start, { ...form, payments: PAYMENTS })).toEqual({
+      links: PAYMENTS.links,
+      edit,
+    });
+  });
+
+  it("tells nothing chosen apart from payments the owner cleared", () => {
+    const start = rowForm(MONEY_IN);
+    const form = withFormType(start, "reimbursement");
+    const cleared = { ...PAYMENTS, links: [], lines: [] };
+
+    expect(reimbursementFrom(start, form)?.links).toBeNull();
+    expect(reimbursementFrom(start, { ...form, payments: cleared })?.links).toEqual([]);
+  });
+
+  it("says a row stays hidden, because the save has to show it in between", () => {
+    const hidden = { ...MONEY_IN, hidden: true };
+    const start = rowForm(hidden);
+    const form = withFormType(start, "reimbursement");
+
+    expect(reimbursementFrom(start, form)?.edit).toEqual({ hidden: true });
+    expect(reimbursementFrom(start, { ...form, hidden: false })?.edit).toEqual({ hidden: false });
   });
 
   it("saves no links when they're as stored, or with another type", () => {
     const start = rowForm(LINKED);
 
-    expect(linksFrom(start, { ...start, label: "Sam" })).toBeNull();
-    expect(linksFrom(start, withFormType(start, "income"))).toBeNull();
+    expect(reimbursementFrom(start, { ...start, label: "Sam" })).toBeNull();
+    expect(reimbursementFrom(start, withFormType(start, "income"))).toBeNull();
     expect(editFrom(start, withFormType(start, "income"))).toEqual({ type: "income" });
   });
 
@@ -318,7 +340,7 @@ describe("a reimbursement in the form", () => {
     const was = { ...MONEY_IN, keptPayments: PAYMENTS };
     const form = withFormType(rowForm(was), "reimbursement", was);
 
-    expect(linksFrom(rowForm(was), form)).toEqual(PAYMENTS.links);
+    expect(reimbursementFrom(rowForm(was), form)?.links).toEqual(PAYMENTS.links);
     expect(withFormType(form, "income", was).payments).toBeUndefined();
   });
 
@@ -328,7 +350,7 @@ describe("a reimbursement in the form", () => {
     expect(linksShown(LINKED, income)).toBeNull();
     const back = withFormType(income, "reimbursement", LINKED);
     expect(linksShown(LINKED, back)).toBe(LINKED.links);
-    expect(linksFrom(rowForm(LINKED), back)).toBeNull();
+    expect(reimbursementFrom(rowForm(LINKED), back)).toBeNull();
   });
 
   it("lists what was chosen over what's stored, and nothing on a row with neither", () => {
@@ -344,7 +366,32 @@ describe("a reimbursement in the form", () => {
     const hidden = { ...LINKED, hidden: true, links: null, keptPayments: PAYMENTS };
 
     expect(linksShown(hidden, rowForm(hidden))).toMatchObject({ paysBack: [DINNER] });
-    expect(linksFrom(rowForm(hidden), { ...rowForm(hidden), hidden: false })).toBeNull();
+    expect(reimbursementFrom(rowForm(hidden), { ...rowForm(hidden), hidden: false })).toBeNull();
+  });
+});
+
+describe("links the save removes", () => {
+  const was = { ...MONEY_IN, unfitPayments: 1 };
+  const again = (row: TransactionLine) => withFormType(rowForm(row), "reimbursement", row);
+
+  it("are named before a row is made a reimbursement again", () => {
+    expect(droppedLinks(was, again(was))).toBe(
+      "A payment linked to this row is hidden, paid back in full or no longer Spending. Saving removes that link.",
+    );
+    const two = { ...was, unfitPayments: 2 };
+    expect(droppedLinks(two, again(two))).toMatch(/^2 payments .* those links\.$/);
+  });
+
+  it("are named once other payments are chosen for a stored one", () => {
+    const linked = { ...LINKED, unfitPayments: 1 };
+
+    expect(droppedLinks(linked, rowForm(linked))).toBeNull();
+    expect(droppedLinks(linked, { ...rowForm(linked), payments: PAYMENTS })).not.toBeNull();
+  });
+
+  it("aren't there with another type, or when every payment fits", () => {
+    expect(droppedLinks(was, rowForm(was))).toBeNull();
+    expect(droppedLinks(MONEY_IN, again(MONEY_IN))).toBeNull();
   });
 });
 

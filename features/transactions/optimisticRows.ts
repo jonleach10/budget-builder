@@ -1,5 +1,4 @@
 import { needsReview } from "@/features/categorize/needsReview";
-import type { LinkPart } from "@/features/reimbursements/countedAmounts";
 import { TYPE_OPTIONS } from "@/features/rules/rules";
 import {
   changesFor,
@@ -12,8 +11,8 @@ import {
 import { rowTitle } from "./rowTitle";
 import type { TransactionLine } from "./transactionsScreenData";
 
-/** A save the owner just sent from Edit Row, with `links` when it's a reimbursement. */
-export type RowEditChange = { id: string; edit: RowEdit; links?: readonly LinkPart[] };
+/** A save the owner just sent from Edit Row, and whether it makes the row a reimbursement. */
+export type RowEditChange = { id: string; edit: RowEdit; reimbursement?: boolean };
 
 type Named = readonly { id: string; name: string }[];
 
@@ -98,12 +97,12 @@ function asReimbursement(line: TransactionLine): TransactionLine {
  */
 export function withRowEdit(
   lines: readonly TransactionLine[],
-  { id, edit, links }: RowEditChange,
+  { id, edit, reimbursement = false }: RowEditChange,
   categories: Named,
 ): TransactionLine[] {
   return lines.map((line) => {
     if (line.id !== id) return line;
     const edited = editedLine(line, edit, categories);
-    return links === undefined ? edited : asReimbursement(edited);
+    return reimbursement ? asReimbursement(edited) : edited;
   });
 }

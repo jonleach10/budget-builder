@@ -11,8 +11,16 @@ import type { LinkPart } from "./countedAmounts";
 import type { Refusal, ReimbursementStore } from "./reimbursementStore";
 
 export type ReimbursementSave = {
-  links: readonly LinkPart[];
-  /** What else Edit Row changed: the label and Hidden. */
+  /**
+   * The payments chosen, which replace the stored ones. Empty means none was chosen
+   * on purpose. Null means the owner chose nothing, so a row that's a reimbursement
+   * already keeps its links.
+   */
+  links: readonly LinkPart[] | null;
+  /**
+   * What else Edit Row changed. `hidden` is there whenever the row ends up hidden,
+   * changed or not, because the save has to show it in between.
+   */
   edit?: Pick<RowEdit, "label" | "hidden">;
   /** The row as the screen showed it. */
   shown?: ShownRow;
@@ -28,15 +36,14 @@ const REFUSED: Record<Refusal | "failed", string> = {
   "payment-changed":
     "The reimbursement wasn't linked. A selected payment is hidden, deleted or no longer Spending. Choose another payment, then try again.",
   "row-unfit":
-    "This row wasn't saved as a reimbursement, because it's hidden or part of a transfer. Reload the page to check the row, then try again.",
-  failed: NOT_SAVED.message,
+    "This row wasn't saved as a reimbursement, because it was hidden or made part of a transfer since. Reload the page to check the row, then try again.",
+  failed: "The reimbursement wasn't saved. Try again.",
 };
-
-const PARTLY_SAVED = " Part of this edit was saved.";
 
 const NOT_HIDDEN: Failure = {
   ok: false,
-  message: "The reimbursement was saved, but the row wasn't hidden. Try again.",
+  message:
+    "The reimbursement was saved, but the row wasn't hidden, so it's showing now. Try again.",
 };
 
 const isPart = (value: unknown) => Number.isSafeInteger(value) && Number(value) > 0;
@@ -57,18 +64,34 @@ function isAcceptedSave(id: string, save: ReimbursementSave): boolean {
 
   const { links, edit = {} } = save;
   return (
-    Array.isArray(links) &&
-    links.every(isAcceptedLink) &&
+    (links === null || (Array.isArray(links) && links.every(isAcceptedLink))) &&
     isAcceptedEdit(edit) &&
     Object.keys(edit).every((field) => field === "label" || field === "hidden")
   );
 }
 
+/** The writes that go before the function, and what each one leaves if it's refused. */
+function firstWrites({ label, hidden }: NonNullable<ReimbursementSave["edit"]>, paired: boolean) {
+  const edit: RowEdit = {
+    ...(label === undefined ? {} : { label }),
+    ...(hidden === undefined ? {} : { hidden: false }),
+    // Clears the pair from both rows.
+    ...(paired ? { type: null } : {}),
+  };
+  const done = [
+    ...(paired ? ["The row's pair was removed."] : []),
+    ...(label === undefined ? [] : ["The row's label was saved."]),
+    ...(hidden === undefined ? [] : ["The row is showing now."]),
+  ];
+  return { edit, done };
+}
+
 /**
  * Makes a row a reimbursement with these links, and saves what else Edit Row
  * changed. `set_reimbursement` refuses a hidden row and one in a transfer pair, so
- * showing the row and removing its pair go before it, with the label, and hiding
- * goes after it. Sending the same save again is safe: each step writes the same.
+ * the label goes first, with showing the row and removing its pair, and hiding goes
+ * last. A row that ends up hidden is always shown first, so sending the same save
+ * again after a lost reply works too.
  */
 export async function saveReimbursement(
   { rows, reimbursements }: { rows: RowEditStore; reimbursements: ReimbursementStore },
@@ -77,26 +100,26 @@ export async function saveReimbursement(
 ): Promise<ActionResult> {
   if (!isAcceptedSave(id, save)) return NOT_SAVED;
   const { links, edit = {}, shown } = save;
-  const { hidden, ...rest } = edit;
 
-  const first: RowEdit = {
-    ...rest,
-    ...(hidden === false ? { hidden } : {}),
-    // Clears the pair from both rows.
-    ...(shown?.paired === true ? { type: null } : {}),
-  };
-  const editsFirst = Object.keys(first).length > 0;
-  if (editsFirst) {
-    const edited = await editRow(rows, id, first, shown);
+  // Read only when what's stored now decides something.
+  const reads = links === null || shown?.paired === true;
+  const stored = reads ? await rows.read(id) : undefined;
+  if (stored === null) return NOT_SAVED;
+  if (links === null && stored?.type === "reimbursement") return editRow(rows, id, edit);
+
+  const first = firstWrites(edit, typeof stored?.transfer_pair_id === "string");
+  if (first.done.length > 0) {
+    const edited = await editRow(rows, id, first.edit, shown);
     if (!edited.ok) return edited;
   }
 
-  const result = await reimbursements.set(id, links);
+  const result = await reimbursements.set(id, links ?? []);
   if (result !== "done") {
-    return { ok: false, message: `${REFUSED[result]}${editsFirst ? PARTLY_SAVED : ""}` };
+    return { ok: false, message: [REFUSED[result], ...first.done].join(" ") };
   }
 
-  if (hidden !== true) return { ok: true };
+  if (edit.hidden !== true) return { ok: true };
   const now: ShownRow = { type: "reimbursement", categoryId: null, paired: false };
-  return (await editRow(rows, id, { hidden }, now)).ok ? { ok: true } : NOT_HIDDEN;
+  return (await editRow(rows, id, { hidden: true }, now)).ok ? { ok: true } : NOT_HIDDEN;
 }
+

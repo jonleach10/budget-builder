@@ -1,6 +1,6 @@
 import type { PGlite } from "@electric-sql/pglite";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { loadBudgetViews, loadOverviewViews } from "@/features/budget/loadScreens";
 import { expectReports } from "@/features/monitoring/__fixtures__/expectReports";
 import { takeReports } from "@/features/monitoring/__fixtures__/reportsByRoute";
@@ -261,7 +261,7 @@ describe("a save the database refuses", () => {
     ["a payment another tab has filled", () => choose(SECOND, only(DINNER)), "The parts add up to more than the payment or the reimbursement."],
     ["a payment hidden since", () => edit(DINNER, { hidden: true }), "A selected payment is hidden, deleted or no longer Spending."],
     ["a payment deleted since", () => db.query("delete from public.transactions where id = $1", [DINNER]), "A selected payment is hidden, deleted or no longer Spending."],
-    ["the row hidden since", () => edit(FRIEND, { hidden: true }), "because it's hidden or part of a transfer"],
+    ["the row hidden since", () => edit(FRIEND, { hidden: true }), "because it was hidden or made part of a transfer since"],
   ])("says so for %s, stores nothing, and isn't reported", async (_name, meanwhile, text) => {
     await meanwhile();
     const before = await storedLinks();
@@ -284,9 +284,9 @@ describe("a save the database refuses", () => {
   it("is reported, by name alone, when the app got the two amounts wrong", async () => {
     const links = [{ paymentId: HOTEL, amountMinor: 10000, countedMinor: 10000 }];
 
-    expect(await saveReimbursementAction(FRIEND, { links })).toEqual({
+    expect(await saveReimbursementAction(FRIEND, { links, edit: { label: "Sam" } })).toEqual({
       ok: false,
-      message: "This row wasn't saved. Try again.",
+      message: "The reimbursement wasn't saved. Try again. The row's label was saved.",
     });
     expectReports(takeReports().reported, ["set-reimbursement"]);
   });
@@ -321,18 +321,91 @@ describe("what else Edit Row changed", () => {
     expect(await stored(SECOND)).toMatchObject({ type: null, transfer_pair_id: null });
   });
 
-  it("says part of it was saved when the function refuses, and the same save again works", async () => {
-    const save = { links, edit: { label: "Sam" }, shown };
+  // As after a lost reply, when the row on screen is still the old one.
+  it.each<[string, Parameters<typeof saveReimbursementAction>[1]]>([
+    ["with a label", { links, edit: { label: "Sam" }, shown }],
+    ["that also hides the row", { links, edit: { hidden: true }, shown }],
+    ["with no payment chosen", { links: null, edit: { hidden: true }, shown }],
+  ])("works again when the same save is sent twice, %s", async (_name, save) => {
+    expect(await saveReimbursementAction(FRIEND, save)).toEqual({ ok: true });
+    const first = [await stored(FRIEND), await storedLinks()];
+
+    expect(await saveReimbursementAction(FRIEND, save)).toEqual({ ok: true });
+    expect([await stored(FRIEND), await storedLinks()]).toEqual(first);
+    expect(first[0]).toMatchObject({ type: "reimbursement", hidden: save.edit?.hidden ?? false });
+  });
+
+  it("makes a hidden row a reimbursement and leaves it hidden", async () => {
+    await edit(FRIEND, { hidden: true });
+
+    expect(await saveReimbursementAction(FRIEND, { links, edit: { hidden: true }, shown })).toEqual({ ok: true });
+    expect(await stored(FRIEND)).toMatchObject({ type: "reimbursement", hidden: true });
+    expect(await storedLinks()).toEqual([`${DINNER} 10000 10000`]);
+  });
+
+  it("says what was saved when the function refuses, and that the row is showing now", async () => {
+    await edit(FRIEND, { hidden: true });
     await edit(DINNER, { hidden: true });
 
-    const refused = await saveReimbursementAction(FRIEND, save);
-    expect(refused).toMatchObject({ message: expect.stringMatching(/ Part of this edit was saved\.$/) });
-    expect(await stored(FRIEND)).toMatchObject({ type: null, note: "Sam" });
+    const refused = await saveReimbursementAction(FRIEND, {
+      links,
+      edit: { label: "Sam", hidden: true },
+      shown,
+    });
 
-    await edit(DINNER, { hidden: false });
-    expect(await saveReimbursementAction(FRIEND, save)).toEqual({ ok: true });
-    expect(await saveReimbursementAction(FRIEND, save)).toEqual({ ok: true });
+    expect(refused).toMatchObject({
+      message: expect.stringMatching(
+        /then try again\. The row's label was saved\. The row is showing now\.$/,
+      ),
+    });
+    expect(await stored(FRIEND)).toMatchObject({ type: null, note: "Sam", hidden: false });
+  });
+
+  it("says so when only hiding the row fails, which leaves it showing", async () => {
+    // Refuses to hide the row, as a fault between two writes would.
+    await db.exec(`
+      create function public.refuse_hiding() returns trigger language plpgsql as
+        $$ begin raise exception 'refused'; end $$;
+      create trigger refuse_hiding before update on public.transactions
+        for each row when (new.hidden) execute function public.refuse_hiding()`);
+    onTestFinished(async () => {
+      await db.exec("drop function public.refuse_hiding() cascade");
+    });
+
+    expect(await saveReimbursementAction(FRIEND, { links, edit: { hidden: true }, shown })).toEqual({
+      ok: false,
+      message:
+        "The reimbursement was saved, but the row wasn't hidden, so it's showing now. Try again.",
+    });
+    expect(await stored(FRIEND)).toMatchObject({ type: "reimbursement", hidden: false });
     expect(await storedLinks()).toHaveLength(1);
+  });
+
+  describe("with nothing chosen", () => {
+    it("keeps the links of a row another tab has made a reimbursement", async () => {
+      await choose(FRIEND, only(DINNER));
+
+      // This tab still shows it as Income.
+      const save = { links: null, edit: { label: "Sam" }, shown: { ...shown, type: "income" } } as const;
+      expect(await saveReimbursementAction(FRIEND, save)).toEqual({ ok: true });
+
+      expect(await storedLinks()).toEqual([`${DINNER} 10000 10000`]);
+      expect(await stored(FRIEND)).toMatchObject({ type: "reimbursement", note: "Sam" });
+    });
+
+    it("leaves a new reimbursement waiting", async () => {
+      expect(await saveReimbursementAction(FRIEND, { links: null, shown })).toEqual({ ok: true });
+
+      expect(await stored(FRIEND)).toMatchObject({ type: "reimbursement" });
+      expect(await storedLinks()).toEqual([]);
+    });
+
+    it("isn't the same as payments the owner cleared, which removes the links", async () => {
+      await choose(FRIEND, only(DINNER));
+
+      expect(await saveReimbursementAction(FRIEND, { links: [] })).toEqual({ ok: true });
+      expect(await storedLinks()).toEqual([]);
+    });
   });
 
   it.each<[string, unknown]>([
@@ -367,6 +440,15 @@ describe("what Choose Payment reads", () => {
     await load();
 
     expect(recorder.rounds()).toBe(1);
+  });
+
+  it("is nothing for text that isn't an ID, with no request and no report", async () => {
+    const recorder = recordingClient(databaseClient(db));
+    app.client = recorder.client;
+
+    expect(await loadPaymentsAction("SAMPLE")).toMatchObject({ ok: false });
+    expect(recorder.requests).toEqual([]);
+    expectReports(takeReports().reported, []);
   });
 
   it("offers no German payment with US Only, and keeps one that's linked, unnamed", async () => {

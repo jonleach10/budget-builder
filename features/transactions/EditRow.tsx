@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { CheckField } from "./CheckField";
 import { LinkedRows } from "./LinkedRows";
 import {
+  droppedLinks,
   linksShown,
   rowWarning,
   typeChoices,
@@ -200,7 +201,8 @@ export function EditRowFields({
         choosing={{
           onChoose,
           unsaved: form.payments !== undefined,
-          hidden: line.hidden && form.hidden,
+          hidden: form.hidden,
+          dropped: droppedLinks(line, form),
         }}
         saving={saving}
         onLeave={onLeave}

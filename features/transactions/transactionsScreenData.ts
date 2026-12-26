@@ -6,13 +6,12 @@ import type { TransactionType } from "@/features/categorize/transactionType";
 import type { StoredTransaction } from "@/features/import/storedTransactions";
 import { TYPE_OPTIONS } from "@/features/rules/rules";
 import { formatMoney, type Money } from "@/lib/money";
-import type { HandedBack } from "@/features/reimbursements/choosePayments";
-import { keptPaymentsFrom } from "@/features/reimbursements/keptPayments";
+import { keptPaymentsFrom, type KeptPayments } from "@/features/reimbursements/keptPayments";
 import type { NamedLink } from "@/features/reimbursements/readLinks";
 import { rowLinksFrom, type RowLinks } from "./rowLinks";
 import { rowTitle, type RowTitle } from "./rowTitle";
 
-export type TransactionLine = RowTitle & {
+export type TransactionLine = RowTitle & KeptPayments & {
   id: string;
   date: string;
   purpose: string | null;
@@ -36,8 +35,6 @@ export type TransactionLine = RowTitle & {
   moneyIn: boolean;
   /** What it says about reimbursements: a payment paid back, or a reimbursement. */
   links: RowLinks | null;
-  /** Payments it's still linked to while it's no reimbursement, or hidden. Few rows have any. */
-  keptPayments?: HandedBack;
   hidden: boolean;
 };
 
@@ -171,7 +168,7 @@ export function buildTransactionsScreen({
       pairedWith: pairedWith(row),
       moneyIn: row.amount.minor > 0,
       links: linksOf(row),
-      keptPayments: keptPaymentsOf(row),
+      ...keptPaymentsOf(row),
       hidden: row.hidden,
     };
   }

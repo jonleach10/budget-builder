@@ -1,6 +1,6 @@
 import type { TransactionType } from "@/features/categorize/transactionType";
 import type { HandedBack } from "@/features/reimbursements/choosePayments";
-import type { LinkPart } from "@/features/reimbursements/countedAmounts";
+import type { ReimbursementSave } from "@/features/reimbursements/saveReimbursement";
 import { TYPE_OPTIONS } from "@/features/rules/rules";
 import {
   cleanLabel,
@@ -81,7 +81,7 @@ export function comparedWith(
   };
 }
 
-/** `linksFrom` saves this type, and the function it goes through clears the category. */
+/** `reimbursementFrom` saves this type, and the function it goes through clears the category. */
 function plainEdit(start: RowForm, { type, categoryId }: RowForm): RowEdit {
   if (type === "reimbursement") return {};
   return {
@@ -108,13 +108,33 @@ export function editFrom(start: RowForm, form: RowForm): RowEdit {
 }
 
 /**
- * The links to save the row with as a reimbursement, or null when it isn't one or
- * nothing about that changed. An empty list leaves it waiting for its payment.
+ * What to save the row with as a reimbursement, or null when it isn't one or
+ * nothing about that changed. Its links are null when the form holds no payments,
+ * which isn't the same as payments the owner cleared.
  */
-export function linksFrom(start: RowForm, form: RowForm): LinkPart[] | null {
+export function reimbursementFrom(
+  start: RowForm,
+  form: RowForm,
+): Required<Pick<ReimbursementSave, "links" | "edit">> | null {
   if (form.type !== "reimbursement") return null;
-  if (form.payments !== undefined) return form.payments.links;
-  return start.type === "reimbursement" ? null : [];
+  if (form.payments === undefined && start.type === "reimbursement") return null;
+  return {
+    links: form.payments?.links ?? null,
+    edit: { ...editFrom(start, form), ...(form.hidden ? { hidden: true } : {}) },
+  };
+}
+
+/**
+ * Says which links the save removes because their payment can't take the money any
+ * more. Null when it removes none, or leaves the links alone.
+ */
+export function droppedLinks(line: TransactionLine, form: RowForm): string | null {
+  const count = line.unfitPayments ?? 0;
+  const replacesLinks = form.payments !== undefined || line.type !== "reimbursement";
+  if (form.type !== "reimbursement" || !replacesLinks || count === 0) return null;
+  return count === 1
+    ? "A payment linked to this row is hidden, paid back in full or no longer Spending. Saving removes that link."
+    : `${count} payments linked to this row are hidden, paid back in full or no longer Spending. Saving removes those links.`;
 }
 
 /**

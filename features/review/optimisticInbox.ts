@@ -1,5 +1,6 @@
 import { editedLine } from "@/features/transactions/optimisticRows";
 import type { RowEdit } from "@/features/transactions/rowEdits";
+import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
 import { keepOpenInPlace, type OpenPlace } from "./groupOrder";
 import type { MerchantGroup, ReviewInbox } from "./reviewInbox";
 
@@ -115,6 +116,18 @@ function titleOf({ title, bankText }: { title: string; bankText: string | null }
 export function leavesReview(edit: RowEdit): boolean {
   if (typeof edit.categoryId === "string" && edit.categoryId !== "") return true;
   return edit.type !== undefined && edit.type !== null && edit.type !== "spending";
+}
+
+/**
+ * The row Edit Row is open on, as it's stored now. A save that half worked can take
+ * the row out of the list, so then it's the row as it was opened: the dialog stays,
+ * and the owner reads what went wrong.
+ */
+export function openLine(
+  lines: readonly TransactionLine[],
+  opened: TransactionLine | null,
+): TransactionLine | null {
+  return lines.find(({ id }) => id === opened?.id) ?? opened;
 }
 
 /** A set of row IDs with more added, for rows that are leaving a list. */

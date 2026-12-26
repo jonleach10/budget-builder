@@ -25,6 +25,7 @@ function payment(id: string, minor: number, extra: Partial<PaymentToChoose> = {}
     },
     total: { minor, currency: "USD" },
     room: { minor, currency: "USD" },
+    counted: { minor, currency: "USD" },
     rate: "1",
     old: false,
     ...extra,
@@ -40,6 +41,7 @@ function payments(
       title: "SAMPLE FRIEND A",
       bankText: null,
       detail: "Oct 12 · Checking",
+      shown: { amount: "$100.00", original: null },
       amount: { minor: 10000, currency: "USD" },
       rate: "1",
     },
@@ -70,6 +72,11 @@ function render(open: Partial<OpenPayments>, extra: Partial<Props> = {}) {
 const TRATTORIA = payment("trattoria", 20000);
 const COFFEE = payment("coffee", 1850);
 const only = (id: string) => ({ selected: [id], typed: {} });
+/** Each Part field's name, the way a screen reader says it. */
+const partLabels = (html: string) =>
+  [...html.matchAll(/<label[^>]* for=[^>]*>(Part.*?)<\/label>/g)].map(([, label]) =>
+    label.replace(/<[^>]*>/g, ""),
+  );
 const submit = (html: string) => html.match(/<button[^>]*type="submit"[^>]*>[^<]*/)?.[0] ?? "";
 
 describe("Choose Payment", () => {
@@ -87,7 +94,7 @@ describe("Choose Payment", () => {
     const html = render({ payments: payments([TRATTORIA, COFFEE], only("trattoria")) });
 
     expect(html.match(/checked=""/g)).toHaveLength(1);
-    expect(html).toMatch(/<label[^>]*>Part<\/label>/);
+    expect(partLabels(html)).toEqual(["Part for SAMPLE TRATTORIA, Oct 10 · Card"]);
     expect(html).toContain('value="100.00"');
     expect(html).toContain("Counts $100.00 of $200.00");
     expect(html).toMatch(/Left over<\/dt><dd[^>]*>\$0\.00</);
@@ -135,13 +142,47 @@ describe("Choose Payment", () => {
     const hotel = payment("hotel", 20000, {
       total: { minor: 20000, currency: "EUR" },
       room: { minor: 20000, currency: "EUR" },
+      counted: { minor: 20000, currency: "EUR" },
       rate: "1.08",
     });
     const html = render({ payments: payments([hotel], only("hotel")) });
 
-    expect(html).toContain(">Part in USD</label>");
+    expect(partLabels(html)).toEqual(["Part in USD for SAMPLE HOTEL, Oct 10 · Card"]);
     expect(html).toContain("Counts €107.41 of €200.00, $116.00");
     expect(html).toContain("Each row converts at the rate saved with it");
+  });
+
+  it("names each Part field after its payment, and names one that isn't shown by nothing", () => {
+    const hidden = payment("hidden", 5000, { shown: null });
+    const start = { selected: ["trattoria", "coffee", "hidden"], typed: {} };
+    const html = render({ payments: payments([TRATTORIA, COFFEE, hidden], start) });
+
+    expect(partLabels(html)).toEqual([
+      "Part for SAMPLE TRATTORIA, Oct 10 · Card",
+      "Part for SAMPLE COFFEE, Oct 10 · Card",
+      "Part for a payment that isn&#x27;t shown",
+    ]);
+  });
+
+  it("shows a euro reimbursement in dollars first, and asks for its parts in euros", () => {
+    const euros = { minor: 5000, currency: "EUR" };
+    const hotel = payment("hotel", 20000, {
+      total: { ...euros, minor: 20000 },
+      room: { ...euros, minor: 20000 },
+      counted: { ...euros, minor: 20000 },
+      rate: "1.08",
+    });
+    const data = payments([hotel], only("hotel"));
+    const reimbursement = {
+      ...data.reimbursement,
+      shown: { amount: "$55.00", original: "€50.00" },
+      amount: euros,
+      rate: "1.10",
+    };
+    const html = render({ payments: { ...data, reimbursement } });
+
+    expect(html).toMatch(/>\$55\.00<div[^>]*>€50\.00<\/div>/);
+    expect(partLabels(html)).toEqual(["Part in EUR for SAMPLE HOTEL, Oct 10 · Card"]);
   });
 
   it("waits for its payments, and can't be saved without them", () => {

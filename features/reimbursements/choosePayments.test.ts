@@ -77,6 +77,18 @@ describe("the payments to choose from", () => {
     });
   });
 
+  it("come with the reimbursement in dollars, and a foreign one's own amount", () => {
+    const guest = named(
+      reimbursement("guest", { postedOn: "2026-10-12", minor: 5000, currency: "EUR", rate: "1.10" }),
+    );
+
+    expect(choosing(guest, []).reimbursement).toMatchObject({
+      shown: { amount: "$55.00", original: "€50.00" },
+      amount: { minor: 5000, currency: "EUR" },
+    });
+    expect(choosing(friend, []).reimbursement.shown).toEqual({ amount: "$100.00", original: null });
+  });
+
   it.each<[string, Partial<NamedPostedRow>]>([
     ["is hidden", { hidden: true }],
     ["isn't Spending", { type: "personal" }],
@@ -119,6 +131,26 @@ describe("one payment", () => {
       { text: "200.00", counts: "Fills it. Counts $0.00 of $200.00" },
     ]);
     expect(chosen.leftOver).toEqual({ minor: 5000, currency: "USD" });
+  });
+
+  it("still counts what a hidden reimbursement holds, though that part is taken", () => {
+    const other = { ...friend, id: "other", hidden: true };
+    const data = choosing(friend, [trattoria], [link(other, trattoria, 10000)]);
+
+    // $100.00 is left to pay back, but all $200.00 counts until this one is linked.
+    expect(data.payments[0]).toMatchObject({ room: { minor: 10000 }, counted: { minor: 20000 } });
+    expect(parts(data, select("trattoria"))).toMatchObject([
+      { text: "100.00", counts: "Fills it. Counts $100.00 of $200.00" },
+    ]);
+  });
+
+  it("takes off what a reimbursement that isn't hidden covers", () => {
+    const other = { ...friend, id: "other" };
+    const data = choosing(friend, [trattoria], [link(other, trattoria, 5000)]);
+
+    expect(parts(data, select("trattoria"))).toMatchObject([
+      { text: "100.00", counts: "Counts $50.00 of $200.00" },
+    ]);
   });
 
   it("in euros converts at the rate saved with it (8.8)", () => {

@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { glassField } from "@/components/ui/native-select";
 import { FieldError } from "@/components/ui/notice";
+import { currencyFor } from "@/features/budget/budget";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/money";
 import {
@@ -36,7 +37,7 @@ import type { OpenPayments } from "./usePaymentsToChoose";
 const CAPTION = "text-caption text-muted-foreground";
 
 function ReimbursementPanel({
-  reimbursement: { title, bankText, detail, amount },
+  reimbursement: { title, bankText, detail, shown },
 }: {
   reimbursement: PaymentsToChoose["reimbursement"];
 }) {
@@ -47,16 +48,20 @@ function ReimbursementPanel({
         {bankText !== null && <div className={CAPTION}>{bankText}</div>}
         <div className={CAPTION}>{detail}</div>
       </div>
-      <div className="shrink-0 text-foreground tabular-nums">{formatMoney(amount)}</div>
+      <div className="shrink-0 text-right text-foreground tabular-nums">
+        {shown.amount}
+        {shown.original !== null && <div className={CAPTION}>{shown.original}</div>}
+      </div>
     </div>
   );
 }
 
+const NOT_SHOWN = "A payment that isn't shown";
+const NAME_NOT_SHOWN = "a payment that isn't shown";
+
 /** What a payment's checkbox is labelled with: its name, and what's left of it. */
 function PaymentText({ payment: { shown, room, old } }: { payment: PaymentToChoose }) {
-  if (shown === null) {
-    return <span className="text-foreground">A payment that isn&apos;t shown</span>;
-  }
+  if (shown === null) return <span className="text-foreground">{NOT_SHOWN}</span>;
   return (
     <>
       <span className="min-w-0 [overflow-wrap:anywhere]">
@@ -91,12 +96,17 @@ function PartField({
   onType: (text: string) => void;
 }) {
   const fieldId = useId();
-  const label = payment.room.currency === currency ? "Part" : `Part in ${currency}`;
+  const { shown, room } = payment;
+  // Amounts show dollars first, so only a part of dollars for dollars needs no currency.
+  const inDollars = currency === currencyFor("US") && room.currency === currency;
+  // The name goes with it for a screen reader, because every payment has a Part.
+  const name = shown === null ? NAME_NOT_SHOWN : `${shown.title}, ${shown.detail}`;
   return (
     <div className="mt-1 pl-7">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Label htmlFor={fieldId} className="text-caption text-moon-mist">
-          {label}
+          {inDollars ? "Part" : `Part in ${currency}`}
+          <span className="sr-only">{` for ${name}`}</span>
         </Label>
         <Input
           id={fieldId}

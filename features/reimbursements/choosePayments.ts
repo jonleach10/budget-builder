@@ -27,6 +27,11 @@ export type PaymentToChoose = {
   total: Money;
   /** What's left to pay back, above zero. */
   room: Money;
+  /**
+   * What counts of it without this reimbursement. More than `room` while a hidden
+   * reimbursement holds a part.
+   */
+  counted: Money;
   rate: string;
   /** Posted earlier than a suggested payment can. */
   old: boolean;
@@ -40,7 +45,13 @@ export type PaymentChoice = {
 };
 
 export type PaymentsToChoose = {
-  reimbursement: RowTitle & { detail: string; amount: Money; rate: string };
+  reimbursement: RowTitle & {
+    detail: string;
+    /** As the list shows it. The parts are in its own currency, as `amount` is. */
+    shown: ShownAmount;
+    amount: Money;
+    rate: string;
+  };
   /** The suggested ones first, best first, then every other one, newest first. */
   payments: readonly PaymentToChoose[];
   suggested: number;
@@ -104,15 +115,18 @@ function typedPart(
     : { minor, link: { paymentId: id, ...made }, error: null };
 }
 
-function countsText({ shown, total, room, rate }: PaymentToChoose, link: LinkPart | null) {
+function countsText(
+  { shown, total, room, counted, rate }: PaymentToChoose,
+  link: LinkPart | null,
+) {
   if (link === null) return NOTHING_LEFT;
   if (shown === null) return null;
 
-  const left = { minor: room.minor - link.countedMinor, currency: room.currency };
+  const left = { minor: counted.minor - link.countedMinor, currency: counted.currency };
   const dollars = currencyFor("US");
   const inUsd =
     left.currency === dollars ? "" : `, ${formatMoney(convertMoney(left, rate, dollars))}`;
-  const fills = left.minor === 0 ? "Fills it. " : "";
+  const fills = link.countedMinor === room.minor ? "Fills it. " : "";
   return `${fills}Counts ${formatMoney(left)} of ${formatMoney(total)}${inUsd}`;
 }
 

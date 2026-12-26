@@ -3,7 +3,7 @@ import { saveReimbursementAction } from "@/features/reimbursements/actions";
 import { useSave } from "@/hooks/use-save";
 import { editRowAction } from "./actions";
 import type { RowEditChange } from "./optimisticRows";
-import { comparedWith, editFrom, linksFrom, rowForm, shownRow } from "./rowEditForm";
+import { comparedWith, editFrom, reimbursementFrom, rowForm, shownRow } from "./rowEditForm";
 import type { RowEdit } from "./rowEdits";
 import type { TransactionLine } from "./transactionsScreenData";
 
@@ -37,8 +37,8 @@ export function useEditRow(
   function save() {
     setSaveError(null);
     const start = comparedWith(opened, line, sentRef.current);
-    const edit = editFrom(start, form);
-    const links = linksFrom(start, form);
+    const reimbursement = reimbursementFrom(start, form);
+    const edit = reimbursement?.edit ?? editFrom(start, form);
     const shown = shownRow(line);
 
     run(
@@ -46,11 +46,11 @@ export function useEditRow(
         sentRef.current = {
           ...sentRef.current,
           ...edit,
-          ...(links === null ? {} : { type: "reimbursement" as const }),
+          ...(reimbursement === null ? {} : { type: "reimbursement" as const }),
         };
-        return links === null
+        return reimbursement === null
           ? editRowAction(line.id, edit, shown)
-          : saveReimbursementAction(line.id, { links, edit, shown });
+          : saveReimbursementAction(line.id, { ...reimbursement, shown });
       },
       (result) => {
         if (!result.ok) {
@@ -60,7 +60,7 @@ export function useEditRow(
         onSaved?.(line);
         onClose();
       },
-      () => onSaving?.({ id: line.id, edit, links: links ?? undefined }),
+      () => onSaving?.({ id: line.id, edit, reimbursement: reimbursement !== null }),
     );
   }
 

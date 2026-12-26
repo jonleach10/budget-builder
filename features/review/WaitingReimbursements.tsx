@@ -12,6 +12,7 @@ import { EditRowDialog } from "@/features/transactions/EditRow";
 import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
 import { useSave } from "@/hooks/use-save";
 import { cn } from "@/lib/utils";
+import { openLine } from "./optimisticInbox";
 import { rowSavedNotice } from "./reviewForm";
 import type { ReviewInbox, WaitingReimbursements as Waiting } from "./reviewInbox";
 
@@ -147,14 +148,14 @@ export function WaitingReimbursements({
   categories: ReviewInbox["categories"];
 }) {
   const { message, show, region } = useNotice();
-  const [changingId, setChangingId] = useState<string | null>(null);
+  const [changing, setChanging] = useState<TransactionLine | null>(null);
   // Kept whole, so the notice can name a row that has left the list by then.
   const [choosingLine, setChoosingLine] = useState<TransactionLine | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const choosing = usePaymentsToChoose();
   const { saving, run } = useSave();
   const actions: RowActions = {
-    onChange: (line) => setChangingId(line.id),
+    onChange: setChanging,
     onChoose: (line) => {
       setChoosingLine(line);
       setSaveError(null);
@@ -201,9 +202,9 @@ export function WaitingReimbursements({
         )}
       </section>
       <EditRowDialog
-        line={waiting.rows.find(({ id }) => id === changingId) ?? null}
+        line={openLine(waiting.rows, changing)}
         categories={categories}
-        onClose={() => setChangingId(null)}
+        onClose={() => setChanging(null)}
         onSaved={(line) => show(rowSavedNotice(line))}
       />
       <ChoosePaymentDialog

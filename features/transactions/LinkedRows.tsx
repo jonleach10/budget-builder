@@ -64,16 +64,18 @@ type Choosing = {
   onChoose: () => void;
   /** The payments shown are chosen here, and Save Row stores them. */
   unsaved: boolean;
-  /** A hidden row can't take payments, so it has to be shown first. */
+  /** The row will be hidden, so it's in no total and doesn't count as income. */
   hidden: boolean;
+  /** Says which stored links Save Row removes, or null. */
+  dropped: string | null;
 };
 
-const NONE_CHOSEN =
-  "No payment chosen yet. This row counts as income until you choose one.";
+const NONE_CHOSEN = "No payment chosen yet.";
+const COUNTS_AS_INCOME = "This row counts as income until you choose one.";
 
 function ReimbursementFoot({
   links: { paysBack, leftOver },
-  choosing: { onChoose, unsaved, hidden },
+  choosing: { onChoose, unsaved, hidden, dropped },
 }: {
   links: Extract<RowLinks, { kind: "reimbursement" }>;
   choosing: Choosing;
@@ -82,12 +84,15 @@ function ReimbursementFoot({
   const text = none ? NONE_CHOSEN : `${leftOver ?? "Nothing left over"}.`;
   return (
     <div className="flex flex-col items-start gap-2 text-caption text-muted-foreground">
-      {/* A hidden row is in no total, so it doesn't count as income either. */}
-      {!(none && hidden) && <p>{unsaved ? `${text} Not saved yet.` : text}</p>}
-      <OutlineButton className="md:h-8 md:px-3" disabled={hidden} onClick={onChoose}>
+      <p>
+        {text}
+        {none && !hidden && ` ${COUNTS_AS_INCOME}`}
+        {unsaved && " Not saved yet."}
+      </p>
+      {dropped !== null && <p className="text-moon-mist">{dropped}</p>}
+      <OutlineButton className="md:h-8 md:px-3" onClick={onChoose}>
         {none ? "Choose Payment..." : "Change Payment..."}
       </OutlineButton>
-      {hidden && <p>Clear Hide this row from totals to choose its payments.</p>}
     </div>
   );
 }

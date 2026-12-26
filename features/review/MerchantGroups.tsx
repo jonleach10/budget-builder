@@ -26,6 +26,7 @@ import { ChangeAllDialog } from "./ChangeAllDialog";
 import { placeAfterAccept, type OpenPlace } from "./groupOrder";
 import {
   groupList,
+  openLine,
   withGroupChange,
   type GroupChange,
   type ShownGroup,
@@ -512,13 +513,8 @@ export function MerchantGroups({
     setOpenPlace((place) => (place?.key === group.key ? place : placeOf(group)));
   }
 
-  // Looked up each time, so a save shows what's now stored.
-  const changingLine =
-    changing === null
-      ? null
-      : (groups
-          .flatMap(({ rows }) => rows)
-          .find(({ id }) => id === changing.id) ?? null);
+  // Both looked up each time, so a save shows what's now stored.
+  const changingLine = openLine(groups.flatMap(({ rows }) => rows), changing);
   const labelingGroup =
     labeling === null ? null : (groups.find(({ key }) => key === labeling) ?? null);
 

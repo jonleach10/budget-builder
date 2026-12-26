@@ -12,9 +12,19 @@ export const RELOAD_FIRST = {
     "This change wasn't saved, because the server hasn't answered an earlier one. Reload the page, then try again.",
 } as const;
 
+const READ_NOT_ANSWERED =
+  "This can't be loaded, because the server hasn't answered. Reload the page, then try again.";
+
+const RELOADS: readonly string[] = [NO_ANSWER.message, RELOAD_FIRST.message, READ_NOT_ANSWERED];
+
 /** Whether a message gets a Reload button. Screens keep only a result's text. */
 export function asksForReload(message: string): boolean {
-  return message === NO_ANSWER.message || message === RELOAD_FIRST.message;
+  return RELOADS.includes(message);
+}
+
+/** The message for a request that only reads, which can't have changed anything. */
+export function messageForRead(message: string): string {
+  return asksForReload(message) ? READ_NOT_ANSWERED : message;
 }
 
 /** The page that sent the last save with no answer. In memory, so a reload clears it. */
