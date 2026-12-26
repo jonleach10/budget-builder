@@ -9,7 +9,7 @@ import { ReimbursementError } from "./errors";
  * What a figure needs from either row of a link. The type is text, because the
  * app's TransactionType has no reimbursement until the database allows one.
  */
-export type LinkedRow = {
+type LinkedRow = {
   type: string | null;
   hidden: boolean;
   /** The bank's amount. Negative means money out. */

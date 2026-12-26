@@ -31,7 +31,7 @@ export type TripCategory = {
 };
 
 /** Amounts are USD minor units. Money out is positive, so a refund lowers them. */
-export type TripCategoryTotal = {
+type TripCategoryTotal = {
   /** Null, with a null name, for the rows that have no trip category. */
   categoryId: string | null;
   name: string | null;
@@ -40,7 +40,7 @@ export type TripCategoryTotal = {
   left: number | null;
 };
 
-export type TripMonth = {
+type TripMonth = {
   month: string;
   total: number;
   /** Every row that posted in the month, the ones not in the total included. */
