@@ -42,8 +42,8 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, SEC-01 |
-| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04 |
-| `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
+| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04 |
+| `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
@@ -219,6 +219,22 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 6. Log in as the new owner, choose countries, and stop at Add Your Accounts.
 
 **Result**: the browser's tab reads the screen's name, then the app's, such as "Budget · Budget Builder". The name is the one in the sidebar, or the screen's heading where the sidebar doesn't list it: "Enter Code", "Set Up Authenticator", "Choose Your Countries" and "Add Your Accounts". Log In's tab reads "Log In · Budget Builder". After each click in step 2, a screen reader hears the new screen's name, with or without the app's name after it. Step 3 brings back the title of the screen before. No title names an account, a month or an amount.
+
+### NAV-04 A page change whose request is lost
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/accounts`, then `/budget` on the month 2 months ago, on a connection that drops one request.
+- **Automated in**: `lostPages.spec.ts`.
+
+1. On Accounts, select Sandbox Girokonto and, before its page arrives, click This Month. Lose the request for This Month.
+2. Do step 1 again from the start, but lose the request for Sandbox Girokonto instead. Then let This Month arrive.
+3. On Budget, click Previous month and, before its page arrives, click Next month. Lose the request for the next month.
+4. Do step 3 again from the start, but lose the request for the previous month instead. Then let the next month arrive.
+5. On each screen, hover over the same link, This Month or Next month, and click it before its page arrives. Lose the request.
+
+**Result**: the app always ends on the last choice, and stays there: Sandbox Girokonto for This Month in steps 1 and 2, last month's budget in steps 3 and 4, and the page the link names in step 5. The address, the controls and the figures agree, just as when that address is opened on its own. The page is never empty. The browser loads the last choice in full. In production mode the hover in step 5 fetches the page ahead, so the lost request is the hover's own. In development mode it's the click's.
 
 ## Overview
 
