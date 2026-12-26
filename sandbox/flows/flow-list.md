@@ -1993,6 +1993,24 @@ Every flow in this folder also fails if the security policy blocks something the
 
 **Result**: every answer in steps 1 and 4, redirects to Log In or from it included, has `strict-transport-security`, `x-content-type-options`, `referrer-policy` and `content-security-policy` once each, and the policy says no other site may show the app in a frame. An address with a slash too many, such as `/budget/`, gets a redirect without them: Next answers it by itself, and there's no page in it. Each page load has a new nonce, and every script on the page carries it. In step 3 the script doesn't run and nothing is sent.
 
+## Reimbursements
+
+No screen makes a reimbursement yet. The tickets that add the screens add their flows here.
+
+### RMB-01 Two saves at the same moment
+
+- **Session**: Second user, with rows made for this check and taken out after it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: The sandbox's database. There's no screen.
+- **Automated in**: `reimbursementLocks.spec.ts`.
+
+1. Link $100.00 back to a $100.00 payment, and hold that save open for 2 seconds.
+2. Meanwhile, link another $100.00 to the same payment.
+3. Make two saves at once that name the same two payments in opposite orders, 10 times.
+
+**Result**: the second save in step 2 waits for the first, then is refused, because nothing is left of the payment. In step 3 every save goes in, and none waits forever.
+
 ## A user with no rows
 
 ### EMPTY-01 Every screen, empty
