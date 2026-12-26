@@ -214,16 +214,17 @@ describe("the machine", () => {
     expect(error).not.toHaveBeenCalled();
   });
 
+  // The address matters: another project's server can hold the port on every address.
   it.each([
-    ["darwin", "lsof", "ss"],
-    ["linux", "ss", "lsof"],
-  ] as const)("finds the production server on %s with %s", async (name, used, unused) => {
+    ["darwin", "lsof", "ss", ["-nP", "-t", "-iTCP@127.0.0.1:3100", "-sTCP:LISTEN"]],
+    ["linux", "ss", "lsof", ["-Hltnp", "src 127.0.0.1:3100"]],
+  ] as const)("finds the production server on %s with %s", async (name, used, unused, search) => {
     start(PROD_SERVER);
     listen(PROD_SERVER.pid);
     const calls = await callsOn(name, "down");
 
     expect(signals[0]).toEqual([-PROD_SERVER.pid, "SIGTERM"]);
-    expect(calls(used)).not.toEqual([]);
+    expect(child.spawnSync).toHaveBeenCalledWith(used, search, expect.anything());
     expect(calls(unused)).toEqual([]);
   });
 

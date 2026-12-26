@@ -6,7 +6,8 @@ import { filesIn, problemsIn, specsIn } from "./shards.ts";
 /**
  * Runs one shard of the flows through sandbox:flows, then checks Playwright's
  * report against the list in shards.ts. GitHub's jobs run this, against a
- * sandbox that's already up and serving. It works on a Mac too.
+ * sandbox that's already up and serving, in production mode with --reports. It
+ * works on a Mac too.
  */
 
 const REPORT = "sandbox/.results/report.json";
@@ -19,7 +20,7 @@ function main(): void {
   }
 
   const files = filesIn(shard);
-  const flags = mode === "production" ? ["--prod"] : [];
+  const flags = mode === "production" ? ["--prod", "--reports"] : [];
   // An earlier run's report must never stand in for this one's.
   rmSync(REPORT, { force: true });
   const flows = spawnSync(process.execPath, ["sandbox/cli.ts", "flows", ...flags, ...specsIn(files)], {
@@ -32,7 +33,7 @@ function main(): void {
   if (problems.length > 0) throw new Error(problems.join("\n"));
   if (flows.status !== 0) throw new Error("The flows failed.");
 
-  console.log(`Every flow in the ${shard} shard ran and passed, in ${mode} mode.`);
+  console.log(`Every flow the ${shard} shard has to run passed, in ${mode} mode.`);
 }
 
 try {

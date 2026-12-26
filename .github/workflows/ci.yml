@@ -110,9 +110,11 @@ jobs:
       - name: Start the development server
         if: ${{ matrix.mode == 'development' }}
         run: npm run sandbox:dev > "$RUNNER_TEMP/server.log" 2>&1 &
+      # With a made-up report key, so the flows that read crash reports run too.
+      # Reports go to a collector on the same machine.
       - name: Build the app and start it
         if: ${{ matrix.mode == 'production' }}
-        run: npm run sandbox:prod > "$RUNNER_TEMP/server.log" 2>&1 &
+        run: npm run sandbox:prod -- --reports > "$RUNNER_TEMP/server.log" 2>&1 &
       - name: Wait for the app
         run: curl -sSf -o /dev/null --retry 90 --retry-delay 4 --retry-connrefused http://127.0.0.1:3100/login
       # The development server builds a screen when it's first opened, which can
@@ -128,7 +130,7 @@ jobs:
         run: npm run sandbox:shard -- ${{ matrix.shard }} ${{ matrix.mode }}
       - name: Show the server's log
         if: ${{ failure() }}
-        run: cat "$RUNNER_TEMP/server.log"
+        run: test ! -f "$RUNNER_TEMP/server.log" || cat "$RUNNER_TEMP/server.log"
       # Public, like the repo. Everything in it comes from the made-up rows.
       - name: Keep pictures of the failures
         if: ${{ failure() }}

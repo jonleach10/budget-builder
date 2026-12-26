@@ -38,8 +38,9 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/budgetSaves.spec.ts": { tests: 11 },
     "flows/categoryDelete.spec.ts": { tests: 6 },
     "flows/countriesSwitch.spec.ts": { tests: 2 },
-    // All but two need a build with a report key, which these machines don't make.
-    "flows/errorReports.spec.ts": { tests: 15, skips: { development: 14, production: 13 } },
+    // Development has no report key and no built app. Production has both, so only
+    // the test that nothing is sent without a key skips there, and it runs in development.
+    "flows/errorReports.spec.ts": { tests: 15, skips: { development: 14, production: 1 } },
     "flows/hiddenPairs.spec.ts": { tests: 1 },
     "flows/lateReplies.spec.ts": { tests: 29 },
     "flows/lostReplies.spec.ts": { tests: 8 },

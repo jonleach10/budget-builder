@@ -6,7 +6,7 @@ The sandbox's browser flows ran only on the owner's Mac, which is short of memor
 
 Six jobs run at once: three shards, each in both modes. Each starts its own sandbox. A shard is a list of whole flow files in [shards.ts](../../sandbox/shards.ts), because the tests in one file build on each other. No file needs another to have run first.
 
-**A flow that didn't run counts as failed.** Playwright passes when a test skips itself, or when a file is missing. So each shard's report is checked against the list, which says how many tests every file has. A skipped test, a missing file, a test count that differs and a pass on a second try all fail the job. A test fails when a flow file is in no shard. There are no retries.
+**A flow that didn't run counts as failed.** Playwright passes when a test skips itself, or when a file is missing. So each shard's report is checked against the list, which says how many tests every file has. A missing file, a test count that differs, a pass on a second try, and a test that skips without being listed as one that may all fail the job. Production mode is served with a made-up report key, so the flows that read crash reports run too, and every flow runs in at least one mode. A test fails when a flow file is in no shard. There are no retries.
 
 **The ruleset doesn't change.** It requires one check by name, `Lint, typecheck, test, build`. That name now belongs to a last job that waits for the others and passes only if all of them passed. It runs even when they fail, because GitHub counts a skipped check as passed.
 
