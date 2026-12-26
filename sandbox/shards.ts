@@ -30,6 +30,7 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/accounts.spec.ts": { tests: 33 },
     "flows/addAccount.spec.ts": { tests: 13 },
     "flows/authOutage.spec.ts": { tests: 7 },
+    "flows/errorPages.spec.ts": { tests: 14 },
     "flows/quickAccountChoices.spec.ts": { tests: 29 },
   },
   saves: {
@@ -41,7 +42,7 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/countriesSwitch.spec.ts": { tests: 2 },
     // Development has no report key and no built app. Production has both, so only
     // the test that nothing is sent without a key skips there, and it runs in development.
-    "flows/errorReports.spec.ts": { tests: 15, skips: { development: 14, production: 1 } },
+    "flows/errorReports.spec.ts": { tests: 25, skips: { development: 24, production: 1 } },
     "flows/hiddenPairs.spec.ts": { tests: 1 },
     "flows/lateReplies.spec.ts": { tests: 29 },
     "flows/lostReplies.spec.ts": { tests: 8 },
