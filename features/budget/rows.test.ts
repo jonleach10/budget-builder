@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReimbursementLink } from "@/features/reimbursements/countedAmounts";
+import { screenTables, SEED } from "./__fixtures__/screenTables";
 import { BudgetError } from "./errors";
 import {
   toBudget,
@@ -57,6 +58,24 @@ describe("toLedger", () => {
         category: "Groceries",
       },
     ]);
+  });
+
+  // The totals add up what counts, so with this no figure moves until a row is linked.
+  it("counts every kind of row at the bank's own amounts while nothing is linked", () => {
+    const tables = screenTables(SEED);
+    const stored = (tables.transactions as unknown as TransactionRow[]).filter(
+      ({ hidden }) => !hidden,
+    );
+    const ledger = toLedger(stored, tables.accounts, tables.categories, []);
+
+    expect(new Set(stored.map(({ type }) => type)).size).toBe(6);
+    expect(ledger.map(({ id, counted, countedBase }) => [id, counted, countedBase])).toEqual(
+      stored.map((row) => [
+        row.id,
+        { minor: row.amount_minor, currency: row.currency },
+        { minor: row.base_amount_minor, currency: row.base_currency },
+      ]),
+    );
   });
 
   it("keeps a linked payment's bank amount beside what counts, in both currencies", () => {
