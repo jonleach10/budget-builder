@@ -237,7 +237,8 @@ describe("user_id", () => {
     expect(rows).toEqual([{ user_id: OWNER.id }]);
   });
 
-  it.each(TABLES.filter((table) => table.name !== "transactions"))(
+  // On the other two, the owner can't update this column at all.
+  it.each(TABLES.filter(({ name }) => name !== "transactions" && name !== "accounts"))(
     "can't be moved to another user on $name",
     async (table) => {
       await expect(
@@ -247,4 +248,38 @@ describe("user_id", () => {
       ).rejects.toThrow(/row-level security/);
     },
   );
+});
+
+// An import finds an account by these, so a changed one would orphan its rows.
+describe("a stored account", () => {
+  it("can be renamed", async () => {
+    const { rows } = await runAs(db, withMfa(OWNER), (tx) =>
+      tx.query("update public.accounts set name = 'Renamed' returning name"),
+    );
+    expect(rows).toEqual([{ name: "Renamed" }]);
+  });
+
+  it("allows an update of its name, and of no other column", async () => {
+    const { rows } = await db.query<{ column_name: string; allowed: boolean }>(
+      `select column_name,
+              has_column_privilege('authenticated', 'public.accounts', column_name, 'update') as allowed
+       from information_schema.columns
+       where table_schema = 'public' and table_name = 'accounts'`,
+    );
+    expect(rows.length).toBeGreaterThan(1);
+    expect(rows.filter(({ allowed }) => allowed)).toEqual([{ column_name: "name", allowed: true }]);
+  });
+
+  it.each([
+    ["format", "format = 'chase-card'"],
+    ["currency", "currency = 'EUR'"],
+    ["country", "country = 'DE'"],
+    ["savings flag", "is_savings = true"],
+    ["last four digits", "last_four = '9999'"],
+    ["owner", `user_id = '${OTHER.id}'`],
+  ])("keeps its %s", async (_name, change) => {
+    await expect(
+      runAs(db, withMfa(OWNER), (tx) => tx.query(`update public.accounts set ${change}`)),
+    ).rejects.toThrow(/permission denied/);
+  });
 });

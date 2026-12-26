@@ -349,6 +349,29 @@ describe("import_transactions", () => {
       });
     });
 
+    // The app picks the pairs before it saves, so a row can be hidden in between.
+    it.each([
+      ["money out", "out"],
+      ["money in", "in"],
+    ])("leaves both rows alone when the %s was hidden before the save", async (_side, hidden) => {
+      await runAs(db, withMfa(OWNER), async (tx) => {
+        await importRows(tx, [row(hidden)]);
+        await tx.query("update public.transactions set hidden = true where fingerprint = $1", [hidden]);
+
+        const counts = await importRows(
+          tx,
+          [row("out"), row("in"), row("also-new")],
+          [],
+          [pair("out", "in")],
+        );
+
+        expect(counts).toEqual({ new: 2, skipped: 1, possible_duplicates: 0 });
+        for (const fingerprint of ["out", "in"]) {
+          expect(await stored(tx, fingerprint)).toMatchObject({ type: null, transfer_pair_id: null });
+        }
+      });
+    });
+
     it("leaves a row that already has a pair", async () => {
       await runAs(db, withMfa(OWNER), async (tx) => {
         await importRows(
