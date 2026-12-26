@@ -204,8 +204,17 @@ describe("shareOut", () => {
   });
 
   it("always gives parts that fit and add up, at any size and rate", () => {
+    // Each rate in ten-thousandths, and the USD that fills 7 EUR, 1 USD, 30 EUR
+    // and 13 USD at it. At the last rate a part of 1 cent counts as nothing, so
+    // more can be left over than the payments' needs leave.
+    const rates: [rate: string, scaled: number, needs: number | null][] = [
+      ["0.37", 3700, 28],
+      ["0.90", 9000, 47],
+      ["1.08", 10800, 54],
+      ["2.7183", 27183, null],
+    ];
     for (let available = 0; available <= 90; available += 1) {
-      for (const rate of ["0.37", "0.90", "1.08", "2.7183"]) {
+      for (const [rate, scaled, needs] of rates) {
         const payments = [7, 1, 30, 13].map((minor, index) => ({
           id: String(index),
           postedOn: "2026-10-05",
@@ -218,10 +227,21 @@ describe("shareOut", () => {
           sumMinor([leftOver.minor, ...links.map(({ amountMinor }) => amountMinor)]),
         ).toBe(available);
         expect(leftOver.minor).toBeGreaterThanOrEqual(0);
+        if (needs !== null) {
+          expect(leftOver.minor).toBe(Math.max(0, available - needs));
+        }
         for (const { paymentId, amountMinor, countedMinor } of links) {
+          const { room } = payments[Number(paymentId)];
           expect(amountMinor).toBeGreaterThan(0);
           expect(countedMinor).toBeGreaterThan(0);
-          expect(countedMinor).toBeLessThanOrEqual(payments[Number(paymentId)].room.minor);
+          expect(countedMinor).toBeLessThanOrEqual(room.minor);
+          // The database's rule: both sides are worth the same, to within one
+          // minor unit at the larger rate.
+          if (room.currency === "EUR") {
+            expect(
+              Math.abs(amountMinor * 10000 - countedMinor * scaled),
+            ).toBeLessThanOrEqual(Math.max(10000, scaled));
+          }
         }
       }
     }
