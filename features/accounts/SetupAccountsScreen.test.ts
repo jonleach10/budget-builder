@@ -43,14 +43,14 @@ describe("SetupAccountsScreen", () => {
   });
 
   it("continues to Overview once there's an account", () => {
-    expect(render([SAVINGS])).toMatch(/<a[^>]*href="\/"[^>]*>Continue<\/a>/);
+    expect(render([SAVINGS])).toMatch(/<a[^>]*href="\/overview"[^>]*>Continue<\/a>/);
   });
 
   it("lets an owner with none skip to Overview", () => {
     const html = render([]);
 
     expect(html).toContain("No accounts added yet.");
-    expect(html).toMatch(/<a[^>]*href="\/"[^>]*>Skip for Now<\/a>/);
+    expect(html).toMatch(/<a[^>]*href="\/overview"[^>]*>Skip for Now<\/a>/);
   });
 
   it("says when the accounts can't be read, and still offers the form", () => {
