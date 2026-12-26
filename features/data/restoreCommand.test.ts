@@ -10,13 +10,14 @@ const USER = "00000000-0000-4000-8000-00000000000a";
 
 const DATA_JSON = strToU8(
   JSON.stringify({
-    formatVersion: 2,
+    formatVersion: 3,
     madeAt: "2026-12-24T08:15:30.000Z",
     counts: {
       accounts: 0,
       categories: 1,
       transactions: 0,
       reimbursement_links: 0,
+      transaction_parts: 0,
       rules: 0,
       budget_amounts: 0,
       fx_rates: 0,
@@ -27,6 +28,7 @@ const DATA_JSON = strToU8(
       categories: [{ id: USER, user_id: USER, name: "SYNTHETIC CATEGORY", position: 0 }],
       transactions: [],
       reimbursement_links: [],
+      transaction_parts: [],
       rules: [],
       budget_amounts: [],
       fx_rates: [],
@@ -87,6 +89,7 @@ describe("the restore command", () => {
         "  categories           1",
         "  transactions         0",
         "  reimbursement_links  0",
+        "  transaction_parts    0",
         "  rules                0",
         "  budget_amounts       0",
         "  fx_rates             0",
@@ -100,6 +103,7 @@ describe("the restore command", () => {
         "  categories           1",
         "  transactions         0",
         "  reimbursement_links  0",
+        "  transaction_parts    0",
         "  rules                0",
         "  budget_amounts       0",
         "  fx_rates             0",

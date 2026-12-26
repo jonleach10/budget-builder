@@ -35,6 +35,7 @@ const LINKS = {
   suggested_category_id: "categories",
   reimbursement_id: "transactions",
   payment_id: "transactions",
+  transaction_id: "transactions",
 } as const;
 
 type Fields = Readonly<Record<string, unknown>>;
@@ -107,7 +108,7 @@ function isWhole(file: Fields): boolean {
   const tables = rows as Readonly<Record<string, readonly Fields[]>>;
   // A restore gives every row to one new login, so rows of two owners would be mixed for good.
   const owners = names.flatMap((name) => tables[name].map((row) => row.user_id));
-  return new Set(owners).size === 1 && linksHold(tables);
+  return new Set(owners).size === 1 && linksHold(tables) && splitsAddUp(tables);
 }
 
 /**
@@ -121,6 +122,25 @@ function linksHold(tables: Readonly<Record<string, readonly Fields[]>>): boolean
     return Object.values(tables)
       .flat()
       .every((row) => row[column] === undefined || row[column] === null || ids.has(row[column]));
+  });
+}
+
+/**
+ * Whether every split row has two or more parts, all with its sign, that add up
+ * to it, and no other row has any. The database leaves this check to the restore,
+ * because rows and parts go in by separate requests.
+ */
+function splitsAddUp(tables: Readonly<Record<string, readonly Fields[]>>): boolean {
+  const partsOf = Map.groupBy(tables.transaction_parts, (part) => part.transaction_id);
+  return tables.transactions.every((row) => {
+    const parts = partsOf.get(row.id) ?? [];
+    if (row.type !== "split") return parts.length === 0;
+    const amounts = parts.map((part) => Number(part.amount_minor));
+    return (
+      amounts.length >= 2 &&
+      amounts.every((amount) => Math.sign(amount) === Math.sign(Number(row.amount_minor))) &&
+      amounts.reduce((sum, amount) => sum + amount, 0) === row.amount_minor
+    );
   });
 }
 
