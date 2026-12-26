@@ -17,12 +17,14 @@ import {
 type TableCase = {
   name: string;
   insert: (user: TestUser) => string;
-  /** A SET clause that session users are allowed to run. */
+  /** A SET clause that session users are allowed to run, unless `locked`. */
   change: string;
   /** Clears what would stop a new row going in. */
   beforeInsert?: string;
   /** Clears what would stop the row being deleted. */
   beforeDelete?: string;
+  /** No session may update a row, not even its owner's. */
+  locked?: true;
   /** How many rows each user has here. One, unless it says otherwise. */
   rows?: number;
 };
@@ -57,6 +59,7 @@ const TABLES: readonly TableCase[] = [
         values ('${user.id}', '${reimbursement}', '${otherPayment}', 100, 'USD', 100, 'USD')`;
     },
     change: "amount_minor = 1, counted_minor = 1",
+    locked: true,
   },
   {
     name: "rules",
@@ -165,7 +168,7 @@ describe.each(TABLES)("$name", (table) => {
       ).rejects.toThrow(/row-level security/);
     });
 
-    it("can't be changed", async () => {
+    it.skipIf(table.locked)("can't be changed", async () => {
       const { affectedRows } = await runAs(db, withMfa(OTHER), (tx) =>
         tx.query(`${updateAll} where user_id = '${OWNER.id}'`),
       );
@@ -194,7 +197,7 @@ describe.each(TABLES)("$name", (table) => {
       ).rejects.toThrow(/row-level security/);
     });
 
-    it("changes nothing", async () => {
+    it.skipIf(table.locked)("changes nothing", async () => {
       const { affectedRows } = await runAs(db, passwordOnly(OWNER), (tx) =>
         tx.query(updateAll),
       );
@@ -227,7 +230,13 @@ describe.each(TABLES)("$name", (table) => {
       expect(count).toBeGreaterThan(0);
     });
 
-    it("changes their own row", async () => {
+    it.runIf(table.locked)("can't change a row, and neither can anyone else", async () => {
+      for (const session of [withMfa(OWNER), withMfa(OTHER), passwordOnly(OWNER)]) {
+        await expect(runAs(db, session, (tx) => tx.query(updateAll))).rejects.toThrow(/permission denied/);
+      }
+    });
+
+    it.skipIf(table.locked)("changes their own row", async () => {
       const { affectedRows } = await runAs(db, withMfa(OWNER), (tx) =>
         tx.query(updateAll),
       );
@@ -255,7 +264,7 @@ describe("user_id", () => {
     expect(rows).toEqual([{ user_id: OWNER.id }]);
   });
 
-  it.each(TABLES.filter((table) => table.name !== "transactions"))(
+  it.each(TABLES.filter(({ name, locked }) => name !== "transactions" && !locked))(
     "can't be moved to another user on $name",
     async (table) => {
       await expect(

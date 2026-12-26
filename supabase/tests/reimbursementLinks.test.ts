@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { PGlite, Transaction } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -18,16 +19,15 @@ const MIGRATION = "20261227100000_reimbursement_links.sql";
 
 const id = (last: string) => `00000000-0000-4000-8000-0000000000${last}`;
 
-/** Made-up rows: what each is, its amount in minor units and its type. */
+/** Made-up rows: each one's ID, amount in minor units, currency, type and rate to USD. */
 const ROWS = {
-  dinner: [id("c1"), -20000, "USD", "spending"],
-  hotel: [id("c2"), -10000, "USD", "spending"],
-  museum: [id("c3"), -5000, "EUR", "spending"],
-  friend: [id("d1"), 10000, "USD", null],
-  secondFriend: [id("d2"), 15000, "USD", null],
-  salary: [id("e1"), 300000, "USD", "income"],
-  present: [id("e2"), -8000, "USD", "personal"],
-  refund: [id("e3"), 2500, "USD", "spending"],
+  dinner: [id("c1"), -20000, "USD", "spending", "1"],
+  hotel: [id("c2"), -10000, "USD", "spending", "1"],
+  museum: [id("c3"), -5000, "EUR", "spending", "1.08"],
+  friend: [id("d1"), 10000, "USD", null, "1"],
+  secondFriend: [id("d2"), 15000, "USD", null, "1"],
+  present: [id("e2"), -8000, "USD", "personal", "1"],
+  refund: [id("e3"), 2500, "USD", "spending", "1"],
 } as const;
 type RowName = keyof typeof ROWS;
 
@@ -43,12 +43,13 @@ let db: PGlite;
 
 beforeAll(async () => {
   db = await createTestDatabase();
-  for (const [name, [rowId, amount, currency, type]] of Object.entries(ROWS)) {
+  for (const [name, [rowId, amount, currency, type, rate]] of Object.entries(ROWS)) {
     await db.exec(
       insertTransaction(OWNER, name, {
         id: `'${rowId}'`,
         amount_minor: String(amount),
-        base_amount_minor: String(amount),
+        base_amount_minor: String(Math.round(amount * Number(rate))),
+        base_rate: `'${rate}'`,
         currency: `'${currency}'`,
         type: type === null ? "null" : `'${type}'`,
       }),
@@ -167,7 +168,23 @@ describe("set_reimbursement", () => {
     ["a payment that's Personal", "friend", [{ payment: idOf("present"), amount: 100 }], /isn't a payment/],
     ["money in as the payment", "friend", [{ payment: idOf("refund"), amount: 100 }], /isn't a payment/],
     ["more than the reimbursement", "friend", [{ payment: idOf("dinner"), amount: 10001 }], /more than the reimbursement/],
+    [
+      "parts that together are more than the reimbursement",
+      "friend",
+      [{ payment: idOf("dinner"), amount: 6000 }, { payment: idOf("hotel"), amount: 4001 }],
+      /more than the reimbursement/,
+    ],
     ["more than the payment", "secondFriend", [{ payment: idOf("hotel"), amount: 10001 }], /more than a payment/],
+    [
+      "more than a payment in another currency",
+      "secondFriend",
+      [{ payment: idOf("museum"), amount: 5401, counted: 5001 }],
+      /more than a payment/,
+    ],
+    // $40.00 is €37.04 at 1.08.
+    ["swapped amounts", "friend", [{ payment: idOf("museum"), amount: 3704, counted: 4000 }], /worth the same/],
+    ["a cent for all of €50.00", "friend", [{ payment: idOf("museum"), amount: 1, counted: 5000 }], /worth the same/],
+    ["an amount off by two cents", "friend", [{ payment: idOf("museum"), amount: 4000, counted: 3702 }], /worth the same/],
     [
       "unequal parts in one currency",
       "friend",
@@ -219,11 +236,28 @@ describe("set_reimbursement", () => {
     });
   });
 
-  it("refuses no list at all, so a mistake can't clear the links", async () => {
+  const toDinner = (rest: object) => JSON.stringify([{ payment_id: idOf("dinner"), ...rest }]);
+  it.each([
+    ["no list at all", null, /can't use a payment/],
+    ["something that isn't a list", JSON.stringify({ payment_id: idOf("dinner") }), /array/],
+    ["a part with no payment", JSON.stringify([{ amount_minor: 1, counted_minor: 1 }]), /can't use a payment/],
+    ["a part with no amount", toDinner({ counted_minor: 1 }), /null value/],
+    ["a negative part", toDinner({ amount_minor: -1, counted_minor: -1 }), /check/],
+    ["a part that isn't whole cents", toDinner({ amount_minor: 1.5, counted_minor: 1.5 }), /invalid input syntax/],
+  ])("refuses %s, so a mistake can't clear the links", async (_name, list, reason) => {
     await asOwner(async (tx) => {
       await expect(
-        tx.query("select public.set_reimbursement($1, null)", [idOf("friend")]),
-      ).rejects.toThrow(/can't use a payment/);
+        tx.query("select public.set_reimbursement($1, $2)", [idOf("friend"), list]),
+      ).rejects.toThrow(reason);
+    });
+  });
+
+  it("takes two amounts that differ by the rounding alone", async () => {
+    await asOwner(async (tx) => {
+      // $10.00 is €9.259 at 1.08, and the app rounds it once.
+      await setReimbursement(tx, "friend", [{ payment: idOf("museum"), amount: 1000, counted: 926 }]);
+
+      expect(await linksIn(tx)).toMatchObject([{ amount_minor: 1000, counted_minor: 926 }]);
     });
   });
 
@@ -296,6 +330,35 @@ describe("a link", () => {
     });
   });
 
+  it("can't be brought back by an edit of its row's type, past what's left of the payment", async () => {
+    await asOwner(async (tx) => {
+      const hotel = [{ payment: idOf("hotel"), amount: 10000 }];
+      await setReimbursement(tx, "friend", hotel);
+      await tx.query("update public.transactions set type = 'income' where id = $1", [idOf("friend")]);
+      await setReimbursement(tx, "secondFriend", hotel);
+
+      await expect(
+        tx.query("update public.transactions set type = 'reimbursement' where id = $1", [idOf("friend")]),
+      ).rejects.toThrow(/has old links/);
+    });
+  });
+
+  it("is replaced when its row is made a reimbursement again", async () => {
+    await asOwner(async (tx) => {
+      await setReimbursement(tx, "friend", [{ payment: idOf("hotel"), amount: 10000 }]);
+      await tx.query("update public.transactions set type = 'income' where id = $1", [idOf("friend")]);
+      await setReimbursement(tx, "friend", [{ payment: idOf("dinner"), amount: 500 }]);
+
+      expect(await linksIn(tx)).toMatchObject([{ payment_id: idOf("dinner"), amount_minor: 500 }]);
+    });
+  });
+
+  it("can't be changed in place, only replaced", async () => {
+    await expect(
+      asOwner((tx) => tx.query("update public.reimbursement_links set amount_minor = 1")),
+    ).rejects.toThrow(/permission denied/);
+  });
+
   it.each(["dinner", "friend"] as const)("goes with its %s, and the other row stays", async (deleted) => {
     await asOwner(async (tx) => {
       await setReimbursement(tx, "friend", [{ payment: idOf("dinner"), amount: 10000 }]);
@@ -353,26 +416,38 @@ describe("the migration", () => {
     await older.close();
   });
 
-  it("can be undone as its first lines say, and sends reimbursements back to review", async () => {
+
+  /** Every table, rule, trigger, function and right the app's schema has, as text. */
+  async function schemaOf(database: PGlite): Promise<unknown[]> {
+    const { rows } = await database.query(`
+      select conrelid::regclass::text as on_table, conname as name, pg_get_constraintdef(oid) as what
+        from pg_constraint where connamespace = 'public'::regnamespace
+      union all
+      select tgrelid::regclass::text, tgname, pg_get_triggerdef(oid) from pg_trigger where not tgisinternal
+      union all
+      select 'function', proname, pg_get_functiondef(oid) || coalesce(proacl::text, '')
+        from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f'
+      union all
+      select 'table', relname, coalesce(relacl::text, '') || relrowsecurity
+        from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'i')
+      order by 1, 2, 3`);
+    return rows;
+  }
+
+  it("can be undone with its own lines, which bring back the old schema and send reimbursements to review", async () => {
     const own = (await db.clone()) as PGlite;
     await commitAs(own, withMfa(OWNER), (tx) =>
       setReimbursement(tx, "friend", [{ payment: idOf("dinner"), amount: 10000 }]),
     );
+    const file = readFileSync(new URL(`../migrations/${MIGRATION}`, import.meta.url), "utf8");
+    const undo = [...file.matchAll(/^-- undo: (.*)$/gm)].map(([, line]) => line).join("\n");
 
-    await own.exec(`
-      drop function public.set_reimbursement(uuid, jsonb);
-      drop table public.reimbursement_links;
-      update public.transactions set type = null where type = 'reimbursement';
-      alter table public.transactions
-        drop constraint reimbursement_is_money_in,
-        drop constraint transactions_user_id_id_currency_key,
-        drop constraint transactions_type_check,
-        add constraint transactions_type_check
-          check (type in ('spending', 'income', 'transfer', 'saved', 'personal'));
-    `);
+    await own.exec(undo);
 
+    const older = await createDatabaseBefore(MIGRATION);
+    expect(await schemaOf(own)).toEqual(await schemaOf(older));
     const { rows } = await own.query("select type from public.transactions where id = $1", [idOf("friend")]);
     expect(rows).toEqual([{ type: null }]);
-    await own.close();
+    await Promise.all([own.close(), older.close()]);
   });
 });

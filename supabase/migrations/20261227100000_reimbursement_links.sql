@@ -2,17 +2,23 @@
 -- covers. Adds one more type for a row, one table and one function. No stored
 -- row changes, and the app that's live before this works with it.
 --
--- Undo, after saving a copy of reimbursement_links, because nothing else holds
--- which row paid back which:
---   drop function public.set_reimbursement(uuid, jsonb);
---   drop table public.reimbursement_links;
---   update public.transactions set type = null where type = 'reimbursement';
---   alter table public.transactions
---     drop constraint reimbursement_is_money_in,
---     drop constraint transactions_user_id_id_currency_key,
---     drop constraint transactions_type_check,
---     add constraint transactions_type_check
---       check (type in ('spending', 'income', 'transfer', 'saved', 'personal'));
+-- Undo: a new migration with the lines below, once the app is back on a version
+-- from before this one, and after undoing anything that builds on it. Save a copy
+-- of reimbursement_links first, because nothing else holds which row paid back which.
+-- undo: begin;
+-- undo: drop function public.set_reimbursement(uuid, jsonb);
+-- undo: drop trigger links_go_through_set_reimbursement on public.transactions;
+-- undo: drop table public.reimbursement_links;
+-- undo: drop function public.refuse_reimbursement_with_old_links();
+-- undo: update public.transactions set type = null where type = 'reimbursement';
+-- undo: alter table public.transactions
+-- undo:   drop constraint reimbursement_is_money_in,
+-- undo:   drop constraint transactions_user_id_id_currency_key,
+-- undo:   drop constraint transactions_type_check,
+-- undo:   add constraint transactions_type_check
+-- undo:     check (type in ('spending', 'income', 'transfer', 'saved', 'personal'));
+-- undo: commit;
+
 
 alter table public.transactions
   drop constraint transactions_type_check,
@@ -48,7 +54,7 @@ create table public.reimbursement_links (
 create index reimbursement_links_by_payment
   on public.reimbursement_links (user_id, payment_id);
 
--- The same access as every other table.
+-- The same access as every other table, but no update: a row's links are replaced whole.
 revoke all on public.reimbursement_links from anon, authenticated;
 alter table public.reimbursement_links enable row level security;
 
@@ -63,7 +69,38 @@ create policy requires_mfa on public.reimbursement_links
   using ((select auth.jwt() ->> 'aal') = 'aal2')
   with check ((select auth.jwt() ->> 'aal') = 'aal2');
 
-grant select, insert, update, delete on public.reimbursement_links to authenticated;
+grant select, insert, delete on public.reimbursement_links to authenticated;
+
+-- While a row isn't a reimbursement, its links hold nothing, and other ones can
+-- fill the same payment. A plain edit of its type would bring the old links back
+-- past what's left. set_reimbursement clears them first, so it gets through.
+create function public.refuse_reimbursement_with_old_links()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  if exists (
+    select 1
+    from public.reimbursement_links
+    where reimbursement_id = new.id
+  ) then
+    raise exception 'That row has old links. Choose its payments again.'
+      using errcode = '23514';
+  end if;
+  return new;
+end
+$$;
+
+revoke execute on function public.refuse_reimbursement_with_old_links()
+  from public, anon, authenticated;
+
+create trigger links_go_through_set_reimbursement
+  before update of type on public.transactions
+  for each row
+  when (new.type = 'reimbursement' and old.type is distinct from 'reimbursement')
+  execute function public.refuse_reimbursement_with_old_links();
 
 -- Makes a row a reimbursement and replaces its links, all or nothing. p_links is
 -- a list of { payment_id, amount_minor, counted_minor }. An empty list leaves
@@ -105,15 +142,15 @@ begin
     raise exception 'That row can''t be a reimbursement.' using errcode = '23514';
   end if;
 
+  delete from public.reimbursement_links
+  where reimbursement_id = p_reimbursement_id;
+
   update public.transactions
   set type = 'reimbursement',
       category_id = null,
       category_source = null,
       suggested_category_id = null
   where id = p_reimbursement_id;
-
-  delete from public.reimbursement_links
-  where reimbursement_id = p_reimbursement_id;
 
   insert into public.reimbursement_links
     (reimbursement_id, payment_id, amount_minor, currency, counted_minor, counted_currency)
@@ -145,6 +182,23 @@ begin
       using errcode = '23514';
   end if;
 
+  -- Both amounts have to be worth the same at the rates locked on their rows, but
+  -- for the rounding of one cent. So two swapped or mistyped amounts are refused.
+  if exists (
+    select 1
+    from public.reimbursement_links as link
+    join public.transactions as payment on payment.id = link.payment_id
+    where link.reimbursement_id = p_reimbursement_id
+      and link.currency <> link.counted_currency
+      and abs(
+        link.amount_minor * v_money_in.base_rate::numeric
+        - link.counted_minor * payment.base_rate::numeric
+      ) > greatest(v_money_in.base_rate::numeric, payment.base_rate::numeric)
+  ) then
+    raise exception 'The two amounts of a link aren''t worth the same.'
+      using errcode = '23514';
+  end if;
+
   if (
     select coalesce(sum(link.amount_minor), 0)
     from public.reimbursement_links as link
@@ -156,7 +210,8 @@ begin
 
   -- A hidden reimbursement still holds its part, so unhiding it can't take a
   -- payment below zero. A link kept on a row that's no longer a reimbursement
-  -- holds nothing: that row can only come back through this function.
+  -- holds nothing: that row can only come back through this function, as the
+  -- trigger above makes sure.
   if exists (
     select 1
     from public.reimbursement_links as link

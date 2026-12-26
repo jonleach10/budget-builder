@@ -133,7 +133,7 @@ describe("categories on transactions", () => {
     expect(affectedRows).toBe(1);
   });
 
-  it.each(["income", "transfer", "saved", "personal"])(
+  it.each(["income", "transfer", "saved", "personal", "reimbursement"])(
     "are refused on %s",
     async (type) => {
       await refused(
