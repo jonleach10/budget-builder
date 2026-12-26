@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReimbursementLink } from "@/features/reimbursements/countedAmounts";
+import { SplitError } from "@/features/splits/errors";
 import { screenTables, SEED } from "./__fixtures__/screenTables";
 import { BudgetError } from "./errors";
 import {
@@ -76,6 +77,67 @@ describe("toLedger", () => {
         { minor: row.base_amount_minor, currency: row.base_currency },
       ]),
     );
+  });
+
+  // Every figure is worked out from the ledger, so with this none moves until a row is split.
+  it("gives what it gave before splits, field by field, while no row is split", () => {
+    const tables = screenTables(SEED);
+    const stored = tables.transactions as unknown as TransactionRow[];
+    const accounts = new Map<string, AccountRow>(tables.accounts.map((account) => [account.id, account]));
+    const names = new Map(tables.categories.map(({ id, name }) => [id, name]));
+
+    const ledger = toLedger(stored, tables.accounts, tables.categories, []);
+
+    expect(ledger).toStrictEqual(
+      stored
+        .filter(({ hidden }) => !hidden)
+        .map((row) => {
+          const amount = { minor: row.amount_minor, currency: row.currency };
+          const base = { minor: row.base_amount_minor, currency: row.base_currency };
+          return {
+            id: row.id,
+            postedOn: row.posted_on,
+            country: accounts.get(row.account_id)?.country,
+            account: accounts.get(row.account_id)?.name,
+            description: row.description,
+            note: row.note,
+            amount,
+            base,
+            counted: amount,
+            countedBase: base,
+            type: row.type,
+            category: names.get(row.category_id ?? "") ?? null,
+          };
+        }),
+    );
+  });
+
+  it("puts a split row's parts in its place, each with its own ID, name and category", () => {
+    const parts = [
+      { id: "p2", position: 1, amount_minor: -250, type: "personal", category_id: null, note: null },
+      { id: "p1", position: 0, amount_minor: -1000, type: "spending", category_id: "cat-dining", note: "Soup" },
+    ];
+    const split = row({ type: "split", category_id: null, note: "Weekly shop", parts });
+
+    const ledger = toLedger([split, row({ id: "t2" })], ACCOUNTS, CATEGORIES, []);
+
+    expect(
+      ledger.map(({ id, partId, note, type, category, counted }) => [
+        id, partId, note, type, category, counted.minor,
+      ]),
+    ).toEqual([
+      ["t1", "p1", "Soup", "spending", "Dining", -1000],
+      ["t1", "p2", "Weekly shop", "personal", null, -250],
+      ["t2", undefined, null, "spending", "Groceries", -1250],
+    ]);
+  });
+
+  it("refuses a split row that was read without its parts, so it's never left out unseen", () => {
+    const failure = (): unknown =>
+      toLedger([row({ type: "split", category_id: null })], ACCOUNTS, CATEGORIES, []);
+
+    expect(failure).toThrow(SplitError);
+    expect(failure).not.toThrow(/SAMPLE|1250/);
   });
 
   it("keeps a linked payment's bank amount beside what counts, in both currencies", () => {

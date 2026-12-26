@@ -7,11 +7,14 @@ const DATE_TYPE = 1082;
 
 type Reply = { data: unknown; error: unknown };
 
-/** `name:table!foreign_key(columns)`: how the API is asked for the row a key points at. */
+/**
+ * `name:table!foreign_key(columns)`: how the API is asked for the row a key points
+ * at, or, when the key is on the other table, for the list of rows that point here.
+ */
 const JOINED_ROW = /(\w+):(\w+)!(\w+)\(([^)]*)\)/g;
 
 /**
- * Turns each joined row in a select list into a subquery on the columns its
+ * Turns each joined row or list in a select list into a subquery on the columns its
  * foreign key has in the real schema, so a key that isn't there fails the read.
  */
 async function withJoinedRows(
@@ -21,22 +24,33 @@ async function withJoinedRows(
 ): Promise<string> {
   let list = columns;
   for (const [asked, name, other, key, wanted] of columns.matchAll(JOINED_ROW)) {
-    const { rows } = await tx.query<{ same: string | null }>(
-      `select string_agg(format('joined.%I = %I.%I', far.attname, $2::text, near.attname), ' and ') as same
+    const { rows } = await tx.query<{ is_list: boolean; same: string }>(
+      `select key_is_theirs as is_list,
+         string_agg(
+           case when key_is_theirs
+             then format('joined.%I = %I.%I', near.attname, $2::text, far.attname)
+             else format('joined.%I = %I.%I', far.attname, $2::text, near.attname)
+           end, ' and ') as same
        from pg_constraint
+       cross join lateral (select conrelid = ('public.' || $3::text)::regclass) as side (key_is_theirs)
        cross join lateral unnest(conkey, confkey) as pair (near_column, far_column)
        join pg_attribute as near on near.attrelid = conrelid and near.attnum = pair.near_column
        join pg_attribute as far on far.attrelid = confrelid and far.attnum = pair.far_column
        where contype = 'f' and conname = $1
-         and conrelid = ('public.' || $2::text)::regclass
-         and confrelid = ('public.' || $3::text)::regclass`,
+         and (conrelid, confrelid) in (
+           (('public.' || $2::text)::regclass, ('public.' || $3::text)::regclass),
+           (('public.' || $3::text)::regclass, ('public.' || $2::text)::regclass)
+         )
+       group by key_is_theirs`,
       [key, table, other],
     );
-    if (rows[0].same === null) throw new Error("No such foreign key");
+    if (rows.length !== 1) throw new Error("No such foreign key");
+    const [{ is_list: isList, same }] = rows;
+    const reply = isList ? "coalesce(jsonb_agg(found), '[]')" : "to_jsonb(found)";
     list = list.replace(
       asked,
-      `(select to_jsonb(found) from (
-         select ${wanted} from public.${other} as joined where ${rows[0].same}
+      `(select ${reply} from (
+         select ${wanted} from public.${other} as joined where ${same}
        ) as found) as ${name}`,
     );
   }

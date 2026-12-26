@@ -4,6 +4,7 @@ import { fakeReporter } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { takeReports } from "@/features/monitoring/__fixtures__/reportsByRoute";
 import { recordingClient, type RecordingOptions, type Tables } from "@/lib/__fixtures__/recordingClient";
 import { ReimbursementError } from "@/features/reimbursements/errors";
+import { SplitError } from "@/features/splits/errors";
 import { DatabaseError } from "@/lib/databaseError";
 import { MoneyError } from "@/lib/money";
 import { ReadRowsError } from "@/lib/readAllRows";
@@ -34,6 +35,7 @@ describe("orNull", () => {
     ["a budget that can't be worked out", new BudgetError("invalid-month")],
     ["an amount out of range", new MoneyError("out-of-range")],
     ["links that add up to more than a payment", new ReimbursementError("payment-overfilled")],
+    ["a split whose parts don't add up", new SplitError("bad-split")],
   ])("reports %s, and gives null", async (_what, failure) => {
     const { report, reported } = fakeReporter();
 

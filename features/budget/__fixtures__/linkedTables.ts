@@ -1,9 +1,10 @@
 import { convertMoney } from "@/features/fx/convertMoney";
+import type { StoredPart } from "@/features/splits/readParts";
 import { ACCOUNTS, CATEGORIES } from "./screenTables";
 
 /**
- * Made-up stored rows and links, as the screens' loaders read them, for the
- * figures reimbursements change. Nothing here is real.
+ * Made-up stored rows, links and parts, as the screens' loaders read them, for
+ * the figures reimbursements and splits change. Nothing here is real.
  */
 
 type RowOptions = {
@@ -57,6 +58,31 @@ export function storedRow(
     bank_type: null,
     bank_category: null,
     transfer_pair_id: null,
+    parts: [] as StoredPart[],
+  };
+}
+
+/** A part with no category is Personal. */
+type PartOption = readonly [name: string | null, minor: number, category: string | null];
+
+/** A row the owner split, with its parts as the read joins them, last one first. */
+export function splitRow(
+  id: string,
+  options: Omit<RowOptions, "type" | "category">,
+  parts: readonly PartOption[],
+): StoredRow {
+  return {
+    ...storedRow(id, { ...options, type: "split" }),
+    parts: parts
+      .map(([note, amount_minor, category], position) => ({
+        id: `${id}-part-${position}`,
+        position,
+        amount_minor,
+        type: category === null ? "personal" : "spending",
+        category_id: category === null ? null : `cat-${category}`,
+        note,
+      }))
+      .reverse(),
   };
 }
 
