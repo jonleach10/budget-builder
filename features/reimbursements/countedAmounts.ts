@@ -32,6 +32,12 @@ export type ReimbursementLink = {
   payment: LinkedRow;
 };
 
+/** What `set_reimbursement` stores for one payment. */
+export type LinkPart = Pick<
+  ReimbursementLink,
+  "paymentId" | "amountMinor" | "countedMinor"
+>;
+
 /** An amount in the row's own currency, and in USD. */
 export type CountedMoney = { amount: Money; base: Money };
 
@@ -101,7 +107,7 @@ export function countedAmount(
 }
 
 function countingLinksOf(
-  reimbursement: CountableRow,
+  reimbursement: Pick<CountableRow, "id">,
   links: readonly ReimbursementLink[],
 ): ReimbursementLink[] {
   return links.filter(
@@ -130,7 +136,7 @@ export function leftOver(
 
 /** One with no payment yet, or none that counts. All of it counts as Income meanwhile. */
 export function isWaiting(
-  reimbursement: CountableRow,
+  reimbursement: Pick<CountableRow, "id" | "type" | "hidden">,
   links: readonly ReimbursementLink[],
 ): boolean {
   return (

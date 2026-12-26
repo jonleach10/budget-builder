@@ -9,6 +9,19 @@ type PostedRow = CountableRow & { postedOn: string };
 /** How long before a reimbursement a suggested payment can have posted. */
 const SUGGESTED_DAYS = 90;
 
+/** The first day a suggested payment can have posted. */
+export function firstSuggestedDay(reimbursedOn: string): string {
+  return addDays(reimbursedOn, -SUGGESTED_DAYS);
+}
+
+/** Whether money back can come off the row, as `set_reimbursement` decides it. */
+export function canBePaidBack({
+  type,
+  hidden,
+}: Pick<CountableRow, "type" | "hidden">): boolean {
+  return type === "spending" && !hidden;
+}
+
 /**
  * What's left of a payment to pay back, zero or more, in its currency.
  *
@@ -68,13 +81,12 @@ export function suggestPayments<Row extends PostedRow>(
   links: readonly ReimbursementLink[],
 ): Row[] {
   const { amount, baseRate, postedOn } = reimbursement;
-  const earliest = addDays(postedOn, -SUGGESTED_DAYS);
+  const earliest = firstSuggestedDay(postedOn);
 
   return candidates
     .filter(
       (row) =>
-        row.type === "spending" &&
-        !row.hidden &&
+        canBePaidBack(row) &&
         row.postedOn >= earliest &&
         row.postedOn <= postedOn,
     )

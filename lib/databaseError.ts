@@ -26,8 +26,10 @@ export type DatabaseOperation =
   | "read-month-rows"
   | "read-nearby-rows"
   | "read-nearest-budget-amounts"
+  | "read-payments"
   | "read-rates"
   | "read-reimbursement-links"
+  | "read-reimbursements"
   | "read-review-rows"
   | "read-row"
   | "read-rows-by-id"
@@ -38,6 +40,7 @@ export type DatabaseOperation =
   | "rename-account"
   | "save-budget-amounts"
   | "save-countries"
+  | "set-reimbursement"
   | "undo-rule-sort"
   | "undo-transfer-pair";
 

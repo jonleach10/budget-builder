@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as accountActions from "@/features/accounts/accountActions";
 import { serverClient } from "@/features/auth/requireSession";
 import * as budgetActions from "@/features/budget/actions";
+import * as reimbursementActions from "@/features/reimbursements/actions";
 import * as reviewActions from "@/features/review/actions";
 import * as ruleActions from "@/features/rules/actions";
 import type { RuleForm } from "@/features/rules/rules";
@@ -31,6 +32,7 @@ const ACTIONS = {
   ...budgetActions,
   ...categoryActions,
   ...countriesActions,
+  ...reimbursementActions,
   ...reviewActions,
   ...ruleActions,
   ...transactionActions,
@@ -72,6 +74,8 @@ const REFUSALS: Case[] = [
   ["moveRuleAction", () => ACTIONS.moveRuleAction("rule-1", "up"), "/rules", ["read-rules"]],
   ["deleteRuleAction", () => ACTIONS.deleteRuleAction("rule-1"), "/rules", ["delete-rule"]],
   ["editRowAction", () => ACTIONS.editRowAction(ROW, { label: "SAMPLE REWE" }), "/transactions", ["read-row"]],
+  ["loadPaymentsAction", () => ACTIONS.loadPaymentsAction(ROW), "/transactions", ["read-row"]],
+  ["saveReimbursementAction", () => ACTIONS.saveReimbursementAction(ROW, { links: [] }), "/transactions", ["set-reimbursement"]],
   // The rules are read beside the write, for the offer.
   ["acceptGroupAction", () => ACTIONS.acceptGroupAction([ROW], { type: "income" }), "/review", ["read-rules", "change-review-rows"]],
   ["labelGroupAction", () => ACTIONS.labelGroupAction([ROW], "SAMPLE REWE"), "/review", ["change-review-rows"]],

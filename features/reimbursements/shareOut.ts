@@ -1,6 +1,6 @@
 import { convertAtRates } from "@/features/fx/convertMoney";
 import { sumMinor, type Money } from "@/lib/money";
-import type { ReimbursementLink } from "./countedAmounts";
+import type { LinkPart } from "./countedAmounts";
 import { ReimbursementError } from "./errors";
 import { linkFor } from "./linkFor";
 
@@ -12,11 +12,6 @@ type PaymentToShare = {
   /** The payment's locked rate. */
   rate: string;
 };
-
-type SharedLink = Pick<
-  ReimbursementLink,
-  "paymentId" | "amountMinor" | "countedMinor"
->;
 
 type Share = { part: number; remainder: bigint };
 
@@ -69,7 +64,7 @@ export function shareOut(
   available: Money,
   rate: string,
   payments: readonly PaymentToShare[],
-): { links: SharedLink[]; leftOver: Money } {
+): { links: LinkPart[]; leftOver: Money } {
   if (available.minor < 0 || payments.some(({ room }) => room.minor < 0)) {
     throw new ReimbursementError("negative-side");
   }

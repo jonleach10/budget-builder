@@ -210,6 +210,10 @@ const IDS_PER_READ = 100;
 /** How Postgres writes a UUID, the only form a stored row's ID comes in. */
 const STORED_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+export function isStoredId(id: unknown): id is string {
+  return typeof id === "string" && STORED_ID.test(id);
+}
+
 /**
  * The stored rows with these IDs, in Review's columns, read in parallel batches.
  * An ID that isn't in a stored ID's form can't match one, and asking for it
@@ -220,9 +224,7 @@ export async function readReviewRowsById(
   client: SupabaseClient,
   ids: readonly string[],
 ): Promise<StoredTransaction[]> {
-  const wanted = [
-    ...new Set(ids.filter((id) => typeof id === "string" && STORED_ID.test(id))),
-  ];
+  const wanted = [...new Set(ids.filter(isStoredId))];
   const batches: string[][] = [];
   for (let start = 0; start < wanted.length; start += IDS_PER_READ) {
     batches.push(wanted.slice(start, start + IDS_PER_READ));

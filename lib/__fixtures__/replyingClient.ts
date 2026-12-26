@@ -32,5 +32,5 @@ export function replyingClient(reply: CannedReply): SupabaseClient {
           : () => query,
     },
   );
-  return { from: () => query } as unknown as SupabaseClient;
+  return { from: () => query, rpc: () => query } as unknown as SupabaseClient;
 }
