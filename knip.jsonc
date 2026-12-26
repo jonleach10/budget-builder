@@ -11,7 +11,7 @@
     "**/__fixtures__/**"
   ],
   // macOS's own clipboard command, which sandbox:code runs. No package provides it.
-  "ignoreBinaries": ["pbcopy"],
+  "ignoreBinaries": ["pbcopy", "ss"],
   "playwright": {
     // The sandbox's and the benchmark's browser runs. Their CLIs pass these with
     // --config, so knip can't find them by name, and through them it finds the
