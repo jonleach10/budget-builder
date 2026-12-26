@@ -3,7 +3,8 @@
 -- This is the function as it was, with two more conditions in open_pair. Replacing
 -- it keeps who may call it.
 --
--- Undo: replace it with the one in 20261101120000_import_transactions.sql.
+-- Undo: a new migration that writes the function from
+-- 20261101120000_import_transactions.sql again, as create or replace function.
 
 
 -- Postgres runs a function call as one transaction, so any failure stores

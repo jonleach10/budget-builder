@@ -353,22 +353,24 @@ describe("import_transactions", () => {
     it.each([
       ["money out", "out"],
       ["money in", "in"],
-    ])("leaves both rows alone when the %s was hidden before the save", async (_side, hidden) => {
+    ])("stores no pair when the %s was hidden before the save", async (_side, hidden) => {
       await runAs(db, withMfa(OWNER), async (tx) => {
         await importRows(tx, [row(hidden)]);
         await tx.query("update public.transactions set hidden = true where fingerprint = $1", [hidden]);
 
         const counts = await importRows(
           tx,
-          [row("out"), row("in"), row("also-new")],
+          // The app sends both halves of a pair as a transfer.
+          [row("out", { type: "transfer" }), row("in", { type: "transfer" }), row("also-new")],
           [],
           [pair("out", "in")],
         );
 
         expect(counts).toEqual({ new: 2, skipped: 1, possible_duplicates: 0 });
-        for (const fingerprint of ["out", "in"]) {
-          expect(await stored(tx, fingerprint)).toMatchObject({ type: null, transfer_pair_id: null });
-        }
+        const added = hidden === "out" ? "in" : "out";
+        expect(await stored(tx, hidden)).toMatchObject({ type: null, transfer_pair_id: null });
+        // The new half keeps the type it came with, so it isn't in Review.
+        expect(await stored(tx, added)).toMatchObject({ type: "transfer", transfer_pair_id: null });
       });
     });
 
