@@ -6,6 +6,8 @@ import type { TransactionType } from "@/features/categorize/transactionType";
 import type { StoredTransaction } from "@/features/import/storedTransactions";
 import { TYPE_OPTIONS } from "@/features/rules/rules";
 import { formatMoney, type Money } from "@/lib/money";
+import type { HandedBack } from "@/features/reimbursements/choosePayments";
+import { keptPaymentsFrom } from "@/features/reimbursements/keptPayments";
 import type { NamedLink } from "@/features/reimbursements/readLinks";
 import { rowLinksFrom, type RowLinks } from "./rowLinks";
 import { rowTitle, type RowTitle } from "./rowTitle";
@@ -30,8 +32,12 @@ export type TransactionLine = RowTitle & {
   paired: boolean;
   /** The other row, if it's in the same month. */
   pairedWith: { account: string; amount: string } | null;
+  /** Only money in can be a reimbursement. */
+  moneyIn: boolean;
   /** What it says about reimbursements: a payment paid back, or a reimbursement. */
   links: RowLinks | null;
+  /** Payments it's still linked to while it's no reimbursement, or hidden. Few rows have any. */
+  keptPayments?: HandedBack;
   hidden: boolean;
 };
 
@@ -118,6 +124,7 @@ export function buildTransactionsScreen({
   const accountsById = new Map(accounts.map((row) => [row.id, row]));
   const namesById = new Map(categories.map((row) => [row.id, row.name]));
   const linksOf = rowLinksFrom(links, accounts);
+  const keptPaymentsOf = keptPaymentsFrom(links, accounts);
 
   function accountOf({ accountId }: TransactionsRow): AccountRow {
     const account = accountsById.get(accountId);
@@ -162,7 +169,9 @@ export function buildTransactionsScreen({
       }),
       paired: row.transferPairId !== null,
       pairedWith: pairedWith(row),
+      moneyIn: row.amount.minor > 0,
       links: linksOf(row),
+      keptPayments: keptPaymentsOf(row),
       hidden: row.hidden,
     };
   }

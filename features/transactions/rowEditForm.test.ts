@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   comparedWith,
   editFrom,
-  pairWarning,
+  linksFrom,
+  linksShown,
   rowForm,
+  rowWarning,
   shownRow,
+  typeChoices,
   withFormType,
   type RowForm,
 } from "./rowEditForm";
@@ -30,6 +33,7 @@ function line(extra: Partial<TransactionLine> = {}): TransactionLine {
     needsReview: false,
     paired: false,
     pairedWith: null,
+    moneyIn: false,
     links: null,
     hidden: false,
     ...extra,
@@ -213,14 +217,14 @@ describe("what Edit Row compares with", () => {
   });
 });
 
-describe("pairWarning", () => {
+describe("the pair's warning", () => {
   it("says nothing on a paired row until its type changes", () => {
-    expect(pairWarning(PAIRED, rowForm(PAIRED))).toBeNull();
+    expect(rowWarning(PAIRED, rowForm(PAIRED))).toBeNull();
   });
 
   it("names the other row when the type changes", () => {
     expect(
-      pairWarning(PAIRED, withFormType(rowForm(PAIRED), "income")),
+      rowWarning(PAIRED, withFormType(rowForm(PAIRED), "income")),
     ).toEqual({
       before: "Changing the type removes this row's pair with US Checking, ",
       amount: "-$812.40",
@@ -230,7 +234,7 @@ describe("pairWarning", () => {
 
   it("warns about No Type too", () => {
     expect(
-      pairWarning(PAIRED, withFormType(rowForm(PAIRED), "")),
+      rowWarning(PAIRED, withFormType(rowForm(PAIRED), "")),
     ).not.toBeNull();
   });
 
@@ -238,7 +242,7 @@ describe("pairWarning", () => {
     const acrossMonths = { ...PAIRED, pairedWith: null };
 
     expect(
-      pairWarning(acrossMonths, withFormType(rowForm(acrossMonths), "income")),
+      rowWarning(acrossMonths, withFormType(rowForm(acrossMonths), "income")),
     ).toEqual({
       before:
         "Changing the type removes this row's pair. The other row goes back to review.",
@@ -248,6 +252,121 @@ describe("pairWarning", () => {
   });
 
   it("says nothing on a row with no pair", () => {
-    expect(pairWarning(line(), withFormType(rowForm(line()), "income"))).toBeNull();
+    expect(rowWarning(line(), withFormType(rowForm(line()), "income"))).toBeNull();
+  });
+});
+
+const MONEY_IN = line({
+  type: "income",
+  typeLabel: "Income",
+  categoryId: null,
+  category: null,
+  amount: "$100.00",
+  moneyIn: true,
+});
+
+const DINNER = {
+  title: "SAMPLE DINNER",
+  detail: "Oct 10 · US Card",
+  amount: "-$200.00",
+  original: null,
+  part: "Part $100.00",
+  month: null,
+};
+
+const PAYMENTS = {
+  choice: { selected: ["dinner"], typed: {} },
+  links: [{ paymentId: "dinner", amountMinor: 10000, countedMinor: 10000 }],
+  lines: [DINNER],
+  leftOver: null,
+};
+
+const LINKED = line({
+  ...MONEY_IN,
+  type: "reimbursement",
+  typeLabel: "Reimbursement",
+  links: { kind: "reimbursement", paysBack: [DINNER], leftOver: null, notes: [] },
+});
+
+describe("a reimbursement in the form", () => {
+  it("is offered for money in only, and last", () => {
+    const labels = (row: TransactionLine) =>
+      typeChoices(row, rowForm(row)).map(({ label }) => label);
+
+    expect(labels(MONEY_IN).at(-1)).toBe("Reimbursement");
+    expect(labels(line())).not.toContain("Reimbursement");
+  });
+
+  it("saves its links apart from the edit, which leaves out the type and category", () => {
+    const start = rowForm(MONEY_IN);
+    const form = { ...withFormType(start, "reimbursement"), label: "Sam", hidden: true };
+
+    expect(editFrom(start, form)).toEqual({ label: "Sam", hidden: true });
+    expect(linksFrom(start, form)).toEqual([]);
+    expect(linksFrom(start, { ...form, payments: PAYMENTS })).toEqual(PAYMENTS.links);
+  });
+
+  it("saves no links when they're as stored, or with another type", () => {
+    const start = rowForm(LINKED);
+
+    expect(linksFrom(start, { ...start, label: "Sam" })).toBeNull();
+    expect(linksFrom(start, withFormType(start, "income"))).toBeNull();
+    expect(editFrom(start, withFormType(start, "income"))).toEqual({ type: "income" });
+  });
+
+  it("starts with the payments the row was linked to before", () => {
+    const was = { ...MONEY_IN, keptPayments: PAYMENTS };
+    const form = withFormType(rowForm(was), "reimbursement", was);
+
+    expect(linksFrom(rowForm(was), form)).toEqual(PAYMENTS.links);
+    expect(withFormType(form, "income", was).payments).toBeUndefined();
+  });
+
+  it("goes back to the stored payments when its own type is chosen again", () => {
+    const income = withFormType(rowForm(LINKED), "income", LINKED);
+
+    expect(linksShown(LINKED, income)).toBeNull();
+    const back = withFormType(income, "reimbursement", LINKED);
+    expect(linksShown(LINKED, back)).toBe(LINKED.links);
+    expect(linksFrom(rowForm(LINKED), back)).toBeNull();
+  });
+
+  it("lists what was chosen over what's stored, and nothing on a row with neither", () => {
+    const chosen = { ...rowForm(LINKED), payments: { ...PAYMENTS, lines: [], links: [] } };
+    expect(linksShown(LINKED, chosen)).toMatchObject({ paysBack: [] });
+
+    const fresh = withFormType(rowForm(MONEY_IN), "reimbursement", MONEY_IN);
+    expect(linksShown(MONEY_IN, fresh)).toMatchObject({ kind: "reimbursement", paysBack: [] });
+    expect(linksShown(MONEY_IN, rowForm(MONEY_IN))).toBeNull();
+  });
+
+  it("still lists its payments while it's hidden, and doesn't save them again", () => {
+    const hidden = { ...LINKED, hidden: true, links: null, keptPayments: PAYMENTS };
+
+    expect(linksShown(hidden, rowForm(hidden))).toMatchObject({ paysBack: [DINNER] });
+    expect(linksFrom(rowForm(hidden), { ...rowForm(hidden), hidden: false })).toBeNull();
+  });
+});
+
+describe("the link's warning", () => {
+  const PAYMENT = line({ links: { kind: "payment", counted: "$100.00", paidBack: [DINNER] } });
+  const textOf = (row: TransactionLine, changes: Partial<RowForm>) =>
+    rowWarning(row, { ...rowForm(row), ...changes })?.before ?? null;
+
+  it.each<[string, TransactionLine, Partial<RowForm>, string]>([
+    ["a payment's type", PAYMENT, { type: "personal" }, "This payment has a reimbursement linked. If you change the type, the reimbursement stops counting against it."],
+    ["a payment hidden", PAYMENT, { hidden: true }, "This payment has a reimbursement linked. If you hide this row, the reimbursement stops counting against it."],
+    ["a reimbursement's type", LINKED, { type: "income" }, "This reimbursement is linked to a payment. If you change the type, it stops counting against that payment."],
+    ["a reimbursement hidden", LINKED, { hidden: true }, "This reimbursement is linked to a payment. If you hide this row, it stops counting against that payment."],
+  ])("shows for %s", (_name, row, changes, text) => {
+    expect(textOf(row, changes)).toBe(text);
+  });
+
+  it("says nothing for a label or category, or on a row with no link that counts", () => {
+    const waiting = line({ ...LINKED, links: { kind: "reimbursement", paysBack: [], leftOver: null, notes: [] } });
+
+    expect(textOf(PAYMENT, { label: "Lunch", categoryId: "cat-dining" })).toBeNull();
+    expect(textOf(waiting, { type: "income" })).toBeNull();
+    expect(textOf(line(), { hidden: true })).toBeNull();
   });
 });

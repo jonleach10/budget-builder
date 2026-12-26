@@ -42,6 +42,7 @@ function line(extra: Partial<TransactionLine> = {}): TransactionLine {
     needsReview: false,
     paired: false,
     pairedWith: null,
+    moneyIn: false,
     links: null,
     hidden: false,
     ...extra,
@@ -57,6 +58,19 @@ const PAIRED = line({
   pairedWith: { account: "US Checking", amount: "-$812.40" },
 });
 
+/** Money in, stored as a reimbursement. */
+function reimbursement(extra: Partial<TransactionLine>): TransactionLine {
+  return line({
+    type: "reimbursement",
+    typeLabel: "Reimbursement",
+    categoryId: null,
+    category: null,
+    amount: "$100.00",
+    moneyIn: true,
+    ...extra,
+  });
+}
+
 function fieldsProps(row: TransactionLine, form: RowForm = rowForm(row)) {
   return {
     line: row,
@@ -65,6 +79,7 @@ function fieldsProps(row: TransactionLine, form: RowForm = rowForm(row)) {
     fieldId: "edit",
     saving: false,
     onChange: () => {},
+    onChoose: () => {},
     onLeave: () => {},
   };
 }
@@ -217,7 +232,7 @@ describe("the linked rows", () => {
 
   it("list what a reimbursement pays back, with the part it uses", () => {
     const html = renderFields(
-      line({
+      reimbursement({
         links: {
           kind: "reimbursement",
           paysBack: [{ ...other, amount: "-$200.00", part: "Part $100.00", month: null }],
@@ -231,13 +246,14 @@ describe("the linked rows", () => {
     expect(html).toContain("-$200.00");
     expect(html).toContain("Part $100.00");
     expect(html).toContain("Nothing left over.");
-    expect(html).not.toContain("Show in");
+    expect(html).toContain(">Change Payment...</button>");
+    expect(html).not.toMatch(/Show in|Not saved yet/);
   });
 
   it("say what's left over", () => {
     const leftOver = "$40.00 left over, counted as income";
     const html = renderFields(
-      line({
+      reimbursement({
         links: { kind: "reimbursement", paysBack: [other], leftOver, notes: [leftOver] },
       }),
     );
@@ -246,19 +262,48 @@ describe("the linked rows", () => {
     expect(html).not.toContain("Nothing left over.");
   });
 
-  it("show no row that isn't there", () => {
-    const waiting = line({
-      links: {
-        kind: "reimbursement",
-        paysBack: [],
-        leftOver: null,
-        notes: ["Waiting for a payment"],
-      },
+  it("aren't there on a row that's neither", () => {
+    expect(renderFields(line())).not.toMatch(/Paid Back|Pays Back/);
+  });
+
+  describe("of money in that's being made a reimbursement", () => {
+    const income = reimbursement({ type: "income", typeLabel: "Income", links: null });
+    const form = withFormType(rowForm(income), "reimbursement", income);
+    const NONE = "No payment chosen yet. This row counts as income until you choose one.";
+
+    it("ask for its payment", () => {
+      const html = renderFields(income, form);
+
+      expect(html).toMatch(/<section aria-label="Pays Back"/);
+      expect(html).toContain(NONE);
+      expect(html).toContain(">Choose Payment...</button>");
+      expect(renderFields(income)).not.toContain("Pays Back");
     });
 
-    for (const row of [line(), waiting]) {
-      expect(renderFields(row)).not.toMatch(/Paid Back|Pays Back/);
-    }
+    it("list what was chosen, and say it isn't stored yet", () => {
+      const payments = {
+        choice: { selected: ["dinner"], typed: {} },
+        links: [],
+        lines: [{ ...other, title: "SAMPLE DINNER", month: null }],
+        leftOver: null,
+      };
+      const html = renderFields(income, { ...form, payments });
+
+      expect(html).toContain("SAMPLE DINNER");
+      expect(html).toContain("Nothing left over. Not saved yet.");
+      expect(html).toContain(">Change Payment...</button>");
+    });
+
+    it("say to show a hidden row first, which can't take payments", () => {
+      const hidden = { ...income, hidden: true };
+      const hint = "Clear Hide this row from totals to choose its payments.";
+      const html = renderFields(hidden, { ...form, hidden: true });
+
+      expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Choose Payment\.\.\.</);
+      expect(html).toContain(hint);
+      expect(html).not.toContain(NONE);
+      expect(renderFields(hidden, { ...form, hidden: false })).not.toContain(hint);
+    });
   });
 });
 
@@ -282,7 +327,7 @@ describe("the editable fields", () => {
     expect(html).toContain('value="Corner shop"');
   });
 
-  it("don't offer Reimbursement, which a plain edit can't save", () => {
+  it("don't offer Reimbursement on money out", () => {
     expect(renderFields(line())).not.toContain("Reimbursement");
   });
 

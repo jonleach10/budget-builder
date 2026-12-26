@@ -51,7 +51,7 @@ export type PaymentsToChoose = {
 type Choosable = Omit<PaymentsToChoose, "start">;
 
 /** A selected payment and its part, as the dialog shows them. */
-type ChosenPart = {
+export type ChosenPart = {
   payment: PaymentToChoose;
   /** What the Part field holds, in the reimbursement's currency. */
   text: string;
@@ -62,7 +62,7 @@ type ChosenPart = {
   link: LinkPart | null;
 };
 
-type ChosenPayments = {
+export type ChosenPayments = {
   parts: ChosenPart[];
   linked: Money;
   /** Null while the parts add up to more than the reimbursement. */
@@ -224,6 +224,24 @@ export function withPayment(
 /** How many payments the dialog lists at once, beside the selected ones. */
 const LISTED = 8;
 
+const NONE_SUGGESTED =
+  "No payments fit. Search for any payment, or leave this row as a reimbursement. It counts as income until you choose a payment.";
+const NONE_ELSE_SUGGESTED = "No other payments fit. Search for any payment.";
+const NONE_FOUND = "No payments match. One that was paid back in full isn't listed.";
+
+/** Says what the list holds, and how to see the rest of a long one. */
+function captionFor(found: number, searching: boolean, anySelected: boolean): string {
+  if (found === 0 && searching) return NONE_FOUND;
+  if (found === 0) return anySelected ? NONE_ELSE_SUGGESTED : NONE_SUGGESTED;
+
+  const list = searching
+    ? "Payments that match, newest first."
+    : "Suggested: payments from the 90 days before, best match first.";
+  if (found <= LISTED) return list;
+  const how = searching ? "Type more to narrow them." : "Search for any other payment.";
+  return `${list} Showing ${LISTED} of ${found.toLocaleString("en-US")}. ${how}`;
+}
+
 /**
  * The payments to list: the suggested ones, or with a search every one that
  * matches, newest first. A selected one is always listed, so the parts on screen
@@ -233,7 +251,7 @@ export function listedPayments(
   { payments, suggested }: Choosable,
   selected: readonly string[],
   search: string,
-): { listed: PaymentToChoose[]; found: number } {
+): { listed: PaymentToChoose[]; caption: string } {
   const term = forTextMatch(search.trim());
   const found =
     term === ""
@@ -248,11 +266,14 @@ export function listedPayments(
   const first = found.slice(0, LISTED);
   const inList = new Set(first.map(({ id }) => id));
   const others = payments.filter(({ id }) => selected.includes(id) && !inList.has(id));
-  return { listed: [...others, ...first], found: found.length };
+  return {
+    listed: [...others, ...first],
+    caption: captionFor(found.length, term !== "", selected.length > 0),
+  };
 }
 
 /** What Choose Payment hands back to Edit Row, which stores it with the row. */
-type HandedBack = {
+export type HandedBack = {
   choice: PaymentChoice;
   links: LinkPart[];
   /** As Pays Back lists stored ones. */

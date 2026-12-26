@@ -1,0 +1,68 @@
+import { useRef, useState } from "react";
+import { saveReimbursementAction } from "@/features/reimbursements/actions";
+import { useSave } from "@/hooks/use-save";
+import { editRowAction } from "./actions";
+import type { RowEditChange } from "./optimisticRows";
+import { comparedWith, editFrom, linksFrom, rowForm, shownRow } from "./rowEditForm";
+import type { RowEdit } from "./rowEdits";
+import type { TransactionLine } from "./transactionsScreenData";
+
+export type EditRowEvents = {
+  onClose: () => void;
+  /** Called with the row after it saved, before the dialog closes. */
+  onSaved?: (line: TransactionLine) => void;
+  /**
+   * Called as Save Row sends the edit, so the list behind can show it at once.
+   * It's undone by itself if the save fails.
+   */
+  onSaving?: (change: RowEditChange) => void;
+};
+
+/**
+ * Edit Row's fields, and the one save that stores them. A reimbursement goes
+ * through its own function, with its payments and the rest of the edit in the
+ * same request.
+ */
+export function useEditRow(
+  line: TransactionLine,
+  { onClose, onSaved, onSaving }: EditRowEvents,
+) {
+  const [opened] = useState(() => rowForm(line));
+  const [form, setForm] = useState(opened);
+  // Every field a save from this dialog has sent, stored or not.
+  const sentRef = useRef<RowEdit>({});
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const { saving, run } = useSave();
+
+  function save() {
+    setSaveError(null);
+    const start = comparedWith(opened, line, sentRef.current);
+    const edit = editFrom(start, form);
+    const links = linksFrom(start, form);
+    const shown = shownRow(line);
+
+    run(
+      () => {
+        sentRef.current = {
+          ...sentRef.current,
+          ...edit,
+          ...(links === null ? {} : { type: "reimbursement" as const }),
+        };
+        return links === null
+          ? editRowAction(line.id, edit, shown)
+          : saveReimbursementAction(line.id, { links, edit, shown });
+      },
+      (result) => {
+        if (!result.ok) {
+          setSaveError(result.message);
+          return;
+        }
+        onSaved?.(line);
+        onClose();
+      },
+      () => onSaving?.({ id: line.id, edit, links: links ?? undefined }),
+    );
+  }
+
+  return { form, setForm, saveError, saving, save };
+}

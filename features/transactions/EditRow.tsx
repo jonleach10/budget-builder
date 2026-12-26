@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useId, type FormEvent, type ReactNode } from "react";
 import { CircleAlert, X } from "lucide-react";
 import { IconButton, OutlineButton } from "@/components/ui/action-buttons";
 import { Button } from "@/components/ui/button";
@@ -10,33 +10,31 @@ import {
   DialogFields,
   DialogFooter,
   DialogTitle,
+  fullOnPhone,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { glassField, NativeSelect } from "@/components/ui/native-select";
 import { FieldError } from "@/components/ui/notice";
-import { useSave } from "@/hooks/use-save";
+import { ChoosePaymentDialog } from "@/features/reimbursements/ChoosePayment";
+import { usePaymentsToChoose } from "@/features/reimbursements/usePaymentsToChoose";
 import { cn } from "@/lib/utils";
-import { editRowAction } from "./actions";
 import { CheckField } from "./CheckField";
 import { LinkedRows } from "./LinkedRows";
-import type { RowEditChange } from "./optimisticRows";
 import {
-  comparedWith,
-  editFrom,
-  pairWarning,
-  rowForm,
-  shownRow,
+  linksShown,
+  rowWarning,
   typeChoices,
   withFormType,
-  type PairWarningText,
   type RowForm,
+  type RowWarning,
 } from "./rowEditForm";
-import { LABEL_LIMIT, type RowEdit } from "./rowEdits";
+import { LABEL_LIMIT } from "./rowEdits";
 import type {
   TransactionLine,
   TransactionsScreenData,
 } from "./transactionsScreenData";
+import { useEditRow, type EditRowEvents } from "./useEditRow";
 
 const LABEL = "text-caption text-moon-mist";
 
@@ -83,7 +81,7 @@ function BankFacts({ line }: { line: TransactionLine }) {
 }
 
 /** Always rendered, so a screen reader announces the warning when it appears. */
-function PairWarning({ text }: { text: PairWarningText | null }) {
+function Warning({ text }: { text: RowWarning | null }) {
   return (
     <div role="status" className="empty:absolute">
       {text !== null && (
@@ -113,6 +111,7 @@ export function EditRowFields({
   fieldId,
   saving,
   onChange,
+  onChoose,
   onLeave,
 }: {
   line: TransactionLine;
@@ -121,6 +120,8 @@ export function EditRowFields({
   fieldId: string;
   saving: boolean;
   onChange: (form: RowForm) => void;
+  /** Called to choose which payments the row pays back. */
+  onChoose: () => void;
   /** Called as the owner goes to a linked row's month. */
   onLeave: () => void;
 }) {
@@ -159,7 +160,7 @@ export function EditRowFields({
             value={form.type}
             onChange={(event) =>
               onChange(
-                withFormType(form, event.target.value as RowForm["type"]),
+                withFormType(form, event.target.value as RowForm["type"], line),
               )
             }>
             <option value="">No Type</option>
@@ -192,9 +193,18 @@ export function EditRowFields({
         </div>
       </div>
 
-      <PairWarning text={pairWarning(line, form)} />
+      <Warning text={rowWarning(line, form)} />
 
-      <LinkedRows links={line.links} saving={saving} onLeave={onLeave} />
+      <LinkedRows
+        links={linksShown(line, form)}
+        choosing={{
+          onChoose,
+          unsaved: form.payments !== undefined,
+          hidden: line.hidden && form.hidden,
+        }}
+        saving={saving}
+        onLeave={onLeave}
+      />
 
       <CheckField
         id={`${fieldId}-hidden`}
@@ -206,19 +216,11 @@ export function EditRowFields({
   );
 }
 
-type EditRowProps = {
+type EditRowProps = EditRowEvents & {
   line: TransactionLine;
   categories: TransactionsScreenData["categories"];
-  onClose: () => void;
   /** Called instead of `onClose` as the owner goes to a linked row's month. */
   onLeave?: () => void;
-  /** Called with the row after it saved, before the dialog closes. */
-  onSaved?: (line: TransactionLine) => void;
-  /**
-   * Called as Save Row sends the edit, so the list behind can show it at once.
-   * It's undone by itself if the save fails.
-   */
-  onSaving?: (change: RowEditChange) => void;
 };
 
 /**
@@ -234,73 +236,70 @@ export function EditRowForm({
   onSaved,
   onSaving,
 }: EditRowProps) {
-  const [opened] = useState(() => rowForm(line));
-  const [form, setForm] = useState(opened);
-  // Every field a save from this dialog has sent, stored or not.
-  const sentRef = useRef<RowEdit>({});
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const { saving, run } = useSave();
+  const { form, setForm, saveError, saving, save } = useEditRow(line, {
+    onClose,
+    onSaved,
+    onSaving,
+  });
+  const choosing = usePaymentsToChoose();
   const fieldId = useId();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSaveError(null);
-    const edit = editFrom(comparedWith(opened, line, sentRef.current), form);
-
-    run(
-      () => {
-        sentRef.current = { ...sentRef.current, ...edit };
-        return editRowAction(line.id, edit, shownRow(line));
-      },
-      (result) => {
-        if (!result.ok) {
-          setSaveError(result.message);
-          return;
-        }
-        onSaved?.(line);
-        onClose();
-      },
-      () => onSaving?.({ id: line.id, edit }),
-    );
+    save();
   }
 
   return (
-    <form onSubmit={handleSubmit}>
-      <DialogFields saving={saving}>
-        <div className="flex items-center gap-2">
-          <IconButton
-            label="Close"
-            icon={X}
-            className="-ml-2 md:hidden"
-            onClick={onClose}
+    <>
+      <form onSubmit={handleSubmit}>
+        <DialogFields saving={saving}>
+          <div className="flex items-center gap-2">
+            <IconButton
+              label="Close"
+              icon={X}
+              className="-ml-2 md:hidden"
+              onClick={onClose}
+            />
+            <DialogTitle>Edit Row</DialogTitle>
+          </div>
+
+          <EditRowFields
+            line={line}
+            form={form}
+            categories={categories}
+            fieldId={fieldId}
+            saving={saving}
+            onChange={setForm}
+            onChoose={() => choosing.openFor(line.id)}
+            onLeave={onLeave}
           />
-          <DialogTitle>Edit Row</DialogTitle>
-        </div>
 
-        <EditRowFields
-          line={line}
-          form={form}
-          categories={categories}
-          fieldId={fieldId}
-          saving={saving}
-          onChange={setForm}
-          onLeave={onLeave}
-        />
+          <FieldError message={saveError} />
 
-        <FieldError message={saveError} />
-
-        <DialogFooter className="max-md:flex-col-reverse">
-          <OutlineButton className="max-md:w-full" onClick={onClose}>
-            Cancel
-          </OutlineButton>
-          <Button
-            type="submit"
-            className="h-11 max-md:w-full md:h-9">
-            {saving ? "Saving..." : "Save Row"}
-          </Button>
-        </DialogFooter>
-      </DialogFields>
-    </form>
+          <DialogFooter className="max-md:flex-col-reverse">
+            <OutlineButton className="max-md:w-full" onClick={onClose}>
+              Cancel
+            </OutlineButton>
+            <Button
+              type="submit"
+              className="h-11 max-md:w-full md:h-9">
+              {saving ? "Saving..." : "Save Row"}
+            </Button>
+          </DialogFooter>
+        </DialogFields>
+      </form>
+      {/* Outside the form, or choosing payments would send Edit Row's. */}
+      <ChoosePaymentDialog
+        open={choosing.open}
+        start={form.payments?.choice}
+        submitText="Done"
+        onClose={choosing.close}
+        onChoose={(payments) => {
+          setForm({ ...form, payments });
+          choosing.close();
+        }}
+      />
+    </>
   );
 }
 
@@ -320,7 +319,7 @@ export function EditRowDialog({
       }}>
       <DialogContent
         aria-describedby={undefined}
-        className="max-w-[560px] max-md:top-0 max-md:left-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none">
+        className={fullOnPhone}>
         {line !== null && (
           <EditRowForm
             key={line.id}

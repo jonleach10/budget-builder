@@ -191,6 +191,43 @@ describe("nothing", () => {
   });
 });
 
+describe("payments a row is still linked to", () => {
+  async function kept(
+    moneyInChange: Partial<StoredRow>,
+    paymentChange: Partial<StoredRow> = {},
+    others: Links = [],
+  ) {
+    const payment = { ...dinner, ...paymentChange };
+    const moneyIn = { ...friend, ...moneyInChange };
+    const links = [storedLink(moneyIn, payment, 6000), ...others];
+    const { lines } = await load(NOVEMBER, [payment, moneyIn], links);
+    return lines.find(({ id }) => id === "friend")?.keptPayments;
+  }
+
+  it.each<[string, Partial<StoredRow>]>([
+    ["another type", { type: "income" }],
+    ["no type", { type: null }],
+    ["been hidden", { hidden: true }],
+  ])("come with money in that has %s, with their parts", async (_name, change) => {
+    expect(await kept(change)).toMatchObject({
+      choice: { selected: ["dinner"], typed: { dinner: "60.00" } },
+      links: [{ paymentId: "dinner", amountMinor: 6000, countedMinor: 6000 }],
+      lines: [{ title: "SAMPLE DINNER", part: "Part $60.00" }],
+      leftOver: "$40.00 left over, counted as income",
+    });
+  });
+
+  it("don't come while the link counts, or once the payment no longer fits", async () => {
+    expect(await kept({})).toBeUndefined();
+    expect(await kept({ type: "income" }, { hidden: true })).toBeUndefined();
+
+    const full = { ...friend, id: "full", amount_minor: 20000, base_amount_minor: 20000 };
+    expect(
+      await kept({ type: "income" }, {}, [storedLink(full, dinner, 20000)]),
+    ).toBeUndefined();
+  });
+});
+
 describe("two currencies", () => {
   it("shows what came off a euro payment in dollars, as its amount is, with the euros", async () => {
     const links = [storedLink(friend, hotel, 10000, 9259)];

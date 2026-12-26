@@ -285,9 +285,25 @@ describe("the list", () => {
   const ids = (selected: string[], search = "") =>
     listedPayments(data, selected, search).listed.map(({ id }) => id);
 
-  it("shows the first suggested ones, and how many there are", () => {
-    expect(listedPayments(data, [], "")).toMatchObject({ found: 12 });
+  it("shows the first suggested ones, and says how many there are", () => {
     expect(ids([])).toEqual(["p0", "p1", "p2", "p3", "p4", "p5", "p6", "p7"]);
+    expect(listedPayments(data, [], "").caption).toBe(
+      "Suggested: payments from the 90 days before, best match first. Showing 8 of 12. Search for any other payment.",
+    );
+  });
+
+  it.each([
+    ["a short search", data, "ski", "Payments that match, newest first."],
+    ["a long one", data, "sample", "Payments that match, newest first. Showing 8 of 13. Type more to narrow them."],
+    ["a search with no match", data, "nothing", "No payments match. One that was paid back in full isn't listed."],
+    [
+      "nothing suggested",
+      choosing(friend, [old]),
+      "",
+      "No payments fit. Search for any payment, or leave this row as a reimbursement. It counts as income until you choose a payment.",
+    ],
+  ])("says what it holds after %s", (_name, payments, search, caption) => {
+    expect(listedPayments(payments, [], search).caption).toBe(caption);
   });
 
   it("finds any payment by its label or bank text, old ones too", () => {
