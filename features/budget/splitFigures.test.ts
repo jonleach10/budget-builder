@@ -191,9 +191,14 @@ describe("the read of the parts", () => {
     Budget: () => loadBudgetViews(OCTOBER, "us-and-germany"),
   };
 
-  it.each(["Overview", "Budget"] as const)(
+  // The stand-in database gives back whole parts, whatever was asked for. Overview
+  // shows no row's text, so it doesn't ask for a part's name.
+  it.each([
+    ["Overview", "id, position, amount_minor, type, category_id"],
+    ["Budget", "id, position, amount_minor, type, category_id, note"],
+  ] as const)(
     "comes with the rows on %s, so a split costs no request",
-    async (screen) => {
+    async (screen, columnsOfParts) => {
       const requests = async (rows: readonly StoredRow[]) => {
         const recording = readFrom(rows);
         await load[screen]();
@@ -204,9 +209,13 @@ describe("the read of the parts", () => {
       const withSplit = await requests([bill, coffee]);
       expect(withSplit).toEqual(await requests([coffee]));
       expect(withSplit.map(([table]) => table)).not.toContain("transaction_parts");
-      expect(
-        withSplit.filter(([, columns]) => columns.includes("parts:transaction_parts")).length,
-      ).toBeGreaterThan(0);
+      const reads = withSplit.filter(([, columns]) => columns.includes("parts:"));
+      expect(reads.length).toBeGreaterThan(0);
+      for (const [, columns] of reads) {
+        expect(columns).toContain(
+          `parts:transaction_parts!parts_transaction_fkey(${columnsOfParts})`,
+        );
+      }
     },
   );
 

@@ -38,7 +38,7 @@ const REFUSED: Record<Refusal | "failed", string> = {
   "row-unfit":
     "This row wasn't saved as a reimbursement, because it was hidden or made part of a transfer since. Reload the page to check the row, then try again.",
   "row-split":
-    "This row wasn't saved as a reimbursement, because it's split into parts. Reload the page to see them.",
+    "This row wasn't saved as a reimbursement, because it's split into parts. You can see them on Transactions.",
   failed: "The reimbursement wasn't saved. Try again.",
 };
 

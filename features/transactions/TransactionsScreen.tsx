@@ -36,7 +36,7 @@ import {
 } from "./filterTransactions";
 import { LinkNotes, LinkTag, ReimbursementTag } from "./LinkTags";
 import { withRowEdit, type RowEditChange } from "./optimisticRows";
-import { partsText, rowKey, useRowParts } from "./SplitParts";
+import { partsText, rowKey, SplitProblem, useRowParts } from "./SplitParts";
 import type {
   TransactionLine,
   TransactionsScreenData,
@@ -159,6 +159,7 @@ function RowTitle({ line }: { line: TransactionLine }) {
         </div>
       )}
       <LinkNotes links={line.links} />
+      <SplitProblem split={line.split} />
       {line.hidden && (
         <div className="text-caption text-muted-foreground">Hidden</div>
       )}

@@ -143,4 +143,11 @@ it("reads the parts with the rows, so a split costs no request", async () => {
   const withSplit = await requests([bill, food]);
   expect(withSplit).toEqual(await requests([food]));
   expect(withSplit.map(([table]) => table)).not.toContain("transaction_parts");
+  // The stand-in database gives back whole parts, whatever was asked for.
+  expect(withSplit).toContainEqual([
+    "transactions",
+    expect.stringContaining(
+      "parts:transaction_parts!parts_transaction_fkey(id, position, amount_minor, type, category_id, note)",
+    ),
+  ]);
 });

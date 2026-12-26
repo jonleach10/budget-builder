@@ -104,9 +104,21 @@ describe("a split row in the list", () => {
       const [found, other] = list.split("<li").slice(1);
       expect(found).toMatch(/Cloud Storage[\s\S]*Housing[\s\S]*-\$2\.99/);
       expect(found).not.toContain("opacity-60");
+      expect(found).toContain('Cloud Storage<span class="sr-only">, matches the filters</span>');
+      expect(other).not.toContain("matches the filters");
       expect(other).toMatch(/No Label[\s\S]*Personal, not in the budget[\s\S]*-\$4\.99/);
       expect(other).toContain("opacity-60");
     }
+  });
+
+  it("says when its parts don't add up to it, closed or open, and only then", () => {
+    const text = "The parts don&#x27;t add up to this row.";
+    const wrong = { ...SPLIT, split: { ...SPLIT.split!, doesntAddUp: true as const } };
+
+    expect(renderList([wrong]).split(text)).toHaveLength(3);
+    url.search = new URLSearchParams("type=spending&category=cat-housing");
+    expect(renderList([wrong]).split(text)).toHaveLength(3);
+    expect(renderList([SPLIT, WHOLE])).not.toContain(text);
   });
 
   it("leaves a row that isn't split as it was", () => {

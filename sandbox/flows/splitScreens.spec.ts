@@ -10,10 +10,19 @@ import { DESKTOP, expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
  * in a month long before the seed's.
  */
 
-const BILL = "00000000-0000-4000-8000-00000000f061";
-const COFFEE = "00000000-0000-4000-8000-00000000f062";
-const SHOP = "00000000-0000-4000-8000-00000000f063";
-const ADDED = [BILL, COFFEE, SHOP];
+const BILL = "00000000-0000-4000-8000-00000000f071";
+const COFFEE = "00000000-0000-4000-8000-00000000f072";
+const SHOP = "00000000-0000-4000-8000-00000000f073";
+/** Its text is only a removed number, so it has no merchant. SPL-08 adds it. */
+const NUMBER = "00000000-0000-4000-8000-00000000f074";
+const ADDED = [BILL, COFFEE, SHOP, NUMBER];
+
+const BILL_PARTS = [
+  ["Cloud Storage", -299, "Housing"],
+  ["Family Music", -1_699, "Entertainment"],
+  ["Language Lessons", -1_299, "Health"],
+  [null, -499, null],
+] as const;
 
 const MONTH = monthsAgo(38);
 /** Combined needs the rate on the first of its month, and the seed's rates start later. */
@@ -29,12 +38,7 @@ test.beforeEach(() => {
     { id: COFFEE, lastFour: "1111", postedOn: `${MONTH}-18`, minor: -650, description: "SAMPLE COFFEE CART", category: "Dining" },
     { id: SHOP, lastFour: "3333", postedOn: `${MONTH}-10`, minor: -3_000, description: "MUSTER LADEN", euro: { rate: "1.0837", baseMinor: -3_251 } },
   ]);
-  splitRow(BILL, [
-    ["Cloud Storage", -299, "Housing"],
-    ["Family Music", -1_699, "Entertainment"],
-    ["Language Lessons", -1_299, "Health"],
-    [null, -499, null],
-  ]);
+  splitRow(BILL, BILL_PARTS);
   splitRow(SHOP, [
     ["MUSTER SEIFE", -1_000, "Groceries"],
     ["MUSTER SOCKEN", -1_000, "Shopping"],
@@ -120,7 +124,9 @@ for (const width of WIDTHS) {
       await page.getByRole("combobox", { name: "Type" }).selectOption("Spending");
       await page.getByRole("combobox", { name: "Category" }).selectOption("Entertainment");
       await expect(page.getByText(/^1 row in /)).toBeVisible();
-      await expect(parts).toContainText("Family Music");
+      await expect(parts.getByText("matches the filters").locator("..")).toHaveText([
+        "Family Music, matches the filters",
+      ]);
       await expectNoSidewaysScroll(page);
       await picture(page, shotName("spl-03-filtered", width));
 
@@ -226,6 +232,31 @@ for (const width of WIDTHS) {
 test.describe("at desktop width", () => {
   test.use({ viewport: DESKTOP });
 
+  test("SPL-06 a row that another tab split refuses a type, then takes its label", async ({ page }) => {
+    splitRow(BILL, []);
+    await openTransactions(page);
+    await page.getByRole("button", { name: "Edit SAMPLE APP STORE" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Label", { exact: true }).fill("App bill");
+    await dialog.getByLabel("Type", { exact: true }).selectOption({ label: "Income" });
+    splitRow(BILL, BILL_PARTS);
+
+    await dialog.getByRole("button", { name: "Save Row" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(
+      "This row wasn't saved, because it's split into parts and each part has its own type and category. You can see the parts on Transactions.",
+    );
+    await expect(dialog).toContainText("This row is split into 4 parts.");
+    await expect(dialog.getByRole("combobox")).toHaveCount(0);
+    await picture(page, "spl-06-refused");
+
+    await dialog.getByRole("button", { name: "Save Row" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(sql(`select type || ' ' || note from public.transactions where id = '${BILL}'`)).toBe(
+      "split App bill",
+    );
+    await expect(rowOf(page, "App bill")).toContainText("SAMPLE APP STORE");
+  });
+
   test("SPL-07 a category that a part uses can't be deleted, and says so", async ({ page }) => {
     const category = "Split check";
     const remove = page.getByRole("button", { name: `Delete ${category}`, exact: true });
@@ -276,5 +307,27 @@ test.describe("at desktop width", () => {
     await openTransactions(page);
     await toggleOf(page, "Show 4 Parts", "SAMPLE APP STORE").click();
     await expect(partsOf(page, "SAMPLE APP STORE").getByRole("listitem")).toHaveCount(4);
+  });
+
+  test("SPL-08 No Merchant says why a row that another tab split wasn't saved", async ({ page }) => {
+    addRows([
+      { id: NUMBER, lastFour: "1111", postedOn: `${MONTH}-20`, minor: -1_234, description: "[REDACTED]" },
+    ]);
+    await open(page, "/review?section=no-merchant", "Review Inbox");
+    const card = page.getByRole("region", { name: /^Row from / }).filter({ hasText: "-$12.34" });
+    await card.getByLabel("Category").selectOption({ label: "Housing" });
+    splitRow(NUMBER, [
+      ["Cloud Storage", -1_000, "Health"],
+      [null, -234, null],
+    ]);
+
+    await card.getByRole("button", { name: "Save Row" }).click();
+    // The row is decided, so its card goes, and the page has to say what happened.
+    await expect(card).toHaveCount(0);
+    await expect(page.getByRole("main").getByRole("status")).toHaveText(
+      "[REDACTED] This row wasn't saved, because it's split into parts and each part has its own type and category. You can see the parts on Transactions.",
+    );
+    await picture(page, "spl-08-no-merchant");
+    expect(sql(`select type from public.transactions where id = '${NUMBER}'`)).toBe("split");
   });
 });

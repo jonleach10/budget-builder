@@ -6,8 +6,10 @@ import type { TransactionType } from "@/features/categorize/transactionType";
 import type { StoredTransaction } from "@/features/import/storedTransactions";
 import { TYPE_LABELS } from "@/features/rules/rules";
 import { formatMoney, type Money } from "@/lib/money";
+import { inPositionOrder } from "@/lib/ordering";
 import { keptPaymentsFrom, type KeptPayments } from "@/features/reimbursements/keptPayments";
 import type { NamedLink } from "@/features/reimbursements/readLinks";
+import { checkSplit } from "@/features/splits/checkSplit";
 import { partsOfRows, type StoredPart } from "@/features/splits/readParts";
 import { sharedParts } from "@/features/splits/splitRows";
 import { rowLinksFrom, type RowLinks } from "./rowLinks";
@@ -32,6 +34,11 @@ export type RowSplit = {
   parts: PartLine[];
   /** The IDs of the parts a filter or the search found. Left out while nothing looks for one. */
   found?: readonly string[];
+  /**
+   * The parts are stored wrong. This list adds nothing up, so it still shows the
+   * row and says so, where a figure would stop.
+   */
+  doesntAddUp?: true;
 };
 
 export type TransactionLine = RowTitle & KeptPayments & {
@@ -141,7 +148,7 @@ function amountsOf({
 
 const PERSONAL_PART = "Personal, not in the budget";
 
-/** Nothing for a row that isn't split. Throws when the parts don't add up to the row. */
+/** Nothing for a row that isn't split. */
 function splitOf(
   { id, type, amount, base, parts }: TransactionsRow,
   categoryNames: ReadonlyMap<string, string>,
@@ -149,9 +156,16 @@ function splitOf(
   if (type !== "split" || parts === undefined) return {};
 
   const stored = partsOfRows([{ id, currency: amount.currency, parts }], (category) => category);
+  const { problem } = checkSplit(amount, stored.map((part) => part.amount));
+  // Only parts that add up have a share of a foreign row's dollars.
+  const shown =
+    problem === null
+      ? sharedParts({ amount, base }, stored)
+      : inPositionOrder(stored).map((part) => ({ ...part, base: part.amount }));
   return {
     split: {
-      parts: sharedParts({ amount, base }, stored).map((part) => ({
+      ...(problem === null ? {} : { doesntAddUp: true as const }),
+      parts: shown.map((part) => ({
         id: part.id,
         name: part.name,
         type: part.type,

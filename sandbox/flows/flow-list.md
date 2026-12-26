@@ -2290,7 +2290,7 @@ No screen makes a split yet, so these put theirs straight into the sandbox's dat
 3. Select Spending in Type, then Entertainment, which one part has.
 4. Select All Types, and search for part of another part's name.
 
-**Result**: in step 1 it's one row with the bank's -$37.96, a Split badge and 4 Parts, and the subtitle counts 3 rows. In step 2 the parts show in order, each with its name, category and amount. The Personal one says "No Label" and "Personal, not in the budget". The subtitle still counts 3 rows. In steps 3 and 4 only this row is left, and it's open. The parts that don't fit are dimmed.
+**Result**: in step 1 it's one row with the bank's -$37.96, a Split badge and 4 Parts, and the subtitle counts 3 rows. In step 2 the parts show in order, each with its name, category and amount. The Personal one says "No Label" and "Personal, not in the budget". The subtitle still counts 3 rows. In steps 3 and 4 only this row is left, and it's open. The parts that don't fit are dimmed, and a screen reader says which one matches the filters.
 
 ### SPL-04 A split charge in every figure
 
@@ -2331,8 +2331,9 @@ No screen makes a split yet, so these put theirs straight into the sandbox's dat
 1. Click Edit on the app store's row, enter a label and click Save Row.
 2. Click Edit again, select Hide this row from totals and click Save Row.
 3. Open Overview for the month, then Transactions with Show Hidden.
+4. At desktop width, with the row not split yet, open Edit Row, enter a label and select Income. Split the row in the sandbox's database, as another tab would. Click Save Row twice.
 
-**Result**: in step 1 Edit Row says the row is split into 4 parts, and has no Type or Category. The label shows with the bank text under it, and all four parts are still there. In step 2 the row leaves the list. In step 3 Spent is $6.50, and the hidden row still has its parts.
+**Result**: in step 1 Edit Row says the row is split into 4 parts, and has no Type or Category. The label shows with the bank text under it, and all four parts are still there. In step 2 the row leaves the list. In step 3 Spent is $6.50, and the hidden row still has its parts. In step 4 the first click is refused because the row is split, and Edit Row then has no Type or Category. The second click saves the label alone, and the row stays split.
 
 ### SPL-07 Delete a category that a part uses
 
@@ -2358,8 +2359,9 @@ No screen makes a split yet, so these put theirs straight into the sandbox's dat
 1. Look for the row under Merchants, No Merchant and Possible Transfers.
 2. Open Possible Duplicates, and click Dismiss on it.
 3. Open Transactions for its month.
+4. Open No Merchant with a row whose text is only a removed number, and select a category for it. Split the row in the sandbox's database, as another tab would. Click Save Row.
 
-**Result**: in step 1 it's in none of them, because a split row is decided. In step 2 it's listed with the bank's amount, and leaves. In step 3 it's still split into its 4 parts.
+**Result**: in step 1 it's in none of them, because a split row is decided. In step 2 it's listed with the bank's amount, and leaves. In step 3 it's still split into its 4 parts. In step 4 the row's card leaves, and a notice above the list names the row and says it wasn't saved, because it's split into parts.
 
 ## A user with no rows
 

@@ -235,7 +235,7 @@ _In code_: `total` from `tripTotals`.
 
 ## Splits
 
-Every figure and list uses a split row's parts. No screen can make, change or remove a split yet, and nothing uses the suggestions under Due.
+Every figure uses a split row's parts, and so do the lists that say what was spent. The Review inbox shows such a row with the bank's amount alone. No screen can make, change or remove a split yet, and nothing uses the suggestions under Due.
 
 **Split**:
 One bank row divided into parts, such as an app store bill with four purchases. The parts have the row's sign and add up to it to the cent, and there are at least two. They count in the row's place, in its month. The bank's amount never changes, and it's still one row and one visit. A split row is decided, so it never needs review, and its own type and category can't be changed. Hiding it hides every part.
