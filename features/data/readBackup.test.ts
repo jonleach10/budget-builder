@@ -13,11 +13,13 @@ const DAMAGED = "This backup file is damaged or incomplete, so nothing was resto
 /** A whole backup with one category and one settings row. Synthetic, as is every value here. */
 function backup() {
   return {
-    formatVersion: 2 as unknown,
+    formatVersion: 3 as unknown,
     madeAt: "2026-12-24T08:15:30.000Z" as unknown,
     counts: {
       accounts: 0,
       categories: 1,
+      trips: 0,
+      trip_categories: 0,
       transactions: 0,
       reimbursement_links: 0,
       rules: 0,
@@ -28,6 +30,8 @@ function backup() {
     rows: {
       accounts: [],
       categories: [{ id: CATEGORY, user_id: USER, name: "Groceries", position: 0 }],
+      trips: [],
+      trip_categories: [],
       transactions: [],
       reimbursement_links: [],
       rules: [],
@@ -104,18 +108,18 @@ describe("reading a backup to restore", () => {
   });
 
   it("refuses an older format, naming both numbers and where the steps for it are", () => {
-    expect(readBackup(zip(changed((data) => (data.formatVersion = 1))))).toEqual({
+    expect(readBackup(zip(changed((data) => (data.formatVersion = 2))))).toEqual({
       ok: false,
       message:
-        "This backup is in format 1 and this script restores format 2, so nothing was restored. Follow \"Restore an older backup\" in docs/restore.md.",
+        "This backup is in format 2 and this script restores format 3, so nothing was restored. Follow \"Restore an older backup\" in docs/restore.md.",
     });
   });
 
   it("refuses a newer format, and says to update the code", () => {
-    expect(readBackup(zip(changed((data) => (data.formatVersion = 3))))).toEqual({
+    expect(readBackup(zip(changed((data) => (data.formatVersion = 4))))).toEqual({
       ok: false,
       message:
-        "This backup is in format 3 and this script restores format 2, so nothing was restored. Get the newest code with step 3 in docs/restore.md, then run the restore again.",
+        "This backup is in format 4 and this script restores format 3, so nothing was restored. Get the newest code with step 3 in docs/restore.md, then run the restore again.",
     });
   });
 
@@ -157,6 +161,9 @@ describe("reading a backup to restore", () => {
     ["transactions", { account_id: NOT_IN_FILE }],
     ["transactions", { account_id: ACCOUNT, category_id: NOT_IN_FILE }],
     ["transactions", { account_id: ACCOUNT, suggested_category_id: NOT_IN_FILE }],
+    ["transactions", { account_id: ACCOUNT, trip_id: NOT_IN_FILE }],
+    ["transactions", { account_id: ACCOUNT, trip_category_id: NOT_IN_FILE }],
+    ["trip_categories", { trip_id: NOT_IN_FILE }],
     ["rules", { category_id: NOT_IN_FILE }],
     ["budget_amounts", { category_id: NOT_IN_FILE }],
     ["reimbursement_links", { payment_id: NOT_IN_FILE }],

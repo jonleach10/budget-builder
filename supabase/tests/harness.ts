@@ -94,13 +94,41 @@ export function insertLinkedRows(user: TestUser): string {
       values ('${user.id}', '${reimbursement}', '${payment}', 500, 'USD', 500, 'USD')`;
 }
 
-function seedUser(user: TestUser): string {
+
+/** The IDs of a trip, its one category and a row in it. */
+export function tripIds(user: TestUser) {
+  const id = (last: string) => `${user.accountId.slice(0, -1)}${last}`;
+  return { trip: id("8"), category: id("9"), row: id("3") };
+}
+
+/** A trip with one planned category, and a $12.50 payment in it. */
+export function insertTrip(user: TestUser): string {
+  const { trip, category, row } = tripIds(user);
+  return `
+    insert into public.trips (id, user_id, name) values ('${trip}', '${user.id}', 'Synthetic Trip');
+    insert into public.trip_categories (id, user_id, trip_id, name, planned_minor)
+      values ('${category}', '${user.id}', '${trip}', 'Lodging', 60000);
+    ${insertTransaction(user, "in-trip", {
+      id: `'${row}'`,
+      type: "'spending'",
+      trip_id: `'${trip}'`,
+      trip_category_id: `'${category}'`,
+    })}`;
+}
+
+/** A login with one account and one category, for a schema stopped part way. */
+export function insertUser(user: TestUser): string {
   return `
     insert into auth.users (id) values ('${user.id}');
     insert into public.accounts (id, user_id, name, last_four, format, currency, country)
       values ('${user.accountId}', '${user.id}', 'Checking', '1111', 'chase-bank', 'USD', 'US');
     insert into public.categories (id, user_id, name)
-      values ('${user.categoryId}', '${user.id}', 'Groceries');
+      values ('${user.categoryId}', '${user.id}', 'Groceries')`;
+}
+
+function seedUser(user: TestUser): string {
+  return `
+    ${insertUser(user)};
     ${insertTransaction(user, "seeded")};
     insert into public.rules (user_id, match_on, value, category_id)
       values ('${user.id}', 'descriptionContains', 'SYNTHETIC', '${user.categoryId}');
@@ -234,4 +262,34 @@ export async function commitAs<T>(
     result = await work(tx);
   });
   return result as T;
+}
+
+/** Every table, column, rule, policy, trigger, function and right the app's schema has, as text. */
+export async function schemaOf(db: PGlite): Promise<unknown[]> {
+  const { rows } = await db.query(`
+    select conrelid::regclass::text as on_table, conname as name, pg_get_constraintdef(oid) as what
+      from pg_constraint where connamespace = 'public'::regnamespace
+    union all
+    select attrelid::regclass::text, attname, format_type(atttypid, atttypmod) || attnotnull || coalesce(attacl::text, '')
+      from pg_attribute join pg_class on pg_class.oid = attrelid
+      where relnamespace = 'public'::regnamespace and relkind = 'r' and attnum > 0 and not attisdropped
+    union all
+    select polrelid::regclass::text, polname, polpermissive || polcmd::text || polroles::regrole[]::text
+      || pg_get_expr(polqual, polrelid) || pg_get_expr(polwithcheck, polrelid) from pg_policy
+    union all
+    select tgrelid::regclass::text, tgname, pg_get_triggerdef(oid) from pg_trigger where not tgisinternal
+    union all
+    select 'function', proname, pg_get_functiondef(oid) || coalesce(proacl::text, '')
+      from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f'
+    union all
+    select 'table', relname, coalesce(relacl::text, '') || relrowsecurity
+      from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'i')
+    order by 1, 2, 3`);
+  return rows;
+}
+
+/** The lines a migration's own comment gives to undo it. */
+export function undoLinesIn(file: string): string {
+  const text = readFileSync(join(MIGRATIONS_DIR, file), "utf8");
+  return [...text.matchAll(/^-- undo: (.*)$/gm)].map(([, line]) => line).join("\n");
 }

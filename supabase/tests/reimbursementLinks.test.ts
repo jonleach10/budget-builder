@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import type { PGlite, Transaction } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -6,12 +5,17 @@ import {
   commitAs,
   createDatabaseBefore,
   createTestDatabase,
+  insertLinkedRows,
   insertTransaction,
+  insertUser,
+  linkedIds,
   LOGGED_OUT,
   OTHER,
   OWNER,
   passwordOnly,
   runAs,
+  schemaOf,
+  undoLinesIn,
   withMfa,
 } from "./harness";
 
@@ -394,9 +398,7 @@ describe("the migration", () => {
   it("replaces the one check on a row's type, and changes no stored row", async () => {
     const older = await createDatabaseBefore(MIGRATION);
     await older.exec(`
-      insert into auth.users (id) values ('${OWNER.id}');
-      insert into public.accounts (id, user_id, name, last_four, format, currency, country)
-        values ('${OWNER.accountId}', '${OWNER.id}', 'Checking', '1111', 'chase-bank', 'USD', 'US');
+      ${insertUser(OWNER)};
       ${insertTransaction(OWNER, "stored", { type: "'income'", amount_minor: "500" })};
       ${insertTransaction(OWNER, "in-review")};
     `);
@@ -416,38 +418,20 @@ describe("the migration", () => {
     await older.close();
   });
 
-
-  /** Every table, rule, trigger, function and right the app's schema has, as text. */
-  async function schemaOf(database: PGlite): Promise<unknown[]> {
-    const { rows } = await database.query(`
-      select conrelid::regclass::text as on_table, conname as name, pg_get_constraintdef(oid) as what
-        from pg_constraint where connamespace = 'public'::regnamespace
-      union all
-      select tgrelid::regclass::text, tgname, pg_get_triggerdef(oid) from pg_trigger where not tgisinternal
-      union all
-      select 'function', proname, pg_get_functiondef(oid) || coalesce(proacl::text, '')
-        from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f'
-      union all
-      select 'table', relname, coalesce(relacl::text, '') || relrowsecurity
-        from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'i')
-      order by 1, 2, 3`);
-    return rows;
-  }
-
   it("can be undone with its own lines, which bring back the old schema and send reimbursements to review", async () => {
-    const own = (await db.clone()) as PGlite;
-    await commitAs(own, withMfa(OWNER), (tx) =>
-      setReimbursement(tx, "friend", [{ payment: idOf("dinner"), amount: 10000 }]),
-    );
-    const file = readFileSync(new URL(`../migrations/${MIGRATION}`, import.meta.url), "utf8");
-    const undo = [...file.matchAll(/^-- undo: (.*)$/gm)].map(([, line]) => line).join("\n");
+    const own = await createDatabaseBefore(MIGRATION);
+    const before = await schemaOf(own);
+    await own.exec(insertUser(OWNER));
+    await applyMigration(own, MIGRATION);
+    await own.exec(insertLinkedRows(OWNER));
 
-    await own.exec(undo);
+    await own.exec(undoLinesIn(MIGRATION));
 
-    const older = await createDatabaseBefore(MIGRATION);
-    expect(await schemaOf(own)).toEqual(await schemaOf(older));
-    const { rows } = await own.query("select type from public.transactions where id = $1", [idOf("friend")]);
+    expect(await schemaOf(own)).toEqual(before);
+    const { rows } = await own.query("select type from public.transactions where id = $1", [
+      linkedIds(OWNER).reimbursement,
+    ]);
     expect(rows).toEqual([{ type: null }]);
-    await Promise.all([own.close(), older.close()]);
+    await own.close();
   });
 });
