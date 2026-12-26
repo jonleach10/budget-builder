@@ -128,19 +128,28 @@ describe("routeRequest", () => {
       },
     );
 
-    it("sends a full session from the intro to the Overview", async () => {
-      const response = await routeRequest(requestFor("/"), connectAs("aal2"));
+    it.each(["", "?month=2026-10&view=germany"])(
+      "sends a full session from the intro to the Overview, with the %j of an old bookmark",
+      async (query) => {
+        const response = await routeRequest(requestFor(`/${query}`), connectAs("aal2"));
 
-      expect(response.status).toBe(307);
-      expect(response.headers.get("location")).toBe("http://localhost:3000/overview");
-    });
+        expect(response.status).toBe(307);
+        expect(response.headers.get("location")).toBe(`http://localhost:3000/overview${query}`);
+      },
+    );
 
-    it.each(PUBLIC)("still wants a login for a save sent to %s", async (path) => {
-      const save = new NextRequest(`http://localhost:3000${path}`, { method: "POST" });
-      const response = await routeRequest(save, connectAs(null));
+    it("answers a HEAD as it does a GET, and wants a login for anything else", async () => {
+      for (const path of PUBLIC) {
+        const asked = (method: string) =>
+          routeRequest(new NextRequest(`http://localhost:3000${path}`, { method }), connectAs(null));
 
-      expect(response.headers.get("x-middleware-next")).toBeNull();
-      expect(response.headers.get("location")).toBe("http://localhost:3000/login");
+        expect((await asked("HEAD")).headers.get("x-middleware-next"), path).toBe("1");
+        for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
+          const response = await asked(method);
+          expect(response.headers.get("x-middleware-next"), `${method} ${path}`).toBeNull();
+          expect(response.headers.get("location"), `${method} ${path}`).toBe("http://localhost:3000/login");
+        }
+      }
     });
   });
 });

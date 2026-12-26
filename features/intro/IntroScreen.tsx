@@ -44,12 +44,11 @@ const footerLink =
  */
 export function IntroScreen() {
   return (
-    <div className="relative min-h-screen overflow-hidden">
-      <div className="glass-spotlight pointer-events-none absolute inset-x-0 top-0 h-160 opacity-60" aria-hidden="true" />
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-190 bg-[linear-gradient(var(--color-frost-wash)_1px,transparent_1px),linear-gradient(90deg,var(--color-frost-wash)_1px,transparent_1px)] mask-[radial-gradient(ellipse_at_top,black_25%,transparent_70%)] bg-size-[80px_80px]"
-        aria-hidden="true"
-      />
+    <div className="relative min-h-screen">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+        <div className="glass-spotlight absolute inset-x-0 top-0 h-160 mask-[linear-gradient(black_40%,transparent)] opacity-60" />
+        <div className="absolute inset-x-0 top-0 h-190 bg-[linear-gradient(var(--color-frost-wash)_1px,transparent_1px),linear-gradient(90deg,var(--color-frost-wash)_1px,transparent_1px)] mask-[radial-gradient(ellipse_at_top,black_25%,transparent_70%)] bg-size-[80px_80px]" />
+      </div>
 
       <div className="relative mx-auto flex max-w-[1200px] flex-col px-4 sm:px-6">
         <header className="flex min-h-14 items-center justify-between gap-4 sm:min-h-18">

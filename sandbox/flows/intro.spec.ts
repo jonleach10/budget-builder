@@ -132,6 +132,15 @@ test.describe("logged out", () => {
       expect(refused.status(), path).toBe(307);
       expect(refused.headers().location, path).toMatch(/\/login$/);
     }
+
+    // Next takes the ending off before the proxy sees it, so the page's own check has to stop these.
+    for (const path of ["/.rsc", "/manifest.webmanifest.rsc"]) {
+      const answer = await get(path);
+      const text = await answer.text();
+      if (answer.status() === 307) expect(answer.headers().location, path).toMatch(/\/login$/);
+      else expect(text, path).toContain("NEXT_REDIRECT;replace;/login");
+      expect(text, path).not.toMatch(/[$€][\d,]+\.\d\d/);
+    }
   });
 });
 
@@ -141,4 +150,8 @@ test("PUB-02 the owner, logged in, goes straight from / to the Overview", async 
   await expect(page).toHaveURL(`http://${LOCAL_HOST}/overview`);
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
   expect(await robotsOf(page)).toBe("noindex, nofollow");
+
+  // A bookmark from when the Overview was here.
+  await page.goto("/?month=2026-10&view=combined");
+  await expect(page).toHaveURL(`http://${LOCAL_HOST}/overview?month=2026-10&view=combined`);
 });

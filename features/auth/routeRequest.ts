@@ -2,7 +2,7 @@ import type { CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { checkSession } from "./checkSession";
 import type { AuthReader, SessionCheck } from "./readAuthStage";
-import { isPublicPath, LOGIN_UNAVAILABLE_PATH, routeFor } from "./routeFor";
+import { HOME_PATH, INTRO_PATH, isPublicPath, LOGIN_UNAVAILABLE_PATH, routeFor } from "./routeFor";
 
 export type CookieAdapter = {
   getAll(): { name: string; value: string }[];
@@ -45,8 +45,13 @@ function answerInstead(request: NextRequest, stage: SessionCheck): NextResponse 
   if (stage !== "signed-in" && isPublicRead(request)) return null;
   if (stage === "unchecked") return refuseUnchecked(request);
 
-  const target = routeFor(request.nextUrl.pathname, stage);
-  return target === null ? null : NextResponse.redirect(new URL(target, request.url));
+  const { pathname, search } = request.nextUrl;
+  const target = routeFor(pathname, stage);
+  if (target === null) return null;
+  const address = new URL(target, request.url);
+  // The Overview used to be at the intro's address, so a bookmark there can name a month and view.
+  if (pathname === INTRO_PATH && target === HOME_PATH) address.search = search;
+  return NextResponse.redirect(address);
 }
 
 /**

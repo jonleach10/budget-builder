@@ -201,10 +201,10 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 - **Start**: `/`.
 - **Automated in**: `intro.spec.ts`, and step 2 in `authOutage.spec.ts`.
 
-1. Go to `/` while logged in.
+1. Go to `/` while logged in, then to `/?month=` with an earlier month, as an old bookmark would.
 2. Pause the login service, let the session expire, then go to `/`.
 
-**Result**: step 1 opens the Overview at `/overview`. Step 2 shows the intro, because nobody can tell who's asking and it holds nothing of the owner's. Owner Log In then shows Login Unavailable.
+**Result**: step 1 opens the Overview at `/overview`, both times, and the second time on that month. Step 2 shows the intro, because nobody can tell who's asking and it holds nothing of the owner's. Owner Log In then shows Login Unavailable.
 
 ### PUB-04 The app in the Dock
 
@@ -215,11 +215,11 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 - **Automated in**: `intro.spec.ts`, step 1 only. The sandbox's browser can't add an app to the Dock.
 
 1. Logged out, ask for `/manifest.webmanifest` and each icon it names.
-2. On a Mac, open the app in Safari, log in, then select File, Add to Dock.
-3. Open Budget Builder from the Dock.
-4. On an iPhone, open the app in Safari, then select Share, Add to Home Screen, and open it from there.
+2. On a Mac, open the app in Safari, logged out, then select File, Add to Dock.
+3. Open Budget Builder from the Dock and log in. Quit it, then open it again.
+4. On an iPhone, open the app in Safari, logged out, then select Share, Add to Home Screen. Open it from there and log in.
 
-**Result**: step 1 gets the app's name, its colors and its icons without a login, and nothing else. In steps 3 and 4 the app opens on the Overview, in a window of its own with its icon. It can ask for a log in the first time.
+**Result**: step 1 gets the app's name, its colors and its icons without a login, and nothing else. In steps 3 and 4 the app opens Log In the first time, then the Overview, in a window of its own with its icon. The login stays after quitting. The app is added logged out because Safari copies its login to it, and two apps on one session can log each other out.
 
 ## Moving around
 
