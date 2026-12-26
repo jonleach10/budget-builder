@@ -75,12 +75,9 @@ async function picture(page: Page, name: string): Promise<void> {
 }
 
 async function expectFigure(page: Page, label: string, value: string): Promise<void> {
-  const figure = page
-    .getByRole("region", { name: "Month summary" })
-    .locator("div")
-    .filter({ has: page.getByText(label, { exact: true }) })
-    .last();
-  await expect(figure).toContainText(value);
+  const summary = page.getByRole("region", { name: "Month summary" });
+  // The figure stands beside its label, in the same box.
+  await expect(summary.getByText(label, { exact: true }).locator("..")).toContainText(value);
 }
 
 async function openOverview(page: Page, month: string): Promise<void> {
