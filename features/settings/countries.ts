@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { HOME_PATH } from "@/features/auth/routeFor";
+import type { Reporter } from "@/features/monitoring/reporter";
+import { DatabaseError } from "@/lib/databaseError";
 
 /**
  * Which countries an owner budgets in. "us-only" hides Germany, EUR and the
@@ -39,7 +41,9 @@ export async function readCountries(
     .from("settings")
     .select("countries")
     .maybeSingle();
-  if (error) throw new Error("Couldn't read settings.");
+  // Not a ReadRowsError: the screens turn that class into "can't be shown", and
+  // without the owner's countries there's no screen to show.
+  if (error) throw new DatabaseError("read-settings");
   const value: unknown = data?.countries ?? null;
   return isCountries(value) ? value : null;
 }
@@ -48,9 +52,14 @@ export async function readCountries(
 export async function saveCountries(
   client: SupabaseClient,
   countries: Countries,
+  report: Reporter,
 ): Promise<"done" | "failed"> {
   const { error } = await client
     .from("settings")
     .upsert({ countries }, { onConflict: "user_id" });
-  return error ? "failed" : "done";
+  if (error) {
+    report(new DatabaseError("save-countries"));
+    return "failed";
+  }
+  return "done";
 }

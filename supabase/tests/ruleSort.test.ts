@@ -10,6 +10,7 @@ import {
 import type { RuleForm } from "@/features/rules/rules";
 import { ruleStore } from "@/features/rules/ruleStore";
 import { rowEditStore } from "@/features/transactions/rowEditStore";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { databaseClient } from "./databaseClient";
 import { createTestDatabase, insertTransaction, OTHER, OWNER } from "./harness";
 
@@ -61,8 +62,8 @@ async function addSource(): Promise<string> {
 function deps(): RuleSortDeps {
   const client = databaseClient(db);
   return {
-    rules: ruleStore(client),
-    rows: rowEditStore(client),
+    rules: ruleStore(client, ignoreReports),
+    rows: rowEditStore(client, ignoreReports),
     // The narrow reads the actions make, run against the real tables.
     loadSource: async () =>
       readReviewSource(client, "2026-11", "us-and-germany", { forSorting: true }),

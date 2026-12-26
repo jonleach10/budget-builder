@@ -28,6 +28,7 @@ export async function readImportAccounts(
           "id, last_four, format, currency",
         ) as unknown as RowQuery<AccountRow>,
     ["id"],
+    { operation: "read-accounts" },
   );
 
   return rows.map((row) => ({
@@ -48,6 +49,7 @@ export function readImportRules(client: SupabaseClient): Promise<RuleRow[]> {
           "id, match_on, value, position, type, category_id",
         ) as unknown as RowQuery<RuleRow>,
     ["id"],
+    { operation: "read-rules" },
   );
 }
 
@@ -61,6 +63,7 @@ export function readImportCategories(
         .from("categories")
         .select("id, name") as unknown as RowQuery<ImportCategory>,
     ["id"],
+    { operation: "read-categories" },
   );
 }
 
@@ -77,6 +80,7 @@ export function readSavedRates(client: SupabaseClient) {
           .gte("rate_date", from)
           .lte("rate_date", to) as unknown as RowQuery<RateRow>,
       ["rate_date"],
+      { operation: "read-rates" },
     );
 
     return Object.fromEntries(rows.map((row) => [row.rate_date, row.rate]));

@@ -35,19 +35,19 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 
 | Route | Screen | Flows |
 | --- | --- | --- |
-| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, NAV-03 |
-| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, NAV-03 |
+| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, NAV-03, ERR-14 |
+| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, NAV-03, ERR-14 |
 | `/login/mfa/setup` | Set Up Authenticator | AUTH-05, AUTH-07, AUTH-08, NAV-03 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02 |
-| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09 |
+| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04 |
 | `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
-| `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07 |
-| `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10 |
-| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09 |
+| `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
+| `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
+| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13 |
 | Any other address | None | NAV-02 |
 
 Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public launch](#before-public-launch).
@@ -1525,6 +1525,20 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 
 **Result**: a backup reads everything twice, so step 3 says "Something changed while the backup was being made, so no file was made. Try the backup again." at the top, scrolled into view, and nothing downloads. Step 4 downloads the file, with Groceries in its new place.
 
+### SET-09 A backup when the app and its database are out of step
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing stored. Step 3 downloads one file.
+- **Start**: `/settings`. On a phone, open it from the menu at the top left.
+- **Automated in**: `backup.spec.ts`, which changes the columns in the database's reply.
+
+1. Click Back Up when the database has a column the app doesn't know, as between a migration and its deployment.
+2. Click Back Up when the database is missing a column the app knows.
+3. Click Back Up when the two are in step.
+
+**Result**: step 1 says "The app is older than its database, so no file was made. Update the app, then try the backup again." at the top, scrolled into view. Step 2 says "The app is newer than its database, so no file was made. Run the new migrations, then try the backup again." Neither downloads anything. Step 3 downloads the file, as in SET-06.
+
 ## Countries
 
 An owner budgets in the US alone or in the US and Germany, and chooses once, at first log in. US Only hides every trace of Germany and deletes nothing. The fake owner has chosen US and Germany, so every flow above runs as before.
@@ -1822,6 +1836,124 @@ What a save does to the form that sent it while it runs, and when its reply is l
 5. On Settings, delete a category with the connection held. Open the menu, let the save fail, and close the menu.
 
 **Result**: once the menu closes in step 3, the notice says the server can't be reached, with Undo still beside it. After Undo works, the notice says the rule was deleted and the rows are back in review, and the failure is gone. In step 4 the notice says how many more rows were sorted, and Sort the Rest is gone. In step 5 the notice says the server can't be reached, in view and with focus.
+
+## When something crashes
+
+Until #77 adds the app's own error page, a crash still shows what it did before. These flows check what leaves the app. The build for ERR-01, ERR-02 and ERR-10 to ERR-14 has a made-up Sentry key whose address is a collector on this machine: start it with `npm run sandbox:prod -- --reports`, and add `--reports` to the flows. Nothing in the sandbox ever reaches Sentry.
+
+### ERR-01 A crash in the browser sends a scrubbed report
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/budget`, last month, US view, with made-up private text in the address, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths.
+
+1. Make the browser's history fail with an error that quotes the private text, then click Germany.
+
+**Result**: the collector gets one report. It names the class of error, the route `/budget`, and the app's own script, line and column. It holds no message, address, private text, browser name or breadcrumb, and it tells Sentry not to work out an IP address. The page asks nothing of any other address.
+
+### ERR-02 A crash on the server sends a scrubbed report
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing. The save never runs.
+- **Start**: as ERR-01.
+- **Automated in**: `errorReports.spec.ts`, at desktop width.
+
+1. Change an amount and click Save Budget, with the save's contents broken on the way, so the server's error quotes them.
+
+**Result**: the collector gets one report from the server, for the route `/budget`, with the same limits as ERR-01.
+
+### ERR-03 Without a key, a crash, a broken import or a failed save sends nothing
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: as ERR-01, on a server without `--reports`, which is the default.
+- **Automated in**: `errorReports.spec.ts`, at desktop width.
+
+1. Do step 1 of ERR-01, step 1 of ERR-02, step 2 of ERR-10, then step 2 of ERR-11.
+
+**Result**: the import and the save show the same messages as with a key. The page asks nothing of any address but the app's and the local Supabase's.
+
+### ERR-04 Source maps aren't served
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/budget`, in production mode.
+- **Automated in**: `errorReports.spec.ts`.
+
+1. Open the address of each script on the page, then the same address with `.map` at the end.
+
+**Result**: each script opens, and each `.map` address gives 404.
+
+### ERR-10 A broken import is reported, and a wrong file isn't
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/import`, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths.
+
+1. Import a CSV that isn't a bank statement.
+2. Take away the app's right to store an import in the sandbox's database, then import good statements.
+
+**Result**: step 1 shows the message from IMP-04, and nothing is sent. Step 2 shows "The import didn't finish. Try again. Rows already stored are skipped.", and the collector gets one report from the server, for the route `/import`. It says the class of error and that `import-transactions` failed. It holds no file name, no row and nothing the database said.
+
+If a run is stopped halfway, imports, adding a category or the Rules screen can stay broken in the sandbox. `npm run sandbox:flows -- errorReports.spec.ts` puts it right, because each test there gives every right back at its end.
+
+### ERR-11 A save the database refuses is reported, and a taken name isn't
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/settings`, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths.
+
+1. Add a category with the name of one that exists.
+2. Take away the app's right to add a category in the sandbox's database, then add one with a new name.
+
+**Result**: step 1 says the name is taken, as in SET-01, and nothing is sent. Step 2 says "The category wasn't saved. Try again.", and the collector gets one report from the server, for the route `/settings`. It says the class of error and that `add-category` failed. It holds neither name and nothing the database said.
+
+### ERR-12 A screen that can't be read is reported
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: any page, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths.
+
+1. Take away the app's right to read the rules in the sandbox's database, then open `/rules` by its address.
+
+**Result**: the screen says "The rules can't be loaded. Reload the page to try again.", and the collector gets one report from the server, for the route `/rules`. It says that `read-rules` failed, and holds nothing the database said.
+
+### ERR-13 A backup that comes back short is reported
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing. No file is downloaded.
+- **Start**: `/settings`, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths, which drops one row from the database's reply.
+
+1. Click Back Up, with a row missing from the reply for transactions.
+
+**Result**: the message is step 2's from SET-07. The collector gets one report from the browser, for the route `/settings`. It says the class of error and `table-incomplete`. It holds no merchant, no amount and no table's name.
+
+### ERR-14 A login service that can't be reached is reported, and a wrong password or code isn't
+
+- **Session**: None. Log in as the second user.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/login`, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths, which cuts the log-in request off in step 2.
+
+1. Log in with a wrong password.
+2. Log in with the right one while the login service can't be reached.
+3. Log in with the service back, and enter a wrong code.
+
+**Result**: steps 1 and 3 show the messages from AUTH-02 and AUTH-03, and nothing is sent. Step 2 says "The login service can't be reached. Check your connection and try again.", and the collector gets one report from the browser, for the route `/login`. It says the class of error and `log-in`. It holds no email address, no password and no code.
 
 ## A user with no rows
 

@@ -163,8 +163,20 @@ describe("an app page", () => {
     page.recording = recording;
     page.events = [];
 
-    await expect(SettingsPage()).rejects.toThrow("Couldn't read settings.");
+    await expect(SettingsPage()).rejects.toMatchObject({ code: "read-settings" });
   });
+
+  it.each([...PAGES, ["Settings", () => SettingsPage()]] as const)(
+    "%s stops on a failed settings read, so it's reported, and never says it can't be shown",
+    async (_name, render) => {
+      page.recording = recordingClient(
+        { ...screenTables(SEED), settings: [{ countries: "us-only" }] },
+        { failingTable: "settings" },
+      );
+
+      await expect(render()).rejects.toMatchObject({ name: "DatabaseError", code: "read-settings" });
+    },
+  );
 
   it("starts Review's reads with the countries setting still running", async () => {
     setUp("us-and-germany");

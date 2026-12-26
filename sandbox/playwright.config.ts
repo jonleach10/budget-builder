@@ -24,6 +24,11 @@ export default defineConfig({
   projects: [
     { name: "seed", testMatch: "seed.setup.ts" },
     {
+      name: "restore",
+      testMatch: "restore.check.ts",
+      use: { ...devices["Desktop Safari"] },
+    },
+    {
       name: "sign-in",
       testMatch: "signIn.setup.ts",
       use: { ...devices["Desktop Safari"] },

@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
+import { expectReports } from "@/features/monitoring/__fixtures__/expectReports";
 import { recordingClient } from "@/lib/__fixtures__/recordingClient";
+import { REFUSED, replyingClient } from "@/lib/__fixtures__/replyingClient";
 import { ReadRowsError } from "@/lib/readAllRows";
 import {
   hasStoredRows,
@@ -425,6 +427,15 @@ describe("Review's reads", () => {
       ids.slice(100, 200),
       ids.slice(200),
     ]);
+  });
+
+  it("name the read by ID when it fails, and nothing else", async () => {
+    const id = "11111111-2222-4333-8444-555555555555";
+
+    const failure = await readReviewRowsById(replyingClient(REFUSED), [id]).catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({ name: "ReadRowsError", code: "read-rows-by-id" });
+    expectReports([failure], ["read-rows-by-id"]);
   });
 
   it("make no request for no IDs", async () => {

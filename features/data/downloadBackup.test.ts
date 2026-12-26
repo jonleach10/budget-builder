@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { downloadBackup } from "./downloadBackup";
 import type { BackupFile } from "./makeBackup";
 
@@ -11,6 +12,7 @@ describe("downloadBackup", () => {
     const notice = await downloadBackup({
       load: async () => async () => ({ ok: true, file: FILE }),
       save,
+      report: ignoreReports,
     });
 
     expect(save.mock.calls).toEqual([[FILE]]);
@@ -26,6 +28,7 @@ describe("downloadBackup", () => {
     const notice = await downloadBackup({
       load: async () => async () => ({ ok: false, message: "The rules table came back incomplete." }),
       save,
+      report: ignoreReports,
     });
 
     expect(save).not.toHaveBeenCalled();
@@ -41,6 +44,7 @@ describe("downloadBackup", () => {
     const notice = await downloadBackup({
       load: () => Promise.reject(new Error("SYNTHETIC chunk address")),
       save,
+      report: ignoreReports,
     });
 
     expect(save).not.toHaveBeenCalled();
@@ -56,6 +60,7 @@ describe("downloadBackup", () => {
       save: () => {
         throw new Error("SYNTHETIC browser text");
       },
+      report: ignoreReports,
     });
 
     expect(notice).toEqual({

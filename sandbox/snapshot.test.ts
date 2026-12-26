@@ -89,13 +89,14 @@ describe("seedFilesFrom", () => {
 
 describe("flowArgs", () => {
   it("runs every flow from the copy by default", () => {
-    expect(flowArgs([])).toEqual({ reseed: false, specs: [] });
-    expect(flowArgs(["--prod"])).toEqual({ reseed: false, specs: [] });
+    expect(flowArgs([])).toEqual({ reseed: false, reports: false, specs: [] });
+    expect(flowArgs(["--prod"])).toEqual({ reseed: false, reports: false, specs: [] });
   });
 
   it("takes spec files by name, and --reseed", () => {
     expect(flowArgs(["--prod", "budget.spec.ts", "--reseed", "flows/review"])).toEqual({
       reseed: true,
+      reports: false,
       specs: ["budget.spec.ts", "flows/review"],
     });
   });

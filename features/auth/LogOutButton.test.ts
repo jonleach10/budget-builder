@@ -1,6 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { expectReports } from "@/features/monitoring/__fixtures__/expectReports";
+import { fakeReporter, ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 
 // Records whether anything loaded the browser client's module.
 const loaded = vi.hoisted(() => ({ browserAuth: false }));
@@ -40,6 +42,7 @@ describe("logOut", () => {
         return { ok: true };
       },
       leave: () => steps.push("leave"),
+      report: ignoreReports,
     });
 
     expect(message).toBeNull();
@@ -49,25 +52,32 @@ describe("logOut", () => {
   it("stays, with the sign-out's message, when signing out fails", async () => {
     const { logOut } = await import("./LogOutButton");
     const leave = vi.fn();
+    const { report, reported } = fakeReporter();
     const message = await logOut({
       loadSignOut: async () => async () => ({ ok: false, message: "No connection." }),
       leave,
+      report,
     });
 
     expect(message).toBe("No connection.");
+    // signOut reports for itself.
+    expectReports(reported, []);
     expect(leave).not.toHaveBeenCalled();
   });
 
   it("stays, with a message, when the sign-out code can't load", async () => {
     const { logOut, LOG_OUT_UNAVAILABLE } = await import("./LogOutButton");
     const leave = vi.fn();
+    const { report, reported } = fakeReporter();
     const message = await logOut({
-      loadSignOut: () => Promise.reject(new TypeError("Failed to fetch chunk")),
+      loadSignOut: () => Promise.reject(new TypeError("SAMPLE chunk")),
       leave,
+      report,
     });
 
     expect(message).toBe(LOG_OUT_UNAVAILABLE);
     expect(message).toBe("Log Out didn't finish. Reload the page and try again.");
+    expectReports(reported, ["load-log-out"]);
     expect(leave).not.toHaveBeenCalled();
   });
 });

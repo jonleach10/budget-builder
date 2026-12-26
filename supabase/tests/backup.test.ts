@@ -10,6 +10,8 @@ import {
   type BackupTableName,
 } from "@/features/data/backupFormat";
 import { makeBackup, type BackupResult } from "@/features/data/makeBackup";
+import { readBackup } from "@/features/data/readBackup";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { apiReads, type ApiReadOptions } from "./apiReads";
 import {
   createTestDatabase,
@@ -72,7 +74,7 @@ function backUp(
   session: Session = withMfa(OWNER),
   options: ApiReadOptions = {},
 ): Promise<BackupResult> {
-  return makeBackup(apiReads(from, session, options), MADE_AT);
+  return makeBackup(apiReads(from, session, options), MADE_AT, ignoreReports);
 }
 
 /** The files in the zip, by name. */
@@ -243,6 +245,55 @@ describe("a backup that can't be whole", () => {
         "The backup didn't finish, so no file was made. Check your connection and try again.",
     });
   });
+});
+
+/**
+ * A migration runs on hosted before its code ships, and an older app works with
+ * the newer tables. A file made then would hold a column its format doesn't
+ * have, and no restore would take it.
+ */
+describe("a backup when the app and its database are out of step", () => {
+  /** What the backup says, or that a restore takes its file. Never prints a zip. */
+  async function saidAfter(sql: string): Promise<string> {
+    const changed = await createTestDatabase();
+    await changed.exec(sql);
+    const result = await backUp(changed);
+    // Left open, it holds about 200 MB for as long as the worker runs.
+    await changed.close();
+    if (!result.ok) return result.message;
+    return readBackup(result.file.bytes).ok ? "a file a restore takes" : "a file a restore refuses";
+  }
+
+  it.each([
+    ["settings", "alter table public.settings add column extra timestamptz"],
+    [
+      "transactions, holding text",
+      "alter table public.transactions add column extra text default 'SYNTHETIC SHOP'",
+    ],
+  ])("gives no file when the database has a new column in %s", async (_table, sql) => {
+    await expect(saidAfter(sql)).resolves.toBe(
+      "The app is older than its database, so no file was made. Update the app, then try the backup again.",
+    );
+  }, 30_000);
+
+  it("gives no file when the database is missing a column the app knows", async () => {
+    await expect(
+      saidAfter("alter table public.settings drop column countries"),
+    ).resolves.toBe(
+      "The app is newer than its database, so no file was made. Run the new migrations, then try the backup again.",
+    );
+  }, 30_000);
+
+  it("can't see a new column in a table with no rows, and gives a file that still restores", async () => {
+    // The API sends columns only with rows. Nothing is left out, because there's no row to hold a value.
+    await expect(
+      saidAfter("delete from public.rules; alter table public.rules add column extra text"),
+    ).resolves.toBe("a file a restore takes");
+  }, 30_000);
+
+  it("gives a file a restore takes when the two are in step", async () => {
+    await expect(saidAfter("select 1")).resolves.toBe("a file a restore takes");
+  }, 30_000);
 });
 
 describe("the backup format, against the real schema", () => {

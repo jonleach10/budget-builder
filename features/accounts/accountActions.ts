@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession, serverClient } from "@/features/auth/requireSession";
+import { reportFrom } from "@/features/monitoring/report";
 import type { ActionResult } from "@/lib/actionResult";
 import {
   addAccount,
@@ -10,6 +11,9 @@ import {
   type NewAccountInput,
 } from "./accountChanges";
 import { accountStore } from "./accountStore";
+
+/** Setup saves here too, and its reports name Accounts, because an action isn't told its page. */
+const report = reportFrom("/accounts");
 
 /**
  * Accounts show on Accounts, Import's matching, Transactions' filter, the Review
@@ -28,7 +32,7 @@ export async function addAccountAction(
     typeof input === "object" && input !== null
       ? input
       : { kind: "", name: "", lastFour: "" };
-  const result = await addAccount(accountStore(await serverClient()), fields);
+  const result = await addAccount(accountStore(await serverClient(), report), fields);
   if (result.ok) refreshPages();
   return result;
 }
@@ -39,7 +43,7 @@ export async function renameAccountAction(
   name: string,
 ): Promise<ActionResult> {
   await requireSession();
-  const result = await renameAccount(accountStore(await serverClient()), id, name);
+  const result = await renameAccount(accountStore(await serverClient(), report), id, name);
   if (result.ok) refreshPages();
   return result;
 }

@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { StoredTransactionRow } from "@/features/import/storedTransactions";
+import { expectReports } from "@/features/monitoring/__fixtures__/expectReports";
+import { takeReports } from "@/features/monitoring/__fixtures__/reportsByRoute";
+import { DatabaseError } from "@/lib/databaseError";
 import { loadReviewInbox } from "./loadReviewInbox";
 
 const session = vi.hoisted(() => ({ client: null as unknown }));
@@ -7,6 +10,7 @@ const session = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock("@/features/auth/requireSession", () => ({
   serverClient: async () => session.client,
 }));
+vi.mock("@/features/monitoring/report", () => import("@/features/monitoring/__fixtures__/reportsByRoute"));
 
 // One reply serves both account reads, so each row has every column either asks for.
 const ACCOUNTS = [
@@ -57,11 +61,12 @@ function storedRow(
 /**
  * Reads stored rows in one page, or fails with row text in the error. It keeps
  * `eq` and `in` filters and ignores the `or` list, which only ever narrows the
- * rows further: the inbox picks its own rows from whatever it's given.
+ * rows further: the inbox picks its own rows from whatever it's given. `failing`
+ * can name one read: a table, or what tells apart the reads of transactions.
  */
-function fakeClient(rows: readonly StoredTransactionRow[], failing = false) {
-  const reply = (data: unknown) =>
-    failing
+function fakeClient(rows: readonly StoredTransactionRow[], failing: boolean | string = false) {
+  const reply = (data: unknown, read: string) =>
+    failing === true || failing === read
       ? { data: null, error: { message: "SYNTHETIC SECRET ROW TEXT" } }
       : { data, error: null };
 
@@ -70,10 +75,11 @@ function fakeClient(rows: readonly StoredTransactionRow[], failing = false) {
       if (table === "accounts" || table === "categories") {
         return {
           select: () =>
-            Promise.resolve(reply(table === "accounts" ? ACCOUNTS : CATEGORIES)),
+            Promise.resolve(reply(table === "accounts" ? ACCOUNTS : CATEGORIES, table)),
         };
       }
       const filters: ((row: StoredTransactionRow) => boolean)[] = [];
+      let read = "confirmed rows";
       const builder = {
         select: () => builder,
         eq(column: keyof StoredTransactionRow, value: unknown) {
@@ -84,13 +90,19 @@ function fakeClient(rows: readonly StoredTransactionRow[], failing = false) {
           filters.push((row) => values.includes(row[column]));
           return builder;
         },
-        or: () => builder,
-        limit: () => builder,
+        or() {
+          read = "open rows";
+          return builder;
+        },
+        limit() {
+          read = "any row";
+          return builder;
+        },
         order: () => builder,
         range: () => builder,
         then(onDone: (value: unknown) => unknown) {
           const kept = rows.filter((row) => filters.every((keep) => keep(row)));
-          return Promise.resolve(reply(kept)).then(onDone);
+          return Promise.resolve(reply(kept, read)).then(onDone);
         },
       };
       return builder;
@@ -165,6 +177,30 @@ describe("loadReviewInbox", () => {
         "us-row",
       ]);
     });
+  });
+
+  it("stops on a failed settings read, so it's reported", async () => {
+    session.client = fakeClient([storedRow("row-1", "2026-10-05")]);
+    const failure = new DatabaseError("read-settings");
+
+    await expect(loadReviewInbox("2026-11", Promise.reject(failure))).rejects.toBe(failure);
+  });
+
+  it.each([
+    ["accounts", "read-accounts"],
+    ["categories", "read-categories"],
+    ["open rows", "read-review-rows"],
+    ["confirmed rows", "read-confirmed-rows"],
+    // Asked only when nothing is open and nothing is confirmed.
+    ["any row", "read-any-row"],
+  ])("gives null and reports once, by name, when reading %s fails", async (read, code) => {
+    takeReports();
+    session.client = fakeClient([], read);
+
+    expect(await loadReviewInbox("2026-11", "us-and-germany")).toBeNull();
+    const { routes, reported } = takeReports();
+    expect(routes).toEqual(["/review"]);
+    expectReports(reported, [code]);
   });
 
   it("gives null when a read fails, so the inbox never claims to be done", async () => {

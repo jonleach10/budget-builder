@@ -2,6 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { findRate } from "@/features/fx/findRate";
 import { importStatements } from "@/features/import/importStatements";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { databaseClient } from "../supabase/tests/databaseClient";
 import { createTestDatabase, OWNER, runAs, withMfa } from "../supabase/tests/harness";
 import { fakeRates } from "./fakeRates.ts";
@@ -40,6 +41,7 @@ async function seededDatabase(): Promise<PGlite> {
     files: filesFor(generateStatements(TODAY)),
     client: databaseClient(seededDb),
     fetch: fakeRates,
+    report: ignoreReports,
     today: TODAY,
   });
   expect(seed.ok).toBe(true);
@@ -97,6 +99,7 @@ async function importByHand(names: readonly WeirdStatement[]) {
     files: filesFor(weirdStatements(TODAY, names)),
     client: databaseClient(db),
     fetch: loopbackOnly,
+    report: ignoreReports,
     today: TODAY,
   });
 }

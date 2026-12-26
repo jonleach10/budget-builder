@@ -13,6 +13,7 @@ import {
   serverModeFrom,
 } from "./mode.ts";
 import { RATES_SETTING, startRatesStandIn } from "./ratesStandIn.ts";
+import { COLLECTOR_KEY, startReportsCollector } from "./reportsCollector.ts";
 import { restoreSnapshot, seedDay, seedInputs, seedKey, snapshotKey, takeSnapshot } from "./snapshot.ts";
 import { readStatus } from "./status.ts";
 import { readTotpSecret, signInNameFrom } from "./users.ts";
@@ -214,6 +215,16 @@ function errorText(error: unknown): string {
   return stderr || (error instanceof Error ? error.message : String(error));
 }
 
+/** The local stack's address and keys, for a run that calls its API itself. */
+function supabaseEnv(): Record<string, string> {
+  const { url, publishableKey, secretKey } = status();
+  return {
+    SANDBOX_URL: url,
+    SANDBOX_PUBLISHABLE_KEY: publishableKey,
+    SANDBOX_SECRET_KEY: secretKey,
+  };
+}
+
 /** The key for rows seeded now, by this worktree's code. */
 function currentSeedKey(): string {
   return seedKey(seedDay(), seedInputs());
@@ -229,11 +240,8 @@ function seed(weirdRows: readonly string[] = [], scale = ""): void {
   run("npx", [...SUPABASE, "db", "reset", "--local"]);
   checkPorts();
 
-  const { url, publishableKey, secretKey } = status();
   playwright("seed", {
-    SANDBOX_URL: url,
-    SANDBOX_PUBLISHABLE_KEY: publishableKey,
-    SANDBOX_SECRET_KEY: secretKey,
+    ...supabaseEnv(),
     SANDBOX_WEIRD_ROWS: weirdRows.join(","),
     SANDBOX_SCALE: scale,
   });
@@ -312,26 +320,36 @@ function weird(...args: (string | undefined)[]): void {
   }
 }
 
-/** The app's settings, read from the local stack, which the guard checks. */
-function appEnv(): Record<string, string> {
+/**
+ * The app's settings, read from the local stack, which the guard checks. The
+ * Sentry ones are always set, so a real key or token in the shell is never used.
+ */
+function appEnv({ reports = false } = {}): Record<string, string> {
   const { url, publishableKey } = status();
 
   return {
     NEXT_PUBLIC_SUPABASE_URL: url,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishableKey,
+    NEXT_PUBLIC_SENTRY_DSN: reports ? COLLECTOR_KEY : "",
+    SENTRY_AUTH_TOKEN: "",
   };
 }
 
 /**
- * Starts the rates stand-in in this process, then the app server `serve`
- * starts, with FX_RATES_URL set to the stand-in. When the server ends, this
- * process ends, and the stand-in with it. If the stand-in can't start, the
- * server never does, so the sandbox's app never asks the real rates service.
+ * Starts the rates stand-in in this process, and the error reports collector if
+ * asked for, then the app server `serve` starts, with FX_RATES_URL set to the
+ * stand-in. When the server ends, this process ends, and the stand-ins with it.
+ * If one can't start, the server never does, so the sandbox's app never asks
+ * the real rates service.
  */
-function withRatesStandIn(serve: (env: Record<string, string>) => ChildProcess): void {
-  startRatesStandIn()
-    .then((standIn) => {
+function withStandIns(
+  serve: (env: Record<string, string>) => ChildProcess,
+  { reports = false } = {},
+): void {
+  Promise.all([startRatesStandIn(), reports ? startReportsCollector() : null])
+    .then(([standIn, collector]) => {
       console.log(`Rates stand-in on ${standIn.url}`);
+      if (collector !== null) console.log(`Error reports go to ${collector.url}/reports`);
       const server = serve({ [RATES_SETTING]: standIn.url });
       server.on("exit", (code) => {
         // Next exits with 143 when it's stopped, from here or from sandbox:down.
@@ -348,7 +366,7 @@ function withRatesStandIn(serve: (env: Record<string, string>) => ChildProcess):
 function dev(): void {
   const env = appEnv();
 
-  withRatesStandIn((ratesEnv) => {
+  withStandIns((ratesEnv) => {
     const server = spawn("npx", ["next", "dev", "-H", HOST, "-p", PORT], {
       stdio: "inherit",
       env: { ...process.env, ...env, ...ratesEnv },
@@ -364,8 +382,10 @@ function dev(): void {
 /**
  * Builds the app and serves the build on the sandbox's port, from a running
  * sandbox. Stays running, like the dev server, until Control-C or sandbox:down.
+ * With --reports, the build has a made-up Sentry key, and a collector in this
+ * process gets the error reports. Without it the build has none.
  */
-function prod(): void {
+function prod(...flags: (string | undefined)[]): void {
   if (portInUse()) {
     throw new Error(
       `Refused: port ${PORT} is in use. Stop the server on it with Control-C in its terminal first.`,
@@ -373,13 +393,14 @@ function prod(): void {
   }
 
   checkPorts();
-  // The build writes the Supabase settings into the browser code, so it gets them too.
-  const env = appEnv();
+  const reports = flags.includes("--reports");
+  // The build writes these settings into the browser code, so it gets them too.
+  const env = appEnv({ reports });
   run(process.execPath, [NEXT, "build"], env);
   // sandbox:down finds no server to stop during the build, so check again.
   assertCanServe({ sandboxRunning: sandboxRunning(), portInUse: portInUse() });
 
-  withRatesStandIn((ratesEnv) => {
+  withStandIns((ratesEnv) => {
     const server = spawn(process.execPath, [NEXT, "start", "-H", HOST, "-p", PORT], {
       stdio: "inherit",
       // Its own process group, so a stop reaches every process it starts, and
@@ -417,7 +438,7 @@ function prod(): void {
       if (refused) process.exit(1);
     });
     return server;
-  });
+  }, { reports });
 }
 
 /** Flows and screenshots use whatever holds the port, so check it's the mode asked for. */
@@ -459,6 +480,19 @@ function code(name: string | undefined): void {
   console.log(said);
 }
 
+/**
+ * Checks the owner's restore script against the local API, starting from the
+ * seeded rows. It empties the local database, so the next flows run puts them back.
+ */
+function restore(): void {
+  const reason = restoreSeed();
+  if (reason !== null) {
+    console.log(`Seeding afresh: ${reason}.`);
+    seed();
+  }
+  playwright("restore", supabaseEnv());
+}
+
 /** Everything from a cold start. Stays running, because the dev server does. */
 function start(): void {
   up();
@@ -476,11 +510,12 @@ const COMMANDS: Record<string, (...args: (string | undefined)[]) => void> = {
   shot,
   code,
   weird,
+  restore,
   // Flows save edits, so each run starts from the seeded rows: put back from
   // the copy when it matches this code and day, or seeded afresh. --reseed
   // always seeds afresh. Names after the flags pick spec files.
   flows: (...args) => {
-    const { reseed, specs } = flowArgs(args);
+    const { reseed, reports, specs } = flowArgs(args);
     const mode = checkedMode(args);
     const reason = reseed ? "--reseed asked for it" : restoreSeed();
     if (reason !== null) {
@@ -488,7 +523,7 @@ const COMMANDS: Record<string, (...args: (string | undefined)[]) => void> = {
       seed();
     }
     // Flows sign in their own users, whatever a shot ran as.
-    playwright("flows", { SANDBOX_MODE: mode, SANDBOX_AS: "" }, specs);
+    playwright("flows", { SANDBOX_MODE: mode, SANDBOX_REPORTS: reports ? "yes" : "", SANDBOX_AS: "" }, specs);
   },
 };
 

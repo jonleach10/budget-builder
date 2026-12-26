@@ -12,6 +12,7 @@ import {
   type RowEditStore,
 } from "@/features/transactions/rowEdits";
 import { rowEditStore } from "@/features/transactions/rowEditStore";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { databaseClient } from "./databaseClient";
 import {
   createTestDatabase,
@@ -85,12 +86,12 @@ async function addCategory(name: string): Promise<string> {
 }
 
 function accept(ids: readonly string[], edit: RowEdit, batchSize?: number) {
-  return editRows(rowEditStore(databaseClient(db)), ids, edit, batchSize);
+  return editRows(rowEditStore(databaseClient(db), ignoreReports), ids, edit, batchSize);
 }
 
 /** The real store, keeping the IDs each batch sent, failing from one batch on. */
 function batchingStore(failFrom = Number.POSITIVE_INFINITY) {
-  const real = rowEditStore(databaseClient(db));
+  const real = rowEditStore(databaseClient(db), ignoreReports);
   const batches: string[][] = [];
   const store: RowEditStore = {
     ...real,
@@ -266,7 +267,7 @@ describe("Change All on a group", () => {
     );
 
     const result = await labelGroup(
-      rowEditStore(databaseClient(db)),
+      rowEditStore(databaseClient(db), ignoreReports),
       [...untyped, ...spending, decided],
       "Corner Market",
     );
@@ -408,7 +409,7 @@ describe("a group that can't be accepted", () => {
 
   it("refuses a session that hasn't passed MFA", async () => {
     const ids = await addGroup(2);
-    const store = rowEditStore(databaseClient(db, passwordOnly(OWNER)));
+    const store = rowEditStore(databaseClient(db, passwordOnly(OWNER)), ignoreReports);
 
     const result = await editRows(store, ids, { categoryId: OWNER.categoryId });
 
@@ -519,7 +520,7 @@ async function writeTwiceABatch(
 
 /** The real store, counting its batched writes, failing from the `failAt`th on. */
 function writeCountingStore(failAt = Number.POSITIVE_INFINITY) {
-  const real = rowEditStore(databaseClient(db));
+  const real = rowEditStore(databaseClient(db), ignoreReports);
   const calls: Parameters<RowEditStore["updateInReview"]>[] = [];
   const store: RowEditStore = {
     ...real,
@@ -576,7 +577,7 @@ describe("one write a batch", () => {
       const storedBefore = await everyRow();
 
       const again = await addGrid();
-      const after = await writeRows(rowEditStore(databaseClient(db)), again, edit, batchSize);
+      const after = await writeRows(rowEditStore(databaseClient(db), ignoreReports), again, edit, batchSize);
 
       expect(after).toEqual({ ...before, total: new Set(ids).size });
       expect(await everyRow()).toEqual(storedBefore);

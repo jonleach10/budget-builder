@@ -75,7 +75,7 @@ export function seedDay(): string {
 /** The only files a restore writes: the fake users' TOTP secrets, which the seed writes. */
 const SEED_FILES = SANDBOX_USERS.map(({ totpFile }) => totpFile);
 
-function psql(sql: string): string {
+export function psql(sql: string): string {
   return execFileSync(
     "docker",
     ["exec", DB_CONTAINER, "psql", "-U", "supabase_admin", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-Atq", "-c", sql],

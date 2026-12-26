@@ -5,6 +5,7 @@ import {
   importStatements,
   type ImportResult,
 } from "@/features/import/importStatements";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { databaseClient } from "./databaseClient";
 import { commitAs, createTestDatabase, OWNER, runAs, withMfa } from "./harness";
 
@@ -42,6 +43,7 @@ function importCsv(
     files: [new File([text], fileName)],
     client: databaseClient(db),
     fetch: vi.fn(),
+    report: ignoreReports,
     today: TODAY,
   });
 }

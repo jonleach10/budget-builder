@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Countries } from "@/features/settings/countries";
 import { shownAccounts } from "@/features/settings/shownCountries";
 import { recordingClient, type Tables } from "@/lib/__fixtures__/recordingClient";
+import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { inPositionOrder } from "@/lib/ordering";
 import { addDays } from "@/features/fx/dates";
 import {
@@ -36,6 +37,7 @@ const session = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock("@/features/auth/requireSession", () => ({
   serverClient: async () => session.client,
 }));
+vi.mock("@/features/monitoring/report", () => import("@/features/monitoring/__fixtures__/reportsByRoute"));
 
 describe("ratesByDate", () => {
   it("keys the stored rates by date, keeping each rate as text", () => {
@@ -95,8 +97,7 @@ function before(tables: ScreenTables) {
           amounts,
           rates: ratesFor(params.month),
           ledger: rowsIn(params.month, addMonths(params.month, 1)),
-        }),
-      ),
+        }), ignoreReports),
     overview: (params: ScreenParams, countries: Countries | null) =>
       orNull(async () => {
         const shown = new Set(
@@ -115,7 +116,7 @@ function before(tables: ScreenTables) {
             tables.transactions as unknown as TransactionRow[]
           ).some((row) => shown.has(row.account_id)),
         });
-      }),
+      }, ignoreReports),
   };
 }
 
