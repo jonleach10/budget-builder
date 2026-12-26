@@ -37,6 +37,9 @@ const TODAYS_ROWS = `
   ${insertTransaction(OWNER, "personal", { type: "'personal'" })};
   ${insertTransaction(OWNER, "saved", { type: "'saved'" })};
   ${insertTransaction(OWNER, "hidden", { hidden: "true" })};
+  ${insertTransaction(OWNER, "in-euros", { currency: "'EUR'", base_rate: "'1.08'", type: "'spending'" })};
+  ${insertTransaction(OWNER, "maybe-twice", { possible_duplicate: "true" })};
+  ${insertTransaction(OWNER, "hidden-pair", { hidden: "true", type: "'transfer'", transfer_pair_id: "gen_random_uuid()" })};
   ${insertTransaction(OWNER, "paired", { type: "'transfer'", transfer_pair_id: "gen_random_uuid()" })};
   insert into public.rules (user_id, match_on, value, type) values ('${OWNER.id}', 'ppdId', '1', 'saved');
   insert into public.budget_amounts (user_id, month, country, category_id, amount_minor)
@@ -72,12 +75,13 @@ describe("the run on hosted", { timeout: 60_000 }, () => {
     const hosted = await createDatabaseBefore(FIRST);
     await hosted.exec(TODAYS_ROWS);
     const before = await rowsIn(hosted);
-    expect(before.transactions).toHaveLength(7);
+    expect(before.transactions).toHaveLength(10);
 
     for (const file of RUN) await applyMigration(hosted, file);
 
     expect(await rowsIn(hosted)).toEqual(before);
-    const fresh = await createDatabaseBefore("9");
+    // The files up to the last one here. Later ones aren't part of this run.
+    const fresh = await createDatabaseBefore(`${LAST}~`);
     expect(await schemaOf(hosted)).toEqual(await schemaOf(fresh));
     await Promise.all([hosted.close(), fresh.close()]);
   });
@@ -98,7 +102,7 @@ describe("the run on hosted", { timeout: 60_000 }, () => {
     expect(await schemaOf(hosted)).toEqual(schema);
     // The new kinds of row are still there, as ordinary ones, and today's are untouched.
     const after = await rowsIn(hosted);
-    expect(after.transactions).toHaveLength(7 + 5);
+    expect(after.transactions).toHaveLength(10 + 5);
     expect(after.transactions).toEqual(expect.arrayContaining(before.transactions));
     expect({ ...after, transactions: [] }).toEqual({ ...before, transactions: [] });
     await hosted.close();
