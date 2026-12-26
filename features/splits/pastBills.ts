@@ -41,7 +41,12 @@ type PartSuggestions = {
   offered: SuggestedPart[];
 };
 
-type PastBill = { postedOn: string; parts: SuggestedPart[] };
+type PastBill = {
+  postedOn: string;
+  /** Never split, so its one part is the bill itself. */
+  isWhole: boolean;
+  parts: SuggestedPart[];
+};
 
 /** Days between two bills with the same purchase, both ends included. */
 type Gap = { from: number; to: number };
@@ -94,7 +99,11 @@ function earlierBills(bill: Bill, { rows, parts }: History): PastBill[] {
         row.postedOn <= bill.postedOn &&
         row.amount.minor < 0 === bill.amount.minor < 0,
     )
-    .map((row) => ({ postedOn: row.postedOn, parts: partsOn(row, parts) }));
+    .map((row) => ({
+      postedOn: row.postedOn,
+      isWhole: row.type !== "split",
+      parts: partsOn(row, parts),
+    }));
 }
 
 function sameName(name: string): string {
@@ -108,17 +117,24 @@ function purchaseKey({ name, amount, type, category }: SuggestedPart): string {
   );
 }
 
-type Seen = { last: SuggestedPart; dates: string[] };
+type Seen = {
+  last: SuggestedPart;
+  /** Last seen as a whole bill with no name, which may hold several purchases. */
+  isUnnamedBill: boolean;
+  dates: string[];
+};
 
 /** Each purchase as it last was, with the dates of its bills, newest first. */
 function purchasesOn(bills: readonly PastBill[]): Seen[] {
   const purchases = new Map<string, Seen>();
-  for (const { postedOn, parts } of bills) {
+  for (const { postedOn, isWhole, parts } of bills) {
     for (const part of parts) {
       const key = purchaseKey(part);
       const seen = purchases.get(key);
-      if (seen === undefined) purchases.set(key, { last: part, dates: [postedOn] });
-      else seen.dates.push(postedOn);
+      if (seen === undefined) {
+        const isUnnamedBill = isWhole && !hasText(part.name);
+        purchases.set(key, { last: part, isUnnamedBill, dates: [postedOn] });
+      } else seen.dates.push(postedOn);
     }
   }
   return [...purchases.values()];
@@ -133,7 +149,9 @@ function purchasesOn(bills: readonly PastBill[]): Seen[] {
 export function suggestParts(bill: Bill, history: History): PartSuggestions {
   const suggestions: PartSuggestions = { filledIn: [], offered: [] };
 
-  for (const { last, dates } of purchasesOn(earlierBills(bill, history))) {
+  for (const { last, isUnnamedBill, dates } of purchasesOn(
+    earlierBills(bill, history),
+  )) {
     // A split needs two parts, so each one is smaller than the charge.
     if (Math.abs(last.amount.minor) >= Math.abs(bill.amount.minor)) continue;
 
@@ -143,9 +161,11 @@ export function suggestParts(bill: Bill, history: History): PartSuggestions {
     if (!isMonthlyDue && !isYearlyDue) continue;
 
     // Never filled in by the yearly days: a monthly one that ended a year ago
-    // is due by them too.
+    // is due by them too. Nor is a whole bill that nobody named.
     const isFilledIn =
-      isMonthlyDue && dates.some((date) => isApart(date, lastSeen, MONTH_APART));
+      isMonthlyDue &&
+      !isUnnamedBill &&
+      dates.some((date) => isApart(date, lastSeen, MONTH_APART));
     suggestions[isFilledIn ? "filledIn" : "offered"].push(last);
   }
   return suggestions;
