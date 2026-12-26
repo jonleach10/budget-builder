@@ -22,7 +22,7 @@ export function transferStore(client: SupabaseClient, report: Reporter): Transfe
       return data as TransferRow[];
     },
 
-    /** One update, guarded like `import_transactions`, leaving out hidden rows. */
+    /** One update, guarded like `import_transactions`, so a hidden row is never paired. */
     async pair(ids, pairId) {
       const { data, error } = await client
         .from("transactions")

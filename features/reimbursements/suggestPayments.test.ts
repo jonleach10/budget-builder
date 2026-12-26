@@ -99,6 +99,17 @@ describe("suggestPayments", () => {
     ]);
   });
 
+  it("matches euros back with dollars at the euros' own rate", () => {
+    const euros = reimbursement("euros", { postedOn: "2026-11-03", minor: 10000, currency: "EUR", rate: "1.25" });
+    const candidates = [
+      // The same number as the euros, but worth 80.00 EUR.
+      payment("same-number", { postedOn: "2026-10-30", minor: -10000 }),
+      payment("same-value", { postedOn: "2026-10-02", minor: -12500 }),
+    ];
+
+    expect(idsFor(euros, candidates)).toEqual(["same-value", "same-number"]);
+  });
+
   it("matches on what's left to pay back, not on the bank's amount", () => {
     const other = reimbursement("other", { postedOn: "2026-10-30", minor: 10000 });
     const newer = payment("newer", { postedOn: "2026-11-01", minor: -9000 });
