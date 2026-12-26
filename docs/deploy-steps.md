@@ -193,11 +193,11 @@ Then clear the token from your clipboard: copy any other word.
 Leave the site private until checks 3, 4 and 6 pass. The others can wait, as [the list below](#if-a-check-in-item-7-fails) says.
 
 1. In Vercel, open **Deployments**, open the newest one's menu and select **Redeploy**. If it asks about the build cache, don't use it. The old deployment doesn't have the variables.
-2. When it's finished, open its build log and search it for "Source maps weren't uploaded". Pass: it isn't there.
+2. When it's finished, open its build log and search it for "Source maps weren't uploaded". Pass: it isn't there. That only rules out an upload that Sentry refused. If the token or the project's short name is missing, the build says nothing, and check 5 shows it.
 3. In Safari, log in to the app with your code. Then open your app's address followed by `/test-error`. Pass: a page says "Something Went Wrong". Don't click **Try Again**: this crash is on purpose, and each try sends another report.
 4. In Sentry, open **Issues**. Pass: there's one issue, named `TestError`. It can take a minute.
 5. Open it. Pass: one of its stack frames names a file called `test-error/page.tsx`, with lines of code beside it. That code is this public repo's.
-6. Look through the whole report. In a wide window, **JSON** next to the event ID shows all of it as text. Pass: from the app, it holds only what's in this table.
+6. Look through the whole report. In a wide window, **JSON** next to the event ID shows all of it as text. Pass: the release is there, and from the app the report holds only what's in this table.
 
 | Allowed | What you should see |
 | --- | --- |
@@ -223,10 +223,11 @@ This proves a crash on the server. A crash in the browser takes another way out,
 
 ### If a check in item 7 fails
 
-- **Check 2, or check 5 shows no code:** the token or the project's short name is wrong, missing, or not set for **Production**. Neither the token's value on Vercel nor the one in Sentry can be read again, so create a new token as in item 5, replace it, and redeploy. Everything else still works, so this one can wait until after go-live if you're stuck.
+- **Check 2, or check 5 shows no code:** the upload didn't work. Check that `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` are spelled as in item 6, that both are set for **Production**, and that `SENTRY_PROJECT` is the short name from item 3. If they are, the token is wrong. Its value can't be read again on Vercel or in Sentry, so create a new one as in item 5 and replace it. Then redeploy, open `/test-error` once more, and do check 5 on the newest report. An old report never gets its code later. Everything else still works, so this one can wait until after go-live if you're stuck.
 - **Check 3 shows Page Not Found:** the live version is older than this page. Check that the newest deployment is from `main`.
 - **Check 3 shows Log In or Enter Code:** finish logging in, then open the address again.
 - **Check 4, no issue after five minutes:** check that the three names are spelled as in item 6, that each is set for **Production**, that you redeployed after adding them, and that the key is the whole DSN, starting with `https://`. Correct it, redeploy, and start item 7 again.
+- **Check 6, there's no release:** Vercel's system variables are off. Select **Enable access to System Environment Variables** as in item 6, redeploy, open `/test-error` once more, and look at the newest report.
 - **Check 6, the report holds something it shouldn't:** [stop all reports](#stop-all-reports) now, and leave the site private. Delete the issue in Sentry, with the trash icon on its page. File a fix ticket that blocks #72, worded by the fix. Don't say what leaked. When the fix is live, turn the key back on, add the variable again if you deleted it, redeploy, and start item 7 again.
 - **Check 7 or 8, no email:** look in your spam folder, then check item 4 again, **Throttling** above all. Reports still arrive without it, so this one can wait until after go-live too.
 
