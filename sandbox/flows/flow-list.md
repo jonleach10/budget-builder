@@ -2025,6 +2025,39 @@ No screen makes a reimbursement yet. The tickets that add the screens add their 
 
 **Result**: every screen opens with its heading, and both rows are listed.
 
+## Splits
+
+No screen makes a split yet. The ticket that adds the form adds its flows here.
+
+### SPL-01 A split through the API
+
+- **Session**: Owner.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: The sandbox's database, through its API.
+- **Automated in**: `splitRow.spec.ts`, at desktop width.
+
+1. Split a payment into two parts that are one cent off.
+2. Split it into two parts that add up, and read the row back with its parts.
+3. Change the row's type by itself.
+4. Open every screen in the sidebar, then Transactions for the row's month.
+5. Take the split away.
+
+**Result**: steps 1 and 3 are refused, and nothing changes. In step 2 the row is Split, has no category, and has both parts in order. In step 4 every screen opens, and the row is listed.
+
+### SPL-02 A split and a reimbursement at the same moment
+
+- **Session**: Second user, with rows made for this check and taken out after it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: The sandbox's database. There's no screen.
+- **Automated in**: `reimbursementLocks.spec.ts`.
+
+1. Link $100.00 back to a payment, and hold that save open for 2 seconds.
+2. Meanwhile, split the same payment.
+
+**Result**: the split waits for the link, then is refused, because the payment was paid back.
+
 ## A user with no rows
 
 ### EMPTY-01 Every screen, empty

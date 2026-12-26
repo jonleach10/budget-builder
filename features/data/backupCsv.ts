@@ -14,6 +14,7 @@ export const MONEY_COLUMNS: Partial<
   },
   budget_amounts: { amount_minor: "currency" },
   reimbursement_links: { amount_minor: "currency", counted_minor: "counted_currency" },
+  transaction_parts: { amount_minor: "currency" },
 };
 
 /** Without this, Excel reads a CSV's umlauts and euro signs as other characters. */

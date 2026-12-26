@@ -28,6 +28,7 @@ const TABLE_NAMES: Record<BackupTableName, string> = {
   categories: "categories",
   transactions: "transactions",
   reimbursement_links: "reimbursement links",
+  transaction_parts: "split parts",
   rules: "rules",
   budget_amounts: "budget amounts",
   fx_rates: "FX rates",

@@ -94,13 +94,33 @@ export function insertLinkedRows(user: TestUser): string {
       values ('${user.id}', '${reimbursement}', '${payment}', 500, 'USD', 500, 'USD')`;
 }
 
-function seedUser(user: TestUser): string {
+export const splitIdOf = (user: TestUser) => `${user.accountId.slice(0, -1)}7`;
+
+/** A $12.50 payment split into $10.00 of the seeded category and $2.50 Personal. */
+export function insertSplitRow(user: TestUser): string {
+  const splitId = splitIdOf(user);
+  return `
+    ${insertTransaction(user, "split", { id: `'${splitId}'`, type: "'split'" })};
+    insert into public.transaction_parts
+      (user_id, transaction_id, position, amount_minor, currency, type, category_id, note)
+      values
+        ('${user.id}', '${splitId}', 0, -1000, 'USD', 'spending', '${user.categoryId}', 'Dish soap'),
+        ('${user.id}', '${splitId}', 1, -250, 'USD', 'personal', null, null)`;
+}
+
+/** A login with one account and one category, for a schema stopped part way. */
+export function insertUser(user: TestUser): string {
   return `
     insert into auth.users (id) values ('${user.id}');
     insert into public.accounts (id, user_id, name, last_four, format, currency, country)
       values ('${user.accountId}', '${user.id}', 'Checking', '1111', 'chase-bank', 'USD', 'US');
     insert into public.categories (id, user_id, name)
-      values ('${user.categoryId}', '${user.id}', 'Groceries');
+      values ('${user.categoryId}', '${user.id}', 'Groceries')`;
+}
+
+function seedUser(user: TestUser): string {
+  return `
+    ${insertUser(user)};
     ${insertTransaction(user, "seeded")};
     insert into public.rules (user_id, match_on, value, category_id)
       values ('${user.id}', 'descriptionContains', 'SYNTHETIC', '${user.categoryId}');
@@ -234,4 +254,27 @@ export async function commitAs<T>(
     result = await work(tx);
   });
   return result as T;
+}
+
+/** Every table, rule, trigger, function and right the app's schema has, as text. */
+export async function schemaOf(db: PGlite): Promise<unknown[]> {
+  const { rows } = await db.query(`
+    select conrelid::regclass::text as on_table, conname as name, pg_get_constraintdef(oid) as what
+      from pg_constraint where connamespace = 'public'::regnamespace
+    union all
+    select tgrelid::regclass::text, tgname, pg_get_triggerdef(oid) from pg_trigger where not tgisinternal
+    union all
+    select 'function', proname, pg_get_functiondef(oid) || coalesce(proacl::text, '')
+      from pg_proc where pronamespace = 'public'::regnamespace and prokind = 'f'
+    union all
+    select 'table', relname, coalesce(relacl::text, '') || relrowsecurity
+      from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'i')
+    order by 1, 2, 3`);
+  return rows;
+}
+
+/** The lines a migration's own comment gives to undo it. */
+export function undoLinesIn(file: string): string {
+  const text = readFileSync(join(MIGRATIONS_DIR, file), "utf8");
+  return [...text.matchAll(/^-- undo: (.*)$/gm)].map(([, line]) => line).join("\n");
 }
