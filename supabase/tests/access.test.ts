@@ -1,6 +1,8 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
+  applyMigration,
+  createDatabaseBefore,
   createTestDatabase,
   insertTransaction,
   LOGGED_OUT,
@@ -280,6 +282,34 @@ describe("a stored account", () => {
   ])("keeps its %s", async (_name, change) => {
     await expect(
       runAs(db, withMfa(OWNER), (tx) => tx.query(`update public.accounts set ${change}`)),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("isn't changed by the migrations that hold this, and neither are its rows", async () => {
+    const [renameOnly, hiddenPairs] = [
+      "20261226150000_accounts_rename_only.sql",
+      "20261226150100_hidden_rows_stay_unpaired.sql",
+    ];
+    const older = await createDatabaseBefore(renameOnly);
+    await older.exec(`
+      insert into auth.users (id) values ('${OWNER.id}');
+      insert into public.accounts (id, user_id, name, last_four, format, currency, country)
+        values ('${OWNER.accountId}', '${OWNER.id}', 'Checking', '1111', 'chase-bank', 'USD', 'US');
+      ${insertTransaction(OWNER, "stored", { hidden: "true" })};
+    `);
+    const stored = async () => [
+      (await older.query("select * from public.accounts")).rows,
+      (await older.query("select * from public.transactions")).rows,
+    ];
+    const before = await stored();
+    expect(before.map(({ length }) => length)).toEqual([1, 1]);
+
+    await applyMigration(older, renameOnly);
+    await applyMigration(older, hiddenPairs);
+
+    expect(await stored()).toEqual(before);
+    await expect(
+      runAs(older, withMfa(OWNER), (tx) => tx.query("update public.accounts set currency = 'EUR'")),
     ).rejects.toThrow(/permission denied/);
   });
 });
