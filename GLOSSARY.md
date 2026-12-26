@@ -184,6 +184,55 @@ A payment from a bank account to a Chase card, which appears on both statements.
 _Avoid_: bill payment
 _In code_: a `chase-card` row whose bank type marks a payment, with the evidence `card-payment`.
 
+## Reimbursements and trips
+
+The calculations for these exist, but no screen, figure or stored row uses them yet.
+
+**Reimbursement**:
+The transaction type for money another person pays back. It's linked to the payments it covers, and it has no category. A link counts while the reimbursement keeps its type, the payment is Spending, and neither is hidden. Otherwise it's kept and ignored.
+_Avoid_: refund (a shop undoing its own charge, which is a Spending row), repayment
+_In code_: the type value `reimbursement`, `ReimbursementLink` and `linkCounts`, in `features/reimbursements/`. `TransactionType` doesn't have the value yet.
+
+**Waiting reimbursement**:
+A reimbursement that isn't hidden and has no link that counts, such as one with no payment chosen or one whose payment is hidden. All of it counts as Income meanwhile.
+_Avoid_: needs review, which is a row with no type or no category
+_In code_: `isWaiting`.
+
+**Counted amount**:
+A payment's amount less what its reimbursements cover. It counts in the payment's own month, category and trip, whenever the money came back. The bank's amount never changes.
+_Avoid_: net amount, adjusted amount
+_In code_: `countedAmount`, with `counted` in the row's currency and `countedBase` in USD. On a reimbursement, both fields hold what's left over.
+
+**Left over**:
+The part of a reimbursement that no counting link uses. It counts as Income in the month the reimbursement posts.
+_Avoid_: remainder, unlinked
+_In code_: `leftOver`, `leftOverIncome`.
+
+**Left to pay back**:
+A payment's amount less what its reimbursements hold. A hidden reimbursement still holds its part, so this can be less than the counted amount. A link on a row that's no longer a reimbursement holds nothing.
+_Avoid_: left over (that's the reimbursement's side), counted amount
+_In code_: `roomLeft`, and `room` on `linkFor` and `shareOut`.
+
+**Suggested payment**:
+A payment offered for a reimbursement: Spending with something left to pay back, posted on the same day or up to 90 days before. The same currency comes first, then an exact match, then the newest. It's never linked until the owner chooses it.
+_Avoid_: Suggestion, which is a category
+_In code_: `suggestPayments`. `shareOut` works out the parts to start from once payments are chosen, by what's left to pay back on each.
+
+**Trip**:
+Spending rows the owner groups across months, accounts and both country budgets, with one total in USD. The rows still count in their months. A row is in one trip at most.
+_Avoid_: event, project
+_In code_: `features/trips/`.
+
+**Trip category**:
+One of a trip's own groups. It belongs to that trip alone and has nothing to do with the budget's categories. Rows without one are totalled together.
+_Avoid_: Category, which is the budget's
+_In code_: `tripCategoryId`, `TripCategory`. A null `tripCategoryId` is a row with no trip category.
+
+**Trip total**:
+The sum of the trip's counted amounts, in USD, for its rows that are Spending, have a category and aren't hidden. Rows on accounts US Only hides aren't counted.
+_Avoid_: trip cost, trip budget
+_In code_: `total` from `tripTotals`.
+
 ## Budgets and money
 
 **Country budget**:

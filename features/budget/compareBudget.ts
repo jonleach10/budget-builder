@@ -36,7 +36,7 @@ function daysIn(year: number, month: number): number {
  * Reads the month as text, so a time zone can't move an entry into another one.
  * A date it can't read throws, so spending never drops out as another month.
  */
-function monthOf(postedOn: string): string {
+export function monthOf(postedOn: string): string {
   const match = DATE_SHAPE.exec(postedOn);
   if (!match) throw new BudgetError("invalid-date");
 
