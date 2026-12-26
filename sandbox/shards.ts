@@ -29,7 +29,7 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
   accounts: {
     "flows/accounts.spec.ts": { tests: 33 },
     "flows/addAccount.spec.ts": { tests: 13 },
-    "flows/authOutage.spec.ts": { tests: 7 },
+    "flows/authOutage.spec.ts": { tests: 8 },
     "flows/errorPages.spec.ts": { tests: 14 },
     "flows/quickAccountChoices.spec.ts": { tests: 29 },
   },
@@ -50,6 +50,7 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
   screens: {
     "flows/countriesSetup.spec.ts": { tests: 1 },
     "flows/countriesUsOnly.spec.ts": { tests: 15 },
+    "flows/intro.spec.ts": { tests: 5 },
     "flows/ratesStandIn.spec.ts": { tests: 1 },
     "flows/review.spec.ts": { tests: 15 },
     "flows/reviewGroupEdits.spec.ts": { tests: 3 },

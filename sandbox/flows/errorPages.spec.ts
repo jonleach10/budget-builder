@@ -118,7 +118,7 @@ for (const width of WIDTHS) {
 
       await page.getByRole("link", { name: "Go to Overview" }).click();
       await expectScreen(page, "Overview");
-      await expect(page).toHaveURL(({ pathname }) => pathname === "/");
+      await expect(page).toHaveURL(({ pathname }) => pathname === "/overview");
     });
 
     test("ERR-05 the test error shows the error page, and Try Again asks the server again", async ({ page }) => {
@@ -188,7 +188,7 @@ for (const width of WIDTHS) {
     }) => {
       await crashInTheBrowser(page, "the whole app", PLANTED_TEXT);
 
-      await page.goto("/");
+      await page.goto("/overview");
       await expectAppErrorPage(page, "global");
       await picture(page, "global-error", width);
 

@@ -332,7 +332,7 @@ for (const width of WIDTHS) {
 
     for (const [what, address] of [
       ["Transactions", "/transactions"],
-      ["the whole app", "/"],
+      ["the whole app", "/overview"],
     ] as const) {
       test(`ERR-09 a crash while the browser draws ${what} sends one report`, async ({ page }) => {
         test.skip(!REPORTS, "The server has no key. ERR-03 covers that.");

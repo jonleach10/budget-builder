@@ -16,7 +16,7 @@ async function changeBudget(
   const result = await change(budgetStore(await serverClient(), report));
   revalidatePath("/budget");
   // The Overview screen shows the same budget.
-  revalidatePath("/");
+  revalidatePath("/overview");
   return result;
 }
 

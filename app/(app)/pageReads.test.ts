@@ -8,7 +8,7 @@ import type { Countries } from "@/features/settings/countries";
 import { recordingClient } from "@/lib/__fixtures__/recordingClient";
 import AccountsPage from "./accounts/page";
 import BudgetPage from "./budget/page";
-import OverviewPage from "./page";
+import OverviewPage from "./overview/page";
 import ReviewPage from "./review/page";
 import RulesPage from "./rules/page";
 import SettingsPage from "./settings/page";

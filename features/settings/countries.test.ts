@@ -39,7 +39,7 @@ describe("setupRedirect", () => {
   it.each(["us-only", "us-and-germany"] as const)(
     "sends an owner who chose %s home from the setup page",
     (countries) => {
-      expect(setupRedirect(countries, true)).toBe("/");
+      expect(setupRedirect(countries, true)).toBe("/overview");
     },
   );
 });

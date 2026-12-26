@@ -10,7 +10,7 @@ function fileNameFor(path: string, project: string): string {
 }
 
 test("a screen, as a picture", async ({ page }, testInfo) => {
-  const path = process.env.SANDBOX_SHOT_PATH ?? "/";
+  const path = process.env.SANDBOX_SHOT_PATH ?? "/overview";
   const folder = process.env.SANDBOX_SHOT_DIR ?? "sandbox/.shots";
   const hosts = new Set<string>();
 

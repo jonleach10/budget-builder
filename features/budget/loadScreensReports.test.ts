@@ -65,7 +65,7 @@ describe("Overview", () => {
 
     expect(screens.combined).toBeNull();
     const { routes, reported } = takeReports();
-    expect(routes).toEqual(["/"]);
+    expect(routes).toEqual(["/overview"]);
     expectReports(reported, [code]);
   });
 

@@ -159,7 +159,7 @@ test("ACT-02 first run lists the accounts so far and adds another", async () => 
   await picture("act-02-setup-accounts");
 
   await page.getByRole("link", { name: "Continue" }).click();
-  await page.waitForURL(({ pathname }) => pathname === "/");
+  await page.waitForURL(({ pathname }) => pathname === "/overview");
 });
 
 test("ACT-01 Add Account on Accounts adds a card and opens it", async () => {
@@ -248,7 +248,7 @@ test("ACT-05 a statement imports once its account is added", async () => {
 
 test("ACT-01 on a phone: Add Account from the menu's Accounts adds a card and opens it", async () => {
   await page.setViewportSize(PHONE);
-  await page.goto("/");
+  await page.goto("/overview");
   await openFromMenu(page, "Accounts");
   const dialog = await openAddDialog();
   await expect(dialog.getByLabel("Account Type").locator("option")).toHaveCount(5);
@@ -327,7 +327,7 @@ test("ACT-02 on a phone: first run lists the accounts so far and adds another", 
   await picture("act-02-setup-accounts-phone");
 
   await page.getByRole("link", { name: "Continue" }).click();
-  await page.waitForURL(({ pathname }) => pathname === "/");
+  await page.waitForURL(({ pathname }) => pathname === "/overview");
 });
 
 test("ACT-05 in a narrow laptop window: Import takes a file at any width", async () => {
@@ -383,7 +383,7 @@ test("ACT-05 on a touch phone: Import says it works on a laptop", async ({ brows
   const blocked = await watchPolicy(context);
   const phone = await context.newPage();
   try {
-    await phone.goto("/");
+    await phone.goto("/overview");
     await skipUnlessTouchOnly(phone);
     await openFromMenu(phone, "Import");
     await expect(phone.getByText("Import Works on a Laptop")).toBeVisible();

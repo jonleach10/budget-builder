@@ -62,7 +62,7 @@ type SlotsElement = ReactElement<{
 }>;
 
 describe.each([
-  ["OverviewViews", OverviewViews, overviewScreens, "/"],
+  ["OverviewViews", OverviewViews, overviewScreens, "/overview"],
   ["BudgetViews", BudgetViews, budgetScreens, "/budget"],
 ] as const)("%s", (_name, Views, screensFor, path) => {
   const render = (view: BudgetView, views: readonly BudgetView[] = VIEWS) =>

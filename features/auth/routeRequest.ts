@@ -1,8 +1,8 @@
 import type { CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { checkSession } from "./checkSession";
-import type { AuthReader } from "./readAuthStage";
-import { LOGIN_UNAVAILABLE_PATH, routeFor } from "./routeFor";
+import type { AuthReader, SessionCheck } from "./readAuthStage";
+import { HOME_PATH, INTRO_PATH, isPublicPath, LOGIN_UNAVAILABLE_PATH, routeFor } from "./routeFor";
 
 export type CookieAdapter = {
   getAll(): { name: string; value: string }[];
@@ -16,6 +16,12 @@ export type CookieAdapter = {
 function isPageLoad(request: NextRequest): boolean {
   const accepts = request.headers.get("accept") ?? "";
   return request.method === "GET" && accepts.includes("text/html");
+}
+
+/** Reading only: a save sent to a public address needs a login like any other. */
+function isPublicRead(request: NextRequest): boolean {
+  const reads = request.method === "GET" || request.method === "HEAD";
+  return reads && isPublicPath(request.nextUrl.pathname);
 }
 
 /**
@@ -32,6 +38,20 @@ function refuseUnchecked(request: NextRequest): NextResponse {
     : new NextResponse("The login service can't be reached.", { status: 503 });
   response.headers.set("cache-control", "no-store");
   return response;
+}
+
+/** What the request gets in place of the page it asked for, or null if it can have it. */
+function answerInstead(request: NextRequest, stage: SessionCheck): NextResponse | null {
+  if (stage !== "signed-in" && isPublicRead(request)) return null;
+  if (stage === "unchecked") return refuseUnchecked(request);
+
+  const { pathname, search } = request.nextUrl;
+  const target = routeFor(pathname, stage);
+  if (target === null) return null;
+  const address = new URL(target, request.url);
+  // The Overview used to be at the intro's address, so a bookmark there can name a month and view.
+  if (pathname === INTRO_PATH && target === HOME_PATH) address.search = search;
+  return NextResponse.redirect(address);
 }
 
 /**
@@ -65,16 +85,7 @@ export async function routeRequest(
     connect(cookieAdapter, limitedFetch),
   );
 
-  let response = page;
-  if (stage === "unchecked") {
-    response = refuseUnchecked(request);
-  } else {
-    const target = routeFor(request.nextUrl.pathname, stage);
-    if (target !== null) {
-      response = NextResponse.redirect(new URL(target, request.url));
-    }
-  }
-
+  const response = answerInstead(request, stage) ?? page;
   if (response !== page) {
     for (const cookie of page.cookies.getAll()) response.cookies.set(cookie);
   }

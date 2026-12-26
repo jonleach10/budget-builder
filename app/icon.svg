@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#1b2036"/>
+    <stop offset="1" stop-color="#070914"/>
+  </linearGradient>
+  <rect width="512" height="512" rx="116" fill="url(#plate)"/>
+  <g transform="translate(256 256) scale(1.243) translate(-256 -256)" fill="none" stroke-width="54">
+    <path d="M256 152 A104 104 0 1 0 360 256" stroke="#c9e0f5"/>
+    <path d="M276 132 A104 104 0 0 1 380 236" stroke="#7349f5"/>
+  </g>
+</svg>
