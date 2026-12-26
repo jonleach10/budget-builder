@@ -61,38 +61,40 @@ function partOfWholeRow(row: ShopRow): SuggestedPart[] {
   return [{ name, amount, type, category }];
 }
 
-/**
- * Earlier bills like this one, newest first. A bill on the same day counts, so
- * its purchases aren't suggested twice.
- */
-function earlierBills(bill: Bill, { rows, parts }: History): PastBill[] {
+/** The shop's other rows that say anything about this bill, newest first. */
+function otherRows(bill: Bill, rows: readonly ShopRow[]): ShopRow[] {
   return rows
     .filter(
       (row) =>
         row.id !== bill.id &&
         !row.hidden &&
-        row.postedOn <= bill.postedOn &&
-        row.amount.currency === bill.amount.currency &&
-        row.amount.minor < 0 === bill.amount.minor < 0,
+        row.amount.currency === bill.amount.currency,
     )
     .sort((a, b) => {
       if (a.postedOn !== b.postedOn) return a.postedOn > b.postedOn ? -1 : 1;
       return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
-    })
-    .map((row) => ({
-      postedOn: row.postedOn,
-      parts:
-        row.type === "split"
-          ? inPositionOrder(
-              parts.filter(({ transactionId }) => transactionId === row.id),
-            ).map(({ name, amount, type, category }) => ({
-              name,
-              amount,
-              type,
-              category,
-            }))
-          : partOfWholeRow(row),
-    }));
+    });
+}
+
+function partsOn(row: ShopRow, parts: readonly SplitPart[]): SuggestedPart[] {
+  if (row.type !== "split") return partOfWholeRow(row);
+  return inPositionOrder(
+    parts.filter(({ transactionId }) => transactionId === row.id),
+  ).map(({ name, amount, type, category }) => ({ name, amount, type, category }));
+}
+
+/**
+ * Earlier bills like this one, newest first. A bill on the same day counts, so
+ * its purchases aren't suggested twice.
+ */
+function earlierBills(bill: Bill, { rows, parts }: History): PastBill[] {
+  return otherRows(bill, rows)
+    .filter(
+      (row) =>
+        row.postedOn <= bill.postedOn &&
+        row.amount.minor < 0 === bill.amount.minor < 0,
+    )
+    .map((row) => ({ postedOn: row.postedOn, parts: partsOn(row, parts) }));
 }
 
 function sameName(name: string): string {
@@ -132,6 +134,9 @@ export function suggestParts(bill: Bill, history: History): PartSuggestions {
   const suggestions: PartSuggestions = { filledIn: [], offered: [] };
 
   for (const { last, dates } of purchasesOn(earlierBills(bill, history))) {
+    // A split needs two parts, so each one is smaller than the charge.
+    if (Math.abs(last.amount.minor) >= Math.abs(bill.amount.minor)) continue;
+
     const [lastSeen] = dates;
     const isMonthlyDue = isApart(lastSeen, bill.postedOn, MONTH_APART);
     const isYearlyDue = isApart(lastSeen, bill.postedOn, YEAR_APART);
@@ -146,7 +151,11 @@ export function suggestParts(bill: Bill, history: History): PartSuggestions {
   return suggestions;
 }
 
-/** What a name was last sorted as on an earlier bill, however long ago. */
+/**
+ * What a name the owner types was sorted as on another of the shop's bills: the
+ * newest earlier one that has it, else the nearest later one. Later ones count
+ * because Review goes newest first, and a refund and its charge teach each other.
+ */
 export function choiceForName(
   name: string,
   bill: Bill,
@@ -155,8 +164,11 @@ export function choiceForName(
   if (!hasText(name)) return null;
 
   const wanted = sameName(name);
-  const used = earlierBills(bill, history)
-    .flatMap(({ parts }) => parts)
+  const rows = otherRows(bill, history.rows);
+  const earlier = rows.filter(({ postedOn }) => postedOn <= bill.postedOn);
+  const later = rows.filter(({ postedOn }) => postedOn > bill.postedOn).reverse();
+  const used = [...earlier, ...later]
+    .flatMap((row) => partsOn(row, history.parts))
     .find((part) => hasText(part.name) && sameName(part.name) === wanted);
   return used === undefined
     ? null

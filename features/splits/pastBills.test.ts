@@ -250,6 +250,26 @@ describe("suggestParts", () => {
     ]);
   });
 
+  it("doesn't suggest the whole charge as one part", () => {
+    // The same bill every month, never split. A split needs two parts.
+    const past = history(wholeBill("2026-10-16", -3796), wholeBill("2026-11-15", -3796));
+
+    expect(suggestParts(BILL, past)).toEqual(NONE);
+  });
+
+  it.each([
+    [3795, true],
+    [3796, false],
+    [3797, false],
+  ])("a purchase of %i on a charge of 3796 is suggested: %s", (size, suggested) => {
+    const refund = { ...BILL, amount: { minor: 3796, currency: "USD" } };
+
+    expect(names(history(splitBill(before(30), [["A", -size, "Education"]]))).offered).toEqual(suggested ? ["A"] : []);
+    expect(
+      suggestParts(refund, history(splitBill(before(30), [["A", size, "Education"]]))).offered,
+    ).toHaveLength(suggested ? 1 : 0);
+  });
+
   it("counts a purchase once a bill, however often it's on it", () => {
     expect(names(history(splitBill(before(30), [CLOUD, CLOUD])))).toEqual({
       filledIn: [],
@@ -313,6 +333,47 @@ describe("choiceForName", () => {
     ["   ", null],
   ])("for %j brings the last category it had, however long ago", (name, choice) => {
     expect(choiceForName(name, BILL, past)).toEqual(choice);
+  });
+
+  it("comes from the nearest later bill when no earlier one has the name", () => {
+    // The owner works through Review newest first.
+    const later = history(
+      splitBill(addDays(BILL.postedOn, 64), [["Lingo Learn", -1299, "Shopping"]]),
+      splitBill(addDays(BILL.postedOn, 32), [["Lingo Learn", -1299, "Education"]]),
+    );
+
+    expect(choiceForName("Lingo Learn", BILL, later)).toEqual({ type: "spending", category: "Education" });
+    // The suggestions still go by earlier bills alone.
+    expect(names(later)).toEqual(NONE);
+  });
+
+  it("comes from the newest earlier bill before any later one", () => {
+    const both = history(
+      splitBill(addDays(BILL.postedOn, 1), [["Lingo Learn", -1299, "Dining"]]),
+      past,
+    );
+
+    expect(choiceForName("Lingo Learn", BILL, both)?.category).toBe("Education");
+  });
+
+  it("comes from a charge for its refund, and the other way round", () => {
+    const refund = { ...BILL, amount: { minor: 1699, currency: "USD" } };
+    const charged = history(splitBill(before(10), [MUSIC, CLOUD]));
+    const refunded = history(splitBill(before(10), [["Musicbox Family", 1699, "Leisure & fitness"], ["Cloud Storage 200 GB", 299, "Utilities & phone"]]));
+    const choice = { type: "spending", category: "Leisure & fitness" };
+
+    expect(choiceForName("Musicbox Family", refund, charged)).toEqual(choice);
+    expect(choiceForName("Musicbox Family", BILL, refunded)).toEqual(choice);
+  });
+
+  it.each<[string, Partial<ShopRow>]>([
+    ["is hidden", { hidden: true }],
+    ["is in another currency", { amount: { minor: -1299, currency: "EUR" } }],
+    ["is the bill itself", { id: BILL.id }],
+  ])("doesn't come from a bill that %s", (_name, change) => {
+    const bill = history(wholeBill(before(5), -1299, { name: "Lingo Learn", ...change }));
+
+    expect(choiceForName("Lingo Learn", BILL, bill)).toBeNull();
   });
 
   it("knows a label from a bill that was never split", () => {
