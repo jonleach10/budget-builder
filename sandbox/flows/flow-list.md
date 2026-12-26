@@ -35,21 +35,21 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 
 | Route | Screen | Flows |
 | --- | --- | --- |
-| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, NAV-03, ERR-14 |
-| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, NAV-03, ERR-14 |
+| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, AUTH-10, AUTH-11, NAV-03, ERR-14 |
+| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, AUTH-10, NAV-03, ERR-14 |
 | `/login/mfa/setup` | Set Up Authenticator | AUTH-05, AUTH-07, AUTH-08, NAV-03 |
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` (logged out, or before the code) | The public intro | PUB-01, PUB-02, PUB-04 |
 | `/overview` | Overview | PUB-02, AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01 |
-| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09 |
+| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
-| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13 |
+| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13 |
 | `/test-error` | Test Error, which no screen links to | ERR-03, ERR-05, ERR-09 |
 | Any other address | Page Not Found | NAV-02, ERR-09, SEC-01 |
 
@@ -176,6 +176,36 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 **Result**: in step 1, each address shows Login Unavailable within about 3 seconds, with "The login service can't be reached, so this page can't open. Try again in a few minutes." The address stays the same, and no figure or sidebar shows. Step 2 opens Budget, still logged in. Step 3 shows "The server can't be reached. Check your connection and try again.", the name stays in the field, and nothing is stored. Step 4 ends on Login Unavailable at `/rules`.
 
 With no saved session there's nothing to check, so Log In opens as usual. If a run is stopped halfway, the login service can stay paused: `docker unpause supabase_auth_budget-builder-sandbox` starts it again.
+
+### AUTH-10 A save after logging out in another tab
+
+- **Session**: Second fake user, in two tabs.
+- **Release**: Go-live.
+- **Changes**: Adds one category to the second user.
+- **Start**: `/settings` in both tabs.
+- **Automated in**: `loggedOutSave.spec.ts`.
+
+1. In the first tab, type a new category's name. In the second, click Log Out.
+2. In the first tab, click Add Category, then Back Up.
+3. Click Log In, and log in with the code in the tab it opens. An authenticator code works once, so wait for a new one.
+4. Go back to the first tab and click Add Category again.
+
+**Result**: step 2 stores nothing and says "This change wasn't saved, because you're logged out. Log in, then try again here.", with a Log In button. Back Up says "No file was made, because you're logged out. Log in, then try the backup again.", with the same button. The name stays in the field, and the address stays `/settings`. Step 4 adds the category.
+
+A lost connection still says "The server can't be reached. Check your connection and try again." (AUTH-09).
+
+### AUTH-11 Type before Log In has loaded
+
+- **Session**: Logged out.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/login`, on a connection slow enough that the page shows before its code has loaded.
+- **Automated in**: `earlyTyping.spec.ts`, which holds the code back.
+
+1. Type the email and the password straight away. Wait until the code has loaded, then click Log In.
+2. Open `/login` again. Type both, and press Return before the code has loaded.
+
+**Result**: in step 1 both stay, and Enter Code opens. In step 2 the page loads again, and neither the email nor the password is in the address.
 
 ## The public intro, and the app in the Dock
 
@@ -457,6 +487,19 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 6. On another US month with no budget, enter an amount for Dining and click Save Budget. While it saves, copy the month's amounts in a second window. In the first, type a digit in Groceries and delete it, and change Shopping. When the save is done, save again and reload.
 
 **Result**: after step 1's notice says "Budget saved.", Groceries and Dining still show what was typed last, Gas shows its saved amount, and the Total counts only what was saved. Step 2 stores the rest. After step 3, Groceries still shows the typed amount, and the other categories show the copied ones. Step 4 stores the typed amount. Steps 5 and 6 keep the copied Groceries amount and store Dining. Step 6 also stores the typed Shopping amount. In step 6, the Copy button is gone while the save runs.
+
+### BUD-10 Type an amount before the page has loaded
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: One amount, and puts it back.
+- **Start**: `/budget`, on a connection slow enough that the page shows before its code has loaded.
+- **Automated in**: `earlyTyping.spec.ts`, which holds the code back.
+
+1. Change the amount for Groceries straight away. Wait until the code has loaded, then click Save Budget. Reload.
+2. Change it again without saving, and go to the previous month.
+
+**Result**: in step 1 the amount stays, and the reload shows it saved. In step 2 the other month shows its own amount.
 
 ## Accounts
 
