@@ -31,6 +31,7 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/addAccount.spec.ts": { tests: 13 },
     "flows/authOutage.spec.ts": { tests: 7 },
     "flows/errorPages.spec.ts": { tests: 14 },
+    "flows/lostPages.spec.ts": { tests: 14 },
     "flows/quickAccountChoices.spec.ts": { tests: 29 },
   },
   saves: {

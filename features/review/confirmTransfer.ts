@@ -78,7 +78,7 @@ function sideOf(row: TransferRow): TransferSide {
   };
 }
 
-/** The guard `pair` writes with, which matches `import_transactions` and leaves out hidden rows. */
+/** The guard `pair` writes with. It matches the one in `import_transactions`, hidden rows included. */
 function isOpen({ type, transfer_pair_id, hidden }: TransferRow): boolean {
   return (
     transfer_pair_id === null &&
