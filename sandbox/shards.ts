@@ -51,6 +51,7 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/reimbursementScreens.spec.ts": { tests: 8 },
   },
   screens: {
+    "flows/chooseReimbursement.spec.ts": { tests: 6 },
     "flows/countriesSetup.spec.ts": { tests: 1 },
     "flows/countriesUsOnly.spec.ts": { tests: 15 },
     "flows/ratesStandIn.spec.ts": { tests: 1 },
@@ -59,7 +60,7 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/rowEdits.spec.ts": { tests: 9 },
     "flows/ruleFromCorrection.spec.ts": { tests: 4 },
     "flows/rulesShare.spec.ts": { tests: 3 },
-    "flows/screens.spec.ts": { tests: 22 },
+    "flows/screens.spec.ts": { tests: 24 },
     "flows/secondUser.spec.ts": { tests: 1 },
     "flows/securityHeaders.spec.ts": { tests: 4, skips: { development: 4 } },
     "flows/setupUser.spec.ts": { tests: 2 },

@@ -42,10 +42,10 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, SEC-01, RMB-03, RMB-04 |
-| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, RMB-03, RMB-04 |
+| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, RMB-03 to RMB-06 |
 | `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, RMB-04, RMB-05 |
-| `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, RMB-04, RMB-05, RMB-07 |
+| `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08, RMB-09 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
 | `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13 |
@@ -1063,7 +1063,7 @@ These flows run as the second user, in this order, because each builds on the ac
 
 1. Look at the Merchants tab.
 
-**Result**: the subtitle says how many rows are left. The tabs are Merchants, No Merchant, Possible Transfers and Possible Duplicates, each with a count. Groups are largest first, and the largest is open. Its Accept button is unavailable until a category is chosen. On a phone, the tabs sit two to a row with shorter names, and a group's rows are a list.
+**Result**: the subtitle says how many rows are left. The tabs are Merchants, No Merchant, Possible Transfers, Possible Duplicates and Reimbursements, each with a count. The rows left don't count reimbursements. Groups are largest first, and the largest is open. Its Accept button is unavailable until a category is chosen. On a phone, the tabs sit two to a row with shorter names, and a group's rows are a list.
 
 ### REV-02 Accept a merchant group
 
@@ -1209,14 +1209,15 @@ These flows run as the second user, in this order, because each builds on the ac
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
-- **Changes**: decides every row in review: a type and category for each, transfers paired or given a type, and each possible duplicate hidden or dismissed. Reseed after it.
+- **Changes**: decides every row in review: a type and category for each, transfers paired or given a type, each possible duplicate hidden or dismissed, and each reimbursement linked or given another type. Reseed after it.
 - **Start**: `/review`.
 
 1. On Merchants, accept each group. Where a rule is offered, add one with the box that sorts the matching rows selected, so they leave too, or click Skip.
 2. When only No Merchant rows are left, Merchants says "All merchants are reviewed." Decide each No Merchant row with Save Row.
 3. On Possible Transfers, mark each match as a transfer, or use Set Type on its rows.
 4. On Possible Duplicates, hide or dismiss each row.
-5. Reload.
+5. On Reimbursements, choose a payment for each row, or change its type to Income.
+6. Reload.
 
 **Result**: after the last decision, the inbox shows "All rows are reviewed" with "New rows appear here after your next import." The subtitle says "Nothing left to review.", and the tabs are gone. The reload keeps it. Budget and the Overview say "No rows need review." with no link. Run it as one of the last fake-owner flows, since every review flow after it finds nothing to review.
 
@@ -1995,7 +1996,7 @@ Every flow in this folder also fails if the security policy blocks something the
 
 ## Reimbursements
 
-Screens show reimbursements, but none makes one yet. The ticket that adds it adds its flows here.
+The owner marks one in Edit Row, and chooses its payments there or under Reimbursements in the Review Inbox. RMB-01 to RMB-05 put theirs straight into the sandbox's database, because they check what the screens show, not how it's made.
 
 ### RMB-01 Two saves at the same moment
 
@@ -2030,7 +2031,7 @@ Screens show reimbursements, but none makes one yet. The ticket that adds it add
 - **Session**: Fake owner, with two rows made for this check and taken out after it: a $200.00 Dining payment on Checking 30 months ago, and $100.00 in on Savings the month after.
 - **Release**: Go-live.
 - **Changes**: Nothing, once it's done.
-- **Start**: `/`, with the US view. The reimbursement is made in the sandbox's database, because no screen does it yet.
+- **Start**: `/`, with the US view. The reimbursement is made in the sandbox's database.
 - **Automated in**: `reimbursementFigures.spec.ts`, at both widths.
 
 1. Make the $100.00 a reimbursement with no payment, and open Overview for each of the two months.
@@ -2072,6 +2073,67 @@ Screens show reimbursements, but none makes one yet. The ticket that adds it add
 5. Click Edit on the dinner.
 
 **Result**: in step 1 the hotel shows -$216.00, -€200.00 and $62.00 counted. Paid Back names both people, with $100.00 and €92.59, then $54.00 and €50.00. In step 2 Pays Back shows the hotel's dollars and euros, and the part as $55.00 and €50.00, because that row has a rate of its own. In step 3 the hotel says $54.00 and $100.00 were paid back, and $62.00 counts. In step 4 the dollars back say they pay back a payment that isn't shown, the dinner still has $100.00 counted, and nothing on the page is German. In production mode, the page's data doesn't hold the German rows' text or IDs either. In step 5 Paid Back has only the date and the part, with no account and no link.
+
+### RMB-06 Half of a dinner back, from Review to Budget
+
+- **Session**: Fake owner, with four rows made for this check and taken out after it: a $200.00 dinner and a $30.00 one 34 months ago, and $100.00 and $150.00 in the month after.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/review`.
+- **Automated in**: `chooseReimbursement.spec.ts`, at both widths.
+
+1. Open the friend's group, and click Change on its row.
+2. Select Reimbursement as the type, and click Save Row.
+3. Open Reimbursements, and click Choose Payment... on the friend's row.
+4. Select the $200.00 dinner, and click Save Payments.
+5. Open Budget for the dinner's month, and open Dining.
+
+**Result**: in step 2 Pays Back says no payment is chosen yet, and the row leaves Merchants once it's saved. In step 3 the tab lists the row and what the waiting rows count as meanwhile. Choose Payment suggests both dinners and selects neither. In step 4 the part is 100.00, and $100.00 of $200.00 counts. The row leaves the tab. In step 5 Dining has $130.00 spent, and the dinner says $100.00 was paid back.
+
+### RMB-07 Mark a reimbursement in Edit Row, change it and change it back
+
+- **Session**: Fake owner, with RMB-06's rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 33 months ago.
+- **Automated in**: `chooseReimbursement.spec.ts`, at both widths.
+
+1. Click Edit on the friend's row, select Reimbursement, choose the $200.00 dinner and click Done. Click Cancel.
+2. Do the same again, and click Save Row.
+3. Click Edit, select Income and click Save Row.
+4. Click Edit, select Reimbursement and click Save Row.
+
+**Result**: in step 1 Pays Back lists the dinner and says it isn't saved yet, and Cancel leaves the row as it was. In step 2 one save stores the type and the payment, and the row has a Pays back tag. In step 3 a warning says the reimbursement stops counting against the payment, and the tag goes. In step 4 the dinner is listed again before saving, and the tag comes back.
+
+### RMB-08 Parts that don't fit
+
+- **Session**: Fake owner, with RMB-06's rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/review?section=reimbursements`.
+- **Automated in**: `chooseReimbursement.spec.ts`, at desktop width.
+
+1. Click Choose Payment... on the friend's row, select the $200.00 dinner, and enter 150 as its part.
+2. Click Reset Parts.
+3. In the sandbox's database, link $150.00 from someone else to the dinner. Click Save Payments.
+4. Click Save Payments again.
+
+**Result**: step 1 says the parts are $50.00 more than the reimbursement, and Save Payments is unavailable. Step 2 puts 100.00 back. Step 3 says the reimbursement wasn't linked and why, and the dinner now has $50.00 left to pay back and a part of 50.00. Step 4 stores that.
+
+### RMB-09 A failed or lost save in Choose Payment
+
+- **Session**: Fake owner, with RMB-06's rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/review?section=reimbursements`.
+- **Automated in**: `chooseReimbursement.spec.ts`, at desktop width.
+
+1. Choose the $200.00 dinner with a part of 60, and double-click Save Payments with the connection held. Try the fields and Escape.
+2. Let the save fail.
+3. Click Save Payments, and lose its reply.
+4. Click Save Payments again.
+
+**Result**: in step 1 nothing in the dialog can be used, and Escape doesn't close it. After steps 2 and 3 it says the server can't be reached and keeps the 60. Step 2 stored nothing. After step 4 the dialog closes, and the link is stored once.
 
 ## A user with no rows
 

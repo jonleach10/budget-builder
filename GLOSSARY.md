@@ -7,9 +7,9 @@ Each term is the word the screens show. Where the code or the database uses anot
 ## Rows
 
 **Transaction type**:
-What a row is: Spending, Income, Transfer, Saved, Personal or Reimbursement. Only Spending counts against a budget, and only Spending holds a category. A rule or a plain edit can give any of them but Reimbursement.
+What a row is: Spending, Income, Transfer, Saved, Personal or Reimbursement. Only Spending counts against a budget, and only Spending holds a category. A rule or a group accept can give any of them but Reimbursement, which only Edit Row and Choose Payment give, to money in.
 _Avoid_: kind, class
-_In code_: `type` in the database and `TransactionType`, with the values `spending`, `income`, `transfer`, `saved`, `personal` and `reimbursement`. `TYPE_OPTIONS` lists all six, and `RULE_TYPE_OPTIONS` and `EDIT_TYPE_OPTIONS` the ones a rule and an edit can give. No screen gives `reimbursement` yet.
+_In code_: `type` in the database and `TransactionType`, with the values `spending`, `income`, `transfer`, `saved`, `personal` and `reimbursement`. `TYPE_OPTIONS` lists all six, and `RULE_TYPE_OPTIONS` and `EDIT_TYPE_OPTIONS` the ones a rule and a plain edit can give. `set_reimbursement` gives the sixth.
 
 **Personal**:
 The transaction type for a personal purchase made from joint money. Personal rows sit in one bucket and never count against a budget.
@@ -168,7 +168,7 @@ _Avoid_: uncategorized, pending
 _In code_: `needsReview`. In the database, a null `type`, or a `type` of `spending` with a null `category_id`.
 
 **Review inbox**:
-The page where the owner decides rows. It has four tabs: Merchants, for rows that need review grouped by merchant key, largest group first; No Merchant, for rows with no key; Possible Transfers; and Possible Duplicates.
+The page where the owner decides rows. It has five tabs: Merchants, for rows that need review grouped by merchant key, largest group first; No Merchant, for rows with no key; Possible Transfers; Possible Duplicates; and Reimbursements, for the ones waiting for a payment.
 _Avoid_: queue, triage
 _In code_: `/review`, `features/review/`, `ReviewInbox`.
 
@@ -176,7 +176,7 @@ _In code_: `/review`, `features/review/`, `ReviewInbox`.
 
 **Transfer pair**:
 Two rows that are one transfer: the same amount going out of one of the owner's accounts and into another, in the same currency. Import pairs rows that share a transfer number, and a card payment with its one matching bank row. The owner confirms other matches in Possible Transfers, and changing either row's type removes the pair from both.
-_Avoid_: matched transfer, linked rows
+_Avoid_: matched transfer, linked rows, which are a reimbursement and its payments
 _In code_: `transfer_pair_id`, `TransferPair`, with `moneyOut` and `moneyIn`.
 
 **Card payment**:
@@ -186,7 +186,7 @@ _In code_: a `chase-card` row whose bank type marks a payment, with the evidence
 
 ## Reimbursements and trips
 
-Every figure counts reimbursements and their links, and Transactions and Budget show them, but no screen makes one yet. The calculations for trips exist, and nothing uses them yet.
+Every figure counts reimbursements and their links. The calculations for trips exist, and nothing uses them yet.
 
 **Reimbursement**:
 The transaction type for money another person pays back. It's linked to the payments it covers, and it has no category. A link counts while the reimbursement keeps its type, the payment is Spending, and neither is hidden. Otherwise it's kept and ignored. Edit Row lists a payment's reimbursements under Paid Back, and a reimbursement's payments under Pays Back.
@@ -194,9 +194,9 @@ _Avoid_: refund (a shop undoing its own charge, which is a Spending row), repaym
 _In code_: the type value `reimbursement`, and in `features/reimbursements/`, `ReimbursementLink`, `linkCounts` and `readReimbursementLinks`. `readNamedLinks` also reads what names both rows, and `RowLinks` is what a row on Transactions says.
 
 **Waiting reimbursement**:
-A reimbursement that isn't hidden and has no link that counts, such as one with no payment chosen or one whose payment is hidden. All of it counts as Income meanwhile.
+A reimbursement that isn't hidden and has no link that counts, such as one with no payment chosen or one whose payment is hidden. All of it counts as Income meanwhile, and the Review inbox lists it under Reimbursements.
 _Avoid_: needs review, which is a row with no type or no category
-_In code_: `isWaiting`.
+_In code_: `isWaiting`, and `waiting` on `ReviewInbox`.
 
 **Counted amount**:
 A payment's amount less what its reimbursements cover. It counts in the payment's own month, category and trip, whenever the money came back. The bank's amount never changes, and a row still shows it.

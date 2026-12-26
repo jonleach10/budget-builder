@@ -15,7 +15,7 @@ It's also a portfolio project. The code is public, and a demo on fake data will 
 ## What it does
 
 - **Import.** The owner exports CSV files from each bank, about weekly, and imports them on a laptop. Overlapping date ranges are fine, because rows already seen are skipped. A file that can't be read stores nothing.
-- **Sort.** Each row gets a type: spending, income, transfer, saved or personal. Only spending counts against a budget.
+- **Sort.** Each row gets a type: spending, income, transfer, saved, personal or reimbursement. Only spending counts against a budget.
 - **Categorize.** A row's category comes from the first match: the owner's own choice, a saved rule, a past category for that merchant, then the bank's type. Bank categories only feed suggestions.
 - **Review.** Rows with no answer wait in the Review inbox, grouped by merchant, largest group first. They stay out of category totals until the owner decides. A suggestion never applies itself.
 - **Budget.** Each category has a fixed monthly amount, set per country, with no rollover. A new month copies the nearest budgeted month.
@@ -37,6 +37,7 @@ Screens: Overview, Budget, Transactions, Review Inbox, Import, Rules and Setting
 - Savings and brokerage contributions show as money saved.
 - Income is tracked and shown with net saved, but not budgeted.
 - Refunds reduce their category in the month they post.
+- A reimbursement is money another person pays back. The part linked to a payment comes off that payment, in the payment's month. The part not linked counts as income in the month it posts.
 - Months are calendar months by posting date. Pending rows are ignored.
 
 The budget covers joint money only. Personal accounts are never imported, so income shows only what reaches joint money.
