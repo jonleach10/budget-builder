@@ -5,11 +5,12 @@ import { COLLECTOR_URL, type CollectedReport } from "../reportsCollector.ts";
 import { openLogIn } from "../signIn.ts";
 import { SECOND_USER } from "../users.ts";
 import { weirdStatements } from "../weird.ts";
+import { crashInTheBrowser } from "./browserCrashes.ts";
 import { allowAll, refuse } from "./databaseFaults.ts";
 import { WIDTHS } from "./widths.ts";
 
 /**
- * ERR-01 to ERR-03, and ERR-10 to ERR-14: what leaves the app when something
+ * ERR-01 to ERR-03, and ERR-09 to ERR-14: what leaves the app when something
  * crashes, or an import, a save, a screen, a backup or a log in breaks. Run with
  * --reports against a server started with it, the build has a made-up key and the
  * collector on this machine gets the reports. Run without it, the build has no key, and
@@ -101,7 +102,7 @@ async function openBudget(page: Page): Promise<void> {
 }
 
 /** Changing the view adds to the browser's history, which now fails, inside the app's own click. */
-async function crashInTheBrowser(page: Page): Promise<void> {
+async function crashInAClick(page: Page): Promise<void> {
   await page.evaluate((text) => {
     console.error(text);
     window.history.pushState = () => {
@@ -125,6 +126,12 @@ async function crashOnTheServer(page: Page): Promise<void> {
   const reply = page.waitForResponse((response) => response.request().method() === "POST");
   await page.getByRole("button", { name: "Save Budget" }).click();
   expect((await reply).status()).toBeGreaterThanOrEqual(400);
+}
+
+/** Opens a page that crashes. What it shows is checked in errorPages.spec.ts. */
+async function openToACrash(page: Page, address: string): Promise<void> {
+  await page.goto(address, { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { level: 1, name: "Something Went Wrong" })).toBeVisible();
 }
 
 /** What the browser's file picker would hand over. */
@@ -293,6 +300,69 @@ for (const width of WIDTHS) {
       for (const text of ["Muster", "Beispiel", "transactions"]) expect(body, `holds ${text}`).not.toContain(text);
     });
 
+    test("ERR-09 the test error sends one report, from the server", async ({ page }) => {
+      test.skip(!REPORTS, "The server has no key. ERR-03 covers that.");
+
+      const { event } = await onlyReportAfter(page, () => openToACrash(page, "/test-error"));
+
+      expect(event).toMatchObject({
+        platform: "node",
+        transaction: "/test-error",
+        tags: { code: "test-error" },
+        exception: { values: [{ type: "TestError" }] },
+      });
+    });
+
+    test("ERR-09 a layout and a screen that fail on the same read send one report", async ({ page }) => {
+      test.skip(!REPORTS, "The server has no key. ERR-03 covers that.");
+
+      const { event, body } = await onlyReportAfter(page, async () => {
+        refuse("reading the settings");
+        await openToACrash(page, "/budget");
+      });
+
+      expect(event).toMatchObject({
+        platform: "node",
+        transaction: "/budget",
+        tags: { code: "read-settings" },
+        exception: { values: [{ type: "DatabaseError" }] },
+      });
+      for (const text of ["permission denied", "42501"]) expect(body, `holds ${text}`).not.toContain(text);
+    });
+
+    for (const [what, address] of [
+      ["Transactions", "/transactions"],
+      ["the whole app", "/"],
+    ] as const) {
+      test(`ERR-09 a crash while the browser draws ${what} sends one report`, async ({ page }) => {
+        test.skip(!REPORTS, "The server has no key. ERR-03 covers that.");
+        await crashInTheBrowser(page, what, PLANTED_TEXT);
+
+        const { event } = await onlyReportAfter(page, () => openToACrash(page, address));
+
+        expect(event).toMatchObject({
+          platform: "javascript",
+          transaction: address,
+          exception: { values: [{ type: "SyntaxError" }] },
+        });
+        // Where it broke, in a file the build made.
+        const files = (event.exception.values[0].stacktrace?.frames ?? []).map(({ filename }) => filename);
+        expect(files.some((file) => /^_next\/static\/chunks\/[\w-]+\.js$/.test(file)), files.join()).toBe(true);
+      });
+    }
+
+    test("ERR-09 an address that isn't a screen sends nothing", async ({ page }) => {
+      test.skip(!REPORTS, "The server has no key, so nothing can be sent.");
+      await fetch(`${COLLECTOR_URL}/reports`, { method: "DELETE" });
+
+      await page.goto("/no-such-page", { waitUntil: "networkidle" });
+      await expect(page.getByRole("heading", { level: 1, name: "Page Not Found" })).toBeVisible();
+      // Time for one to arrive, if there were one.
+      await page.waitForTimeout(3_000);
+
+      expect(await collected()).toEqual([]);
+    });
+
     test.describe("logged out", () => {
       test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -342,7 +412,7 @@ for (const width of WIDTHS) {
       const hosts = watchHosts(page);
       await openBudget(page);
 
-      const [event] = await reportsAfter(() => crashInTheBrowser(page));
+      const [event] = await reportsAfter(() => crashInAClick(page));
 
       expect(event).toMatchObject({ platform: "javascript", transaction: "/budget" });
       const [{ type, stacktrace }] = event.exception.values;
@@ -373,10 +443,11 @@ test("ERR-03 without a key, a crash, a broken import or a failed save sends noth
   const hosts = watchHosts(page);
   await openBudget(page);
   const crashed = page.waitForEvent("pageerror");
-  await crashInTheBrowser(page);
+  await crashInAClick(page);
   await crashed;
   await openBudget(page);
   await crashOnTheServer(page);
+  await openToACrash(page, "/test-error");
   await importWithAWriteThatFails(page);
   await page.goto("/settings", { waitUntil: "networkidle" });
   await addACategoryThatFails(page);
