@@ -91,12 +91,12 @@ afterAll(() => db.close());
 
 function listOf(parts: readonly Part[]): string {
   return JSON.stringify(
-    parts.map(({ amount, type = "spending", category = null, note = null, trip = {} }) => ({
+    parts.map(({ amount, type = "spending", category = null, note = null, trip }) => ({
       amount_minor: amount,
       type,
       category_id: category,
       note,
-      ...trip,
+      ...(trip && { trip_category_id: null, ...trip }),
     })),
   );
 }
@@ -420,11 +420,11 @@ describe("a part's trip", () => {
       await refusesAndChangesNothing(async (tx) => {
         await setSplit(tx, HOTEL, parts);
         await setSplit(tx, HOTEL, halves);
-      }, /each one has to name its trip/);
+      }, /each one has to name its own/);
       await refusesAndChangesNothing(async (tx) => {
         await setSplit(tx, HOTEL, parts);
         await setSplit(tx, HOTEL, [parts[0], halves[1]]);
-      }, /each one has to name its trip/);
+      }, /each one has to name its own/);
     });
 
     it("stays through an edit that names each one", async () => {
@@ -457,18 +457,20 @@ describe("a part's trip", () => {
     });
   });
 
-  it("can't be left out when its category is named", async () => {
-    await refusesAndChangesNothing(
-      (tx) =>
-        tx.query("select public.set_split($1, $2)", [
-          HOTEL,
-          JSON.stringify([
-            { amount_minor: -1000, type: "personal", trip_category_id: LODGING },
-            { amount_minor: -250, type: "personal" },
-          ]),
-        ]),
-      /part_trip_category_needs_a_trip/,
-    );
+  it.each([
+    ["the trip without its category", { trip_id: TRIP }, /both its trip and its trip category/],
+    ["the category without its trip", { trip_category_id: LODGING }, /both its trip and its trip category/],
+    ["no category, and says nothing of the trip", { trip_category_id: null }, /both its trip and its trip category/],
+    ["a category in no trip", { trip_id: null, trip_category_id: LODGING }, /part_trip_category_needs_a_trip/],
+  ])("is refused when a part names %s", async (_name, trip, reason) => {
+    const parts = [
+      { amount_minor: -1000, type: "personal", ...trip },
+      { amount_minor: -250, type: "personal" },
+    ];
+    await refusesAndChangesNothing(async (tx) => {
+      await setSplit(tx, HOTEL, halves);
+      await tx.query("select public.set_split($1, $2)", [HOTEL, JSON.stringify(parts)]);
+    }, reason);
   });
 
   it("can be another one, or none", async () => {
