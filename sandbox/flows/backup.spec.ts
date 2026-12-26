@@ -71,6 +71,11 @@ async function filesIn(download: Download): Promise<Record<string, string>> {
   );
 }
 
+/** The page can say a backup is made just before the browser announces its file. */
+async function oneDownload(downloads: Download[]): Promise<void> {
+  await expect.poll(() => downloads.length).toBe(1);
+}
+
 function csvRows(text: string): Record<string, string>[] {
   return Papa.parse<Record<string, string>>(text, { header: true }).data;
 }
@@ -125,7 +130,7 @@ for (const width of WIDTHS) {
       await expectNoSidewaysScroll(page);
       await picture(page, shotName("set-06-done", width), true);
 
-      expect(downloads).toHaveLength(1);
+      await oneDownload(downloads);
       expect(downloads[0].suggestedFilename()).toMatch(
         /^budget-builder-backup-\d{4}-\d{2}-\d{2}-\d{4}-utc\.zip$/,
       );
@@ -211,7 +216,7 @@ for (const width of WIDTHS) {
       await page.unroute("**/rest/v1/transactions*");
       await section.getByRole("button", { name: "Back Up" }).click();
       await expect(notice(page)).toContainText("Backup made.");
-      expect(downloads).toHaveLength(1);
+      await oneDownload(downloads);
     });
 
     test("a change in another tab during a backup gives no file, and trying again holds the change", async ({
@@ -262,7 +267,7 @@ for (const width of WIDTHS) {
         await section.getByRole("button", { name: "Back Up" }).click();
         await expect(notice(page)).toContainText("Backup made.");
         await expect(notice(page)).toBeInViewport({ ratio: 1 });
-        expect(downloads).toHaveLength(1);
+        await oneDownload(downloads);
         const data = JSON.parse((await filesIn(downloads[0]))["data.json"]) as Data;
         const positionOf = (name: string) =>
           Number(data.rows.categories.find((row) => row.name === name)?.position);
@@ -316,7 +321,7 @@ for (const width of WIDTHS) {
       await page.unroute("**/rest/v1/settings*");
       await button.click();
       await expect(notice(page)).toContainText("Backup made.");
-      expect(downloads).toHaveLength(1);
+      await oneDownload(downloads);
     });
   });
 }

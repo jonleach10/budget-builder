@@ -83,19 +83,21 @@ jobs:
           test "$(npm view "supabase@${SUPABASE_VERSION}" dist.integrity)" = "$SUPABASE_INTEGRITY"
           test "$(npm view "@supabase/cli-linux-x64@${SUPABASE_VERSION}" dist.integrity)" = "$SUPABASE_LINUX_INTEGRITY"
       # The Supabase tool uses an image that's already here under its name, so
-      # each is fetched by its checksum first, then given that name. The registry
-      # limits how fast it's asked, and six machines ask at once, so a refused
-      # download waits and tries again, up to 7 times.
+      # each is fetched by its checksum first, then given that name. They come from
+      # Supabase's copies on GitHub's registry: Amazon's, which the tool uses, limits
+      # how much an address may download, and GitHub's machines share addresses. A
+      # refused download waits and tries again, up to 7 times.
       - name: Get the sandbox's images
         run: |
           while read -r image digest; do
             tries=0
-            until docker pull --quiet "${image%:*}@${digest}"; do
+            copy="ghcr.io/${image#*/}"
+            until docker pull --quiet "${copy%:*}@${digest}"; do
               tries=$((tries + 1))
               test "$tries" -lt 8
               sleep $((tries * 5))
             done
-            docker tag "${image%:*}@${digest}" "$image"
+            docker tag "${copy%:*}@${digest}" "$image"
           done < .github/sandbox-images.txt
       - run: npm run sandbox:up
       - run: npm run sandbox:seed
@@ -104,7 +106,8 @@ jobs:
       - name: Check that the sandbox runs those images and no others
         run: |
           while read -r image digest; do
-            docker image inspect --format '{{.Id}}' "${image%:*}@${digest}"
+            copy="ghcr.io/${image#*/}"
+            docker image inspect --format '{{.Id}}' "${copy%:*}@${digest}"
           done < .github/sandbox-images.txt | sort > "$RUNNER_TEMP/pinned.txt"
           docker ps --all --quiet | xargs docker container inspect --format '{{.Image}}' | sort --unique | diff "$RUNNER_TEMP/pinned.txt" -
       - name: Start the development server
