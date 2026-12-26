@@ -26,11 +26,12 @@ import {
   pairWarning,
   rowForm,
   shownRow,
+  typeChoices,
   withFormType,
   type PairWarningText,
   type RowForm,
 } from "./rowEditForm";
-import { EDIT_TYPE_OPTIONS, LABEL_LIMIT, type RowEdit } from "./rowEdits";
+import { LABEL_LIMIT, type RowEdit } from "./rowEdits";
 import type {
   TransactionLine,
   TransactionsScreenData,
@@ -156,7 +157,7 @@ export function EditRowFields({
               )
             }>
             <option value="">No Type</option>
-            {EDIT_TYPE_OPTIONS.map(({ value, label }) => (
+            {typeChoices(line, form).map(({ value, label }) => (
               <option key={value} value={value}>
                 {label}
               </option>
