@@ -38,6 +38,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, NAV-03, ERR-14 |
 | `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, NAV-03, ERR-14 |
 | `/login/mfa/setup` | Set Up Authenticator | AUTH-05, AUTH-07, AUTH-08, NAV-03 |
+| Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02 |
@@ -155,6 +156,23 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 4. Each one opens Log In at `/login`.
 
 **Result**: as in steps 2 and 4.
+
+### AUTH-09 The login service is out
+
+- **Session**: Fake owner, with a session that has just expired.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/budget`, with the sandbox's login service paused so that it never answers.
+- **Automated in**: `authOutage.spec.ts`.
+
+1. Open `/budget`, then `/login`.
+2. Open `/budget` again. Start the login service, then click Try Again.
+3. On Settings, type a new category's name. Pause the login service, then click Add Category.
+4. With the login service paused, click Rules in the sidebar. On a phone, open the menu at the top left first.
+
+**Result**: in step 1, each address shows Login Unavailable within about 3 seconds, with "The login service can't be reached, so this page can't open. Try again in a few minutes." The address stays the same, and no figure or sidebar shows. Step 2 opens Budget, still logged in. Step 3 shows "The server can't be reached. Check your connection and try again.", the name stays in the field, and nothing is stored. Step 4 ends on Login Unavailable at `/rules`.
+
+With no saved session there's nothing to check, so Log In opens as usual. If a run is stopped halfway, the login service can stay paused: `docker unpause supabase_auth_budget-builder-sandbox` starts it again.
 
 ## Moving around
 

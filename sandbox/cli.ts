@@ -37,6 +37,14 @@ const LOOPBACK_NETWORK = "com.docker.network.bridge.host_binding_ipv4=127.0.0.1"
 
 const HOST = "127.0.0.1";
 const PORT = "3100";
+/**
+ * The name the app's server is given for HOST. In the proxy, Next calls any
+ * loopback address `localhost`, so a server told another name takes a rewrite to
+ * its own page for one to another site, and asks itself for it in a loop.
+ */
+const SERVER_NAME = "localhost";
+/** Makes SERVER_NAME mean HOST, not the IPv6 loopback address. */
+const IPV4_FIRST = "--dns-result-order=ipv4first";
 const NEXT = "node_modules/next/dist/bin/next";
 /** The exit code for SIGTERM. */
 const STOPPED = 143;
@@ -375,14 +383,19 @@ function withStandIns(
     });
 }
 
+/** Keeps any options the terminal already sets. */
+function nodeOptions(): string {
+  return [process.env.NODE_OPTIONS, IPV4_FIRST].filter(Boolean).join(" ");
+}
+
 /** Stays running until Control-C, which the terminal sends the server too. */
 function dev(): void {
   const env = appEnv();
 
   withStandIns((ratesEnv) => {
-    const server = spawn("npx", ["next", "dev", "-H", HOST, "-p", PORT], {
+    const server = spawn("npx", ["next", "dev", "-H", SERVER_NAME, "-p", PORT], {
       stdio: "inherit",
-      env: { ...process.env, ...env, ...ratesEnv },
+      env: { ...process.env, ...env, ...ratesEnv, NODE_OPTIONS: nodeOptions() },
     });
     // Waits for the server to stop, so the stand-in outlives it.
     process.on("SIGINT", () => {});
@@ -414,12 +427,12 @@ function prod(...flags: (string | undefined)[]): void {
   assertCanServe({ sandboxRunning: sandboxRunning(), portInUse: portInUse() });
 
   withStandIns((ratesEnv) => {
-    const server = spawn(process.execPath, [NEXT, "start", "-H", HOST, "-p", PORT], {
+    const server = spawn(process.execPath, [NEXT, "start", "-H", SERVER_NAME, "-p", PORT], {
       stdio: "inherit",
       // Its own process group, so a stop reaches every process it starts, and
       // ps can tell it from the dev server's worker, which Next titles the same.
       detached: true,
-      env: { ...process.env, ...env, ...ratesEnv },
+      env: { ...process.env, ...env, ...ratesEnv, NODE_OPTIONS: nodeOptions() },
     });
     const pid = server.pid;
     if (pid === undefined) throw new Error("The production server didn't start.");
