@@ -36,6 +36,7 @@ import {
 } from "./filterTransactions";
 import { LinkNotes, LinkTag, ReimbursementTag } from "./LinkTags";
 import { withRowEdit, type RowEditChange } from "./optimisticRows";
+import { partsText, rowKey, useRowParts } from "./SplitParts";
 import type {
   TransactionLine,
   TransactionsScreenData,
@@ -175,6 +176,7 @@ function CategoryText({ line }: { line: TransactionLine }) {
     return <Badge>Needs Review</Badge>;
   }
   if (line.paired) return <LinkTag text="Paired" />;
+  if (line.split !== undefined) return <Badge quiet>{partsText(line.split)}</Badge>;
   if (line.type === null) return null;
   return line.category === null ? <Muted text="-" /> : line.category;
 }
@@ -243,6 +245,56 @@ function useLayout(): Layout {
   return useSyncExternalStore(watchLayout, browserLayout, serverLayout);
 }
 
+type RowProps = { line: TransactionLine; onEdit: EditRow };
+
+/** One bank row, and under it the parts of a split one while they're open. */
+function TableRow({ line, onEdit }: RowProps) {
+  const { toggle, list } = useRowParts(line);
+  return (
+    <>
+      <tr
+        className={cn(
+          "border-b border-border align-top last:border-b-0",
+          line.hidden && "opacity-60",
+        )}>
+        <td className="py-2.5 pr-2 pl-6 text-muted-foreground">{line.date}</td>
+        <td className="px-2 py-2.5">
+          <RowTitle line={line} />
+          {toggle}
+        </td>
+        <td className="px-2 py-2.5 text-moon-mist [overflow-wrap:anywhere]">
+          {line.account}
+        </td>
+        <td className="px-2 py-2.5">
+          <TypeCell line={line} />
+        </td>
+        <td className="px-2 py-2.5 [overflow-wrap:anywhere]">
+          <CategoryCell line={line} />
+        </td>
+        <td className="px-2 py-2.5 text-right">
+          <AmountWithOriginal line={line} counted={countedOf(line)} />
+        </td>
+        <td className="py-1.5 pr-6 pl-2 text-right">
+          <EditButton line={line} onEdit={onEdit} />
+        </td>
+      </tr>
+      {list !== null && (
+        <tr
+          className={cn(
+            "border-b border-border bg-frost-wash last:border-b-0",
+            line.hidden && "opacity-60",
+          )}>
+          <td />
+          <td colSpan={5} className="px-2 py-1">
+            {list}
+          </td>
+          <td />
+        </tr>
+      )}
+    </>
+  );
+}
+
 function TransactionTable({
   lines,
   onEdit,
@@ -292,39 +344,49 @@ function TransactionTable({
           </thead>
           <tbody>
             {lines.map((line) => (
-              <tr
-                key={line.id}
-                className={cn(
-                  "border-b border-border align-top last:border-b-0",
-                  line.hidden && "opacity-60",
-                )}>
-                <td className="py-2.5 pr-2 pl-6 text-muted-foreground">
-                  {line.date}
-                </td>
-                <td className="px-2 py-2.5">
-                  <RowTitle line={line} />
-                </td>
-                <td className="px-2 py-2.5 text-moon-mist [overflow-wrap:anywhere]">
-                  {line.account}
-                </td>
-                <td className="px-2 py-2.5">
-                  <TypeCell line={line} />
-                </td>
-                <td className="px-2 py-2.5 [overflow-wrap:anywhere]">
-                  <CategoryCell line={line} />
-                </td>
-                <td className="px-2 py-2.5 text-right">
-                  <AmountWithOriginal line={line} counted={countedOf(line)} />
-                </td>
-                <td className="py-1.5 pr-6 pl-2 text-right">
-                  <EditButton line={line} onEdit={onEdit} />
-                </td>
-              </tr>
+              <TableRow key={rowKey(line)} line={line} onEdit={onEdit} />
             ))}
           </tbody>
         </table>
       </div>
     </section>
+  );
+}
+
+function CardRow({ line, onEdit }: RowProps) {
+  const { toggle, list } = useRowParts(line);
+  return (
+    <li
+      className={cn(
+        "flex flex-col gap-2 px-4 py-3",
+        line.hidden && "opacity-60",
+      )}>
+      <div className="flex items-start justify-between gap-3">
+        <RowTitle line={line} />
+        <div className="shrink-0 text-right">
+          <AmountWithOriginal line={line} counted={countedOf(line)} />
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 text-caption text-muted-foreground [overflow-wrap:anywhere]">
+          {`${line.date} · ${line.account}`}
+        </div>
+        <EditButton line={line} onEdit={onEdit} />
+      </div>
+      <div className="flex flex-wrap gap-1.5 empty:hidden">
+        {line.needsReview && <Badge>Needs Review</Badge>}
+        {line.typeLabel !== null && <Badge quiet>{line.typeLabel}</Badge>}
+        {line.category !== null && (
+          <Badge quiet className="[overflow-wrap:anywhere]">
+            {line.category}
+          </Badge>
+        )}
+        {line.paired && <Badge quiet>Paired</Badge>}
+        <ReimbursementTag links={line.links} />
+      </div>
+      {toggle}
+      {list}
+    </li>
   );
 }
 
@@ -347,38 +409,7 @@ function TransactionCards({
       )}>
       <ul className="divide-y divide-border text-body-sm">
         {lines.map((line) => (
-          <li
-            key={line.id}
-            className={cn(
-              "flex flex-col gap-2 px-4 py-3",
-              line.hidden && "opacity-60",
-            )}>
-            <div className="flex items-start justify-between gap-3">
-              <RowTitle line={line} />
-              <div className="shrink-0 text-right">
-                <AmountWithOriginal line={line} counted={countedOf(line)} />
-              </div>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0 text-caption text-muted-foreground [overflow-wrap:anywhere]">
-                {`${line.date} · ${line.account}`}
-              </div>
-              <EditButton line={line} onEdit={onEdit} />
-            </div>
-            <div className="flex flex-wrap gap-1.5 empty:hidden">
-              {line.needsReview && <Badge>Needs Review</Badge>}
-              {line.typeLabel !== null && (
-                <Badge quiet>{line.typeLabel}</Badge>
-              )}
-              {line.category !== null && (
-                <Badge quiet className="[overflow-wrap:anywhere]">
-                  {line.category}
-                </Badge>
-              )}
-              {line.paired && <Badge quiet>Paired</Badge>}
-              <ReimbursementTag links={line.links} />
-            </div>
-          </li>
+          <CardRow key={rowKey(line)} line={line} onEdit={onEdit} />
         ))}
       </ul>
     </section>

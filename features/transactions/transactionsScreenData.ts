@@ -27,7 +27,7 @@ type PartLine = {
   original: string | null;
 };
 
-type RowSplit = {
+export type RowSplit = {
   /** In the owner's order. */
   parts: PartLine[];
   /** The IDs of the parts a filter or the search found. Left out while nothing looks for one. */

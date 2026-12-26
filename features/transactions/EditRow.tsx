@@ -25,6 +25,7 @@ import {
   droppedLinks,
   linksShown,
   rowWarning,
+  splitNote,
   typeChoices,
   withFormType,
   type RowForm,
@@ -151,48 +152,54 @@ export function EditRowFields({
         </p>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor={`${fieldId}-type`} className={LABEL}>
-            Type
-          </Label>
-          <NativeSelect
-            id={`${fieldId}-type`}
-            value={form.type}
-            onChange={(event) =>
-              onChange(
-                withFormType(form, event.target.value as RowForm["type"], line),
-              )
-            }>
-            <option value="">No Type</option>
-            {typeChoices(line, form).map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
+      {line.type === "split" ? (
+        <p className="rounded-xl bg-frost-wash px-4 py-3 text-body-sm text-moon-mist shadow-hairline">
+          {splitNote(line)}
+        </p>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor={`${fieldId}-type`} className={LABEL}>
+              Type
+            </Label>
+            <NativeSelect
+              id={`${fieldId}-type`}
+              value={form.type}
+              onChange={(event) =>
+                onChange(
+                  withFormType(form, event.target.value as RowForm["type"], line),
+                )
+              }>
+              <option value="">No Type</option>
+              {typeChoices(line, form).map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor={`${fieldId}-category`} className={LABEL}>
-            Category
-          </Label>
-          <NativeSelect
-            id={`${fieldId}-category`}
-            value={form.categoryId}
-            disabled={form.type !== "spending"}
-            onChange={(event) =>
-              onChange({ ...form, categoryId: event.target.value })
-            }>
-            <option value="">No Category</option>
-            {categories.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </NativeSelect>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${fieldId}-category`} className={LABEL}>
+              Category
+            </Label>
+            <NativeSelect
+              id={`${fieldId}-category`}
+              value={form.categoryId}
+              disabled={form.type !== "spending"}
+              onChange={(event) =>
+                onChange({ ...form, categoryId: event.target.value })
+              }>
+              <option value="">No Category</option>
+              {categories.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
         </div>
-      </div>
+      )}
 
       <Warning text={rowWarning(line, form)} />
 

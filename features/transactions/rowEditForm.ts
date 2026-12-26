@@ -47,6 +47,12 @@ export function typeChoices(line: TransactionLine, form: RowForm) {
   );
 }
 
+/** Takes the place of a split row's type and category, which only its parts have. */
+export function splitNote({ split }: TransactionLine): string {
+  const parts = split === undefined ? "parts" : `${split.parts.length} parts`;
+  return `This row is split into ${parts}. Each part has its own type and category, so the row has none to change.`;
+}
+
 /**
  * A category only means something under Spending, so changing type clears it.
  * Payments only mean something under Reimbursement, which starts with the ones a
