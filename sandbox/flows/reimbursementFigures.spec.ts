@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { OWNER } from "../users.ts";
 import { expect, test, type Page } from "./test.ts";
-import { expectNoSidewaysScroll, WIDTHS } from "./widths.ts";
+import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
 /**
  * RMB-03: money paid back counts in every figure, read through Supabase's own
@@ -62,6 +64,16 @@ test.beforeEach(() => {
 
 test.afterAll(takeRowsOut);
 
+/** Only on request, for a PR's Proof. */
+async function picture(page: Page, name: string): Promise<void> {
+  const folder = process.env.SANDBOX_SHOT_DIR;
+  if (!folder) return;
+  mkdirSync(folder, { recursive: true });
+  // Next's dev badge floats over the page, and it isn't part of the app.
+  await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
+  await page.screenshot({ path: join(folder, `${name}.png`), animations: "disabled" });
+}
+
 async function expectFigure(page: Page, label: string, value: string): Promise<void> {
   const figure = page
     .getByRole("region", { name: "Month summary" })
@@ -76,9 +88,9 @@ async function openOverview(page: Page, month: string): Promise<void> {
   await expect(page.getByRole("region", { name: "Month summary" })).toBeVisible();
 }
 
-for (const { name, viewport } of WIDTHS) {
-  test(`RMB-03 money paid back comes off its payment, at ${name} width`, async ({ page }) => {
-    await page.setViewportSize(viewport);
+for (const width of WIDTHS) {
+  test(`RMB-03 money paid back comes off its payment, at ${width.name} width`, async ({ page }) => {
+    await page.setViewportSize(width.viewport);
 
     // Waiting for its payment, it's income in its own month.
     choosePayments([]);
@@ -101,6 +113,7 @@ for (const { name, viewport } of WIDTHS) {
     await toggle.click();
     await expect(page.getByText("-$200.00").filter({ visible: true })).toHaveCount(1);
     await expectNoSidewaysScroll(page);
+    await picture(page, shotName("rmb-03-paid-back", width));
 
     await page.goto(`/accounts?account=${sql(`select ${accountId("1111")}`)}&from=${PAID}&to=${PAID}`);
     await expect(page.getByRole("img", { name: /^Spending by category, \$100\.00 in all\./ })).toBeVisible();
