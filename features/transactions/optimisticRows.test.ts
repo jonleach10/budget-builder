@@ -129,7 +129,7 @@ function memoryStore(start: readonly StoredTransaction[]) {
 }
 
 const screenOf = (rows: readonly StoredTransaction[]) =>
-  buildTransactionsScreen({ rows, accounts: ACCOUNTS, categories: CATEGORIES });
+  buildTransactionsScreen({ rows, links: [], accounts: ACCOUNTS, categories: CATEGORIES });
 
 describe("editedLine", () => {
   const before = screenOf(ROWS);
@@ -148,6 +148,18 @@ describe("editedLine", () => {
     }
   }
 
+  it("drops what a row says about reimbursements once its links stop counting", () => {
+    const [line] = before.lines.filter(({ id }) => id === "categorized");
+    const links = { kind: "payment", counted: "$20.00", paidBack: [] } as const;
+    const paidBack = { ...line, links: { ...links, paidBack: [] } };
+    const after = (edit: RowEdit) => editedLine(paidBack, edit, before.categories).links;
+
+    expect(after({ type: "personal" })).toBeNull();
+    expect(after({ hidden: true })).toBeNull();
+    expect(after({ categoryId: "cat-dining" })).toEqual(links);
+    expect(after({ label: "Lunch" })).toEqual(links);
+  });
+
   it("leaves the other row of a broken pair to the server", () => {
     const changed = withRowEdit(
       before.lines,
@@ -158,6 +170,7 @@ describe("editedLine", () => {
     expect(changed.find(({ id }) => id === "pair-out")).toMatchObject({
       paired: false,
       pairedWith: null,
+      links: null,
       needsReview: true,
     });
     expect(changed.find(({ id }) => id === "pair-in")).toBe(

@@ -78,8 +78,11 @@ export function RemainingAmount({
 
 export function AmountWithOriginal({
   line,
+  counted = null,
 }: {
   line: { amount: string; original: string | null };
+  /** What counts of a payment that was paid back, under the bank's amounts. */
+  counted?: string | null;
 }) {
   return (
     <>
@@ -88,6 +91,9 @@ export function AmountWithOriginal({
         <div className="text-caption text-muted-foreground tabular-nums">
           {line.original}
         </div>
+      )}
+      {counted !== null && (
+        <div className="text-caption text-moon-mist tabular-nums">{`${counted} counted`}</div>
       )}
     </>
   );

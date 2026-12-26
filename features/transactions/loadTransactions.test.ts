@@ -81,7 +81,7 @@ function fakeClient(rows: readonly StoredTransactionRow[], failing = false) {
     };
   }
 
-  function transactions() {
+  function table(rows: readonly StoredTransactionRow[]) {
     const tests: ((row: StoredTransactionRow) => boolean)[] = [];
     let first = 0;
     let last = rows.length;
@@ -119,10 +119,10 @@ function fakeClient(rows: readonly StoredTransactionRow[], failing = false) {
   }
 
   return {
-    from(table: string) {
-      if (table === "accounts") return listReply(ACCOUNTS);
-      if (table === "categories") return listReply(CATEGORIES);
-      return transactions();
+    from(name: string) {
+      if (name === "accounts") return listReply(ACCOUNTS);
+      if (name === "categories") return listReply(CATEGORIES);
+      return table(name === "transactions" ? rows : []);
     },
   };
 }
@@ -226,6 +226,7 @@ describe("loadTransactionsScreen's reads", () => {
             .map(toStoredTransaction),
           accounts: tables.accounts.map(({ id, name, country }) => ({ id, name, country })),
           categories: inPositionOrder(tables.categories),
+          links: [],
         },
         countries,
       ),

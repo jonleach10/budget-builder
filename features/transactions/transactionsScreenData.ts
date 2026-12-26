@@ -6,6 +6,8 @@ import type { TransactionType } from "@/features/categorize/transactionType";
 import type { StoredTransaction } from "@/features/import/storedTransactions";
 import { TYPE_OPTIONS } from "@/features/rules/rules";
 import { formatMoney, type Money } from "@/lib/money";
+import type { NamedLink } from "@/features/reimbursements/readLinks";
+import { rowLinksFrom, type RowLinks } from "./rowLinks";
 import { rowTitle, type RowTitle } from "./rowTitle";
 
 export type TransactionLine = RowTitle & {
@@ -28,6 +30,8 @@ export type TransactionLine = RowTitle & {
   paired: boolean;
   /** The other row, if it's in the same month. */
   pairedWith: { account: string; amount: string } | null;
+  /** What it says about reimbursements: a payment paid back, or a reimbursement. */
+  links: RowLinks | null;
   hidden: boolean;
 };
 
@@ -62,6 +66,8 @@ export type TransactionsRow = Pick<
 
 export type TransactionsSource = {
   rows: readonly TransactionsRow[];
+  /** Every link. The other row can be in another month, or on an account that isn't shown. */
+  links: readonly NamedLink[];
   accounts: readonly AccountRow[];
   categories: readonly CategoryRow[];
 };
@@ -105,11 +111,13 @@ function amountsOf({
 
 export function buildTransactionsScreen({
   rows,
+  links,
   accounts,
   categories,
 }: TransactionsSource): TransactionsScreenData {
   const accountsById = new Map(accounts.map((row) => [row.id, row]));
   const namesById = new Map(categories.map((row) => [row.id, row.name]));
+  const linksOf = rowLinksFrom(links, accounts);
 
   function accountOf({ accountId }: TransactionsRow): AccountRow {
     const account = accountsById.get(accountId);
@@ -154,6 +162,7 @@ export function buildTransactionsScreen({
       }),
       paired: row.transferPairId !== null,
       pairedWith: pairedWith(row),
+      links: linksOf(row),
       hidden: row.hidden,
     };
   }

@@ -19,6 +19,7 @@ import { useSave } from "@/hooks/use-save";
 import { cn } from "@/lib/utils";
 import { editRowAction } from "./actions";
 import { CheckField } from "./CheckField";
+import { LinkedRows } from "./LinkedRows";
 import type { RowEditChange } from "./optimisticRows";
 import {
   comparedWith,
@@ -111,12 +112,15 @@ export function EditRowFields({
   categories,
   fieldId,
   onChange,
+  onLeave,
 }: {
   line: TransactionLine;
   form: RowForm;
   categories: TransactionsScreenData["categories"];
   fieldId: string;
   onChange: (form: RowForm) => void;
+  /** Called as the owner goes to a linked row's month. */
+  onLeave: () => void;
 }) {
   return (
     <>
@@ -187,6 +191,8 @@ export function EditRowFields({
       </div>
 
       <PairWarning text={pairWarning(line, form)} />
+
+      <LinkedRows links={line.links} onLeave={onLeave} />
 
       <CheckField
         id={`${fieldId}-hidden`}
@@ -272,6 +278,7 @@ export function EditRowForm({
           categories={categories}
           fieldId={fieldId}
           onChange={setForm}
+          onLeave={onClose}
         />
 
         <FieldError message={saveError} />

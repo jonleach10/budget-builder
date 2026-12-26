@@ -11,6 +11,7 @@ import { addDays } from "@/features/fx/dates";
 import type { StoredTransactionRow } from "@/features/import/storedTransactions";
 import type { TransactionType } from "@/features/categorize/transactionType";
 import { reportFrom } from "@/features/monitoring/report";
+import { readNamedLinks } from "@/features/reimbursements/readLinks";
 import { withShownAccounts } from "@/features/settings/shownCountries";
 import {
   readAllRows,
@@ -109,7 +110,7 @@ async function readMonthRows(
 
 /**
  * With US Only, German accounts and their rows are left out of the list and the
- * filters. The countries setting is read alongside the rows, and a failed
+ * filters. A link to one of those rows still counts, and doesn't name it. The countries setting is read alongside the rows, and a failed
  * settings read throws, as it did when the page read it first.
  */
 export async function loadTransactionsScreen(
@@ -124,12 +125,13 @@ export async function loadTransactionsScreen(
         readMonthRows(client, month),
         readAccounts(client),
         readCategories(client),
+        readNamedLinks(client),
       ]),
     );
     const shown = unsettle(await countries);
-    const [rows, accounts, categories] = unsettle(await reads);
+    const [rows, accounts, categories, links] = unsettle(await reads);
     return buildTransactionsScreen(
-      withShownAccounts({ rows, accounts, categories }, shown),
+      withShownAccounts({ rows, accounts, categories, links }, shown),
     );
   }, report);
 }

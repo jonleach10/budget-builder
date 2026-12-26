@@ -159,6 +159,7 @@ function line(label: string | null = null): TransactionLine {
     needsReview: true,
     paired: false,
     pairedWith: null,
+    links: null,
     hidden: false,
   };
 }

@@ -41,7 +41,7 @@ export function storedRow(
     amount_minor: minor,
     currency,
     description: `SAMPLE ${id.toUpperCase()}`,
-    note: null,
+    note: null as string | null,
     base_amount_minor: convertMoney({ minor, currency }, rate, "USD").minor,
     base_currency: "USD",
     base_rate: rate,
@@ -50,6 +50,13 @@ export function storedRow(
     hidden,
     ppd_id: null,
     ordering_party_id: null,
+    // Transactions lists these too.
+    purpose: null,
+    original_amount_minor: null,
+    original_currency: null,
+    bank_type: null,
+    bank_category: null,
+    transfer_pair_id: null,
   };
 }
 

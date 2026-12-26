@@ -60,6 +60,7 @@ function screen(
 ): TransactionsScreenData {
   return buildTransactionsScreen({
     rows,
+    links: [],
     accounts: ACCOUNTS,
     categories: CATEGORIES,
     ...extra,
@@ -91,6 +92,7 @@ describe("buildTransactionsScreen", () => {
       needsReview: false,
       paired: false,
       pairedWith: null,
+      links: null,
       hidden: false,
     });
   });
