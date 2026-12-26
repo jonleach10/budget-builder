@@ -40,7 +40,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
-| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02 |
+| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, SEC-01 |
 | `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04 |
 | `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09 |
@@ -48,7 +48,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
 | `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13 |
-| Any other address | None | NAV-02 |
+| Any other address | None | NAV-02, SEC-01 |
 
 Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public launch](#before-public-launch).
 
@@ -108,13 +108,14 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 - **Release**: Go-live.
 - **Changes**: adds a verified authenticator to the setup user.
 - **Start**: `/login`.
+- **Automated in**: `setupUser.spec.ts`. The setup works once per seed, so it runs at desktop width, and step 4 at phone width.
 
 1. Log in with the setup user's email and password.
 2. Set Up Authenticator opens, with a QR code and a key to enter by hand.
 3. Add the key to an authenticator, enter the 6-digit code it shows, then click Verify Code.
 4. Log out, then log in again.
 
-**Result**: step 3 opens the Overview. In step 4, the password now leads to Enter Code, not Set Up Authenticator. A wrong code at step 3 shows the same message as AUTH-03. Log Out on Set Up Authenticator opens Log In.
+**Result**: step 3 opens Choose Your Countries, because the setup user hasn't chosen any. In step 4, the password now leads to Enter Code, not Set Up Authenticator. A wrong code at step 3 shows the same message as AUTH-03. Log Out on Set Up Authenticator opens Log In.
 
 ### AUTH-06 Log out from the sidebar
 
@@ -1971,6 +1972,25 @@ If a run is stopped halfway, imports, adding a category or the Rules screen can 
 3. Log in with the service back, and enter a wrong code.
 
 **Result**: steps 1 and 3 show the messages from AUTH-02 and AUTH-03, and nothing is sent. Step 2 says "The login service can't be reached. Check your connection and try again.", and the collector gets one report from the browser, for the route `/login`. It says the class of error and `log-in`. It holds no email address, no password and no code.
+
+## Security headers
+
+Every flow in this folder also fails if the security policy blocks something the app needs. They all take `test` from `test.ts`, which listens for it. The policy is only sent in production mode, because React needs `eval` in development.
+
+### SEC-01 The browser is told what it may load
+
+- **Session**: Fake owner, then no one.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/`, in production mode.
+- **Automated in**: `securityHeaders.spec.ts`, at desktop width. The headers don't depend on the width.
+
+1. Ask for every screen, an address that isn't one, a script file and `/favicon.ico`, and read the headers of each answer.
+2. Load the Overview twice.
+3. On the Overview, add a script to the page by hand, then ask for an address that isn't the app's or Supabase's.
+4. Logged out, ask for `/login`.
+
+**Result**: every answer in steps 1 and 4, redirects to Log In or from it included, has `strict-transport-security`, `x-content-type-options`, `referrer-policy` and `content-security-policy` once each, and the policy says no other site may show the app in a frame. An address with a slash too many, such as `/budget/`, gets a redirect without them: Next answers it by itself, and there's no page in it. Each page load has a new nonce, and every script on the page carries it. In step 3 the script doesn't run and nothing is sent.
 
 ## A user with no rows
 

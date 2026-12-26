@@ -3,10 +3,11 @@ import { join } from "node:path";
 import {
   expect,
   test,
+  watchPolicy,
   type Browser,
   type Locator,
   type Page,
-} from "@playwright/test";
+} from "./test.ts";
 import { openLogIn } from "../signIn.ts";
 import { totpCode } from "../totp.ts";
 import { readTotpSecret, SECOND_USER } from "../users.ts";
@@ -39,11 +40,14 @@ const DUPLICATE =
   "There's already a Chase checking or savings account with these last four digits. Check the digits, then try again.";
 
 let page: Page;
+/** What the security policy blocked on the shared page, sign-in included. */
+let blockedOnPage: string[] = [];
 
 async function signInAsSecondUser(browser: Browser): Promise<Page> {
   const context = await browser.newContext({
     storageState: { cookies: [], origins: [] },
   });
+  blockedOnPage = await watchPolicy(context);
   const opened = await context.newPage();
   await openLogIn(opened);
   await opened.getByLabel("Email").fill(SECOND_USER.email);
@@ -106,6 +110,10 @@ test.beforeAll(async ({ browser }) => {
     await page.getByRole("button", { name: "Continue" }).click();
     await page.waitForURL(({ pathname }) => pathname !== "/setup");
   }
+});
+
+test.afterEach(() => {
+  expect(blockedOnPage).toEqual([]);
 });
 
 test.afterAll(async () => {
@@ -372,6 +380,7 @@ test("ACT-05 on a touch phone: Import says it works on a laptop", async ({ brows
     ...TOUCH_PHONE,
     storageState: await page.context().storageState(),
   });
+  const blocked = await watchPolicy(context);
   const phone = await context.newPage();
   try {
     await phone.goto("/");
@@ -383,6 +392,7 @@ test("ACT-05 on a touch phone: Import says it works on a laptop", async ({ brows
 
     await phone.getByRole("link", { name: "Go to Review Inbox" }).click();
     await phone.waitForURL(({ pathname }) => pathname === "/review");
+    expect(blocked).toEqual([]);
   } finally {
     await context.close();
   }

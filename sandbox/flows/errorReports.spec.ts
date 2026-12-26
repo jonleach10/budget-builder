@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "./test.ts";
 import { COLLECTOR_URL, type CollectedReport } from "../reportsCollector.ts";
 import { openLogIn } from "../signIn.ts";
 import { SECOND_USER } from "../users.ts";

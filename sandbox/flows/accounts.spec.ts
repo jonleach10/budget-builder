@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "./test.ts";
 import { fetchedAhead } from "../fetchedAhead.ts";
 
 const PHONE = { width: 390, height: 844 };
