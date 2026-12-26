@@ -735,7 +735,6 @@ describe("an edit that can't be saved", () => {
 
   it.each<[string, unknown]>([
     ["an unknown type", { type: "refund" }],
-    ["Reimbursement, which only set_reimbursement gives", { type: "reimbursement" }],
     ["a type that isn't text", { type: 1 }],
     ["a category that isn't text", { categoryId: 1 }],
     ["a blank category", { categoryId: "" }],
@@ -755,6 +754,15 @@ describe("an edit that can't be saved", () => {
     await expect(save(ROW, edit as RowEdit)).resolves.toEqual(NOT_SAVED);
 
     await expect(everythingBut("note", ROW)).resolves.toEqual(before);
+  });
+
+  // The database would take it on money in, so only the app can refuse it here.
+  it("refuses Reimbursement, which only set_reimbursement gives", async () => {
+    await addRow(ROW, { amount_minor: "1250", base_amount_minor: "1250" });
+
+    await expect(save(ROW, { type: "reimbursement" })).resolves.toEqual(NOT_SAVED);
+
+    await expect(decisionsOn(ROW)).resolves.toMatchObject({ type: null });
   });
 
   it("refuses another user's category, and changes nothing", async () => {

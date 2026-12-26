@@ -744,7 +744,7 @@ describe("undoRuleSort", () => {
 
   it.each([
     ["an ID that isn't text", { fromNoType: [42] }],
-    ["a type no rule gives", { type: "reimbursement" }],
+    ["a type no rule gives", { type: "reimbursement", categoryId: null }],
   ])("refuses a token with %s, without writing", async (_name, wrong) => {
     const stored = world([row({ id: "a" })]);
 
