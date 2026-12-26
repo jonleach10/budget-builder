@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { redirect } from "next/navigation";
 import type { TransitionFunction } from "react";
 import type { ActionResult } from "@/lib/actionResult";
+import { LOGGED_OUT, LOGGED_OUT_REPLY } from "@/lib/loggedOut";
 import { markOutOfStep, RELOAD_FIRST } from "@/lib/outOfStep";
 import { NO_REPLY, runServerAction } from "./use-server-action";
 
@@ -79,6 +80,25 @@ describe("runServerAction", () => {
     expect(results).toEqual([NO_REPLY]);
     expect(NO_REPLY.message).toBe(
       "The server can't be reached. Check your connection and try again.",
+    );
+  });
+
+  it("says the owner is logged out when the proxy refused the save for that", async () => {
+    const results: ActionResult[] = [];
+    const transition = fakeTransition();
+
+    runServerAction(
+      transition.start,
+      async () => {
+        throw new Error(LOGGED_OUT_REPLY);
+      },
+      (result) => results.push(result),
+    );
+    await transition.settled();
+
+    expect(results).toEqual([LOGGED_OUT]);
+    expect(LOGGED_OUT.message).toBe(
+      "You're logged out, so this wasn't saved. Log in again, then save it here.",
     );
   });
 

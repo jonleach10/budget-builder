@@ -1,6 +1,7 @@
 import type { CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { checkSession } from "./checkSession";
+import { LOGGED_OUT_REPLY } from "@/lib/loggedOut";
 import type { AuthReader } from "./readAuthStage";
 import { LOGIN_UNAVAILABLE_PATH, routeFor } from "./routeFor";
 
@@ -32,6 +33,17 @@ function refuseUnchecked(request: NextRequest): NextResponse {
     : new NextResponse("The login service can't be reached.", { status: 503 });
   response.headers.set("cache-control", "no-store");
   return response;
+}
+
+/**
+ * A redirect would send the save on to Log In, where nothing can answer it, and
+ * the page would say the server can't be reached.
+ */
+function refuseLoggedOut(): NextResponse {
+  return new NextResponse(LOGGED_OUT_REPLY, {
+    status: 401,
+    headers: { "content-type": "text/plain", "cache-control": "no-store" },
+  });
 }
 
 /**
@@ -70,7 +82,9 @@ export async function routeRequest(
     response = refuseUnchecked(request);
   } else {
     const target = routeFor(request.nextUrl.pathname, stage);
-    if (target !== null) {
+    if (target !== null && stage !== "signed-in" && request.method === "POST") {
+      response = refuseLoggedOut();
+    } else if (target !== null) {
       response = NextResponse.redirect(new URL(target, request.url));
     }
   }

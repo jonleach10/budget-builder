@@ -48,7 +48,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
-| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13 |
+| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13 |
 | Any other address | None | NAV-02, SEC-01 |
 
 Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public launch](#before-public-launch).
@@ -174,6 +174,23 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 **Result**: in step 1, each address shows Login Unavailable within about 3 seconds, with "The login service can't be reached, so this page can't open. Try again in a few minutes." The address stays the same, and no figure or sidebar shows. Step 2 opens Budget, still logged in. Step 3 shows "The server can't be reached. Check your connection and try again.", the name stays in the field, and nothing is stored. Step 4 ends on Login Unavailable at `/rules`.
 
 With no saved session there's nothing to check, so Log In opens as usual. If a run is stopped halfway, the login service can stay paused: `docker unpause supabase_auth_budget-builder-sandbox` starts it again.
+
+### AUTH-10 A save after logging out in another tab
+
+- **Session**: Second fake user, in two tabs.
+- **Release**: Go-live.
+- **Changes**: Adds one category to the second user.
+- **Start**: `/settings` in both tabs.
+- **Automated in**: `loggedOutSave.spec.ts`.
+
+1. In the first tab, type a new category's name. In the second, click Log Out.
+2. In the first tab, click Add Category.
+3. Click Log In, and log in with the code in the tab it opens. An authenticator code works once, so wait for a new one.
+4. Go back to the first tab and click Add Category again.
+
+**Result**: step 2 stores nothing and says "You're logged out, so this wasn't saved. Log in again, then save it here.", with a Log In button. The name stays in the field, and the address stays `/settings`. Step 4 adds the category.
+
+A lost connection still says "The server can't be reached. Check your connection and try again." (AUTH-09).
 
 ## Moving around
 
