@@ -68,7 +68,7 @@ describe("the Recurring page", () => {
     expect(words).toContain(
       "|Streaming|SAMPLE STREAM|$167.88|Monthly · Sandbox Card · Ending 2222 · Entertainment|Last $13.99, Dec 9 · Next Jan 9, 2027|Price went from $11.99 to $13.99, up $2.00|",
     );
-    expect(words).toContain("|SAMPLE CLOUD STORAGE|$35.88|Monthly · Sandbox Card · Ending 2222 · Needs Review|");
+    expect(words).toContain("|SAMPLE CLOUD STORAGE|$35.88|Monthly · Sandbox Card · Ending 2222 · |Needs Review|");
   });
 
   it("links a charge's name to Transactions, and one that needs review to the inbox", () => {
@@ -77,7 +77,8 @@ describe("the Recurring page", () => {
     expect(html).toMatch(
       /<a[^>]*href="\/transactions\?month=2026-12&amp;account=acct-checking&amp;type=spending&amp;category=cat-housing"[^>]*>Rent<\/a>/,
     );
-    expect(html).toMatch(/<a[^>]*href="\/review"[^>]*>Needs Review<\/a>/);
+    // Once in the table, and once in its card.
+    expect(html.match(/<a[^>]*href="\/review"[^>]*>Needs Review<\/a>/g)).toHaveLength(2);
   });
 
   it("gives every flag an icon beside its words, and an arrow that points the right way", () => {

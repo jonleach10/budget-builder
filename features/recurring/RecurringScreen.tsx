@@ -88,14 +88,21 @@ function None({ why }: { why: string }) {
   );
 }
 
+/** In place of a category, and the way to give it one. */
+function ReviewLink() {
+  return (
+    <IntentLink href="/review" className={cn(LINK, "text-foreground")}>
+      Needs Review
+    </IntentLink>
+  );
+}
+
 function CategoryCell({ category }: Pick<RecurringLine, "category">) {
   if (category !== null) return category;
   return (
     <span className="inline-flex items-center gap-1.5">
       <Info className="size-3.5 shrink-0 text-signal-blue" strokeWidth={1.5} aria-hidden="true" />
-      <IntentLink href="/review" className={cn(LINK, "text-foreground")}>
-        Needs Review
-      </IntentLink>
+      <ReviewLink />
     </span>
   );
 }
@@ -213,7 +220,10 @@ function ChargeCard({ line }: { line: RecurringLine }) {
           <YearlyCost yearly={yearly} />
         </div>
       </div>
-      <Under text={[cadence, account, category ?? "Needs Review"].join(" · ")} />
+      <div className="text-caption text-muted-foreground">
+        {`${cadence} · ${account} · `}
+        {category ?? <ReviewLink />}
+      </div>
       <Under text={details} />
       <Flags flags={flags} />
     </li>
