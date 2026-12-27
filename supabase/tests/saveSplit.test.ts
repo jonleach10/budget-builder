@@ -39,6 +39,7 @@ beforeAll(async () => {
       values ('${GIRO}', '${OWNER.id}', 'Girokonto', '3333', 'commerzbank', 'EUR', 'DE');
     insert into public.categories (id, user_id, name) values ('${EDUCATION}', '${OWNER.id}', 'Education');
     ${insertTrip(OWNER)};
+    ${insertTrip(OTHER)};
     insert into public.trips (id, user_id, name) values ('${SECOND_TRIP}', '${OWNER.id}', 'Second Trip');
     ${insertTransaction(OTHER, "not-mine", { id: `'${NOT_MINE}'`, type: "'spending'" })}`);
   app.client = databaseClient(db);
@@ -181,6 +182,29 @@ describe("a part's trip, when the split is edited", () => {
     expect(await add(await splitInTrips(IN_SECOND))).toMatchObject(NO_TRIP);
   });
 
+  it("changes for the part the owner chose one for, while the others keep theirs", async () => {
+    const shown = await splitInTrips(IN_SECOND);
+    const [first, second] = [part(-3000, "Book", shown[0]), part(-796, "", shown[1], null)];
+
+    const moved = [first, { ...second, trip: { tripId: TRIP, tripCategoryId: null } }];
+    expect(await split(moved, shown)).toEqual({ ok: true });
+    expect(await partsOf()).toEqual([
+      expect.objectContaining(IN_LODGING),
+      expect.objectContaining({ trip_id: TRIP, trip_category_id: null }),
+    ]);
+
+    // Sent again after a lost reply, then one is taken out of its trip.
+    const stored = await idsOf();
+    expect(await split(moved, shown)).toEqual({ ok: true });
+    expect(await idsOf()).toEqual(stored);
+    const out = [{ ...first, storedId: stored[0], trip: null }, { ...second, storedId: stored[1] }];
+    expect(await split(out, stored)).toEqual({ ok: true });
+    expect(await partsOf()).toEqual([
+      expect.objectContaining(NO_TRIP),
+      expect.objectContaining({ trip_id: TRIP, trip_category_id: null }),
+    ]);
+  });
+
   it("goes with a part that's removed, and the others keep theirs", async () => {
     await split([part(-3000, "A"), part(-700, "B"), part(-96, "C")]);
     const shown = await idsOf();
@@ -225,6 +249,20 @@ describe("a save that can't be made", () => {
       ok: false,
       message: expect.stringContaining("a category you selected no longer exists"),
     });
+    expectReports(takeReports().reported, []);
+  });
+
+  it.each([
+    ["trip", { tripId: NO_CATEGORY, tripCategoryId: null }],
+    ["trip category", { tripId: TRIP, tripCategoryId: NO_CATEGORY }],
+    ["trip category of another trip", { tripId: SECOND_TRIP, tripCategoryId: LODGING }],
+    ["trip of another user", { tripId: tripIds(OTHER).trip, tripCategoryId: null }],
+  ])("says a %s is gone, and stores nothing", async (_name, trip) => {
+    expect(await split([{ ...part(-3000, "A"), trip }, part(-796, "B")])).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("a trip or trip category you selected no longer exists"),
+    });
+    expect(await partsOf()).toEqual([]);
     expectReports(takeReports().reported, []);
   });
 
