@@ -27,10 +27,10 @@ export function yearAfter(date: string): string {
   return monthsLater(date, 12);
 }
 
-/** The middle day of the month among the dates. With an even count, the lower of the two. */
-export function medianDay(dates: readonly string[]): number {
+/** The middle one of the dates' days of the month, for an odd number of dates. */
+export function middleDay(dates: readonly string[]): number {
   const days = dates.map(dayOf).sort((a, b) => a - b);
-  return days[Math.floor((days.length - 1) / 2)];
+  return days[Math.floor(days.length / 2)];
 }
 
 /**

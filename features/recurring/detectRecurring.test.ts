@@ -229,8 +229,19 @@ describe("the price", () => {
     expect(only(monthly([8412, 9730, 7655, 10_120]))).toMatchObject({ varies: true, yearly: usd(107_751) });
   });
 
-  it("goes by the last six charges", () => {
-    expect(only(monthly([500, 900, 1199, 1199, 1199, 1199, 1199, 1199])).varies).toBe(false);
+  it.each([
+    ["on the sixth charge back, which is one move too many", [1000, 1000, 1300, 1300, 1300, 1300, 1500], true],
+    ["before the last six, which is over", [1000, 1000, 1300, 1300, 1300, 1300, 1300, 1500], false],
+  ])("that moved today and %s", (_name, amounts, varies) => {
+    expect(only(monthly(amounts))).toMatchObject({ varies, needsLook: !varies });
+  });
+
+  it("flags a rise after a trial month, which isn't a move of its own", () => {
+    expect(only(monthly([100, 1399, 1399, 1599]))).toMatchObject({
+      varies: false,
+      priceChange: { from: usd(1399), to: usd(1599) },
+      yearly: usd(19_188),
+    });
   });
 
   it("of a yearly charge is news for a month, and keeps its words after", () => {
@@ -283,7 +294,13 @@ describe("the next expected date", () => {
     ["the last day of a longer month", ["2026-12-31", "2027-01-31", "2027-02-28"], "2027-03-31"],
     ["the same month's, after a charge that slipped over its start", ["2026-12-30", "2027-01-30", "2027-03-02"], "2027-03-30"],
     ["the usual day, after one that came a day late", ["2026-11-15", "2026-12-15", "2027-01-16"], "2027-02-15"],
-    ["the lower of two middle days", ["2026-08-03", "2026-09-03", "2026-10-05", "2026-11-05"], "2026-12-03"],
+    ["the middle day of the last three", ["2026-08-03", "2026-09-03", "2026-10-05", "2026-11-05"], "2026-12-05"],
+    ["the usual day, after one taken on the last day of the month before", ["2026-08-01", "2026-09-01", "2026-10-01", "2026-10-31"], "2026-12-01"],
+    [
+      "no earlier than the real one, for a charge every 28 days",
+      ["2026-10-08", "2026-11-05", "2026-12-03", "2026-12-31", "2027-01-28"],
+      "2027-02-28",
+    ],
     ["a year on", ["2025-08-14", "2026-08-14"], "2027-08-14"],
     ["28 February, a year after the 29th", ["2027-03-01", "2028-02-29"], "2029-02-28"],
   ])("is %s", (_name, days, next) => {
@@ -327,6 +344,31 @@ describe("the status", () => {
     const rows = [...monthly([1199, 1199, 1199]), reaching("2027-03-01", "acct-checking")];
 
     expect(only(rows, "2026-12-22").status).toBe("not-imported");
+  });
+
+  // The day it would have stopped, had its account's rows gone on.
+  it.each([
+    ["2027-01-21", false],
+    ["2027-01-22", true],
+  ])("on %s of a charge on an account with no newer rows is out of date: %s", (today, outOfDate) => {
+    expect(only(monthly([1199, 1199, 1399]), today)).toMatchObject({
+      status: "not-imported",
+      outOfDate,
+      counted: !outOfDate,
+      needsLook: !outOfDate,
+    });
+  });
+
+  it("counts a charge once after its card was replaced", () => {
+    const moved = ["2026-04-09", "2026-05-09", "2026-06-09"].map((day) =>
+      charge(day, 1549, { account_id: "acct-new-card" }),
+    );
+    const rows = [...["2026-01-09", "2026-02-09", "2026-03-09"].map((day) => charge(day, 1549)), ...moved];
+
+    expect(detect(rows, "2026-06-20").map(({ accountId, counted }) => [accountId, counted])).toEqual([
+      ["acct-card", false],
+      ["acct-new-card", true],
+    ]);
   });
 
   it("no longer asks for a look at a new price once the charge has stopped", () => {
