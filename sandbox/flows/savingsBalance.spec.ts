@@ -1,7 +1,8 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { accountId, monthsAgo, sql } from "./ownerRows.ts";
-import { expect, test, type Locator, type Page } from "./test.ts";
+import { monthsAgo } from "./ownerRows.ts";
+import { newestFromBank, shown, tileOf } from "./savings.ts";
+import { expect, test, type Page } from "./test.ts";
 import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
 /**
@@ -24,41 +25,12 @@ async function picture(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: join(folder, `${name}.png`), animations: "disabled" });
 }
 
-/** The whole tile: its label and figure share a box, and the hint and link are beside that. */
-function tileOf(page: Page, label: string): Locator {
-  return page
-    .getByRole("region", { name: "Month summary" })
-    .getByText(label, { exact: true })
-    .locator("../..");
-}
-
 async function open(page: Page, month: string, view: string): Promise<void> {
   await page.goto(`/?month=${month}&view=${view}`, { waitUntil: "networkidle" });
   await expect(page.getByRole("region", { name: "Month summary" })).toBeVisible();
 }
 
-/** Such as "Oct 27", with the year when it isn't this one. */
-function shown(day: string): string {
-  const date = new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-  const year = day.slice(0, 4);
-  return year === monthsAgo(0).slice(0, 4) ? date : `${date}, ${year}`;
-}
-
 const lastRowOf = (month: string) => shown(`${month}-27`);
-
-/** What the tile says of the account's newest stored balance. */
-function newestBalance(): string {
-  const [minor, day] = sql(`
-    select balance_minor || ' ' || posted_on from public.transactions
-    where account_id = ${accountId("4444")} and balance_minor is not null
-    order by posted_on desc limit 1`).split(" ");
-  const amount = (Number(minor) / 100).toLocaleString("en-US", { minimumFractionDigits: 2 });
-  return `Savings Balance$${amount}As of ${shown(day)}`;
-}
 
 /** Four across on a desktop, and two by two on a phone. */
 async function expectTilesInRows(page: Page, across: number): Promise<void> {
@@ -80,7 +52,8 @@ for (const width of WIDTHS) {
     const savings = tileOf(page, "Savings Balance");
 
     await open(page, monthsAgo(0), "us");
-    await expect(savings).toHaveText(newestBalance());
+    const newest = newestFromBank();
+    await expect(savings).toHaveText(`Savings Balance${newest.amount}As of ${newest.day}`);
 
     const last = monthsAgo(1);
     await open(page, last, "us");
