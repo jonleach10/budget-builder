@@ -48,8 +48,8 @@ export function totalNotes({
     ),
     ...sentence(
       outOfDate,
-      "charge is past its date, and its account has no newer rows, so it isn't counted.",
-      "charges are past their dates, and their accounts have no newer rows, so they aren't counted.",
+      "charge is past its date, and its account's rows don't go far enough to tell, so it isn't counted.",
+      "charges are past their dates, and their accounts' rows don't go far enough to tell, so they aren't counted.",
     ),
     ...sentence(stopped, "stopped charge isn't counted.", "stopped charges aren't counted."),
   ];

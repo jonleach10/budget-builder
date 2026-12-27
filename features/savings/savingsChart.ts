@@ -96,14 +96,14 @@ function balanceSentence(months: readonly string[], ends: readonly MonthEnd[], s
 }
 
 /**
- * Says up to which day the balances are known, once that's before the current
- * month. With several accounts it's the oldest one's day, as on the tile, so an
- * old figure never reads as a new month's.
+ * Says up to which day every account's balance is known, once that's before the
+ * current month, so an old figure never reads as a new month's. The others can
+ * still move the line after it.
  */
-function knownUpTo(newest: readonly AccountBalance[], current: string): string {
+function completeUpTo(newest: readonly AccountBalance[], current: string): string {
   const oldest = newest.flatMap(({ balance }) => (balance === null ? [] : [balance.on])).sort()[0];
   if (oldest.slice(0, 7) >= current) return "";
-  return ` They're known up to ${shortDateAsOf(oldest, current)}, so later months repeat the last ones.`;
+  return ` They're complete up to ${shortDateAsOf(oldest, current)}. After that, an account with no newer balance counts at its last one.`;
 }
 
 function runningTotal(values: readonly number[]): number[] {
@@ -134,7 +134,7 @@ function savingsLine(
   if (start !== -1) {
     return {
       balances: true,
-      sentence: balanceSentence(months, ends, start) + knownUpTo(newest, months[last]),
+      sentence: balanceSentence(months, ends, start) + completeUpTo(newest, months[last]),
       series: { ...line, values: ends.map((end) => (isFigure(end) ? end : BEFORE_THE_LINE[end])) },
     };
   }

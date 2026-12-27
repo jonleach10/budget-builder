@@ -272,7 +272,7 @@ _Avoid_: subscription (rent and insurance are on the list too), bill
 _In code_: `RecurringSeries`, `detectRecurring`, in `features/recurring/`.
 
 **Repeats**:
-Whether a recurring charge is Monthly or Yearly. Monthly takes three charges in a row, 25 to 35 days apart, and Yearly two, 350 to 380 days apart. Two charges in one month end the row, so a shop visited often is never Monthly. Charges before a longer break aren't counted, so one that skips a payment leaves the page until its third charge after that. Any two charges about a year apart are Yearly, such as two hotel stays. One that comes every 28 days is Monthly, and counts 12 times a year, not 13.
+Whether a recurring charge is Monthly or Yearly. Monthly takes three charges in a row, 25 to 35 days apart, and Yearly two, 350 to 380 days apart. Two charges in one month end the row, so a shop visited often is never Monthly. Charges before a longer break aren't counted, so one that skips a payment leaves the page until its third charge after that. Any two charges about a year apart are Yearly, such as two hotel stays. One that comes every 28 days is Monthly. It counts 12 times a year, not 13, and its next expected date can be about a week late.
 _Avoid_: frequency, interval
 _In code_: `cadence`, with the values `monthly` and `yearly`.
 
@@ -300,7 +300,7 @@ _Avoid_: late, overdue
 _In code_: the status `missed`, and `not-imported`.
 
 **Out of date**:
-A recurring charge that would have stopped by today, on an account with no rows that go so far. The account may have ended, such as a card that was replaced, and the same charge can be on the new one. So it's listed as Not Imported Yet, and isn't in the total.
+A recurring charge that isn't imported yet, while another account's rows go past the day it would have stopped. Its account may have ended, such as a card that was replaced, and the same charge can be on the new one. So it's listed as Not Imported Yet, and isn't in the total. When no account's rows go that far, only an import is missing, and it stays in the total.
 _In code_: `outOfDate`.
 
 **Stopped**:
@@ -374,7 +374,7 @@ _Avoid_: Net saved, savings
 _In code_: `moneySaved`, from rows with the `type` `saved` and `netChangeByMonth` in `features/savings/`.
 
 **Savings line**:
-In the Overview's trend, what the view's savings accounts held together at each month's end. It starts at the first month where every one of them has a savings balance. Months after the last known one repeat it, and the note gives its day, the oldest account's with several. When even the current month lacks one, it's the running total of their net change since the first of the 12 months, and a note says so and why. Combined converts Germany's balances at the newest saved rate on or before each month's end.
+In the Overview's trend, what the view's savings accounts held together at each month's end. It starts at the first month where every one of them has a savings balance. After its last known balance an account counts at that, and the note gives the day up to which every account's is known. When even the current month lacks one, it's the running total of their net change since the first of the 12 months, and a note says so and why. Combined converts Germany's balances at the newest saved rate on or before each month's end.
 _Avoid_: Money saved, Net saved
 _In code_: `buildSavingsTrend` in `features/savings/savingsChart.ts`.
 

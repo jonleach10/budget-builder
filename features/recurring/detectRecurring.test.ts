@@ -346,12 +346,24 @@ describe("the status", () => {
     expect(only(rows, "2026-12-22").status).toBe("not-imported");
   });
 
-  // The day it would have stopped, had its account's rows gone on.
+  it("stays counted when nothing has been imported on any account for months", () => {
+    const rows = [...monthly([1199, 1199, 1199]), reaching("2026-11-18", "acct-checking")];
+
+    expect(only(rows, "2027-04-30")).toMatchObject({
+      status: "not-imported",
+      outOfDate: false,
+      counted: true,
+    });
+  });
+
+  // It would have stopped on the 21st, had its account's rows gone on.
   it.each([
     ["2027-01-21", false],
     ["2027-01-22", true],
-  ])("on %s of a charge on an account with no newer rows is out of date: %s", (today, outOfDate) => {
-    expect(only(monthly([1199, 1199, 1399]), today)).toMatchObject({
+  ])("with another account's rows to %s is out of date: %s", (furthest, outOfDate) => {
+    const rows = [...monthly([1199, 1199, 1399]), reaching(furthest, "acct-checking")];
+
+    expect(only(rows, "2027-02-10")).toMatchObject({
       status: "not-imported",
       outOfDate,
       counted: !outOfDate,

@@ -96,7 +96,7 @@ describe("the summary", () => {
     expect(ready("us", rows).summary).toMatchObject({
       charges: "1 recurring charge",
       total: "$167.88",
-      notes: ["2 charges are past their dates, and their accounts have no newer rows, so they aren't counted."],
+      notes: ["2 charges are past their dates, and their accounts' rows don't go far enough to tell, so they aren't counted."],
     });
     expect(lineOf("SAMPLE DIGEST", "us", rows)).toMatchObject({
       next: { text: "Not imported yet", note: "Due Oct 9" },

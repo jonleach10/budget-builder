@@ -56,7 +56,7 @@ function savingsSentence(): string {
   const known =
     last.slice(0, 7) >= new Date().toISOString().slice(0, 7)
       ? ""
-      : ` They're known up to ${shown(last)}, so later months repeat the last ones.`;
+      : ` They're complete up to ${shown(last)}. After that, an account with no newer balance counts at its last one.`;
   return `Savings shows month-end balances${from}.${known}`;
 }
 
