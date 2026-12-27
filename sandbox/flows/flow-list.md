@@ -43,10 +43,10 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
 | `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04 |
-| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-08, EMPTY-01, CTY-06, RMB-02, SPL-01 |
-| `/trips/{trip}` | The trip's name | TRP-01 to TRP-07 |
+| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-09, EMPTY-01, CTY-06, RMB-02, SPL-01 |
+| `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05, TRP-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-10, SPL-08, SPL-12, TRP-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
@@ -2424,7 +2424,7 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 2. Rename its second part and lower its amount to 14.99. Click Add What's Left and type Musicbox Family. Click Save Split.
 3. Click Edit Split... on the row, then Remove Split... and Remove Split.
 
-**Result**: in step 1 the form opens with the stored parts and suggests none, with focus on Cancel. In step 2 the typed name brings its category from the other bill. Both dialogs close, and a notice says the split was saved. The renamed part is still in its trip, and no other part is in one. In step 3 a question says that the 4 parts go, with their labels and categories, and that the row goes back to the Review Inbox. The row is then Spending with no category.
+**Result**: in step 1 the form opens with the stored parts and suggests none, with focus on Cancel. The second part shows its trip, and the others show No Trip. In step 2 the typed name brings its category from the other bill. Both dialogs close, and a notice says the split was saved. The renamed part is still in its trip, and no other part is in one. In step 3 a question says that the 4 parts go, with their labels and categories, and that the row goes back to the Review Inbox. It also says that the row won't be in a trip, because the parts aren't all in the same one. The row is then Spending with no category.
 
 ### SPL-12 Split a row in the Review Inbox
 
@@ -2468,11 +2468,11 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 
 ## Trips
 
-TRP-01 makes its trip on the screens. The others put theirs straight into the sandbox's database, to check one thing at a time. Which trip a row is in goes there too, because no screen can choose it yet.
+TRP-01 makes its trip on the screens. The others put theirs straight into the sandbox's database, to check one thing at a time. Which trip a whole row is in goes there too, because no screen can choose it yet. TRP-09 chooses the trips of a split row's parts on the screen.
 
 ### TRP-01 A trip across months and countries
 
-- **Session**: Fake owner, with five rows made for this check and TRP-02 to TRP-08, and taken out after each: a $600.00 flight in one month, then a €500.00 hotel at 1.08, a $200.00 dinner and a €40.00 train at 1.10 in the next, and $100.00 a friend paid back for the dinner a month later.
+- **Session**: Fake owner, with five rows made for this check and TRP-02 to TRP-09, and taken out after each: a $600.00 flight in one month, then a €500.00 hotel at 1.08, a $200.00 dinner and a €40.00 train at 1.10 in the next, and $100.00 a friend paid back for the dinner a month later.
 - **Release**: Go-live.
 - **Changes**: Nothing, once it's done.
 - **Start**: `/trips`.
@@ -2584,6 +2584,20 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 3. Open Trips.
 
 **Result**: in step 2 Budget stays open, and the reply doesn't bring the new trip's page. Step 3 lists the trip once.
+
+### TRP-09 Put the parts of a split in trips
+
+- **Session**: Fake owner, with TRP-01's trip and a second trip, Sample City Trip, both with nothing in them.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 48 months ago.
+- **Automated in**: `trips.spec.ts`, at both widths.
+
+1. Click Edit on the $600.00 flight, then Split... Enter Seats and 450, and select a category, the trip and its category Flights. Click Add What's Left, select a category, and click Save Split.
+2. Click Trips in the sidebar, and open the trip.
+3. Click Edit on Seats, then Edit Split... Select the second trip for Seats, then the first one again. Select the second trip for the other part, and click Save Split.
+
+**Result**: in step 1 the new part shows No Trip, because the row is in none, and it's saved in none. In step 2 the trip shows $450.00 spent, with Seats under Flights. In step 3 the trip category goes when the trip changes, and is No Trip Category when the first trip is selected again. The trip still shows $450.00, and Seats has no trip category. The other part is in the second trip. Nothing scrolls sideways.
 
 ## A user with no rows
 

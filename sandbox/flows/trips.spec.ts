@@ -6,7 +6,7 @@ import { expect, test, type Locator, type Page } from "./test.ts";
 import { DESKTOP, expectNoSidewaysScroll, openFromMenu, shotName, WIDTHS, type Width } from "./widths.ts";
 
 /**
- * TRP-01 to TRP-08: the trips list and a trip's page. The rows are this file's own,
+ * TRP-01 to TRP-09: the trips list and a trip's page. The rows are this file's own,
  * long before the seed's: the spec's trip, across two months and both countries, with
  * money that came back in a third month. Rows and trips go out after each test.
  */
@@ -352,6 +352,60 @@ for (const width of WIDTHS) {
 
       await openTrip(page);
       await expect(total(page)).toContainText("$700.00 spent");
+    });
+
+    test("TRP-09 the parts of a split go into trips of their own", async ({ page }) => {
+      addTrip();
+      sql(`insert into public.trips (user_id, name) values (${USER}, 'Sample City Trip')`);
+      const storedTrips = () =>
+        sql(`select string_agg(coalesce(part.note, '-') || ' ' || coalesce(trip.name, 'none') || ' ' || coalesce(category.name, 'none'),
+            ', ' order by part.position)
+          from public.transaction_parts as part
+          left join public.trips as trip on trip.id = part.trip_id
+          left join public.trip_categories as category on category.id = part.trip_category_id
+          where part.transaction_id = '${FLIGHTS}'`);
+      const editRow = page.getByRole("dialog", { name: "Edit Row" });
+      const form = page.getByRole("dialog", { name: /^(Split Row|Edit Split)$/ });
+
+      await open(page, `/transactions?month=${FIRST}`, "Transactions");
+      await page.getByRole("button", { name: "Edit SAMPLE AIRLINE", exact: true }).click();
+      await editRow.getByRole("button", { name: "Split...", exact: true }).click();
+      await form.getByLabel("Label of part 1").fill("Seats");
+      await form.getByLabel("Amount of part 1, Seats").fill("450");
+      await form.getByLabel("Category of part 1, Seats").selectOption({ label: "Entertainment" });
+      await form.getByLabel("Trip of part 1, Seats").selectOption({ label: TRIP });
+      await form.getByLabel("Trip category of part 1, Seats").selectOption({ label: "Flights" });
+      await form.getByRole("button", { name: "Add What's Left" }).click();
+      // The row is in no trip, so a new part is in none.
+      await expect(form.getByLabel("Trip of part 2")).toHaveValue("");
+      await form.getByLabel("Category of part 2").selectOption({ label: "Entertainment" });
+      await expectNoSidewaysScroll(page);
+      await picture(page, shotName("trp-09-split", width));
+      await form.getByRole("button", { name: "Save Split" }).click();
+      await expect(form).toHaveCount(0);
+      expect(storedTrips()).toBe(`Seats ${TRIP} Flights, - none none`);
+
+      await goToScreen(page, "Trips", width);
+      await page.getByRole("link", { name: TRIP }).click();
+      await expect(total(page)).toContainText("$450.00 spent, $1,050.00 left.");
+      await expect(lineOf(rows(page), "Seats")).toContainText("Flights");
+
+      // Another trip has other categories, so the one that was chosen goes.
+      await page.getByRole("button", { name: "Edit Seats" }).click();
+      await editRow.getByRole("button", { name: "Edit Split..." }).click();
+      const trip = form.getByLabel("Trip of part 1, Seats");
+      const category = form.getByLabel("Trip category of part 1, Seats");
+      await expect(category).toHaveValue(/.+/);
+      await trip.selectOption({ label: "Sample City Trip" });
+      await expect(category).toHaveCount(0);
+      await trip.selectOption({ label: TRIP });
+      await expect(category).toHaveValue("");
+      await form.getByLabel("Trip of part 2").selectOption({ label: "Sample City Trip" });
+      await form.getByRole("button", { name: "Save Split" }).click();
+      await expect(form).toHaveCount(0);
+      expect(storedTrips()).toBe(`Seats ${TRIP} none, - Sample City Trip none`);
+      await expect(total(page)).toContainText("$450.00 spent");
+      await expect(lineOf(rows(page), "Seats")).toContainText("No Trip Category");
     });
   });
 }

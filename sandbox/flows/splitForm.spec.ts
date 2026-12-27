@@ -168,7 +168,7 @@ for (const width of WIDTHS) {
     });
 
     test("SPL-11 a split is changed and taken away, and its parts keep their trips", async ({ page }) => {
-      // No screen has trips yet, so the second part's goes straight into the database.
+      // TRP-09 chooses a part's trip. Here the second part's goes straight into the database.
       sql(`insert into public.trips (id, user_id, name) values ('${TRIP}', ${USER}, 'Sample Flow Trip');
         update public.transaction_parts set trip_id = '${TRIP}'
           where transaction_id = '${SECOND_BILL}' and position = 1`);
@@ -183,6 +183,8 @@ for (const width of WIDTHS) {
       const dialog = form(page);
       await expect(dialog).toContainText("Everything is split");
       await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+      await expect(dialog.getByLabel("Trip of part 2, Musicbox Family")).toHaveValue(TRIP);
+      await expect(dialog.getByLabel("Trip of part 1, Cloud Storage 200 GB")).toHaveValue("");
       await dialog.getByLabel("Label of part 2").fill("Musicbox Duo");
       await dialog.getByLabel("Amount of part 2, Musicbox Duo").fill("14.99");
       await dialog.getByRole("button", { name: "Add What's Left" }).click();
@@ -199,10 +201,11 @@ for (const width of WIDTHS) {
       );
 
       await page.getByRole("button", { name: `Edit Split of ${SHOP}` }).click();
+      await expect(dialog.getByLabel("Trip of part 2, Musicbox Duo")).toHaveValue(TRIP);
       await dialog.getByRole("button", { name: "Remove Split..." }).click();
       const question = page.getByRole("alertdialog", { name: "Remove Split" });
       await expect(question).toContainText(
-        "This deletes all 4 parts, with their labels and categories. The row goes back to the Review Inbox as Spending with no category.",
+        "This deletes all 4 parts, with their labels and categories. The row goes back to the Review Inbox as Spending with no category. Its parts aren't all in the same trip, so the row won't be in one.",
       );
       await picture(page, shotName("spl-11-remove", width));
       await question.getByRole("button", { name: "Remove Split" }).click();
