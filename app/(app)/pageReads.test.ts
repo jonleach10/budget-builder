@@ -142,22 +142,34 @@ describe("an app page", () => {
   );
 
   it.each(["us-only", "us-and-germany"] as const)(
-    "Settings reads the categories and the countries setting in one round trip, for %s",
+    "Settings reads the categories, the savings balances and the countries setting in one round trip, for %s",
     async (countries) => {
       const recording = setUp(countries);
 
       const { props } = (await SettingsPage()) as {
-        props: { categories: unknown[] | null; countries: Countries | null };
+        props: {
+          categories: unknown[] | null;
+          savings: { accounts: { name: string }[] } | null;
+          countries: Countries | null;
+        };
       };
 
       expect(page.events.slice(0, 2)).toEqual(["session start", "session done"]);
       expect(props.countries).toBe(countries);
       expect(props.categories).toHaveLength(screenTables(SEED).categories.length);
+      expect(props.savings?.accounts.map(({ name }) => name)).toEqual(
+        countries === "us-only"
+          ? ["Sandbox Savings"]
+          : ["Sandbox Savings", "Sandbox Commerzbank Savings"],
+      );
       // Was 2: the categories, then the setting.
       expect(recording.serialRoundTrips()).toBe(1);
       expect(recording.requests.map(({ table }) => table).sort()).toEqual([
+        "accounts",
         "categories",
+        "savings_balances",
         "settings",
+        "transactions",
       ]);
     },
   );
