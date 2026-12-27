@@ -235,7 +235,7 @@ describe("ReviewScreen", () => {
     });
 
     it("keeps wide tables inside their card, so the page can't scroll sideways", () => {
-      expect(render()).toMatch(/overflow-x-auto[\s\S]*min-w-\[880px\]/);
+      expect(render()).toMatch(/overflow-x-auto[\s\S]*min-w-\[896px\]/);
     });
 
     it("says when every merchant is reviewed but No Merchant rows are left", () => {
