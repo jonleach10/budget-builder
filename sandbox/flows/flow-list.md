@@ -1816,7 +1816,7 @@ What a save does to the form that sent it while it runs, and when its reply is l
 3. Add a third name and leave the field alone.
 4. Delete the first and the third category, one at a time.
 
-**Result**: in step 2 the first category is listed and the field keeps the second name. In step 3 the field empties. In step 4 each notice has focus, because nothing was typed since the click. ACT-02 checks the same on Add Your Accounts.
+**Result**: in step 2 the first category is listed and the field keeps the second name. In step 3 the field empties. In step 4 each notice has focus, because the owner hasn't gone on to a text field since the click. ACT-02 checks the same on Add Your Accounts.
 
 ### LATE-06 Saving again after a save with no answer
 
