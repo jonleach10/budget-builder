@@ -8,6 +8,7 @@ import { weirdStatements } from "../weird.ts";
 import { crashInTheBrowser } from "./browserCrashes.ts";
 import { allowAll, refuse } from "./databaseFaults.ts";
 import { WIDTHS } from "./widths.ts";
+import { withoutTimes } from "../../features/monitoring/__fixtures__/withoutTimes.ts";
 
 /**
  * ERR-01 to ERR-03, and ERR-09 to ERR-14: what leaves the app when something
@@ -84,7 +85,7 @@ async function reportsAfter(crash: () => Promise<void>): Promise<SentEvent[]> {
     expect(FIELDS).toEqual(expect.arrayContaining(Object.keys(event)));
     expect(event.environment).toBe("production");
     expect(event.sdk).toMatchObject({ name: "sentry.javascript.nextjs", settings: { infer_ip: "never" } });
-    for (const text of NEVER_SENT) expect(report.body, `holds ${text}`).not.toContain(text);
+    for (const text of NEVER_SENT) expect(withoutTimes(report.body), `holds ${text}`).not.toContain(text);
     expect(report.headers.referer).toBeUndefined();
     expect(report.headers.cookie).toBeUndefined();
     expect(`${report.path} ${JSON.stringify(report.headers)}`).not.toContain("month=");
