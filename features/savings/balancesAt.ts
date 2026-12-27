@@ -61,19 +61,20 @@ function possibleEnds(steps: readonly Step[]): number[] {
   return ends.length === 1 && ends[0][1] === 1 ? [ends[0][0]] : [];
 }
 
-function withoutRepeats(steps: readonly Step[]): Step[] {
-  return steps.filter(
-    ({ from, to }, index) =>
-      steps.findIndex((step) => step.from === from && step.to === to) === index,
-  );
+/**
+ * Whether two rows left the same balance by the same amount. The import tells equal
+ * rows apart by counting them from the newest. So when a second equal transfer comes
+ * after a statement was imported, the next one stores the first transfer again in the
+ * second one's place, and the day's last balance isn't stored at all.
+ */
+function hasRepeat(steps: readonly Step[]): boolean {
+  return new Set(steps.map(({ from, to }) => `${from} ${to}`)).size < steps.length;
 }
 
 /**
  * The balance at the end of one day, or null when its rows can't say. Stored
  * rows don't keep the statement's order, so it comes from their amounts and
- * balances. When they aren't one chain, a second copy of a row is left out, as
- * when the bank changed a row's text between two statements. A round trip ends
- * where the day began, which only the day before knows.
+ * balances. A round trip ends where the day began, which only the day before knows.
  */
 function endOfDay(rows: readonly SavingsRow[], beganAt: number | null): number | null {
   const steps = rows.flatMap(({ amountMinor, balanceMinor }): Step[] =>
@@ -82,10 +83,9 @@ function endOfDay(rows: readonly SavingsRow[], beganAt: number | null): number |
       : [{ from: sumMinor([balanceMinor, -amountMinor]), to: balanceMinor }],
   );
   // A row with no balance could have come last.
-  if (steps.length < rows.length) return null;
+  if (steps.length < rows.length || hasRepeat(steps)) return null;
 
-  const asStored = possibleEnds(steps);
-  const ends = asStored.length > 0 ? asStored : possibleEnds(withoutRepeats(steps));
+  const ends = possibleEnds(steps);
   if (ends.length === 1) return ends[0];
   return beganAt !== null && ends.includes(beganAt) ? beganAt : null;
 }

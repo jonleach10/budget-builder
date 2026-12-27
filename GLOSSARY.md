@@ -313,7 +313,7 @@ _Avoid_: Money saved, Net saved, savings (alone)
 _In code_: `balancesAt` in `features/savings/`, from accounts with `is_savings` and the `balance_minor` of their rows. `buildSavingsTile` gives Overview's text.
 
 **One chain**:
-Said of a day whose rows, put in some order, each start at the balance the one before left. Stored rows don't keep the statement's order, so the day's balance is where the chain ends. When a row was stored twice, its second copy is left out. When money went in and out again, the day ends where the day before did. A day that still isn't one chain gives no balance, and the newest earlier day that does is used, with that day's date.
+Said of a day whose rows, put in some order, each start at the balance the one before left. Stored rows don't keep the statement's order, so the day's balance is where the chain ends. When money went in and out again, the day ends where the day before did. A day that isn't one chain, or that has the same row twice, gives no balance, and the newest earlier day that does is used, with that day's date.
 _Avoid_: running total
 _In code_: `endOfDay` and `possibleEnds`, private to `features/savings/balancesAt.ts`.
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { addFingerprints, sha256Hex } from "@/features/import/fingerprint";
 import { balancesAt, type SavingsRow } from "./balancesAt";
 
 /** Every account, date and amount here is made up. */
@@ -107,11 +108,8 @@ describe("a day with several rows", () => {
     ).toEqual([60_000, DAY]);
   });
 
-  it("takes two rows that are the same as two when the chain needs both", () => {
-    // 500, 600, 500, 600.
-    expect(
-      endsAt([row(DAY, 10_000, 60_000), row(DAY, -10_000, 50_000), row(DAY, 10_000, 60_000)]),
-    ).toEqual([60_000, DAY]);
+  it("takes two equal transfers as two, by the balance each one left", () => {
+    expect(endsAt([row(DAY, 10_000, 60_000), row(DAY, 10_000, 70_000)])).toEqual([70_000, DAY]);
   });
 
   it("isn't put off by a row that moved nothing", () => {
@@ -124,11 +122,38 @@ describe("a day whose rows aren't one chain", () => {
   const DAY = "2026-10-15";
   const before = row("2026-10-10", 1_000, 50_000);
 
-  it("leaves out a second copy of a row, as when the bank changed its text between statements", () => {
-    const day = [row(DAY, 10_000, 60_000), row(DAY, 10_000, 60_000), row(DAY, -4_000, 56_000)];
+  it("isn't certain after two equal transfers with an import between them", async () => {
+    const transfer = (minor: number) => ({
+      postedOn: DAY,
+      amount: { minor: 10_000, currency: "USD" },
+      description: "SAMPLE TRANSFER",
+      balance: { minor, currency: "USD" },
+    });
+    // The bank's files have the newest row first. A stored fingerprint is skipped.
+    const stored = new Map<string, SavingsRow>();
+    for (const file of [[transfer(60_000)], [transfer(70_000), transfer(60_000)]]) {
+      for (const { fingerprint, balance } of await addFingerprints(file, CHASE.id, sha256Hex)) {
+        if (!stored.has(fingerprint)) stored.set(fingerprint, row(DAY, 10_000, balance?.minor ?? null));
+      }
+    }
 
+    // The bank says 700, and no stored row does.
+    expect([...stored.values()].map(({ balanceMinor }) => balanceMinor)).toEqual([60_000, 60_000]);
+    expect(heldAt("2026-10-31", [before, ...stored.values()])).toEqual([50_000, "2026-10-10"]);
+  });
+
+  it.each([
+    [
+      "with another row after it",
+      [row(DAY, 10_000, 60_000), row(DAY, 10_000, 60_000), row(DAY, -4_000, 56_000)],
+    ],
+    [
+      "that a round trip would need twice",
+      [row(DAY, 10_000, 60_000), row(DAY, -10_000, 50_000), row(DAY, 10_000, 60_000)],
+    ],
+  ])("isn't certain with the same row twice, %s", (_why, day) => {
     for (const order of everyOrder(day)) {
-      expect(heldAt("2026-10-31", [before, ...order])).toEqual([56_000, DAY]);
+      expect(heldAt("2026-10-31", [before, ...order])).toEqual([50_000, "2026-10-10"]);
     }
   });
 
