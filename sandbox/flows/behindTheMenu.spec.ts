@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./test.ts";
 import { holdNextSave } from "./heldSaves.ts";
+import { pageNotice as notice } from "./notice.ts";
 import { openMenu, PHONE } from "./widths.ts";
 
 /**
@@ -23,9 +24,6 @@ async function picture(page: Page, name: string): Promise<void> {
   await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
   await page.screenshot({ path: join(folder, `${name}.png`), animations: "disabled" });
 }
-
-// Inside the page, because Next's dev badge is a status too while it renders.
-const notice = (page: Page): Locator => page.getByRole("main").getByRole("status");
 
 const noticeButton = (page: Page, name: string): Locator =>
   notice(page).getByRole("button", { name, exact: true });

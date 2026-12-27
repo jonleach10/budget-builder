@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test, type Download, type Page, type Request } from "./test.ts";
 import { strFromU8, unzipSync } from "fflate";
 import Papa from "papaparse";
+import { pageNotice as notice } from "./notice.ts";
 import {
   expectFillsWidth,
   expectNoSidewaysScroll,
@@ -71,10 +72,6 @@ async function openSettings(page: Page, width: Width): Promise<void> {
 
 function dataSection(page: Page) {
   return page.getByRole("region", { name: "Data", exact: true });
-}
-
-function notice(page: Page) {
-  return page.getByRole("main").getByRole("status");
 }
 
 async function filesIn(download: Download): Promise<Record<string, string>> {
