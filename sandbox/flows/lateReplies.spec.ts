@@ -257,9 +257,12 @@ test("a late accept leaves another open group, and its choice, alone", async ({ 
   await groupButton(page, "Muster Tankstelle").click();
   await expect(groupButton(page, "Muster Tankstelle")).toHaveAttribute("aria-expanded", "true");
   await category.selectOption({ label: "Gas" });
+  await category.focus();
   await save.send();
 
   await expect(notice(page)).toContainText(/saved/);
+  // A list has no half-typed text to lose, and the notice's offer has to come into view.
+  await expect(notice(page)).toBeFocused();
   await expect(groupButton(page, "SAMPLE FUEL")).toHaveCount(0);
   await expect(groupButton(page, "Muster Tankstelle")).toHaveAttribute("aria-expanded", "true");
   await expect(category.locator("option:checked")).toHaveText("Gas");
