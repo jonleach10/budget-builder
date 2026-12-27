@@ -405,13 +405,13 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Automated in**: `budgetSaves.spec.ts`. The first step runs at phone width and the others at desktop width. Step 6's message is checked at both.
 
 1. On next month, copy the amounts in the second window. In the first, still blank, enter an amount for Dining and click Save Budget. Reload it.
-2. On another month with no budget, do the same, but first type a digit in Groceries in the first window and delete it. Press Enter in Dining to save.
+2. On another month with no budget, do the same, but first type a digit in Groceries in the first window and delete it. Press Enter in Dining to save. Then change Dining, press Enter, click back into it before the save is done, and once it is, type the first amount again and press Enter.
 3. On a month with a budget, change Groceries and save in the second window. In the first, change Dining and save. Reload it.
 4. On another month with a budget, change Groceries and save in the second window. In the first, change Groceries to a different amount and save. Reload it.
 5. On another month with a budget, clear Gas and save. Reload the page.
 6. Add a category, Pets, in Settings in the second window. In the first, open last month in the Germany view and enter 50 for Pets. Delete Pets in the second window. In the first, change Groceries and click Save Budget, then click it again. Reload the page.
 
-**Result**: a save changes only the amounts edited on that page. Steps 1 and 2 keep every copied amount and store the new one for Dining. After Enter in step 2, the notice has focus, so it's in view. Step 3 keeps both changes. Step 4 keeps the amount saved last, with no warning. Step 5 shows Gas as 0.00. In step 6, the first save says "The budget wasn't saved. Try again.", Pets leaves the page, and a message says "Pets was deleted, so the amount typed for it (50) isn't saved." The second save stores Groceries, and the message goes.
+**Result**: a save changes only the amounts edited on that page. Steps 1 and 2 keep every copied amount and store the new one for Dining. After the first Enter in step 2, the notice has focus, so it's in view. After the second, the field that was clicked keeps it, and takes what's typed. Step 3 keeps both changes. Step 4 keeps the amount saved last, with no warning. Step 5 shows Gas as 0.00. In step 6, the first save says "The budget wasn't saved. Try again.", Pets leaves the page, and a message says "Pets was deleted, so the amount typed for it (50) isn't saved." The second save stores Groceries, and the message goes.
 
 ### BUD-09 Type during a save or before a copy
 
@@ -1814,8 +1814,9 @@ What a save does to the form that sent it while it runs, and when its reply is l
 1. Type a name and click Add Category, with the connection held.
 2. Type another name, then let the reply arrive.
 3. Add a third name and leave the field alone.
+4. Delete the first and the third category, one at a time.
 
-**Result**: in step 2 the first category is listed and the field keeps the second name. In step 3 the field empties. Each delete's notice then has focus, because nothing was typed since. ACT-02 checks the same on Add Your Accounts.
+**Result**: in step 2 the first category is listed and the field keeps the second name. In step 3 the field empties. In step 4 each notice has focus, because nothing was typed since the click. ACT-02 checks the same on Add Your Accounts.
 
 ### LATE-06 Saving again after a save with no answer
 

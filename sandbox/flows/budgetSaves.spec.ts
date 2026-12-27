@@ -114,6 +114,21 @@ test("an amount typed and deleted again isn't saved over another device's", asyn
   const saved = page.getByRole("main").getByRole("status").filter({ hasText: "Budget saved." });
   await expect(saved).toBeFocused();
 
+  // Clicked again before the reply, the same field keeps the keyboard.
+  const dining = amountFor(page, "Dining");
+  const { sent, letGo } = await holdSave(page);
+  await dining.fill("110");
+  await dining.press("Enter");
+  await sent;
+  await dining.click();
+  letGo();
+  await expect(dining).toHaveValue("110.00");
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("100");
+  await expect(dining).toHaveValue("100");
+  await dining.press("Enter");
+  await expect(dining).toHaveValue("100.00");
+
   await page.reload();
   await expect(amountFor(page, "Dining")).toHaveValue("100.00");
   await expect(amountFor(page, "Groceries")).toHaveValue("600.00");

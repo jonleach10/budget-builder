@@ -35,27 +35,27 @@ export type NoticeMessage = {
   lead?: string
 }
 
+/** A field that takes typing. A list or a checkbox has no half-typed text to lose. */
 const isField = (target: EventTarget | null) =>
-  target instanceof Element && target.matches("input, textarea, select")
+  target instanceof Element &&
+  target.matches("input:not([type=checkbox], [type=radio]), textarea")
 
 /**
  * Whether the owner has gone on to a field since the last button or Enter, so what
- * they type belongs there. A field that Enter was pressed in is done with.
+ * they type belongs there. Enter clicks its form's button, so its field is done with
+ * until it's clicked or typed in again.
  */
 function useIsInField(): () => boolean {
   const wentOn = React.useRef(false)
 
   React.useEffect(() => {
-    const enter = ({ target }: Event) => {
+    const follow = ({ target }: Event) => {
       wentOn.current = isField(target)
     }
-    const send = ({ target }: Event) => {
-      if (!isField(target)) wentOn.current = false
-    }
-    const events = [["focusin", enter], ["input", enter], ["click", send], ["submit", send]] as const
-    for (const [name, listen] of events) document.addEventListener(name, listen, true)
+    const events = ["focusin", "input", "click", "submit"] as const
+    for (const name of events) document.addEventListener(name, follow, true)
     return () => {
-      for (const [name, listen] of events) document.removeEventListener(name, listen, true)
+      for (const name of events) document.removeEventListener(name, follow, true)
     }
   }, [])
 
