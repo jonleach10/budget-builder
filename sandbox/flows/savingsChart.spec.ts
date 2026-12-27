@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { addRows, monthsAgo, sql, takeRowsOut } from "./ownerRows.ts";
-import { tileOf } from "./savings.ts";
+import { accountId, addRows, monthsAgo, sql, takeRowsOut } from "./ownerRows.ts";
+import { shown, tileOf } from "./savings.ts";
 import { expect, test, type Locator, type Page } from "./test.ts";
 import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
@@ -39,6 +39,26 @@ function trendStart(): string {
 }
 
 const START = firstDayOf(trendStart());
+
+/**
+ * What the note says of the US balances. They go back to the seed's first month, or
+ * further once another flow has imported an older row. The current month has one only
+ * after its first row there.
+ */
+function savingsSentence(): string {
+  const [first, last] = sql(`
+    select min(posted_on) || ' ' || max(posted_on) from public.transactions
+    where account_id = ${accountId("4444")} and balance_minor is not null`).split(" ");
+  const from =
+    first.slice(0, 7) <= trendStart()
+      ? ""
+      : ` from ${named(first.slice(0, 7))}, the first month with one for every savings account`;
+  const known =
+    last.slice(0, 7) >= new Date().toISOString().slice(0, 7)
+      ? ""
+      : ` They're known up to ${shown(last)}, so later months repeat the last ones.`;
+  return `Savings shows month-end balances${from}.${known}`;
+}
 
 /** $500.00 into brokerage, and €100.00 into the German savings account at 1.08, both last month. */
 function addMoves(): void {
@@ -98,9 +118,11 @@ for (const width of WIDTHS) {
       await expect(tileOf(page, "Money Saved")).toHaveText(
         "Money Saved$1,503.12Brokerage plus the change in savings accounts",
       );
-      await expect(
-        trend.getByText(/^Savings shows month-end balances from .+, the first month with one for every savings account\./),
-      ).toContainText(`Brokerage shows money moved in since ${START}, not market value.`);
+      const usNote = trend.getByText(
+        `${savingsSentence()} Brokerage shows money moved in since ${START}, not market value.`,
+        { exact: true },
+      );
+      await expect(usNote).toBeVisible();
       await expect(monthIn(trend, monthsAgo(2), "savings $7,006.24, brokerage $0.00")).toBeVisible();
       const lastMonth = monthIn(trend, LAST, "savings $8,009.36, brokerage +$500.00");
       await lastMonth.hover();
@@ -122,7 +144,7 @@ for (const width of WIDTHS) {
       const tableRow = trend.getByRole("row").filter({ hasText: named(LAST) });
       await expect(tableRow.getByRole("cell").nth(2)).toHaveText("$8,009.36");
       await expect(tableRow.getByRole("cell").nth(3)).toHaveText("+$500.00");
-      await expect(trend.getByText(/^Savings shows month-end balances/)).toBeVisible();
+      await expect(usNote).toBeVisible();
       await expectNoSidewaysScroll(page);
       await picture(page, tableRow, shotName("ovr-07-table", width));
 
