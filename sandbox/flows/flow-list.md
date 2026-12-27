@@ -43,7 +43,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
 | `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04 |
-| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-07, EMPTY-01, CTY-06, RMB-02, SPL-01 |
+| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-08, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/trips/{trip}` | The trip's name | TRP-01 to TRP-07 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05 |
@@ -2472,19 +2472,19 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 
 ### TRP-01 A trip across months and countries
 
-- **Session**: Fake owner, with five rows made for this check and TRP-02 to TRP-07, and taken out after each: a $600.00 flight in one month, then a €500.00 hotel at 1.08, a $200.00 dinner and a €40.00 train at 1.10 in the next, and $100.00 a friend paid back for the dinner a month later.
+- **Session**: Fake owner, with five rows made for this check and TRP-02 to TRP-08, and taken out after each: a $600.00 flight in one month, then a €500.00 hotel at 1.08, a $200.00 dinner and a €40.00 train at 1.10 in the next, and $100.00 a friend paid back for the dinner a month later.
 - **Release**: Go-live.
 - **Changes**: Nothing, once it's done.
 - **Start**: `/trips`.
 - **Automated in**: `trips.spec.ts`, at both widths.
 
-1. Click New Trip, type Sample Coast Trip and click Create Trip.
-2. Add three trip categories with a planned amount: Flights 700, Lodging 600 and Food 200.
-3. With the four payments in the trip, open it again from the list.
-4. Click Trips in the sidebar.
-5. Go to the address of a trip that doesn't exist.
+1. Go to the address of a trip that doesn't exist.
+2. Open the list. Click New Trip, type Sample Coast Trip and click Create Trip.
+3. Add three trip categories with a planned amount: Flights 700, Lodging 600 and Food 200.
+4. With the four payments in the trip, open it again from the list.
+5. Click Trips in the sidebar.
 
-**Result**: the list first says "No Trips Yet". Step 1 opens the new trip, which has no transactions. After step 2 nothing is spent and $1,500.00 is left. In step 3 the trip shows $1,284.00 spent and $216.00 left. The train has no trip category, so its $44.00 is under No Trip Category, and a note says that the plan's Left includes it. The rows are under their two months, $684.00 and $600.00, with euros under the German ones. The dinner shows -$200.00, "Paid back $100.00 on ..." with the account, and counts $100.00. Step 4 lists the trip with the same total and what's left, its months, its newest row and 4 rows. Step 5 shows "Page Not Found". Nothing scrolls sideways.
+**Result**: step 1 shows "Page Not Found". The list first says "No Trips Yet". Step 2 opens the new trip, which has no transactions. After step 3 nothing is spent and $1,500.00 is left. In step 4 the trip shows $1,284.00 spent and $216.00 left. The train has no trip category, so its $44.00 is under No Trip Category, and a note says that the plan's Left includes it. The rows are under their two months, $684.00 and $600.00, with euros under the German ones. The dinner shows -$200.00, "Paid back $100.00 on ..." with the account, and counts $100.00. Step 5 lists the trip with the same total and what's left, its months, its newest row and 4 rows. Nothing scrolls sideways.
 
 ### TRP-02 Rename, reorder and delete
 
@@ -2494,11 +2494,12 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 - **Start**: `/trips`.
 - **Automated in**: `trips.spec.ts`, at both widths.
 
-1. Open the trip and click Rename Trip. Type the second trip's name in lower case, and click Save. Type a new name and click Save.
+1. Open the trip and click Rename Trip. Type the second trip's name in lower case, and click Save. Type a new name, one word of 40 letters, and click Save.
 2. Under Trip Categories, move Food up. Rename it to Meals.
 3. Delete Meals.
+4. Add a trip category called Extras, and delete it. Add it again with a planned amount of 50, and delete it.
 
-**Result**: in step 1 the taken name is refused in words, and the new one is the page's heading. In step 2 Food is second at once and stays there, and the dinner's row says Meals. Step 3 asks first: 1 transaction stays in the trip under No Trip Category, and the planned amount of $200.00 is deleted. After it, the dinner has no trip category, and the trip's total is the same with $200.00 less planned.
+**Result**: in step 1 the taken name is refused in words, and the new one is the page's heading. It wraps, there and in step 3's question, so nothing scrolls sideways. In step 2 Food is second at once and stays there, and the dinner's row says Meals. Step 3 asks first: 1 transaction stays in the trip under No Trip Category, and the planned amount of $200.00 is deleted. After it, the dinner has no trip category, and the trip's total is the same with $200.00 less planned. In step 4 the empty Extras goes at once, and the one with a planned amount asks first.
 
 ### TRP-03 Delete a trip
 
@@ -2550,10 +2551,10 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 - **Automated in**: `trips.spec.ts`, at both widths.
 
 1. Click Choose Payment... on the friend's row, then Select a Trip's Payments...
-2. Click Select Payments.
+2. Click Select Payments. Type SAMPLE in the search field.
 3. Click Save Payments, and open the trip.
 
-**Result**: step 1 opens a small dialog with the trip selected, and says what it does. Step 2 selects the flight and the dinner, and shares the $100.00 by what's left of each: $75.00 and $25.00. Nothing is saved before step 3. The trip then shows $700.00.
+**Result**: step 1 opens a small dialog with the trip selected, and says what it does. Step 2 selects the flight and the dinner, and shares the $100.00 by what's left of each: $75.00 and $25.00. The line above the list says that every payment in the trip with something left is there, until the search. Nothing is saved before step 3. The trip then shows $700.00.
 
 ### TRP-07 Planned amounts that can't be saved
 
@@ -2566,8 +2567,23 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 1. Open the trip. Enter 750 for Flights and 2oo for Food, and click Save Planned Amounts.
 2. Clear Food. Click Save Planned Amounts, and lose the reply.
 3. Click it again.
+4. Add a trip category called Extras with a planned amount of 12,5. Then add one called flights with none.
 
-**Result**: step 1 saves neither amount, and says what's wrong under Food. In step 2 the page says the server can't be reached, and what was typed stays. Step 3 says "Planned amounts saved." Flights has $750.00, and Food has no plan, which isn't a plan of $0.00.
+**Result**: step 1 saves neither amount, and says what's wrong under Food. In step 2 the page says the server can't be reached, and what was typed stays. Step 3 says "Planned amounts saved." Flights has $750.00, and Food has no plan, which isn't a plan of $0.00. Step 4 adds neither, and marks only the field that's wrong: first the amount, then the name.
+
+### TRP-08 A late reply after New Trip
+
+- **Session**: Fake owner, with no trips.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/budget`.
+- **Automated in**: `trips.spec.ts`, at desktop width.
+
+1. Click Trips in the sidebar, then New Trip. Type a name and click Create Trip.
+2. Go back before the reply comes, and let it come.
+3. Open Trips.
+
+**Result**: in step 2 Budget stays open, and the reply doesn't bring the new trip's page. Step 3 lists the trip once.
 
 ## A user with no rows
 

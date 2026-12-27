@@ -1,12 +1,12 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { loseNextReply } from "./heldSaves.ts";
+import { holdNextSave, letReplySettle, loseNextReply } from "./heldSaves.ts";
 import { addRows, choosePayments, monthsAgo, splitRow, sql, takeRowsOut, USER } from "./ownerRows.ts";
 import { expect, test, type Locator, type Page } from "./test.ts";
 import { DESKTOP, expectNoSidewaysScroll, openFromMenu, shotName, WIDTHS, type Width } from "./widths.ts";
 
 /**
- * TRP-01 to TRP-07: the trips list and a trip's page. The rows are this file's own,
+ * TRP-01 to TRP-08: the trips list and a trip's page. The rows are this file's own,
  * long before the seed's: the spec's trip, across two months and both countries, with
  * money that came back in a third month. Rows and trips go out after each test.
  */
@@ -18,6 +18,8 @@ const [FLIGHTS, HOTEL, DINNER, TRAIN, FRIEND] = [id(91), id(92), id(93), id(94),
 const ADDED = [FLIGHTS, HOTEL, DINNER, TRAIN, FRIEND];
 
 const TRIP = "Sample Coast Trip";
+/** One word of 40 letters, wider than a phone in the page's heading. */
+const LONG_NAME = "Sampleweekend".repeat(4).slice(0, 40);
 const DINNER_NAME = "SAMPLE PIER GRILL";
 const FRIEND_NAME = "SAMPLE TRAVEL FRIEND";
 const NO_REPLY = "The server can't be reached. Check your connection and try again.";
@@ -197,10 +199,11 @@ for (const width of WIDTHS) {
       await rename.getByLabel("Name").fill("sample city trip");
       await rename.getByRole("button", { name: "Save" }).click();
       await expect(rename).toContainText("A trip with this name already exists. Enter a different name.");
-      await rename.getByLabel("Name").fill("Sample Shore Trip");
+      await rename.getByLabel("Name").fill(LONG_NAME);
       await rename.getByRole("button", { name: "Save" }).click();
       await expect(rename).toHaveCount(0);
-      await expect(page.getByRole("heading", { level: 1, name: "Sample Shore Trip" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: LONG_NAME })).toBeVisible();
+      await expectNoSidewaysScroll(page);
 
       const card = categories(page);
       await card.getByRole("button", { name: "Move Food up" }).click();
@@ -217,8 +220,12 @@ for (const width of WIDTHS) {
       await card.getByRole("button", { name: "Delete Meals" }).click();
       const question = page.getByRole("alertdialog", { name: "Delete Trip Category" });
       await expect(question).toContainText(
-        "Meals: 1 transaction stays in Sample Shore Trip under No Trip Category. Its planned amount of $200.00 is deleted.",
+        `Meals: 1 transaction stays in ${LONG_NAME} under No Trip Category. Its planned amount of $200.00 is deleted.`,
       );
+      expect(
+        await question.evaluate((dialog) => dialog.scrollWidth - dialog.clientWidth),
+        "the question scrolls sideways",
+      ).toBeLessThanOrEqual(0);
       await picture(page, shotName("trp-02-delete-category", width));
       await question.getByRole("button", { name: "Delete Trip Category" }).click();
       await expect(question).toHaveCount(0);
@@ -226,6 +233,23 @@ for (const width of WIDTHS) {
       await expect(lineOf(rows(page), DINNER_NAME)).toContainText("No Trip Category");
       await expect(total(page)).toContainText("$1,284.00 spent, $16.00 left.");
       await expectNoSidewaysScroll(page);
+
+      // One with nothing in it goes at once. With only a planned amount, it asks.
+      const add = page.getByRole("form", { name: "Add trip category" });
+      for (const planned of ["", "50"]) {
+        await add.getByLabel("New Trip Category").fill("Extras");
+        await add.getByLabel("Planned Amount (optional)").fill(planned);
+        await add.getByRole("button", { name: "Add Trip Category" }).click();
+        await expect(add.getByLabel("New Trip Category")).toHaveValue("");
+        await card.getByRole("button", { name: "Delete Extras" }).click();
+        if (planned !== "") {
+          await expect(question).toContainText("Extras has no transactions. Its planned amount of $50.00 is deleted.");
+          await question.getByRole("button", { name: "Delete Trip Category" }).click();
+        }
+        await expect(lineOf(card, "Extras")).toHaveCount(0);
+        await expect(question).toHaveCount(0);
+        await expect.poll(storedPlans).toBe("Flights 70000, Lodging 60000");
+      }
     });
 
     test("TRP-04 US Only leaves German rows out of a trip, and says so", async ({ page }) => {
@@ -316,7 +340,13 @@ for (const width of WIDTHS) {
       await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(2);
       await expect(dialog.getByLabel(/^Part for SAMPLE AIRLINE/)).toHaveValue("75.00");
       await expect(dialog.getByLabel(new RegExp(`^Part for ${DINNER_NAME}`))).toHaveValue("25.00");
+      const selected = dialog.getByText(`Every payment in ${TRIP} with something left to pay back.`);
+      await expect(selected).toBeVisible();
       await picture(page, shotName("trp-06-shared", width));
+      // It's about what was just done, so the next change takes it away.
+      await dialog.getByLabel("Search all payments").fill("SAMPLE");
+      await expect(selected).toHaveCount(0);
+      await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(2);
       await dialog.getByRole("button", { name: "Save Payments" }).click();
       await expect(dialog).toHaveCount(0);
 
@@ -383,5 +413,44 @@ test.describe("at desktop width", () => {
     await expect(notice(page).filter({ hasText: "Planned amounts saved." })).toBeVisible();
     expect(storedPlans()).toBe("Flights 75000, Lodging 60000, Food none");
     await expect(total(page)).toContainText("$0.00 spent, $1,350.00 left.");
+
+    // Adding one marks only the field that's wrong.
+    const add = page.getByRole("form", { name: "Add trip category" });
+    const [name, planned] = [add.getByLabel("New Trip Category"), add.getByLabel("Planned Amount (optional)")];
+    const send = add.getByRole("button", { name: "Add Trip Category" });
+    await name.fill("Extras");
+    await planned.fill("12,5");
+    await send.click();
+    await expect(add).toContainText("Enter an amount such as 450.00.");
+    await expect(planned).toHaveAttribute("aria-invalid", "true");
+    await expect(name).toHaveAttribute("aria-invalid", "false");
+    await name.fill("flights");
+    await planned.fill("");
+    await send.click();
+    await expect(add).toContainText("A trip category with this name already exists.");
+    await expect(name).toHaveAttribute("aria-invalid", "true");
+    await expect(planned).toHaveAttribute("aria-invalid", "false");
+  });
+
+  test("TRP-08 a trip made as its page is left doesn't open", async ({ page }) => {
+    await open(page, "/budget", "Budget");
+    await page.getByRole("link", { name: "Trips", exact: true }).click();
+    await page.getByRole("button", { name: "New Trip" }).click();
+    const dialog = page.getByRole("dialog", { name: "New Trip" });
+    await dialog.getByLabel("Name").fill(TRIP);
+
+    const save = await holdNextSave(page);
+    await dialog.getByRole("button", { name: "Create Trip" }).click();
+    await save.sent;
+    await page.goBack();
+    await expect(page).toHaveURL(/\/budget$/);
+    await save.send();
+    await letReplySettle(page);
+    await expect(page).toHaveURL(/\/budget$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Budget" })).toBeVisible();
+
+    // The save had been sent, so the trip is there.
+    await open(page, "/trips", "Trips");
+    await expect(page.getByRole("link", { name: TRIP })).toHaveCount(1);
   });
 });
