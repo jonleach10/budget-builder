@@ -132,7 +132,7 @@ function MonthSummary({ screen }: { screen: ReadyOverview }) {
         <Tile
           label="Money Saved"
           value={screen.moneySaved}
-          hint="Brokerage and other savings"
+          hint="Brokerage plus the change in savings accounts"
         />
         <SavingsBalance savings={screen.savings} />
       </div>
@@ -172,7 +172,7 @@ function OverviewBody({ screen }: { screen: OverviewScreenData | null }) {
         <>
           <InfoNotice text={screen.review} href={screen.reviewHref} />
           <MonthSummary screen={screen} />
-          <TrendCard layout={screen.trend} />
+          <TrendCard layout={screen.trend} savings={screen.savingsTrend} />
         </>
       );
   }

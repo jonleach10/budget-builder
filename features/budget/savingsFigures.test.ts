@@ -185,7 +185,7 @@ describe("the savings balance's reads", () => {
       {
         table: "transactions",
         columns:
-          "id, account_id, posted_on, amount_minor, balance_minor, " +
+          "id, account_id, posted_on, amount_minor, base_amount_minor, balance_minor, " +
           "account:accounts!transactions_user_id_account_id_fkey!inner(id)",
         filters: ["account.is_savings=eq.true"],
         wave: 1,
@@ -210,14 +210,20 @@ describe("the savings balance's reads", () => {
     expect(savingsReads(recording).map(({ rows }) => rows)).toEqual([october.length + 1, 0]);
   });
 
-  it("read a year of saved rates, up to the month's end, in one request", async () => {
+  it.each([
+    ["the current month", NOVEMBER, [["2025-11-01", "2026-11-30"]]],
+    ["a month in the trend", OCTOBER, [["2025-10-01", "2026-11-30"]]],
+    // Its own year, and the trend's beside it, so neither passes a page.
+    ["a month before the trend", "2024-02", [["2023-02-01", "2024-02-29"], ["2025-11-01", "2026-11-30"]]],
+  ])("read the saved rates from a year before to the current month's end, for %s", async (_name, month, spans) => {
     const recording = readFrom(ROWS);
 
-    await loadOverviewViews(OCTOBER, NOVEMBER);
+    await loadOverviewViews(month, NOVEMBER);
 
     const rates = recording.requests.filter(({ table }) => table === "fx_rates");
-    expect(rates.map(({ filters }) => filters.slice(2))).toEqual([
-      ["rate_date=gte.2025-10-01", "rate_date=lte.2026-10-31"],
-    ]);
+    expect(rates.map(({ filters }) => filters.slice(2))).toEqual(
+      spans.map(([from, to]) => [`rate_date=gte.${from}`, `rate_date=lte.${to}`]),
+    );
+    expect(rates.every(({ wave }) => wave === 1)).toBe(true);
   });
 });

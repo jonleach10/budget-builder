@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import { OutlineButton } from "@/components/ui/action-buttons";
+import type { SavingsTrend } from "@/features/savings/savingsChart";
 import { LineChart } from "./LineChart";
-import type { ChartLayout } from "./lineChartLayout";
+import { sideBySide, type ChartFigures, type ChartLayout } from "./lineChartLayout";
 
 /** A month with no figure shows its label, such as Needs Review, not $0.00. */
 export function TrendTable({
   layout,
   caption = "Income and spending by month",
 }: {
-  layout: ChartLayout;
+  layout: ChartFigures;
   caption?: string;
 }) {
   return (
@@ -55,8 +56,35 @@ export function TrendTable({
   );
 }
 
-export function TrendCard({ layout }: { layout: ChartLayout }) {
+/** One table for both charts. The note is above it, because it says what Savings and Brokerage are. */
+function BothTables({ layout, savings }: { layout: ChartLayout; savings: SavingsTrend }) {
+  return (
+    <>
+      <p className="max-w-[620px] px-4 pb-3 text-caption text-muted-foreground md:px-6">
+        {savings.note}
+      </p>
+      <TrendTable
+        layout={sideBySide(layout, savings.layout)}
+        caption="Income, spending and savings by month"
+      />
+    </>
+  );
+}
+
+export function TrendCard({
+  layout,
+  savings,
+}: {
+  layout: ChartLayout;
+  savings: SavingsTrend | null;
+}) {
   const [showTable, setShowTable] = useState(false);
+  const table =
+    savings === null ? (
+      <TrendTable layout={layout} />
+    ) : (
+      <BothTables layout={layout} savings={savings} />
+    );
 
   return (
     <section
@@ -71,9 +99,20 @@ export function TrendCard({ layout }: { layout: ChartLayout }) {
         </OutlineButton>
       </div>
       {showTable ? (
-        <TrendTable layout={layout} />
+        table
       ) : (
-        <LineChart title="Income and Spending" layout={layout} />
+        <>
+          <LineChart title="Income and Spending" layout={layout} />
+          {savings !== null && (
+            <div className="border-t border-border pt-4 md:pt-5">
+              <LineChart
+                title="Savings and Brokerage"
+                note={savings.note}
+                layout={savings.layout}
+              />
+            </div>
+          )}
+        </>
       )}
     </section>
   );

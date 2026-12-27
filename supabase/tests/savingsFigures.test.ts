@@ -28,18 +28,27 @@ function insertAccount(user: TestUser, account: string, format: "chase-bank" | "
     values ('${account}', '${user.id}', 'Synthetic Savings', '4444', '${format}', ${place}, true)`;
 }
 
-type Row = { on: string; minor: number; balance: number | null; hidden?: boolean };
+type Row = {
+  on: string;
+  minor: number;
+  balance: number | null;
+  hidden?: boolean;
+  type?: "transfer" | "saved";
+};
 
 /** Text comes from the harness, and the fingerprint only has to be the row's own. */
-function insertRow(user: TestUser, account: string, { on, minor, balance, hidden = false }: Row): string {
+function insertRow(user: TestUser, account: string, { on, minor, balance, hidden = false, type }: Row): string {
+  const euro = account === GERMAN_SAVINGS;
   return insertTransaction(user, `${account}-${on}-${minor}`, {
     account_id: `'${account}'`,
     posted_on: `'${on}'`,
     amount_minor: String(minor),
-    currency: account === GERMAN_SAVINGS ? "'EUR'" : "'USD'",
-    base_amount_minor: String(minor),
+    currency: euro ? "'EUR'" : "'USD'",
+    base_amount_minor: String(euro ? Math.round(minor * 1.08) : minor),
+    base_rate: euro ? "'1.08'" : "'1'",
     balance_minor: balance === null ? "null" : String(balance),
     hidden: String(hidden),
+    type: type === undefined ? "null" : `'${type}'`,
   });
 }
 
@@ -67,6 +76,9 @@ beforeAll(async () => {
       insertRow(OTHER, OTHERS_SAVINGS, { on: "2026-10-31", minor: 1, balance: 999999 }),
       // A checking account's rows carry a balance too.
       insertRow(OWNER, OWNER.accountId, { on: "2026-10-31", minor: -100, balance: 777777 }),
+      // The checking side of the $100.00 on savings, and $300.00 into brokerage.
+      insertRow(OWNER, OWNER.accountId, { on: "2026-10-31", minor: -10000, balance: null, type: "transfer" }),
+      insertRow(OWNER, OWNER.accountId, { on: "2026-10-20", minor: -30000, balance: null, type: "saved" }),
       insertEntry(OWNER, GERMAN_SAVINGS, "'2026-10-01', 100000, 'EUR'"),
       insertEntry(OTHER, OTHERS_SAVINGS, "'2026-10-31', 888888, 'USD'"),
     ].join(";\n"),
@@ -80,11 +92,15 @@ beforeEach(() => {
   takeReports();
 });
 
-async function tile(month: string, view: "us" | "germany" | "combined" = "us") {
+type View = "us" | "germany" | "combined";
+
+async function overview(month: string, view: View) {
   const screen = (await loadOverviewViews(month, "2026-11")).screens[view];
   if (screen?.status !== "ready") throw new Error("Expected a ready screen.");
-  return screen.savings;
+  return screen;
 }
+
+const tile = async (month: string, view: View = "us") => (await overview(month, view)).savings;
 
 describe("the savings reads", () => {
   it("give the owner's rows on savings accounts, hidden ones too, and no others", async () => {
@@ -96,9 +112,9 @@ describe("the savings reads", () => {
     );
     expect(rows).toEqual(
       expect.arrayContaining([
-        { accountId: SAVINGS, postedOn: "2026-09-30", amountMinor: 100, balanceMinor: 50000 },
-        { accountId: SAVINGS, postedOn: "2026-10-31", amountMinor: -2000, balanceMinor: 58000 },
-        { accountId: GERMAN_SAVINGS, postedOn: "2026-10-15", amountMinor: 5000, balanceMinor: null },
+        { accountId: SAVINGS, postedOn: "2026-09-30", amountMinor: 100, baseMinor: 100, balanceMinor: 50000 },
+        { accountId: SAVINGS, postedOn: "2026-10-31", amountMinor: -2000, baseMinor: -2000, balanceMinor: 58000 },
+        { accountId: GERMAN_SAVINGS, postedOn: "2026-10-15", amountMinor: 5000, baseMinor: 5400, balanceMinor: null },
       ]),
     );
   });
@@ -154,5 +170,29 @@ describe("the savings balance on Overview", () => {
       value: "$1,717.12",
       hint: "US as of Oct 31, Germany as of Oct 15",
     });
+  });
+});
+
+describe("money saved on Overview", () => {
+  it("is the Saved rows plus what the savings accounts gained, and counts a move once", async () => {
+    // $300.00 into brokerage. Savings gained $100.00 from checking and $3.12, and $20.00 left on a hidden row.
+    expect((await overview("2026-10", "us")).moneySaved).toBe("$383.12");
+    expect((await overview("2026-10", "germany")).moneySaved).toBe("€50.00");
+    // Germany's row at the $54.00 saved with it.
+    expect((await overview("2026-10", "combined")).moneySaved).toBe("$437.12");
+  });
+
+  it("draws the same balances and Saved rows in the savings chart", async () => {
+    const { savingsTrend } = await overview("2026-10", "us");
+
+    expect(savingsTrend?.note).toBe(
+      "Savings shows month-end balances from September 2026, the first month with one for every savings account. Brokerage shows money moved in since December 1, 2025, not market value.",
+    );
+    expect(savingsTrend?.layout.columns.slice(-4).map(({ description }) => description)).toEqual([
+      "August 2026: savings no balance yet, brokerage $0.00",
+      "September 2026: savings $500.00, brokerage $0.00",
+      "October 2026: savings $583.12, brokerage +$300.00",
+      "November 2026: savings $590.12, brokerage +$300.00",
+    ]);
   });
 });

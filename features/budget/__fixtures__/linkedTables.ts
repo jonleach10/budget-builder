@@ -60,7 +60,7 @@ export function storedRow(
     original_currency: null,
     bank_type: null,
     bank_category: null,
-    transfer_pair_id: null,
+    transfer_pair_id: null as string | null,
     trip_id: null as string | null,
     trip_category_id: null as string | null,
     parts: [] as StoredPart[],

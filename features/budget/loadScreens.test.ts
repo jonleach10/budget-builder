@@ -108,7 +108,7 @@ function before(tables: ScreenTables) {
         return buildOverviewScreen(params, CURRENT, {
           categories,
           amounts,
-          rates: ratesFor(params.month),
+          rates: ratesByDate(tables.fx_rates as { rate_date: string; rate: string }[]),
           ledger: rowsIn(params.month, addMonths(params.month, 1)),
           trendLedger: rowsIn(
             addMonths(CURRENT, 1 - TREND_MONTHS),
@@ -125,6 +125,7 @@ function before(tables: ScreenTables) {
                 accountId: "acct-savings",
                 postedOn: String(row.posted_on),
                 amountMinor: Number(row.amount_minor),
+                baseMinor: Number(row.base_amount_minor),
                 balanceMinor: Number(row.balance_minor),
               })),
             entries: [],

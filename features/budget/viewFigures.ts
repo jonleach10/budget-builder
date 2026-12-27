@@ -172,17 +172,17 @@ export function monthFlows(
 
 export const TREND_MONTHS = 12;
 
-export type TrendPoint = { month: string; income: number; spending: number };
+export type TrendPoint = { month: string } & MonthFlows;
 
 export function trendPoints(
   ledger: readonly LedgerRow[],
   view: BudgetView,
   current: string,
 ): TrendPoint[] {
-  return lastMonths(current, TREND_MONTHS).map((month) => {
-    const { income, spending } = monthFlows(ledger, view, month);
-    return { month, income, spending };
-  });
+  return lastMonths(current, TREND_MONTHS).map((month) => ({
+    month,
+    ...monthFlows(ledger, view, month),
+  }));
 }
 
 /** A share for display only, so it never feeds back into a money value. */
