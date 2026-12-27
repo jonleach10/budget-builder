@@ -85,6 +85,26 @@ describe("the summary", () => {
     });
   });
 
+  it("leaves out charges on an account with no newer rows, and says so once of each", () => {
+    const july = [["2026-07-09", 1000], ["2026-08-09", 1000], ["2026-09-09", 1000]] as const;
+    const rows = [
+      ...STREAM,
+      ...charges("SAMPLE DIGEST", "acct-checking", july),
+      ...charges("SAMPLE STORAGE", "acct-checking", july, { type: null, category_id: null }),
+    ];
+
+    expect(ready("us", rows).summary).toMatchObject({
+      charges: "1 recurring charge",
+      total: "$167.88",
+      notes: ["2 charges are past their dates, and their accounts have no newer rows, so they aren't counted."],
+    });
+    expect(lineOf("SAMPLE DIGEST", "us", rows)).toMatchObject({
+      next: { text: "Not imported yet", note: "Due Oct 9" },
+      yearly: { amount: "$120.00", notes: ["Not in the total"] },
+      flags: [],
+    });
+  });
+
   it("stops at a total too large to hold", () => {
     const huge = Number.MAX_SAFE_INTEGER;
     const rows = ["SAMPLE ONE", "SAMPLE TWO"].flatMap((name) =>

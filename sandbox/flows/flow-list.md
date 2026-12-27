@@ -2743,7 +2743,7 @@ What the page says of a charge depends on the day, so these flows put rows of th
 
 1. Read the summary, then the list.
 
-**Result**: the gym is under Needs a Look, with "Expected ..., not charged" and the date. The meal kit is muted under Stopped at the end, with "No charge since ..." and no yearly cost. The storage is under Recurring, says "Needs Review", which opens the Review Inbox, and "Not in the total". Only the gym's $504.00 is added to the total. The summary says that a stopped charge, and one with no type yet, aren't counted.
+**Result**: the gym is under Needs a Look, with "Expected ..., not charged" and the date. The meal kit is muted under Stopped at the end, with "No charge since ..." and no yearly cost. The storage is under Recurring, says "Needs Review", which opens the Review Inbox on a desktop, and "Not in the total". Only the gym's $504.00 is added to the total. The summary says that a stopped charge, and one with no type yet, aren't counted.
 
 ### REC-06 A charge's rows in Transactions
 

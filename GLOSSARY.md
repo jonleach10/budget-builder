@@ -272,22 +272,22 @@ _Avoid_: subscription (rent and insurance are on the list too), bill
 _In code_: `RecurringSeries`, `detectRecurring`, in `features/recurring/`.
 
 **Repeats**:
-Whether a recurring charge is Monthly or Yearly. Monthly takes three charges in a row, 25 to 35 days apart, and Yearly two, 350 to 380 days apart. Two charges in one month end the row, so a shop visited often is never Monthly. Charges before a longer break aren't counted.
+Whether a recurring charge is Monthly or Yearly. Monthly takes three charges in a row, 25 to 35 days apart, and Yearly two, 350 to 380 days apart. Two charges in one month end the row, so a shop visited often is never Monthly. Charges before a longer break aren't counted, so one that skips a payment leaves the page until its third charge after that. Any two charges about a year apart are Yearly, such as two hotel stays. One that comes every 28 days is Monthly, and counts 12 times a year, not 13.
 _Avoid_: frequency, interval
 _In code_: `cadence`, with the values `monthly` and `yearly`.
 
 **Next expected date**:
-When the next charge should come. For a monthly one it's the middle day of its past charges, about a month after the latest, and for a yearly one a year after it.
+When the next charge should come. For a monthly one it's the middle day of its last three charges, about a month after the latest, and for a yearly one a year after it.
 _Avoid_: due date (Due is said of a purchase on a shop's bill)
 _In code_: `nextExpected`.
 
 **Yearly cost**:
-What a recurring charge costs in a year: the latest amount times 12, or the latest amount of a yearly one. When a monthly amount varies, it's 12 times the average of up to 12 charges, with "about" before it. In Combined it comes from the USD amounts saved with the charges. The page's total adds up the charges that haven't stopped and whose latest charge has a type, Personal ones included, so it isn't a budget figure.
+What a recurring charge costs in a year: the latest amount times 12, or the latest amount of a yearly one. When a monthly amount varies, it's 12 times the average of up to 12 charges, with "about" before it. In Combined it comes from the USD amounts saved with the charges. The page's total adds up the charges that haven't stopped, aren't out of date and whose latest charge has a type, Personal ones included, so it isn't a budget figure.
 _Avoid_: annual spend, budget
 _In code_: `yearly`, `yearlyBase`, `counted`.
 
 **Amount varies**:
-Said of a monthly charge whose amount moved more than once in its last six. A move is more than 2% from the charge before. One that moved once is a fixed price that changed.
+Said of a monthly charge whose amount moved more than once in its last six. A move is more than 2% from the charge before. The step from its very first charge isn't one, once there are four or more, because that can be a trial month. One that moved once is a fixed price that changed.
 _In code_: `varies`.
 
 **Price change**:
@@ -295,9 +295,13 @@ A recurring charge whose latest amount is more than 2% from the one before, whic
 _In code_: `priceChange`.
 
 **Missed charge**:
-A recurring charge that didn't come, on an account whose rows go past the date: by more than 5 days for a monthly one, or 15 for a yearly one. When the rows don't go that far, it's Not Imported Yet instead. Hidden rows count here, because they show that the statement got there too.
+A recurring charge that didn't come, on an account whose rows go past the date: by more than 5 days for a monthly one, or 15 for a yearly one. When the rows don't go that far, it's Not Imported Yet instead. Hidden rows count here, because they show that the statement got there too. Only an account's newest row is looked at, so a charge in a statement that was skipped in between reads as missed.
 _Avoid_: late, overdue
 _In code_: the status `missed`, and `not-imported`.
+
+**Out of date**:
+A recurring charge that would have stopped by today, on an account with no rows that go so far. The account may have ended, such as a card that was replaced, and the same charge can be on the new one. So it's listed as Not Imported Yet, and isn't in the total.
+_In code_: `outOfDate`.
 
 **Stopped**:
 A recurring charge that's well past its date, by the account's rows: a monthly one that missed two in a row, or a yearly one 60 days after its date. It's listed last and isn't in the total. It leaves the page once too few of its charges are in the last three years or so.
