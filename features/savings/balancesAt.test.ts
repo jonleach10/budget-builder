@@ -14,7 +14,7 @@ function row(
   balanceMinor: number | null,
   accountId: string = CHASE.id,
 ): SavingsRow {
-  return { accountId, postedOn, amountMinor, balanceMinor };
+  return { accountId, postedOn, amountMinor, baseMinor: amountMinor, balanceMinor };
 }
 
 /** What the Chase account held at the end of a date, as [amount, day], or null. */
