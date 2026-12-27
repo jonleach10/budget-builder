@@ -43,6 +43,15 @@ export type PaymentChoice = {
   typed: Readonly<Record<string, string>>;
 };
 
+/** A trip, and its payments with something left to pay back. */
+export type TripPayments = {
+  id: string;
+  name: string;
+  paymentIds: readonly string[];
+  /** How many more are on accounts that aren't shown, and can't be selected. */
+  notShown: number;
+};
+
 export type PaymentsToChoose = {
   reimbursement: RowTitle & {
     detail: string;
@@ -54,13 +63,15 @@ export type PaymentsToChoose = {
   /** The suggested ones first, best first, then every other one, newest first. */
   payments: readonly PaymentToChoose[];
   suggested: number;
+  /** The trips whose payments can all be selected in one step. */
+  trips: readonly TripPayments[];
   /** What to open with: the stored parts, where their payments still fit. */
   start: PaymentChoice;
   /** How many stored links `start` leaves out, because their payment no longer fits. */
   unfit: number;
 };
 
-type Choosable = Omit<PaymentsToChoose, "start" | "unfit">;
+type Choosable = Omit<PaymentsToChoose, "start" | "unfit" | "trips">;
 
 /** A selected payment and its part, as the dialog shows them. */
 export type ChosenPart = {
@@ -235,6 +246,17 @@ export function withPayment(
     selected: on ? [...others, id] : others,
     typed: Object.fromEntries(Object.entries(typed).filter(([other]) => other !== id)),
   };
+}
+
+/**
+ * Selects every payment of a trip that has something left to pay back. What was
+ * selected before stays, so a payment already linked isn't dropped unseen.
+ */
+export function withTripPayments(
+  { selected, typed }: PaymentChoice,
+  { paymentIds }: Pick<TripPayments, "paymentIds">,
+): PaymentChoice {
+  return { selected: [...new Set([...selected, ...paymentIds])], typed };
 }
 
 /** How many payments the dialog lists at once, beside the selected ones. */

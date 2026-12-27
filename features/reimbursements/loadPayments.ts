@@ -7,6 +7,7 @@ import {
 import { isStoredId } from "@/features/import/storedTransactions";
 import type { Reporter } from "@/features/monitoring/reporter";
 import { shownAccounts } from "@/features/settings/shownCountries";
+import { readTrips } from "@/features/trips/tripStore";
 import {
   LONG_READ,
   readAllRows,
@@ -19,7 +20,7 @@ import { readReimbursementLinks } from "./readLinks";
 
 const COLUMNS =
   "id, account_id, posted_on, amount_minor, currency, description, note, " +
-  "base_amount_minor, base_currency, base_rate, type, hidden";
+  "base_amount_minor, base_currency, base_rate, type, hidden, trip_id";
 
 type StoredRow = {
   id: string;
@@ -34,6 +35,7 @@ type StoredRow = {
   base_rate: string;
   type: string | null;
   hidden: boolean;
+  trip_id: string | null;
 };
 
 function toNamedRow(row: StoredRow): NamedPostedRow {
@@ -45,6 +47,7 @@ function toNamedRow(row: StoredRow): NamedPostedRow {
     note: row.note,
     type: row.type,
     hidden: row.hidden,
+    tripId: row.trip_id,
     amount: { minor: row.amount_minor, currency: row.currency },
     base: { minor: row.base_amount_minor, currency: row.base_currency },
     baseRate: row.base_rate,
@@ -77,7 +80,7 @@ export async function loadPaymentsToChoose(
 ): Promise<PaymentsToChoose | null> {
   if (!isStoredId(id)) return null;
   try {
-    const [countries, found, payments, links, accounts] = await Promise.all([
+    const [countries, found, payments, links, accounts, trips] = await Promise.all([
       countriesRead,
       readList<StoredRow>(
         client.from("transactions").select(COLUMNS).eq("id", id),
@@ -86,6 +89,7 @@ export async function loadPaymentsToChoose(
       readPayments(client),
       readReimbursementLinks(client),
       readAccounts(client),
+      readTrips(client),
     ]);
     if (found.length === 0 || found[0].amount_minor <= 0) return null;
 
@@ -94,6 +98,7 @@ export async function loadPaymentsToChoose(
       candidates: payments.map(toNamedRow),
       links,
       accounts: shownAccounts(accounts, countries),
+      trips,
     });
   } catch (error) {
     report(error);

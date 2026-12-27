@@ -26,6 +26,7 @@ import {
   handBack,
   listedPayments,
   withPayment,
+  withTripPayments,
   type ChosenPart,
   type ChosenPayments,
   type HandedBack,
@@ -34,6 +35,7 @@ import {
   type PaymentToChoose,
 } from "./choosePayments";
 import { droppedLinksText } from "./linkTexts";
+import { SelectTripPayments } from "./SelectTripPayments";
 import type { OpenPayments } from "./usePaymentsToChoose";
 
 const CAPTION = "text-caption text-muted-foreground";
@@ -244,6 +246,10 @@ function PaymentPicker({
           // Enter would save the payments, not search.
           if (event.key === "Enter") event.preventDefault();
         }}
+      />
+      <SelectTripPayments
+        trips={data.trips}
+        onSelect={(trip) => onChange(withTripPayments(choice, trip))}
       />
       <p role="status" className={CAPTION}>
         {caption}
