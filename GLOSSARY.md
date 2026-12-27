@@ -344,6 +344,21 @@ _In code_: `base_rate`, with `base_amount_minor`.
 The saved ECB rate for the first day of a month, or the latest one in the seven days before it. The Combined view converts Germany's budget amounts at it.
 _In code_: `findRate` for the date `${month}-01`.
 
+**Average rate**:
+The average of the locked rates on a month's German rows that count in Spent, weighted by each row's size, a refund's included. So it's always between rates the rows really got, and a refund can't distort it. It comes from the bank's own amounts, the whole of a split row and of one that was paid back. Overview shows it to four decimals and never stores it.
+_Avoid_: exchange rate, first-of-month rate
+_In code_: `averageRate`, from `bank` on `MonthSpent`.
+
+**Since Last Month**:
+Overview's card that says how much Combined's Spent changed from the month before, and splits that into US spending, Germany spending at last month's average rate, and the currency effect. The parts add up to the change, to the cent. It compares whole months, so while a month isn't over it says "so far". It never changes because rates move, but it does when a row in either month is reviewed, edited, hidden or imported late. A month where no spending counts gives no figure, because it mostly isn't imported yet.
+_Avoid_: Change, which is a percentage on the Account page
+_In code_: `buildSinceLastMonth` and `SinceLastMonth`. `monthSpent` gives each month's side of it.
+
+**Currency effect**:
+What the euro rate moving since last month did to Combined's Spent: this month's euro spending at its own locked rates, less the same euros at last month's average rate. Below zero means the euro cost fewer dollars and lowered Spent. It's $0.00 when no German row counts in one of the months, and then the whole German change is spending. It covers German accounts only: a euro purchase on a Chase card is US spending, because Chase set its dollar amount.
+_Avoid_: exchange gain, exchange loss
+_In code_: `currencyEffect` from `splitCurrencyEffect` in `features/fx/currencyEffect.ts`.
+
 **Net saved**:
 The month's Income minus its Spending, shown on Overview. Income includes what's left over on the month's reimbursements, and Spending is the counted amounts. It can be negative.
 _Avoid_: Money saved, savings

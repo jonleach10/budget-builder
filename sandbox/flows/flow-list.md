@@ -41,7 +41,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
-| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-07, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
+| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-09, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
 | `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04 |
 | `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-08, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/trips/{trip}` | The trip's name | TRP-01 to TRP-07 |
@@ -285,7 +285,7 @@ A lost connection still says "The server can't be reached. Check your connection
 2. Click Previous month twice, then Next month once.
 3. Reload the page.
 
-**Result**: Germany shows EUR. Combined shows USD, and its subtitle says budgets use the first-of-month rate and spending uses each row's saved rate. The month name changes with each click, and the figures change with it. The address keeps the month and the view, so the reload shows the same month and view.
+**Result**: Germany shows EUR. Combined shows USD, and its subtitle says budgets use the first-of-month rate and spending uses each row's saved rate. Combined alone has Since Last Month, between the month's figures and the trend, as OVR-08 checks. The month name changes with each click, and the figures change with it. The address keeps the month and the view, so the reload shows the same month and view.
 
 ### OVR-03 The trend as a table
 
@@ -354,6 +354,35 @@ A lost connection still says "The server can't be reached. Check your connection
 4. Open last month in Combined.
 
 **Result**: in step 1 Money Saved is $1,503.12: $500.00 into brokerage and the $1,003.12 the savings account gained. The $250.00 of that from Checking counts once. The note says that Savings shows month-end balances, from which month and why, and that Brokerage shows money moved in, with the day the 12 months start, and not market value. The tooltip has $8,009.36 for Savings and +$500.00 for Brokerage, whose line is dashed. Step 2 shows one table with Income, Spending, Savings and Brokerage, and the same note. In step 3 Money Saved is €100.00, and there's no Brokerage line. Savings shows the change since the 12 months started, with a plus sign, and the note says it's because Sandbox Commerzbank Savings has no balance yet. In step 4 Money Saved is $1,611.12, with the €100.00 as $108.00, and the note says Savings shows the change because Germany has no balance yet. The page never scrolls sideways.
+
+### OVR-08 What changed since last month
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: rows and exchange rates in four months long before the seed's, put straight into the database and taken out again. The first month has $2,145.50 on Sandbox Card, €1,180.00 on Sandbox Girokonto at 1.11, and a €50.00 row that needs review. The second has $2,013.20, and €1,245.00 at 1.052. The third has $2,100.00 and the fourth $2,025.35, with no euros.
+- **Start**: `/`, in Combined, for the second month.
+- **Automated in**: `sinceLastMonth.spec.ts`.
+
+1. Read Since Last Month.
+2. Click Germany, then US, then Combined.
+3. Click Next month, and read it again.
+4. Click Next month once more.
+5. Open the first month in Combined.
+
+**Result**: step 1 shows -$132.36, and says Spent is lower than in the first month, when it was $3,455.30. Three lines add up to it: US spending -$132.30, Germany spending +$72.15 at the first month's average rate, and Currency effect -$72.21, with both months' average rates, $1.0520 and $1.1100. A sentence says that the euro cost fewer dollars and lowered Spent, and a last line that 1 row in the first month needs review and isn't counted. In step 2 the Germany and US views have no such card, and Combined has it again. Step 3 shows -$1,222.94, and Currency effect is a muted $0.00, because no euro spending is counted in the third month. Step 4 shows -$74.65 with no lines, and says all of it is US spending. Step 5 shows no figure, and says no spending is counted in the month before, so there's nothing to compare. Nothing scrolls sideways.
+
+### OVR-09 The month in progress, since last month
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: €100.00 on Sandbox Girokonto last month at 1.10, and €100.00 this month at 1.05, put straight into the database and taken out again. Countries is switched to US Only for step 2, and back after it.
+- **Start**: `/`, in Combined, for the current month.
+- **Automated in**: `sinceLastMonth.spec.ts`.
+
+1. Read Since Last Month.
+2. Switch to US Only, and open the same address.
+
+**Result**: step 1 says, before the figure, that the month isn't over, so its spending so far is compared with all of last month, and the line under the figure starts "Spent so far". Germany spending is $0.00, because the euros are the same, and Currency effect is -$5.00. The last line says how many of last month's rows need review. In step 2 the page has no Since Last Month, and nothing on it names Germany, Combined or the euro. Nothing scrolls sideways.
 
 ## Budget
 
