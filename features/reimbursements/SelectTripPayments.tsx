@@ -4,17 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import type { TripPayments } from "./choosePayments";
-
-const WHAT_IT_DOES =
-  "Every payment in the trip with something left to pay back is selected, and the reimbursement is shared across them.";
-
-function hintFor(notShown: number): string {
-  if (notShown === 0) return WHAT_IT_DOES;
-  return notShown === 1
-    ? `${WHAT_IT_DOES} 1 payment on a hidden account isn't.`
-    : `${WHAT_IT_DOES} ${notShown.toLocaleString("en-US")} payments on hidden accounts aren't.`;
-}
+import { tripStepText, type TripPayments } from "./choosePayments";
 
 /**
  * One step for money back for a whole trip, such as a friend's half. It selects the
@@ -59,7 +49,7 @@ export function SelectTripPayments({
               ))}
             </NativeSelect>
             <p id={`${fieldId}-hint`} className="text-caption text-muted-foreground">
-              {hintFor(chosen.notShown)}
+              {tripStepText(chosen)}
             </p>
           </div>
           <DialogFooter className="max-md:flex-col-reverse">

@@ -80,8 +80,11 @@ type OrderedTripCategory = {
   position: number;
   /** Its planned amount, or null without one. */
   planned: string | null;
+  plannedMinor: number | null;
   /** Bank rows with something in it, hidden ones too. */
   transactions: number;
+  /** A delete takes nothing with it when it has no rows and no plan, so it doesn't ask. */
+  asksBeforeDelete: boolean;
 };
 
 export type TripPage = {
@@ -131,7 +134,10 @@ function statusOf({ type }: { type: TransactionType | null }): string {
   return TYPE_LABELS.get(type) ?? "";
 }
 
-/** In dollars at the payment's own rate, so the parts add up to what counts. */
+/**
+ * In dollars at the payment's own rate. Each one is rounded by itself, so two of them
+ * on a euro payment can be a cent off what counts.
+ */
 function paidBackNote(
   { payment, reimbursement, countedMinor }: NamedLink,
   accountNames: ReadonlyMap<string, string>,
@@ -232,13 +238,18 @@ function orderedCategories(
   categories: readonly TripCategoryRecord[],
   rows: readonly StoredTripRow[],
 ): OrderedTripCategory[] {
-  return inPositionOrder(categories).map(({ id, name, position, plannedMinor }) => ({
-    id,
-    name,
-    position,
-    planned: plannedMinor === null ? null : dollars(plannedMinor),
-    transactions: rowsIn(rows, tripId, id).length,
-  }));
+  return inPositionOrder(categories).map(({ id, name, position, plannedMinor }) => {
+    const transactions = rowsIn(rows, tripId, id).length;
+    return {
+      id,
+      name,
+      position,
+      planned: plannedMinor === null ? null : dollars(plannedMinor),
+      plannedMinor,
+      transactions,
+      asksBeforeDelete: transactions > 0 || plannedMinor !== null,
+    };
+  });
 }
 
 /** The whole page of one trip, from every row that may have something in it. */

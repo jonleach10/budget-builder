@@ -19,9 +19,13 @@ import {
   orderTripCategoriesAction,
   renameTripCategoryAction,
 } from "./actions";
+import type { NewTripCategory } from "./tripChanges";
 import { DeleteDialog } from "./TripDialogs";
 import type { TripPage } from "./tripPage";
 import { deleteTripCategoryText } from "./tripTexts";
+
+/** Without a field when nothing that was typed is wrong, such as a lost connection. */
+type AddError = { message: string; field?: keyof NewTripCategory };
 
 function AddTripCategoryForm({
   tripId,
@@ -33,9 +37,14 @@ function AddTripCategoryForm({
 }) {
   const [name, setName] = useState("");
   const [planned, setPlanned] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<AddError | null>(null);
   const { pending, run } = useServerAction();
   const id = useId();
+  // Only the field that's wrong is marked, and has the message read with it.
+  const marked = (field: keyof NewTripCategory) => ({
+    "aria-invalid": error?.field === field,
+    "aria-describedby": error?.field === field ? `${id}-error` : undefined,
+  });
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -44,7 +53,7 @@ function AddTripCategoryForm({
       () => addTripCategoryAction(tripId, { name, planned }),
       (result) => {
         if (!result.ok) {
-          setError(result.message);
+          setError(result);
           return;
         }
         setName(clearSent(name));
@@ -70,8 +79,8 @@ function AddTripCategoryForm({
             placeholder="Activities"
             autoComplete="off"
             value={name}
-            aria-describedby={`${id}-error`}
             onChange={(event) => setName(event.target.value)}
+            {...marked("name")}
           />
         </div>
         <div className="space-y-1.5">
@@ -85,12 +94,12 @@ function AddTripCategoryForm({
             placeholder="0.00"
             autoComplete="off"
             value={planned}
-            aria-describedby={`${id}-error`}
             onChange={(event) => setPlanned(event.target.value)}
+            {...marked("planned")}
           />
         </div>
       </div>
-      <FieldError id={`${id}-error`} message={error} />
+      <FieldError id={`${id}-error`} message={error?.message ?? null} />
       <OutlineButton type="submit" className="max-md:w-full md:self-start" disabled={pending}>
         {pending ? "Adding..." : "Add Trip Category"}
       </OutlineButton>
@@ -113,11 +122,14 @@ function useTripCategories({ page: { id: tripId, ordered }, show }: TripCategori
     withCategoryChange,
   );
   const stored = (id: string) => ordered.find((category) => category.id === id);
-  const remove = (id: string) =>
-    deleteTripCategoryAction(tripId, {
+  const remove = (id: string) => {
+    const category = stored(id);
+    return deleteTripCategoryAction(tripId, {
       id,
-      shownTransactions: stored(id)?.transactions ?? 0,
+      shownTransactions: category?.transactions ?? 0,
+      shownPlannedMinor: category?.plannedMinor ?? null,
     });
+  };
   const list = useNamedList(
     {
       // The whole order it should have, so sending it again moves nothing twice.
@@ -138,11 +150,8 @@ function useTripCategories({ page: { id: tripId, ordered }, show }: TripCategori
     actions: {
       ...list,
       remove(id: string) {
-        const category = stored(id);
-        const losesNothing =
-          category?.transactions === 0 && category.planned === null;
-        if (losesNothing) list.remove(id);
-        else setAskingId(id);
+        if (stored(id)?.asksBeforeDelete) setAskingId(id);
+        else list.remove(id);
       },
     },
     // Looked up each time, so the question's count is the one that's stored now.

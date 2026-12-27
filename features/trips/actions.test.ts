@@ -29,7 +29,7 @@ const ACTIONS: Record<keyof typeof actions, () => Promise<unknown>> = {
   renameTripCategoryAction: () => actions.renameTripCategoryAction(TRIP, { id: CATEGORY, name: "Food" }),
   orderTripCategoriesAction: () => actions.orderTripCategoriesAction(TRIP, [CATEGORY]),
   deleteTripCategoryAction: () =>
-    actions.deleteTripCategoryAction(TRIP, { id: CATEGORY, shownTransactions: 0 }),
+    actions.deleteTripCategoryAction(TRIP, { id: CATEGORY, shownTransactions: 0, shownPlannedMinor: null }),
   savePlannedAmountsAction: () => actions.savePlannedAmountsAction(TRIP, { [CATEGORY]: "5" }),
 };
 
@@ -55,15 +55,15 @@ describe.each(Object.entries(ACTIONS))("%s", (_name, act) => {
     expect(await act()).toMatchObject({ ok: false });
 
     const paths = vi.mocked(revalidatePath).mock.calls.map(([path]) => path);
-    expect(paths).toEqual(expect.arrayContaining(["/trips", "/trips/[id]", "/transactions", "/review"]));
+    expect(paths).toEqual(expect.arrayContaining(["/trips", "/(app)/trips/[id]", "/transactions", "/review"]));
     expect(redirect).not.toHaveBeenCalled();
   });
 });
 
-it("goes to the list once a trip is deleted, because its own page is gone", async () => {
+it("goes to the list once a trip is deleted, in place of its own page, which is gone", async () => {
   vi.mocked(deleteTrip).mockResolvedValueOnce({ ok: true });
 
   await actions.deleteTripAction(TRIP, 0);
 
-  expect(redirect).toHaveBeenCalledExactlyOnceWith("/trips");
+  expect(redirect).toHaveBeenCalledExactlyOnceWith("/trips", "replace");
 });

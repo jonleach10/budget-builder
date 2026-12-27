@@ -50,6 +50,8 @@ export type TripPayments = {
   paymentIds: readonly string[];
   /** How many more are on accounts that aren't shown, and can't be selected. */
   notShown: number;
+  /** How many split charges have a part in the trip. None of them can be paid back. */
+  splits: number;
 };
 
 export type PaymentsToChoose = {
@@ -257,6 +259,36 @@ export function withTripPayments(
   { paymentIds }: Pick<TripPayments, "paymentIds">,
 ): PaymentChoice {
   return { selected: [...new Set([...selected, ...paymentIds])], typed };
+}
+
+/** What the step will do, and what it leaves out. */
+export function tripStepText({
+  notShown,
+  splits,
+}: Pick<TripPayments, "notShown" | "splits">): string {
+  const sentences = [
+    "Every payment in the trip with something left to pay back is selected, and the reimbursement is shared across them.",
+  ];
+  if (notShown > 0) {
+    sentences.push(
+      notShown === 1
+        ? "1 payment on a hidden account isn't selected."
+        : `${notShown.toLocaleString("en-US")} payments on hidden accounts aren't selected.`,
+    );
+  }
+  if (splits > 0) {
+    sentences.push(
+      splits === 1
+        ? "1 split charge isn't selected, because it can't be paid back."
+        : `${splits.toLocaleString("en-US")} split charges aren't selected, because they can't be paid back.`,
+    );
+  }
+  return sentences.join(" ");
+}
+
+/** What the list holds right after the step. */
+export function tripSelectedText({ name }: Pick<TripPayments, "name">): string {
+  return `Every payment in ${name} with something left to pay back.`;
 }
 
 /** How many payments the dialog lists at once, beside the selected ones. */

@@ -8,5 +8,6 @@ export function refreshRowScreens(): void {
   for (const path of ["/transactions", "/review", "/budget", "/", "/accounts", "/rules", "/trips"]) {
     revalidatePath(path);
   }
-  revalidatePath("/trips/[id]", "page");
+  // Next marks a page with a pattern in it by its file, so its folder's group is in the name.
+  revalidatePath("/(app)/trips/[id]", "page");
 }

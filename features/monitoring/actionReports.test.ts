@@ -90,7 +90,7 @@ const REFUSALS: Case[] = [
   ["addTripCategoryAction", () => ACTIONS.addTripCategoryAction(ROW, { name: "SAMPLE REWE", planned: "12.50" }), "/trips/[id]", ["read-trip-categories"]],
   ["renameTripCategoryAction", () => ACTIONS.renameTripCategoryAction(ROW, { id: OTHER_ROW, name: "SAMPLE REWE" }), "/trips/[id]", ["read-trip-categories"]],
   ["orderTripCategoriesAction", () => ACTIONS.orderTripCategoriesAction(ROW, [OTHER_ROW]), "/trips/[id]", ["read-trip-categories"]],
-  ["deleteTripCategoryAction", () => ACTIONS.deleteTripCategoryAction(ROW, { id: OTHER_ROW, shownTransactions: 0 }), "/trips/[id]", ["read-trip-rows"]],
+  ["deleteTripCategoryAction", () => ACTIONS.deleteTripCategoryAction(ROW, { id: OTHER_ROW, shownTransactions: 0, shownPlannedMinor: null }), "/trips/[id]", ["read-trip-categories", "read-trip-rows"]],
   ["savePlannedAmountsAction", () => ACTIONS.savePlannedAmountsAction(ROW, { [OTHER_ROW]: "12.50" }), "/trips/[id]", ["change-trip-category"]],
   // The rules are read beside the write, for the offer.
   ["acceptGroupAction", () => ACTIONS.acceptGroupAction([ROW], { type: "income" }), "/review", ["read-rules", "change-review-rows"]],

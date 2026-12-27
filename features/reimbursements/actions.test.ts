@@ -46,13 +46,13 @@ describe("server actions", () => {
     expect(await saveReimbursementAction(ROW, { links: [] })).toMatchObject({ ok: false });
     expect(vi.mocked(revalidatePath).mock.calls.map(([path]) => path).sort()).toEqual([
       "/",
+      "/(app)/trips/[id]",
       "/accounts",
       "/budget",
       "/review",
       "/rules",
       "/transactions",
       "/trips",
-      "/trips/[id]",
     ]);
   });
 

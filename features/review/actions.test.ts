@@ -67,13 +67,13 @@ describe("server actions", () => {
     });
     expect(vi.mocked(revalidatePath).mock.calls.map(([path]) => path).sort()).toEqual([
       "/",
+      "/(app)/trips/[id]",
       "/accounts",
       "/budget",
       "/review",
       "/rules",
       "/transactions",
       "/trips",
-      "/trips/[id]",
     ]);
   });
 
@@ -93,13 +93,13 @@ describe("server actions", () => {
 
     expect(vi.mocked(revalidatePath).mock.calls.map(([path]) => path).sort()).toEqual([
       "/",
+      "/(app)/trips/[id]",
       "/accounts",
       "/budget",
       "/review",
       "/rules",
       "/transactions",
       "/trips",
-      "/trips/[id]",
     ]);
   });
 
@@ -126,13 +126,13 @@ describe("server actions", () => {
 
     expect(vi.mocked(revalidatePath).mock.calls.map(([path]) => path).sort()).toEqual([
       "/",
+      "/(app)/trips/[id]",
       "/accounts",
       "/budget",
       "/review",
       "/rules",
       "/transactions",
       "/trips",
-      "/trips/[id]",
     ]);
   });
 
@@ -164,13 +164,13 @@ describe("server actions", () => {
 
     expect(vi.mocked(revalidatePath).mock.calls.map(([path]) => path).sort()).toEqual([
       "/",
+      "/(app)/trips/[id]",
       "/accounts",
       "/budget",
       "/review",
       "/rules",
       "/transactions",
       "/trips",
-      "/trips/[id]",
     ]);
   });
 });

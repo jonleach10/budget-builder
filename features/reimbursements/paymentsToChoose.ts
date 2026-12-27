@@ -30,6 +30,8 @@ export type NamedPostedRow = CountableRow & {
   note: string | null;
   /** The trip it's in. Left out by a read that offers no trip. */
   tripId?: string | null;
+  /** The trips a split row's parts are in. The row itself is in none. */
+  partTripIds?: readonly string[];
 };
 
 type Source = {
@@ -59,7 +61,7 @@ function amountsOf({ amount, base }: NamedPostedRow): ShownAmount {
 /** The trips with a payment that can be selected, by name. */
 function tripsWith(
   trips: NonNullable<Source["trips"]>,
-  payments: Record<"shown" | "notShown", readonly NamedPostedRow[]>,
+  payments: Record<"shown" | "notShown" | "split", readonly NamedPostedRow[]>,
 ): TripPayments[] {
   const inTrip = (rows: readonly NamedPostedRow[], id: string) =>
     rows.filter(({ tripId }) => tripId === id);
@@ -69,6 +71,7 @@ function tripsWith(
       name,
       paymentIds: inTrip(payments.shown, id).map((row) => row.id),
       notShown: inTrip(payments.notShown, id).length,
+      splits: payments.split.filter(({ partTripIds = [] }) => partTripIds.includes(id)).length,
     }))
     .filter(({ paymentIds }) => paymentIds.length > 0)
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -146,6 +149,7 @@ export function paymentsToChoose({
     trips: tripsWith(trips, {
       shown: open.filter(isShown),
       notShown: payable.filter((row) => !isShown(row) && !linked.has(row.id)),
+      split: candidates.filter(({ type, hidden }) => type === "split" && !hidden),
     }),
   };
   const start = choiceFrom(data, stored);

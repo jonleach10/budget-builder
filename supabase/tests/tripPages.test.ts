@@ -134,7 +134,7 @@ describe("a trip on the real tables", () => {
     const { food } = await fill();
 
     expect(
-      await deleteTripCategory(store, trip, { id: food, shownTransactions: 1 }),
+      await deleteTripCategory(store, trip, { id: food, shownTransactions: 1, shownPlannedMinor: null }),
     ).toMatchObject({ ok: true });
     const page = await pageNow();
     expect(page.summary.spent).toBe("$620.00");
@@ -195,9 +195,10 @@ describe("Choose Payment", () => {
 
     const payments = await loadPaymentsToChoose(app.client, FRIEND, "us-and-germany", ignoreReports);
 
-    // The bill is split, and a split payment can't be paid back.
+    // The bill is split, and a split payment can't be paid back. The step says so.
     expect(payments?.trips).toEqual([
-      { id: trip, name: "Lake Weekend", paymentIds: [HOTEL], notShown: 0 },
+      { id: trip, name: "Lake Weekend", paymentIds: [HOTEL], notShown: 0, splits: 1 },
     ]);
+    expect(payments?.payments.map(({ id }) => id)).toEqual([HOTEL]);
   });
 });

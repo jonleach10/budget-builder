@@ -14,8 +14,10 @@ import {
   renameTrip,
   renameTripCategory,
   savePlannedAmounts,
+  type AddTripCategoryResult,
   type CreateTripResult,
   type NewTripCategory,
+  type ShownTripCategory,
 } from "./tripChanges";
 import { tripStore, type TripStore } from "./tripStore";
 import { TRIPS_PATH } from "./tripsPaths";
@@ -24,9 +26,9 @@ const reportList = reportFrom("/trips");
 const reportTrip = reportFrom("/trips/[id]");
 
 /** A trip's name and its categories show wherever a row's trip can be chosen, so every screen refreshes. */
-async function changeTrip(
-  change: (store: TripStore) => Promise<ActionResult>,
-): Promise<ActionResult> {
+async function changeTrip<Result extends ActionResult>(
+  change: (store: TripStore) => Promise<Result>,
+): Promise<Result> {
   await requireSession();
   const result = await change(tripStore(await serverClient(), reportTrip));
   refreshRowScreens();
@@ -44,20 +46,23 @@ export async function renameTripAction(id: string, name: string): Promise<Action
   return changeTrip((store) => renameTrip(store, id, name));
 }
 
-/** Goes to the list once it's deleted, because the page it was sent from is gone. */
+/**
+ * Goes to the list once it's deleted. The list takes the page's place, because the
+ * browser's Back would open a trip that's gone.
+ */
 export async function deleteTripAction(
   id: string,
   shownTransactions: number,
 ): Promise<ActionResult> {
   const result = await changeTrip((store) => deleteTrip(store, id, shownTransactions));
-  if (result.ok) redirect(TRIPS_PATH);
+  if (result.ok) redirect(TRIPS_PATH, "replace");
   return result;
 }
 
 export async function addTripCategoryAction(
   tripId: string,
   category: NewTripCategory,
-): Promise<ActionResult> {
+): Promise<AddTripCategoryResult> {
   return changeTrip((store) => addTripCategory(store, tripId, category));
 }
 
@@ -77,7 +82,7 @@ export async function orderTripCategoriesAction(
 
 export async function deleteTripCategoryAction(
   tripId: string,
-  category: { id: string; shownTransactions: number },
+  category: ShownTripCategory,
 ): Promise<ActionResult> {
   return changeTrip((store) => deleteTripCategory(store, tripId, category));
 }

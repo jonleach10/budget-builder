@@ -147,15 +147,27 @@ describe("adding a trip category", () => {
   });
 
   it.each([
-    ["no name", { name: "", planned: "" }, "Enter a trip category name."],
-    ["a name it has", { name: "food", planned: "" }, "A trip category with this name already exists. Enter a different name."],
-    ["an amount that isn't one", { name: "Activities", planned: "twelve" }, "Enter an amount such as 450.00."],
-    ["an amount below zero", { name: "Activities", planned: "-5" }, "Enter an amount of 0.00 or more."],
-  ])("refuses %s without writing", async (_name, typed, message) => {
+    ["no name", { name: "", planned: "" }, "name", "Enter a trip category name."],
+    ["a name it has", { name: "food", planned: "" }, "name", "A trip category with this name already exists. Enter a different name."],
+    ["an amount that isn't one", { name: "Activities", planned: "twelve" }, "planned", "Enter an amount such as 450.00."],
+    ["an amount below zero", { name: "Activities", planned: "-5" }, "planned", "Enter an amount of 0.00 or more."],
+  ])("refuses %s without writing, and says which field", async (_name, typed, field, message) => {
     const store = fakeStore();
 
-    expect(await addTripCategory(store, LAKE, typed)).toEqual({ ok: false, message });
+    expect(await addTripCategory(store, LAKE, typed)).toEqual({ ok: false, message, field });
     expect(store.addCategory).not.toHaveBeenCalled();
+  });
+
+  it("names the field when the database catches the name, and none when the write fails", async () => {
+    const typed = { name: "Activities", planned: "" };
+    const add = (write: "duplicate" | "failed") =>
+      addTripCategory(fakeStore({ addCategory: async () => write }), LAKE, typed);
+
+    expect(await add("duplicate")).toEqual({ ...refused("already exists"), field: "name" });
+    expect(await add("failed")).toEqual({
+      ok: false,
+      message: "The trip category wasn't saved. Try again.",
+    });
   });
 
   it("says when the trip is gone", async () => {
@@ -214,10 +226,20 @@ describe("ordering trip categories", () => {
       [added.id, { position: 2 }],
     ]);
   });
+
+  it.each([
+    [["failed", "failed"], "The new order wasn't saved. Try again."],
+    [["done", "failed"], "Only part of the new order was saved. Try again."],
+  ] as const)("says how much was stored when the writes are %j", async (writes, message) => {
+    const store = fakeStore();
+    for (const write of writes) store.updateCategory.mockResolvedValueOnce(write);
+
+    expect(await orderTripCategories(store, LAKE, [FOOD, FLIGHTS])).toEqual({ ok: false, message });
+  });
 });
 
 describe("deleting a trip category", () => {
-  const target = { id: FOOD, shownTransactions: 12 };
+  const target = { id: FOOD, shownTransactions: 12, shownPlannedMinor: null };
 
   it("counts its rows in that category alone, then deletes it", async () => {
     const store = fakeStore();
@@ -233,8 +255,22 @@ describe("deleting a trip category", () => {
   it("deletes nothing when rows were added since, as one shown with none has no question", async () => {
     const store = fakeStore();
 
-    expect(await deleteTripCategory(store, LAKE, { id: FOOD, shownTransactions: 0 })).toEqual(
+    expect(await deleteTripCategory(store, LAKE, { ...target, shownTransactions: 0 })).toEqual(
       refused("Nothing was deleted, because the number of transactions in this trip category has changed."),
+    );
+    expect(store.removeCategory).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["was given a plan", null, 15000],
+    ["was given a plan of zero", null, 0],
+    ["had its plan changed", 20000, 15000],
+    ["had its plan cleared", 20000, null],
+  ])("deletes nothing when it %s since", async (_name, shownPlannedMinor, plannedMinor) => {
+    const store = fakeStore({ categories: async () => [{ ...CATEGORIES[1], plannedMinor }] });
+
+    expect(await deleteTripCategory(store, LAKE, { ...target, shownPlannedMinor })).toEqual(
+      refused("Nothing was deleted, because this trip category's planned amount has changed."),
     );
     expect(store.removeCategory).not.toHaveBeenCalled();
   });
@@ -292,7 +328,7 @@ it.each<[string, (store: TripStore) => Promise<{ ok: boolean }>]>([
   ["a delete of anything", (store) => deleteTrip(store, "trip-1", 0)],
   ["a category that isn't one", (store) => addTripCategory(store, LAKE, { name: "Food", planned: 5 as unknown as string })],
   ["an order that isn't a list", (store) => orderTripCategories(store, LAKE, "up" as unknown as string[])],
-  ["a category ID that isn't one", (store) => deleteTripCategory(store, LAKE, { id: "cat-1", shownTransactions: 0 })],
+  ["a category ID that isn't one", (store) => deleteTripCategory(store, LAKE, { id: "cat-1", shownTransactions: 0, shownPlannedMinor: null })],
   ["amounts by something else", (store) => savePlannedAmounts(store, LAKE, { "cat-1": "5" })],
 ])("refuses %s before it asks for anything", async (_name, act) => {
   const store = fakeStore();

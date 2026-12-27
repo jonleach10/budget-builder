@@ -7,6 +7,7 @@ import {
   BILL,
   inTrip,
   LAKE,
+  LODGING,
   MARKET,
   PORTUGAL,
   ROWS,
@@ -175,6 +176,19 @@ describe("a trip's page", () => {
       empty: { title: "No Transactions to Show" },
       transactions: 1,
     });
+  });
+
+  it("asks before it deletes a trip category with a row or a plan, a plan of zero too, and not an empty one", async () => {
+    const asks = async (options: Options) =>
+      (await pageOf(options)).page.ordered.map(({ name, asksBeforeDelete }) => [name, asksBeforeDelete]);
+    const hidden = { ...ROWS.flights, hidden: true };
+
+    expect(await asks({ rows: [ROWS.flights], plans: { [LODGING]: 0 } })).toEqual([
+      ["Flights", true],
+      ["Lodging", true],
+      ["Food", false],
+    ]);
+    expect((await asks({ rows: [hidden], plans: {} }))[0]).toEqual(["Flights", true]);
   });
 
   it("gives Edit Row the bank rows on shown accounts, hidden ones too, and the budget's categories", async () => {

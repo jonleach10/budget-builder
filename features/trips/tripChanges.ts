@@ -29,7 +29,11 @@ const CATEGORY_GONE = failure(
 const CATEGORY_CHANGED = failure(
   "Nothing was deleted, because the number of transactions in this trip category has changed. Check the new number, then try again.",
 );
+const CATEGORY_PLAN_CHANGED = failure(
+  "Nothing was deleted, because this trip category's planned amount has changed. Check the new amount, then try again.",
+);
 const ORDER_NOT_SAVED = failure("The new order wasn't saved. Try again.");
+const ORDER_PARTLY_SAVED = failure("Only part of the new order was saved. Try again.");
 const BAD_AMOUNTS = failure(
   "The planned amounts weren't saved. Correct the highlighted amounts and try again.",
 );
@@ -119,31 +123,32 @@ export type NewTripCategory = {
   planned: string;
 };
 
+/** With the field that's wrong, when one is. */
+export type AddTripCategoryResult = ActionResult | (Failure & { field: keyof NewTripCategory });
+
 /** Adds one at the end of the trip's list. */
 export async function addTripCategory(
   store: TripStore,
   tripId: string,
   { name, planned }: NewTripCategory,
-): Promise<ActionResult> {
+): Promise<AddTripCategoryResult> {
   if (!isStoredId(tripId) || !isText(name) || !isText(planned)) return CATEGORY_NOT_SAVED;
   const categories = await store.categories(tripId);
   if (categories === null) return CATEGORY_NOT_SAVED;
 
   const check = checkName(name, categories, { noun: CATEGORY });
-  if (!check.ok) return check;
+  if (!check.ok) return { ...check, field: "name" };
   const amount = checkAmount(planned, currencyFor("US"));
-  if (!amount.ok) return amount;
+  if (!amount.ok) return { ...failure(amount.message), field: "planned" };
 
-  return outcome(
-    await store.addCategory({
-      tripId,
-      name: check.name,
-      position: nextPosition(categories),
-      plannedMinor: amount.minor,
-    }),
-    CATEGORY,
-    { failed: CATEGORY_NOT_SAVED, missing: TRIP_GONE },
-  );
+  const added = await store.addCategory({
+    tripId,
+    name: check.name,
+    position: nextPosition(categories),
+    plannedMinor: amount.minor,
+  });
+  if (added === "duplicate") return { ...failure(duplicateName(CATEGORY)), field: "name" };
+  return outcome(added, CATEGORY, { failed: CATEGORY_NOT_SAVED, missing: TRIP_GONE });
 }
 
 export async function renameTripCategory(
@@ -186,27 +191,40 @@ export async function orderTripCategories(
   const writes = await Promise.all(
     moves.map(({ id, position }) => store.updateCategory(id, { position })),
   );
-  return writes.includes("failed") ? ORDER_NOT_SAVED : OK;
+  if (!writes.includes("failed")) return OK;
+  return writes.includes("done") ? ORDER_PARTLY_SAVED : ORDER_NOT_SAVED;
 }
+
+/** A trip category as the screen showed it, with what a delete takes from it. */
+export type ShownTripCategory = {
+  id: string;
+  shownTransactions: number;
+  /** Null for no plan. */
+  shownPlannedMinor: number | null;
+};
 
 /**
  * Deletes a trip category. Its rows stay in the trip with none, and its plan goes.
- * As with a trip, nothing is deleted when another number of rows has it now.
+ * As with a trip, nothing is deleted when another number of rows has it now, or when
+ * it has another plan.
  */
 export async function deleteTripCategory(
   store: TripStore,
   tripId: string,
-  { id, shownTransactions }: { id: string; shownTransactions: number },
+  { id, shownTransactions, shownPlannedMinor }: ShownTripCategory,
 ): Promise<ActionResult> {
   if (![tripId, id].every(isStoredId)) return CATEGORY_NOT_DELETED;
-  const transactions = await store.transactionsIn({ tripId, tripCategoryId: id });
-  if (transactions === null) return CATEGORY_NOT_DELETED;
-  if (transactions !== shownTransactions) {
-    // After a lost reply the category is gone, and no row has it.
-    const categories = await store.categories(tripId);
-    if (categories === null) return CATEGORY_NOT_DELETED;
-    return categories.some((category) => category.id === id) ? CATEGORY_CHANGED : DELETED;
-  }
+  const [categories, transactions] = await Promise.all([
+    store.categories(tripId),
+    store.transactionsIn({ tripId, tripCategoryId: id }),
+  ]);
+  if (categories === null || transactions === null) return CATEGORY_NOT_DELETED;
+
+  const stored = categories.find((category) => category.id === id);
+  // As it is after a lost reply.
+  if (stored === undefined) return DELETED;
+  if (transactions !== shownTransactions) return CATEGORY_CHANGED;
+  if (stored.plannedMinor !== shownPlannedMinor) return CATEGORY_PLAN_CHANGED;
   return (await store.removeCategory(id)) === "failed" ? CATEGORY_NOT_DELETED : DELETED;
 }
 

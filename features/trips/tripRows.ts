@@ -58,7 +58,8 @@ export function rowsIn<Row extends StoredTripRow>(
 /**
  * Every line that's in a trip, with the amounts every figure counts. Hidden rows are
  * left out. A row with nothing in a trip is dropped first, so a split that's stored
- * wrong only stops the trips it's in.
+ * wrong stops nothing while it's in no trip. One that's in a trip stops that trip's
+ * page, and the whole list, which works out every trip at once.
  */
 export function tripLedger(
   rows: readonly StoredTripRow[],

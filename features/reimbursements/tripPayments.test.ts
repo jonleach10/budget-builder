@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { link, payment, reimbursement } from "./__fixtures__/linkedRows";
-import { chosenPayments, withPayment, withTripPayments } from "./choosePayments";
+import { chosenPayments, tripStepText, withPayment, withTripPayments } from "./choosePayments";
 import type { ReimbursementLink } from "./countedAmounts";
 import { paymentsToChoose, type NamedPostedRow } from "./paymentsToChoose";
 
@@ -67,6 +67,27 @@ describe("a trip's payments", () => {
     const [trip] = choosing([flights, { ...hotel, accountId: "giro" }]).trips;
 
     expect(trip).toMatchObject({ paymentIds: ["flights"], notShown: 1 });
+  });
+
+  it("leave out a split charge with a part in the trip, and count it once", () => {
+    const split = { ...hotel, type: "split", tripId: null, partTripIds: ["lake", "lake", "ski"] };
+
+    expect(choosing([flights, split]).trips).toEqual([
+      { id: "lake", name: "Lake Weekend", paymentIds: ["flights"], notShown: 0, splits: 1 },
+    ]);
+    expect(choosing([flights, { ...split, hidden: true }]).trips).toMatchObject([{ splits: 0 }]);
+  });
+
+  it.each([
+    [0, 0, ""],
+    [1, 0, " 1 payment on a hidden account isn't selected."],
+    [2, 0, " 2 payments on hidden accounts aren't selected."],
+    [0, 1, " 1 split charge isn't selected, because it can't be paid back."],
+    [1, 2, " 1 payment on a hidden account isn't selected. 2 split charges aren't selected, because they can't be paid back."],
+  ])("say what the step leaves out, with %i on hidden accounts and %i split", (notShown, splits, said) => {
+    expect(tripStepText({ notShown, splits })).toBe(
+      `Every payment in the trip with something left to pay back is selected, and the reimbursement is shared across them.${said}`,
+    );
   });
 
   it("come beside what was selected before, with its typed part, and once each", () => {

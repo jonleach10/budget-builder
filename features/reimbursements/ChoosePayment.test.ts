@@ -213,7 +213,7 @@ describe("Choose Payment", () => {
 
   it("offers to select a trip's payments only when a trip has one", () => {
     const button = "Select a Trip&#x27;s Payments...";
-    const trips = [{ id: "trip", name: "Lake Weekend", paymentIds: ["coffee"], notShown: 0 }];
+    const trips = [{ id: "trip", name: "Lake Weekend", paymentIds: ["coffee"], notShown: 0, splits: 0 }];
 
     expect(render({ payments: { ...payments([COFFEE]), trips } })).toContain(button);
     expect(render({ payments: payments([COFFEE]) })).not.toContain(button);
