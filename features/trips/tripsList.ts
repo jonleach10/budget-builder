@@ -1,5 +1,5 @@
 import { shortDate } from "@/features/budget/months";
-import { tripLedger, type StoredTripRow, type TripContext, type TripLedgerRow } from "./tripRows";
+import { tripLedger, type StoredTripRow, type TripContext, type TripLedgerRow } from "./tripLedger";
 import {
   dollars,
   HIDDEN_ACCOUNTS_IN_LIST,

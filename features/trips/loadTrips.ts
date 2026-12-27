@@ -25,7 +25,7 @@ import {
 import { readAllRows, type CountOption, type RowQuery } from "@/lib/readAllRows";
 import { settle, unsettle } from "@/lib/settled";
 import { buildTripPage, type TripPage } from "./tripPage";
-import { rowsIn, type StoredTripRow } from "./tripRows";
+import { rowsIn, type StoredTripRow } from "./tripLedger";
 import { buildTripsList, type TripsList } from "./tripsList";
 import { readTripCategories, readTrips } from "./tripStore";
 

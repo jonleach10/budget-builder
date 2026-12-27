@@ -5,7 +5,7 @@ import {
   storedRow,
   type StoredRow,
 } from "@/features/budget/__fixtures__/linkedTables";
-import type { StoredTripRow } from "../tripRows";
+import type { StoredTripRow } from "../tripLedger";
 
 /**
  * The spec's worked trip as stored: two months, both countries, and money that came

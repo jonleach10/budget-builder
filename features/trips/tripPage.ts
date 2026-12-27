@@ -9,7 +9,7 @@ import { shownAccounts } from "@/features/settings/shownCountries";
 import { rowTitle, type RowTitle } from "@/features/transactions/rowTitle";
 import { formatMoney, sumMinor } from "@/lib/money";
 import { inPositionOrder } from "@/lib/ordering";
-import { rowsIn, tripLedger, type StoredTripRow, type TripLedgerRow } from "./tripRows";
+import { rowsIn, tripLedger, type StoredTripRow, type TripLedgerRow } from "./tripLedger";
 import type { TripCategoryRecord, TripRecord, TripsSource } from "./tripsList";
 import {
   dollars,
