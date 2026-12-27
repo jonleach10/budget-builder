@@ -39,7 +39,7 @@ export function splitFactsFrom(
  * nothing because a reimbursement is linked. Null when it has nothing to do with
  * it, such as income. `set_split` refuses the same rows.
  */
-export type Splitting = "new" | "edit" | "paid-back" | null;
+type Splitting = "new" | "edit" | "paid-back" | null;
 
 export function splittingOf(line: TransactionLine): Splitting {
   const { type, hidden, paired, split, charge, isPaidBack } = line;

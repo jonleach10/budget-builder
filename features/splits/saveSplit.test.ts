@@ -114,7 +114,7 @@ describe("saveSplit", () => {
     ["a version that isn't IDs", ROW, { parts: PARTS, shown: ["1"] }],
     ["Spending with no category", ROW, { parts: [part({ categoryId: null }), PARTS[1]], shown: null }],
     ["Personal with a category", ROW, { parts: [part({ type: "personal" }), PARTS[1]], shown: null }],
-    ["another type", ROW, { parts: [part({ type: "income" as "spending" }), PARTS[1]], shown: null }],
+    ["another type", ROW, { parts: [part({ type: "income" as unknown as "spending" }), PARTS[1]], shown: null }],
     ["half a cent", ROW, { parts: [part({ amountMinor: -0.5 }), PARTS[1]], shown: null }],
     ["one stored part twice", ROW, { parts: [part({ storedId: A }), part({ storedId: A })], shown: null }],
     ["a list without end", ROW, { parts: Array.from({ length: 201 }, () => part({})), shown: null }],

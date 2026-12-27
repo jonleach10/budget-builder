@@ -4,6 +4,7 @@ import {
   editFrom,
   droppedLinks,
   fieldsFor,
+  isUnsaved,
   linksShown,
   reimbursementFrom,
   rowForm,
@@ -449,5 +450,19 @@ describe("the link's warning", () => {
     expect(textOf(PAYMENT, { label: "Lunch", categoryId: "cat-dining" })).toBeNull();
     expect(textOf(waiting, { type: "income" })).toBeNull();
     expect(textOf(line(), { hidden: true })).toBeNull();
+  });
+});
+
+describe("isUnsaved", () => {
+  const row = line();
+  const opened = rowForm(row);
+
+  it("is true once anything differs, and false again when it's put back", () => {
+    expect(isUnsaved(row, opened, opened)).toBe(false);
+    expect(isUnsaved(row, opened, { ...opened, label: "  " })).toBe(false);
+    expect(isUnsaved(row, opened, { ...opened, label: "Corner shop" })).toBe(true);
+    expect(isUnsaved(row, opened, { ...opened, hidden: true })).toBe(true);
+    expect(isUnsaved(row, opened, withFormType(opened, "income"))).toBe(true);
+    expect(isUnsaved(MONEY_IN, rowForm(MONEY_IN), withFormType(rowForm(MONEY_IN), "reimbursement"))).toBe(true);
   });
 });

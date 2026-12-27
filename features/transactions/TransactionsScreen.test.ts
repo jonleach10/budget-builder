@@ -151,6 +151,13 @@ describe("TransactionsScreen", () => {
     expect(html.match(/aria-label="Edit CORNER MARKET"/g)).toHaveLength(2);
   });
 
+  it("offers Split on the row too once its shop was split before", () => {
+    expect(render(data([line()]))).not.toContain("Split...");
+    const html = render(data([line({ shopWasSplit: true })]));
+
+    expect(html.match(/aria-label="Split CORNER MARKET from Oct 28"/g)).toHaveLength(2);
+  });
+
   it("names the row's label on its Edit action", () => {
     const html = render(
       data([line({ title: "Corner shop", bankText: "CORNER MARKET" })]),
@@ -465,6 +472,7 @@ describe("MonthRows", () => {
       },
       onChange,
       onEdit: () => {},
+      onSplit: () => {},
     });
 
     const [clear] = buttonsNamed(rows, "Clear Filters");

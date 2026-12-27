@@ -18,16 +18,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { glassField, NativeSelect } from "@/components/ui/native-select";
-import { Notice } from "@/components/ui/notice";
+import { Notice, useNotice, type NoticeMessage } from "@/components/ui/notice";
 import { MonthControl } from "@/features/budget/ScreenControls";
 import { AmountWithOriginal, EmptyPanel } from "@/features/budget/ScreenParts";
 import { TYPE_OPTIONS } from "@/features/rules/rules";
+import { SplitRowDialog } from "@/features/splits/SplitRow";
 import { cn } from "@/lib/utils";
 import { CheckField } from "./CheckField";
 import { EditRowDialog } from "./EditRow";
 import {
   clearFilters,
-  NO_FILTERS,
   showsCategoryFilter,
   transactionsView,
   withType,
@@ -37,6 +37,7 @@ import {
 import { LinkNotes, LinkTag, ReimbursementTag } from "./LinkTags";
 import { withRowEdit, type RowEditChange } from "./optimisticRows";
 import { partsText, rowKey, SplitProblem, useRowParts } from "./SplitParts";
+import { SplitButton } from "./SplitSection";
 import type {
   TransactionLine,
   TransactionsScreenData,
@@ -44,7 +45,6 @@ import type {
 import {
   carriedTransactionFilters,
   paramsOf,
-  readTransactionFilters,
   transactionsHref,
 } from "./transactionsParams";
 
@@ -246,10 +246,25 @@ function useLayout(): Layout {
   return useSyncExternalStore(watchLayout, browserLayout, serverLayout);
 }
 
-type RowProps = { line: TransactionLine; onEdit: EditRow };
+type RowActions = {
+  onEdit: EditRow;
+  /** Opens the Split form, on a row that has the button. */
+  onSplit: EditRow;
+};
+
+type RowProps = RowActions & { line: TransactionLine };
+
+function RowButtons({ line, onEdit, onSplit }: RowProps) {
+  return (
+    <div className="flex shrink-0 flex-col items-end gap-1.5">
+      <EditButton line={line} onEdit={onEdit} />
+      <SplitButton line={line} onSplit={() => onSplit(line.id)} />
+    </div>
+  );
+}
 
 /** One bank row, and under it the parts of a split one while they're open. */
-function TableRow({ line, onEdit }: RowProps) {
+function TableRow({ line, onEdit, onSplit }: RowProps) {
   const { toggle, list } = useRowParts(line);
   return (
     <>
@@ -276,7 +291,7 @@ function TableRow({ line, onEdit }: RowProps) {
           <AmountWithOriginal line={line} counted={countedOf(line)} />
         </td>
         <td className="py-1.5 pr-6 pl-2 text-right">
-          <EditButton line={line} onEdit={onEdit} />
+          <RowButtons line={line} onEdit={onEdit} onSplit={onSplit} />
         </td>
       </tr>
       {list !== null && (
@@ -298,11 +313,10 @@ function TableRow({ line, onEdit }: RowProps) {
 
 function TransactionTable({
   lines,
-  onEdit,
   alone,
-}: {
+  ...actions
+}: RowActions & {
   lines: readonly TransactionLine[];
-  onEdit: EditRow;
   /** Rendered without the cards, so it needs no CSS to hide it on a phone. */
   alone: boolean;
 }) {
@@ -314,7 +328,7 @@ function TransactionTable({
         !alone && "hidden md:block",
       )}>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[860px] table-fixed text-body-sm">
+        <table className="w-full min-w-[916px] table-fixed text-body-sm">
           <caption className="sr-only">
             Transactions for the month, newest first
           </caption>
@@ -338,14 +352,14 @@ function TransactionTable({
               <th scope="col" className="w-36 px-2 py-2.5 text-right font-medium">
                 Amount
               </th>
-              <th scope="col" className="w-[88px] py-2.5 pr-6 pl-2 text-right font-medium">
+              <th scope="col" className="w-[144px] py-2.5 pr-6 pl-2 text-right font-medium">
                 Actions
               </th>
             </tr>
           </thead>
           <tbody>
             {lines.map((line) => (
-              <TableRow key={rowKey(line)} line={line} onEdit={onEdit} />
+              <TableRow key={rowKey(line)} line={line} {...actions} />
             ))}
           </tbody>
         </table>
@@ -354,7 +368,7 @@ function TransactionTable({
   );
 }
 
-function CardRow({ line, onEdit }: RowProps) {
+function CardRow({ line, onEdit, onSplit }: RowProps) {
   const { toggle, list } = useRowParts(line);
   return (
     <li
@@ -372,7 +386,7 @@ function CardRow({ line, onEdit }: RowProps) {
         <div className="min-w-0 text-caption text-muted-foreground [overflow-wrap:anywhere]">
           {`${line.date} · ${line.account}`}
         </div>
-        <EditButton line={line} onEdit={onEdit} />
+        <RowButtons line={line} onEdit={onEdit} onSplit={onSplit} />
       </div>
       <div className="flex flex-wrap gap-1.5 empty:hidden">
         {line.needsReview && <Badge>Needs Review</Badge>}
@@ -393,11 +407,10 @@ function CardRow({ line, onEdit }: RowProps) {
 
 function TransactionCards({
   lines,
-  onEdit,
   alone,
-}: {
+  ...actions
+}: RowActions & {
   lines: readonly TransactionLine[];
-  onEdit: EditRow;
   /** Rendered without the table, so it needs no CSS to hide it on a laptop. */
   alone: boolean;
 }) {
@@ -410,7 +423,7 @@ function TransactionCards({
       )}>
       <ul className="divide-y divide-border text-body-sm">
         {lines.map((line) => (
-          <CardRow key={rowKey(line)} line={line} onEdit={onEdit} />
+          <CardRow key={rowKey(line)} line={line} {...actions} />
         ))}
       </ul>
     </section>
@@ -458,27 +471,18 @@ function NoResults({
  */
 const TransactionList = memo(function TransactionList({
   lines,
-  onEdit,
-}: {
+  ...actions
+}: RowActions & {
   lines: readonly TransactionLine[];
-  onEdit: EditRow;
 }) {
   const layout = useLayout();
   return (
     <>
       {layout !== "cards" && (
-        <TransactionTable
-          lines={lines}
-          onEdit={onEdit}
-          alone={layout === "table"}
-        />
+        <TransactionTable lines={lines} alone={layout === "table"} {...actions} />
       )}
       {layout !== "table" && (
-        <TransactionCards
-          lines={lines}
-          onEdit={onEdit}
-          alone={layout === "cards"}
-        />
+        <TransactionCards lines={lines} alone={layout === "cards"} {...actions} />
       )}
     </>
   );
@@ -490,15 +494,15 @@ export function MonthRows({
   filters,
   onChange,
   onEdit,
-}: {
+  onSplit,
+}: RowActions & {
   lines: readonly TransactionLine[];
   empty: Exclude<EmptyState, { kind: "month" }> | null;
   filters: TransactionFilters;
   onChange: (filters: TransactionFilters) => void;
-  onEdit: EditRow;
 }) {
   if (empty === null) {
-    return <TransactionList lines={lines} onEdit={onEdit} />;
+    return <TransactionList lines={lines} onEdit={onEdit} onSplit={onSplit} />;
   }
   if (empty.kind === "all-hidden") {
     return <NoResults title={empty.title} text={empty.text} />;
@@ -537,23 +541,12 @@ function ReadyTransactions({
   month: string;
   screen: TransactionsScreenData;
 }) {
-  // The account, type and category live in the URL, so a reload or a link keeps
-  // them, and the month links carry them over. The rest stay on the screen, which
-  // isn't keyed by month, so they carry over too.
-  //
-  // The screen holds them, because useSearchParams can lag a replaceState (it does
-  // in development), and takes them from the URL again only when the URL changes
-  // another way: a link, Back or a reload.
-  const fromUrl = readTransactionFilters(paramsOf(useSearchParams()), screen);
-  const urlKey = transactionsHref(month, fromUrl);
-  const [held, setHeld] = useState({
-    urlKey,
-    filters: { ...NO_FILTERS, ...fromUrl },
-  });
-  const filters: TransactionFilters =
-    held.urlKey === urlKey ? held.filters : { ...held.filters, ...fromUrl };
-  if (held.urlKey !== urlKey) setHeld({ urlKey, filters });
+  const { filters, setFilters, clearHeld } = useTransactionFilters(month, screen);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [splittingId, setSplittingId] = useState<string | null>(null);
+  // A split leaves no other sign once its dialog has closed. It's about one month.
+  const { message, show, region } = useNotice<NoticeMessage & { month: string }>();
+  const showSplit = (text: string) => show({ tone: "done", text, month });
   // A saved edit shows in the list as it's sent, and lasts until the server's
   // rows arrive. A failed save drops it, and the stored row shows again.
   const [shownLines, showEdit] = useOptimistic(
@@ -561,21 +554,6 @@ function ReadyTransactions({
     (lines: readonly TransactionLine[], change: RowEditChange) =>
       withRowEdit(lines, change, screen.categories),
   );
-
-  function setFilters(next: TransactionFilters) {
-    setHeld((current) => ({ ...current, filters: next }));
-    const href = transactionsHref(month, next);
-    // Replaced, not pushed, so Back leaves Transactions rather than undoing a filter.
-    if (href !== transactionsHref(month, filters)) {
-      window.history.replaceState(null, "", href);
-    }
-  }
-
-  /** A linked row's month opens for that one row, so no filter may leave it out. */
-  function showOtherMonth() {
-    setEditingId(null);
-    setHeld((current) => ({ ...current, filters: clearFilters(current.filters) }));
-  }
 
   // The controls follow each keystroke at once. The rows follow the deferred
   // filters, which React lets a newer keystroke interrupt, so typing on a phone
@@ -586,8 +564,9 @@ function ReadyTransactions({
     [shownLines, shownFilters, month],
   );
   // Looked up each time, so a save that partly lands shows what's now stored.
-  // The dialog reads the stored row, never the one being saved.
-  const editing = screen.lines.find(({ id }) => id === editingId) ?? null;
+  // The dialogs read the stored row, never the one being saved.
+  const storedLine = (wanted: string | null) =>
+    screen.lines.find(({ id }) => id === wanted) ?? null;
 
   return (
     <PageFrame
@@ -603,6 +582,7 @@ function ReadyTransactions({
         <EmptyMonth title={empty.title} text={empty.text} />
       ) : (
         <>
+          <Notice message={message?.month === month ? message : null} region={region} />
           <TransactionFiltersBar
             filters={filters}
             accounts={screen.accounts}
@@ -615,13 +595,28 @@ function ReadyTransactions({
             filters={filters}
             onChange={setFilters}
             onEdit={setEditingId}
+            onSplit={setSplittingId}
           />
           <EditRowDialog
-            line={editing}
+            line={storedLine(editingId)}
             categories={screen.categories}
             onClose={() => setEditingId(null)}
-            onLeave={showOtherMonth}
+            onLeave={() => {
+              setEditingId(null);
+              clearHeld();
+            }}
+            onSaved={() => show(null)}
             onSaving={showEdit}
+            onSplit={showSplit}
+          />
+          <SplitRowDialog
+            line={storedLine(splittingId)}
+            categories={screen.categories}
+            onClose={() => setSplittingId(null)}
+            onDone={(notice) => {
+              showSplit(notice);
+              setSplittingId(null);
+            }}
           />
         </>
       )}

@@ -1,0 +1,68 @@
+import { useEffect, useReducer, useState } from "react";
+import { useSave } from "@/hooks/use-save";
+import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
+import { saveSplitAction } from "./actions";
+import { changeSplitForm, openSplitForm, partsToSave } from "./splitForm";
+import { splitSavedNotice } from "./splitTexts";
+import { useShopBills } from "./useShopBills";
+
+/** The IDs of the form's controls that focus can move to. */
+export function controlIds(formId: string) {
+  return {
+    label: (key: number) => `${formId}-label-${key}`,
+    add: `${formId}-add`,
+    save: `${formId}-save`,
+  };
+}
+
+function open({ id, charge, split }: TransactionLine, categoryIds: readonly string[]) {
+  return openSplitForm({ id, ...charge }, split?.parts ?? null, categoryIds);
+}
+
+/**
+ * The Split form of one row: what's typed, the shop's earlier bills and the one
+ * save. The row can change behind the dialog, so the split the form opened with is
+ * kept, and a save names it.
+ */
+export function useSplitRow(
+  line: TransactionLine,
+  {
+    formId,
+    categoryIds,
+    onSaved,
+  }: {
+    formId: string;
+    categoryIds: readonly string[];
+    onSaved: (notice: string) => void;
+  },
+) {
+  const [form, change] = useReducer(changeSplitForm, null, () => open(line, categoryIds));
+  const [shown] = useState(() => line.split?.parts.map(({ id }) => id) ?? null);
+  const bills = useShopBills(line.id, change);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const { saving, run } = useSave();
+  const { focus } = form;
+
+  // A button that did its work can be gone, and a new part is typed in next.
+  useEffect(() => {
+    if (focus === null) return;
+    const ids = controlIds(formId);
+    const target = focus.to === "part" ? ids.label(focus.key) : ids[focus.to];
+    document.getElementById(target)?.focus();
+  }, [focus, formId]);
+
+  function save() {
+    const parts = partsToSave(form);
+    if (parts === null) return;
+    setSaveError(null);
+    run(
+      () => saveSplitAction(line.id, { parts, shown }),
+      (result) => {
+        if (result.ok) onSaved(splitSavedNotice(line.date, parts.length, shown !== null));
+        else setSaveError(result.message);
+      },
+    );
+  }
+
+  return { form, change, bills, shown, saving, saveError, save };
+}

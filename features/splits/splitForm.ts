@@ -48,6 +48,8 @@ export type SplitForm = {
   nextKey: number;
   /** The owner has changed something, so suggestions no longer fill themselves in. */
   isTouched: boolean;
+  /** How many parts the shop's bills filled in. */
+  filledIn: number;
   focus: Focus | null;
 };
 
@@ -133,6 +135,7 @@ export function openSplitForm(
     parts,
     nextKey: parts.length + 1,
     isTouched: false,
+    filledIn: 0,
     focus: null,
   };
 }
@@ -382,6 +385,7 @@ function learn(form: SplitForm, history: ShopHistory): SplitForm {
       ),
     ),
     nextKey: form.nextKey + filledIn.length - 1,
+    filledIn: filledIn.length,
   };
 }
 
@@ -420,7 +424,7 @@ export function changeSplitForm(form: SplitForm, action: SplitFormAction): Split
 
 type OfferedPart = { part: SuggestedPart; seenOn: readonly string[] };
 
-type SplitView = {
+export type SplitView = {
   /** Above zero is still to split, and below zero is over the charge. */
   left: Money;
   /** How much of the charge the parts cover, from 0 to 100. */

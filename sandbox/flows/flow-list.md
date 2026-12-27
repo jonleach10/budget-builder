@@ -44,8 +44,8 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
 | `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 |
-| `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-10, SPL-08 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14 |
+| `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-10, SPL-08, SPL-12 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
 | `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13, SPL-07 |
@@ -2246,7 +2246,7 @@ The owner marks one in Edit Row, and chooses its payments there or under Reimbur
 
 ## Splits
 
-No screen makes a split yet, so these put theirs straight into the sandbox's database. The ticket that adds the form adds its flows here.
+SPL-09 to SPL-14 use the Split form. The others put their splits straight into the sandbox's database, to check one thing at a time.
 
 ### SPL-01 A split through the API
 
@@ -2362,6 +2362,90 @@ No screen makes a split yet, so these put theirs straight into the sandbox's dat
 4. Open No Merchant with a row whose text is only a removed number, and select a category for it. Split the row in the sandbox's database, as another tab would. Click Save Row.
 
 **Result**: in step 1 it's in none of them, because a split row is decided. In step 2 it's listed with the bank's amount, and leaves. In step 3 it's still split into its 4 parts. In step 4 the row's card leaves, and a notice above the list names the row and says it wasn't saved, because it's split into parts.
+
+### SPL-09 Split a bill with two remembered parts
+
+- **Session**: Fake owner, with three bills of one media store made for this check and SPL-10 to SPL-14, and taken out after each. The first two are split and a month apart. Both have Cloud Storage 200 GB for $2.99 and Musicbox Family for $16.99, and the second has Paper Notes for $1.99 too. The third is $37.96, a month later, and needs review.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 41 months ago.
+- **Automated in**: `splitForm.spec.ts`, at both widths.
+
+1. Click Split... on the third bill.
+2. Click Add Part. Type Language Lessons and 12.99, and select Health.
+3. Click Add What's Left. Type Star Map, and select Personal, not in the budget.
+4. Click Save Split, then Show 4 Parts.
+
+**Result**: in step 1 the form has the two parts that were on both bills, with their amounts, categories and "Suggested: on the ... and ... bills". Paper Notes is offered as "Seen once". $17.98 is left, and Save Split is unavailable. In steps 2 and 3 the new part's label has focus at once, and $4.99, then nothing is left. In step 4 a notice says the row was split into 4 parts, and they show under the row in order. It took 8 clicks, with a menu counted as 2.
+
+### SPL-10 Settle what's left or over
+
+- **Session**: Fake owner, with SPL-09's rows. The third bill is $20.98, a dollar more than its two remembered parts.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 41 months ago.
+- **Automated in**: `splitForm.spec.ts`, at desktop width.
+
+1. Click Split... on the third bill, then Add $1.00 Here under Musicbox Family.
+2. Change that amount back to 16.99, and click Spread What's Left.
+3. Change it from 17.84 to 17.85, and click Take $0.01 Off the Largest Part.
+4. Click Add beside Paper Notes. Remove that part again, and click Save Split.
+
+**Result**: step 1 makes it $17.99, nothing is left, and Save Split has focus. Step 2 shares the dollar by size: $3.14 and $17.84. In step 3 the form first says it's $0.01 over, and then nothing is left. In step 4 it's over by $1.99, and the form says that Paper Notes is $1.99 and to remove it if it's no longer on the bill. The two parts are saved.
+
+### SPL-11 Change a split, and remove it
+
+- **Session**: Fake owner, with SPL-09's rows. The second part of the second bill is in a trip, which goes straight into the sandbox's database.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 42 months ago.
+- **Automated in**: `splitForm.spec.ts`, at both widths.
+
+1. Click Edit on the second bill, then Edit Split...
+2. Rename its second part and lower its amount to 14.99. Click Add What's Left and type Musicbox Family. Click Save Split.
+3. Click Edit Split... on the row, then Remove Split... and Remove Split.
+
+**Result**: in step 1 the form opens with the stored parts and suggests none. In step 2 the typed name brings its category from the other bill. Both dialogs close, and a notice says the split was saved. The renamed part is still in its trip, and no other part is in one. In step 3 a question says that the 4 parts go, with their labels, categories and trips, and that the row goes back to the Review Inbox. The row is then Spending with no category.
+
+### SPL-12 Split a row in the Review Inbox
+
+- **Session**: Fake owner, with SPL-09's rows, and a $20.00 charge from a shop that was never split.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/review`.
+- **Automated in**: `splitForm.spec.ts`, at both widths.
+
+1. Open the media store's group, and click Split... on its row. Click Add What's Left, select a category and click Save Split.
+2. Open the other shop's group. Click Change on its row, then Split... Enter 15, select Dining, click Add What's Left, and select Personal, not in the budget. Click Save Split.
+
+**Result**: in step 1 the row leaves the inbox, and a notice says it was split into 3 parts. In step 2 the row itself has no Split... button, and Edit Row does. The parts are saved with no labels, both dialogs close, and the row leaves the inbox.
+
+### SPL-13 A split when something goes wrong
+
+- **Session**: Fake owner, with SPL-09's rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 41 months ago.
+- **Automated in**: `splitForm.spec.ts`, at desktop width.
+
+1. Hold the read of the earlier bills. Click Split... on the third bill, type Musicbox Family, and let the read through. Click Cancel.
+2. Lose that read. Click Split... again, fill in two parts by hand, and click Save Split.
+3. With the row not split again, fill in the form, lose the reply to Save Split, and click it again.
+4. With the row not split again, fill in the form. Split the row in the sandbox's database, as another tab would, and click Save Split.
+
+**Result**: in step 1 the form can be used while it says it's looking at earlier bills. What was typed stays and gets its category, and the other purchases are only offered. In step 2 the form says that earlier bills can't be loaded and that the row can still be split by hand, and the split is saved. In step 3 the form stays open and says the server can't be reached. The second click closes it, and the parts are the ones stored the first time. In step 4 the save is refused, because the split has changed since the form opened. The other tab's parts are untouched, and opening the form again shows them.
+
+### SPL-14 A payment that was paid back
+
+- **Session**: Fake owner, with SPL-09's rows. The third bill is Spending, and $10.00 back is linked to it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 41 months ago.
+- **Automated in**: `splitForm.spec.ts`, at desktop width.
+
+1. Look at the row, then click Edit on it.
+
+**Result**: neither the row nor Edit Row offers a split. Edit Row says a reimbursement is linked to this payment, so it can't be split, and what to do first.
 
 ## A user with no rows
 

@@ -145,6 +145,8 @@ describe("Edit Row on a split row", () => {
         categories: CATEGORIES,
         fieldId: "edit",
         saving: false,
+        unsaved: false,
+        onSplit: () => {},
         onChange: () => {},
         onChoose: () => {},
         onLeave: () => {},

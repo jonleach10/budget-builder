@@ -79,6 +79,8 @@ function fieldsProps(row: TransactionLine, form: RowForm = rowForm(row)) {
     categories: CATEGORIES,
     fieldId: "edit",
     saving: false,
+    unsaved: false,
+    onSplit: () => {},
     onChange: () => {},
     onChoose: () => {},
     onLeave: () => {},

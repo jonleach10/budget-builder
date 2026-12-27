@@ -142,6 +142,12 @@ export function reimbursementFrom(
   };
 }
 
+/** Whether the owner changed anything since the dialog opened. */
+export function isUnsaved(line: TransactionLine, opened: RowForm, form: RowForm): boolean {
+  const start = comparedWith(opened, line, {});
+  return reimbursementFrom(start, form) !== null || Object.keys(editFrom(start, form)).length > 0;
+}
+
 /**
  * Says which links the save removes because their payment can't take the money any
  * more. Null when it removes none, or leaves the links alone.
