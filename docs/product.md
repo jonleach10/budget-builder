@@ -20,7 +20,7 @@ It's also a portfolio project. The code is public, and a demo on fake data will 
 - **Review.** Rows with no answer wait in the Review inbox, grouped by merchant, largest group first. They stay out of category totals until the owner decides. A suggestion never applies itself.
 - **Budget.** Each category has a fixed monthly amount, set per country, with no rollover. A new month copies the nearest budgeted month.
 - **Trips.** A trip adds up Spending rows across months, accounts and both budgets, in USD, under its own trip categories. Each trip category can have a planned amount. The rows still count in their monthly budgets.
-- **Report.** Overview shows the US, Germany and Combined views with a 12-month trend. The owner checks these on a phone.
+- **Report.** Overview shows the US, Germany and Combined views with a 12-month trend, and what the joint savings accounts held at the end of the month. The owner checks these on a phone.
 - **Back up.** One button on Settings downloads a single file holding a readable CSV for every table and an exact copy for restoring. A backup that would leave rows out fails instead. Settings shows when a backup was last tried and when one last worked.
 - **Delete.** Delete All Data clears transactions, trips, savings balances, rules, budget amounts and FX rates, all of it or none of it, after the owner types `DELETE` and enters a fresh MFA code. Accounts, categories, settings and the login stay, so the owner can import again straight away.
 - **Restore.** A script in the repo loads a backup into a new Supabase project. It refuses a project that already holds rows.
@@ -36,6 +36,7 @@ Screens: Overview, Budget, Trips, Accounts, Transactions, Review Inbox, Import, 
 - Moves between our own accounts are transfers. Every card payment is excluded.
 - Personal purchases sit in one bucket and don't count against the budget.
 - Savings and brokerage contributions show as money saved.
+- The savings balance is the bank's own figure, from Chase's running balance at the end of the newest day with rows, and it carries that day's date. Commerzbank gives no balance, so a German savings account has none yet.
 - Income is tracked and shown with net saved, but not budgeted.
 - Refunds reduce their category in the month they post.
 - A reimbursement is money another person pays back. The part linked to a payment comes off that payment, in the payment's month. The part not linked counts as income in the month it posts.

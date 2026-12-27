@@ -41,7 +41,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
-| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
+| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-05, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
 | `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04 |
 | `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-08, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/trips/{trip}` | The trip's name | TRP-01 to TRP-07 |
@@ -50,7 +50,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-10, SPL-08, SPL-12, TRP-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
-| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13, SPL-07 |
+| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, OVR-05, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13, SPL-07 |
 | `/test-error` | Test Error, which no screen links to | ERR-03, ERR-05, ERR-09 |
 | Any other address | Page Not Found | NAV-02, ERR-09, SEC-01 |
 
@@ -271,7 +271,7 @@ A lost connection still says "The server can't be reached. Check your connection
 
 1. Look at the current month in the US view.
 
-**Result**: the Overview shows Budgeted, Spent and Remaining, a meter for how much is used, and Income, Net Saved and Money Saved. A line says how many rows need review and aren't in the budget totals, and it links to the Review Inbox. The 12-Month Trend shows a chart of Income and Spending ending at the current month. On a phone, Remaining comes first.
+**Result**: the Overview shows Budgeted, Spent and Remaining, a meter for how much is used, and Income, Net Saved, Money Saved and Savings Balance, four across on a desktop and two by two on a phone. A line says how many rows need review and aren't in the budget totals, and it links to the Review Inbox. The 12-Month Trend shows a chart of Income and Spending ending at the current month. On a phone, Remaining comes first.
 
 ### OVR-02 Change the view and the month
 
@@ -308,6 +308,22 @@ A lost connection still says "The server can't be reached. Check your connection
 1. Open Combined for that month.
 
 **Result**: in place of the figures, a panel says Combined figures need a saved EUR rate for that month, and that rates are saved during import. US and Germany still show for that month.
+
+### OVR-05 Read the savings balance
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/`.
+- **Automated in**: `savingsBalance.spec.ts`.
+
+1. Read Savings Balance for the current month in the US view, then for last month.
+2. Click Previous month twice.
+3. Open last month in Combined.
+4. Open a month from before the savings account's first row, in the US view.
+5. Open last month in Germany, then click Enter a balance in Settings.
+
+**Result**: in step 1 the tile shows the newest balance the bank gave Sandbox Savings, then the one at last month's end, each with its own date, such as "As of Oct 27". The year is added when it isn't this year. In step 2 the figure and its date change with the month. The second month back has no rows, so it shows the balance from the month before it, with that date. In step 3 the tile shows the US balance and says "US only, as of Oct 27. Germany has no balance yet.", with the link Enter a balance in Settings. Steps 4 and 5 show "No balance yet" and the same link, which opens Settings. Nothing scrolls sideways.
 
 ## Budget
 
@@ -2733,4 +2749,5 @@ These go-live features aren't built yet. Each ticket adds its flows here when it
 | --- | --- | --- |
 | #64 | Last backup dates on Settings | When a backup was last tried, and when one last worked |
 | #66 | Delete All Data on Settings | Delete all with `DELETE` and a fresh code, a wrong code, and the empty screens after |
-| #92, #94 | Joint savings on the Overview and Settings | Savings balances, the chart, and entered balances |
+| #94 | Savings Balances on Settings | Balances the owner enters, corrects and deletes, and the German balance on the Overview |
+| #95 | Savings and Brokerage on the Overview | The chart, and Money Saved with the month's change in savings |

@@ -307,6 +307,16 @@ The total of the month's rows of type Saved, shown on Overview.
 _Avoid_: Net saved, savings
 _In code_: `moneySaved`, from rows with the `type` `saved`.
 
+**Savings balance**:
+What a savings account held at the end of a day. Overview shows it for the end of the month shown, or the newest one in the current month, dated by the day it's from. For a Chase account it's the bank's own running balance on the newest day with rows, hidden and split ones included. It counts every row, so reviewing or categorizing rows never changes it. Commerzbank's statements carry none, so a German account has no balance yet.
+_Avoid_: Money saved, Net saved, savings (alone)
+_In code_: `balancesAt` in `features/savings/`, from accounts with `is_savings` and the `balance_minor` of their rows. `buildSavingsTile` gives Overview's text.
+
+**One chain**:
+Said of a day whose rows, put in some order, each start at the balance the one before left. Stored rows don't keep the statement's order, so the day's balance is where the chain ends. When a row was stored twice, its second copy is left out. When money went in and out again, the day ends where the day before did. A day that still isn't one chain gives no balance, and the newest earlier day that does is used, with that day's date.
+_Avoid_: running total
+_In code_: `endOfDay` and `possibleEnds`, private to `features/savings/balancesAt.ts`.
+
 ## Data
 
 **Backup**:
