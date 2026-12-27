@@ -63,14 +63,22 @@ export function leftTexts({ moved, split, missing }: LeftRows): string[] {
   ].flatMap((text) => text ?? []);
 }
 
-/** What the page says after a save that put at least one row in the trip, or found it there. */
+/**
+ * What the page says after a save that put at least one row in the trip, or found it
+ * there. `category` is the trip category selected, if one was.
+ */
 export function addedText(
-  { added, already, ...left }: Extract<AddRowsResult, { ok: true }>,
+  { added, changed, already, ...left }: Extract<AddRowsResult, { ok: true }>,
   trip: string,
+  category: string | undefined,
 ): string {
+  const have = changed === 1 ? "has" : "have";
   const were = `${rowsText(already)} ${already === 1 ? "was" : "were"} already`;
   return [
     ...(added === 0 ? [] : [`${rowsText(added)} added to ${trip}.`]),
+    ...(changed === 0
+      ? []
+      : [`${rowsText(changed)} in ${trip} now ${have} the trip category ${category}.`]),
     ...(already === 0 ? [] : [added === 0 ? `${were} in ${trip}.` : `${were} there.`]),
     ...leftTexts(left),
   ].join(" ");

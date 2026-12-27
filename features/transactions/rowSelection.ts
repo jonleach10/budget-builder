@@ -30,6 +30,12 @@ export function withSelected(ids: RowIds, id: string, on: boolean): RowIds {
   return next;
 }
 
+/** What stays selected once these rows are done with: the ones a filter or the search hid. */
+export function without(ids: RowIds, lines: readonly Pick<TransactionLine, "id">[]): RowIds {
+  const done = new Set(lines.map(({ id }) => id));
+  return new Set([...ids].filter((id) => !done.has(id)));
+}
+
 /** Another month starts with none, and so does this one after a visit to another. */
 export function selectionIn(held: HeldSelection, month: string): HeldSelection {
   return held.month === month ? held : { month, ids: NONE };
@@ -57,5 +63,8 @@ export function useRowSelection(month: string, lines: readonly TransactionLine[]
     selected: selectedLines(lines, held.ids),
     select,
     clear: () => setHeld({ month, ids: NONE }),
+    /** After a save. A row that wasn't in it is still selected, so it isn't lost unseen. */
+    forget: (done: readonly TransactionLine[]) =>
+      setHeld((current) => ({ ...current, ids: without(current.ids, done) })),
   };
 }

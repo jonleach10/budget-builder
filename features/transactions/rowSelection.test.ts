@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { selectedLines, selectionIn, withSelected } from "./rowSelection";
+import { selectedLines, selectionIn, withSelected, without } from "./rowSelection";
 import type { TransactionLine } from "./transactionsScreenData";
 
 /** Only what a selection looks at. */
@@ -25,6 +25,13 @@ describe("the selected rows", () => {
     expect(idsOf(selectedLines([line("a"), line("b"), line("c")], ids))).toEqual(["a", "c"]);
     expect(idsOf(selectedLines([line("b"), line("c")], ids))).toEqual(["c"]);
     expect(selectedLines([], ids)).toEqual([]);
+  });
+
+  it("keep the ones that a search hid when the rest were saved", () => {
+    const ids = new Set(["hotel", "flight"]);
+
+    expect([...without(ids, [line("flight")])]).toEqual(["hotel"]);
+    expect([...ids]).toEqual(["hotel", "flight"]);
   });
 
   it("leave out a row that was split after it was selected", () => {

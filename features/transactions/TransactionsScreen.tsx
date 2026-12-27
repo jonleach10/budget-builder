@@ -261,10 +261,12 @@ type RowActions = {
 
 type RowProps = RowActions & { line: TransactionLine };
 
-/** The margin keeps a control that gets the keyboard clear of the bar at the foot of the screen. */
+/** Keeps every control in a row that gets the keyboard clear of the bar at the foot of the screen. */
+const CLEAR_OF_BAR = "[&_:is(a,button,input)]:scroll-mb-28";
+
 function RowButtons({ line, onEdit, onSplit, selectedIds, onSelect }: RowProps) {
   return (
-    <div className="flex shrink-0 flex-col items-end gap-1.5 [&_:is(button,input)]:scroll-mb-28">
+    <div className="flex shrink-0 flex-col items-end gap-1.5">
       <div className="flex items-center gap-1">
         <SelectRow line={line} selected={isSelected(line, selectedIds)} onSelect={onSelect} />
         <EditButton line={line} onEdit={onEdit} />
@@ -369,7 +371,7 @@ function TransactionTable({
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className={CLEAR_OF_BAR}>
             {lines.map((line) => (
               <TableRow key={rowKey(line)} line={line} {...actions} />
             ))}
@@ -434,7 +436,7 @@ function TransactionCards({
         "overflow-hidden rounded-2xl bg-card shadow-glass",
         !alone && "md:hidden",
       )}>
-      <ul className="divide-y divide-border text-body-sm">
+      <ul className={cn("divide-y divide-border text-body-sm", CLEAR_OF_BAR)}>
         {lines.map((line) => (
           <CardRow key={rowKey(line)} line={line} {...actions} />
         ))}
@@ -621,8 +623,8 @@ function ReadyTransactions({
           <AddToTrip
             selected={selection.selected}
             onClear={selection.clear}
-            onAdded={(notice) => {
-              selection.clear();
+            onAdded={(notice, rows) => {
+              selection.forget(rows);
               showDone(notice);
             }}
           />

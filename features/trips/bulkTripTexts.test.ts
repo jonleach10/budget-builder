@@ -11,7 +11,7 @@ import {
   staysText,
 } from "./bulkTripTexts";
 
-const NONE = { already: 0, moved: 0, split: 0, missing: 0 };
+const NONE = { changed: 0, already: 0, moved: 0, split: 0, missing: 0 };
 const done = (counts: Partial<typeof NONE & { added: number }>) =>
   ({ ok: true, added: 0, ...NONE, ...counts }) as const;
 
@@ -63,6 +63,9 @@ describe("after a save", () => {
     [done({ added: 1 }), "1 row added to City Trip."],
     [done({ added: 3 }), "3 rows added to City Trip."],
     [done({ added: 2, already: 1 }), "2 rows added to City Trip. 1 row was already there."],
+    // In the trip already, so none of these was added to it.
+    [done({ changed: 3 }), "3 rows in City Trip now have the trip category Museums."],
+    [done({ added: 1, changed: 1 }), "1 row added to City Trip. 1 row in City Trip now has the trip category Museums."],
     // Sent again after its reply was lost, it added none this time.
     [done({ already: 3 }), "3 rows were already in City Trip."],
     [
@@ -70,7 +73,7 @@ describe("after a save", () => {
       "2 rows added to City Trip. 1 row wasn't added, because its trip has changed since you selected it.",
     ],
   ])("says what happened to each row", (result, text) => {
-    expect(addedText(result, "City Trip")).toBe(text);
+    expect(addedText(result, "City Trip", "Museums")).toBe(text);
   });
 
   it("gives each reason a row was left its own sentence", () => {

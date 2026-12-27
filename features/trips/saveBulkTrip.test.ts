@@ -60,12 +60,12 @@ describe("adding rows to a trip", () => {
 
     expect(await addRowsToTrip(store, inNone(A, B, C), IN_CITY, 1)).toEqual({
       ok: false,
-      message: "1 of 3 rows were added. Try again to add the rest.",
+      message: "1 of 3 rows were saved. Try again to save the rest.",
     });
     expect(sent).toHaveLength(2);
     expect(await addRowsToTrip(fakeStore(["failed"]).store, inNone(A), IN_CITY)).toEqual({
       ok: false,
-      message: "These rows weren't added. Try again.",
+      message: "These rows weren't saved. Try again.",
     });
   });
 
@@ -74,7 +74,7 @@ describe("adding rows to a trip", () => {
 
     expect(await addRowsToTrip(store, inNone(A, B), IN_CITY, 1)).toMatchObject({
       ok: false,
-      message: expect.stringMatching(/^Some rows weren't added, because the trip or trip category you selected no longer exists\./),
+      message: expect.stringMatching(/^Some rows weren't saved, because the trip or trip category you selected no longer exists\./),
     });
   });
 
@@ -84,8 +84,27 @@ describe("adding rows to a trip", () => {
     expect(await addRowsToTrip(store, inNone(A, B), IN_CITY)).toEqual({
       ok: false,
       message:
-        "1 of 2 rows were added. The others can't be checked, and may be in the trip already. Try again.",
+        "1 of 2 rows were saved. The others can't be checked, and may be in the trip already. Try again.",
     });
+  });
+
+  it("doesn't say that none was saved when a save sent again can't be checked", async () => {
+    expect(await addRowsToTrip(fakeStore([[]], null).store, inNone(A, B), IN_CITY)).toEqual({
+      ok: false,
+      message: "These rows can't be checked, and may be in the trip already. Try again.",
+    });
+  });
+
+  it("only says to open the dialog again when a row can still be selected", async () => {
+    const split = { ...stored(A, null), type: "split" };
+    const messageFor = async (now: RowNow[]) => {
+      const result = await addRowsToTrip(fakeStore([[]], now).store, inNone(A), IN_CITY);
+      return result.ok ? "" : result.message;
+    };
+
+    expect(await messageFor([split])).toBe("1 row wasn't added, because it's split and each part has its own trip.");
+    expect(await messageFor([])).toBe("1 row wasn't added, because it no longer exists.");
+    expect(await messageFor([stored(A, LAKE)])).toMatch(/ Close this, then open it again\.$/);
   });
 
   it("writes nothing for rows that are there already, and checks that they still are", async () => {
@@ -95,6 +114,7 @@ describe("adding rows to a trip", () => {
     expect(await addRowsToTrip(store, rows, IN_CITY)).toEqual({
       ok: true,
       added: 0,
+      changed: 0,
       already: 1,
       moved: 1,
       split: 0,

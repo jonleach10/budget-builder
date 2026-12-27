@@ -9,7 +9,7 @@ type Failure = Extract<AddRowsResult, { ok: false }>;
 
 const refused = (message: string): Failure => ({ ok: false, message });
 
-const NOT_ADDED = "These rows weren't added. Try again.";
+const NOT_SAVED = "These rows weren't saved. Try again.";
 const TOO_MANY = `Select at most ${ROW_LIMIT} rows at a time.`;
 const START_AGAIN = "Close this, then open it again.";
 const GONE = "because the trip or trip category you selected no longer exists.";
@@ -22,9 +22,9 @@ function isRowInTrip(row: unknown): row is RowInTrip {
 }
 
 function refusalFor(rows: unknown, trip: unknown): Failure | null {
-  if (!Array.isArray(rows) || rows.length === 0) return refused(NOT_ADDED);
+  if (!Array.isArray(rows) || rows.length === 0) return refused(NOT_SAVED);
   if (rows.length > ROW_LIMIT) return refused(TOO_MANY);
-  return rows.every(isRowInTrip) && trip !== null && isRowTrip(trip) ? null : refused(NOT_ADDED);
+  return rows.every(isRowInTrip) && trip !== null && isRowTrip(trip) ? null : refused(NOT_SAVED);
 }
 
 type Batch = { from: string | null; ids: string[] };
@@ -63,14 +63,29 @@ async function writeBatches(
   return { added, stopped: null };
 }
 
-/** Rows that were added are found in the trip when the same save is sent again. */
-function stoppedText(stopped: "trip-gone" | "failed", added: number, total: number): string {
+/**
+ * Rows that were saved are found in the trip when the same save is sent again. It says
+ * "saved", because some can have been in the trip and only got another trip category.
+ */
+function stoppedText(stopped: "trip-gone" | "failed", saved: number, total: number): string {
   if (stopped === "trip-gone") {
-    return added === 0
-      ? `These rows weren't added, ${GONE} ${START_AGAIN}`
-      : `Some rows weren't added, ${GONE} ${START_AGAIN}`;
+    return saved === 0
+      ? `These rows weren't saved, ${GONE} ${START_AGAIN}`
+      : `Some rows weren't saved, ${GONE} ${START_AGAIN}`;
   }
-  return added === 0 ? NOT_ADDED : `${added} of ${total} rows were added. Try again to add the rest.`;
+  return saved === 0 ? NOT_SAVED : `${saved} of ${total} rows were saved. Try again to save the rest.`;
+}
+
+/** After a lost reply the save sent again writes none, so these can all be there. */
+function uncheckedText(saved: number, total: number): string {
+  return saved === 0
+    ? "These rows can't be checked, and may be in the trip already. Try again."
+    : `${saved} of ${total} rows were saved. The others can't be checked, and may be in the trip already. Try again.`;
+}
+
+/** Only a row that was moved can still be selected, and so added in a new dialog. */
+function noneAddedText(left: LeftRows): string {
+  return [...leftTexts(left), ...(left.moved > 0 ? [START_AGAIN] : [])].join(" ");
 }
 
 function whereIs(row: RowNow | undefined, trip: RowTrip): keyof LeftRows | "already" {
@@ -103,16 +118,12 @@ export async function addRowsToTrip(
   const leftIds = shown.flatMap(({ id }) => (added.has(id) ? [] : [id]));
   if (leftIds.length > 0) {
     const now = await store.read(leftIds);
-    if (now === null) {
-      return refused(
-        `${added.size} of ${shown.length} rows were added. The others can't be checked, and may be in the trip already. Try again.`,
-      );
-    }
+    if (now === null) return refused(uncheckedText(added.size, shown.length));
     const byId = new Map(now.map((row) => [row.id, row]));
     for (const id of leftIds) left[whereIs(byId.get(id), trip)] += 1;
   }
 
-  return added.size + left.already === 0
-    ? refused([...leftTexts(left), START_AGAIN].join(" "))
-    : { ok: true, added: added.size, ...left };
+  if (added.size + left.already === 0) return refused(noneAddedText(left));
+  const changed = toMove.filter((row) => added.has(row.id) && row.trip?.tripId === trip.tripId).length;
+  return { ok: true, added: added.size - changed, changed, ...left };
 }

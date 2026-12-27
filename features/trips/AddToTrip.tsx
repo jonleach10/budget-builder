@@ -79,8 +79,8 @@ export function AddToTrip({
 }: {
   selected: readonly TransactionLine[];
   onClear: () => void;
-  /** Called with what the page can say, once rows were added. */
-  onAdded: (notice: string) => void;
+  /** Called with what the page can say and the rows that were in the dialog, once it saved. */
+  onAdded: (notice: string, rows: readonly TransactionLine[]) => void;
 }) {
   const { open, openFor, close } = useRowsForTrip();
   return (
@@ -92,7 +92,7 @@ export function AddToTrip({
           onClose={close}
           onAdded={(notice) => {
             close();
-            onAdded(notice);
+            onAdded(notice, open.lines);
           }}
         />
       )}

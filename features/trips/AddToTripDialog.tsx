@@ -91,11 +91,12 @@ export function AddToTripForm({
     event.preventDefault();
     const trip = read?.choices.find(({ id }) => id === chosen?.tripId);
     if (read === null || chosen === null || trip === undefined) return;
+    const category = trip.categories.find(({ id }) => id === chosen.tripCategoryId);
     setSaveError(null);
     run(
       () => addRowsToTripAction(read.rows, chosen),
       (result) => {
-        if (result.ok) onAdded(addedText(result, trip.name));
+        if (result.ok) onAdded(addedText(result, trip.name, category?.name));
         else setSaveError(result.message);
       },
     );

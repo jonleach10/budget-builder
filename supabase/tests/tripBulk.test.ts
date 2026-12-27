@@ -128,7 +128,7 @@ async function spentIn(): Promise<Record<string, string>> {
   return Object.fromEntries(list.trips.map(({ name, spent: total }) => [name, total]));
 }
 
-const DONE = { ok: true, added: 0, already: 0, moved: 0, split: 0, missing: 0 };
+const DONE = { ok: true, added: 0, changed: 0, already: 0, moved: 0, split: 0, missing: 0 };
 
 describe("adding rows to a trip", () => {
   it("adds and moves them with the category, and both trips' totals follow", async () => {
@@ -168,6 +168,14 @@ describe("adding rows to a trip", () => {
       already: 1,
     });
     expect(await tripsOf(HOTEL, TAXI)).toEqual([IN_LODGING, { tripId: LAKE, tripCategoryId: null }]);
+  });
+
+  it("counts a row that only gets another trip category apart from the ones it adds", async () => {
+    await moveTo(IN_CITY, HOTEL);
+    const { rows } = await open([HOTEL, TAXI]);
+
+    expect(await addRowsToTripAction(rows, IN_MUSEUMS)).toEqual({ ...DONE, added: 1, changed: 1 });
+    expect(await tripsOf(HOTEL, TAXI)).toEqual([IN_MUSEUMS, IN_MUSEUMS]);
   });
 
   it("writes more rows than one batch, and reads nothing when all of them were added", async () => {
@@ -253,7 +261,7 @@ describe("a trip that can't be chosen", () => {
     expect(await addRowsToTripAction(rows, trip)).toEqual({
       ok: false,
       message:
-        "These rows weren't added, because the trip or trip category you selected no longer exists. Close this, then open it again.",
+        "These rows weren't saved, because the trip or trip category you selected no longer exists. Close this, then open it again.",
     });
     expect(await tripsOf(HOTEL, TAXI)).toEqual([IN_LODGING, null]);
     expectReports(takeReports().reported, []);

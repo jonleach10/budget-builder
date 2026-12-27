@@ -20,8 +20,9 @@ export type RowsForTrip = {
 /** How many of the rows weren't added, by why. */
 export type LeftRows = { moved: number; split: number; missing: number };
 
+/** `changed` counts rows that were in the trip already and got the trip category selected. */
 export type AddRowsResult =
-  | ({ ok: true; added: number; already: number } & LeftRows)
+  | ({ ok: true; added: number; changed: number; already: number } & LeftRows)
   | { ok: false; message: string };
 
 /**
