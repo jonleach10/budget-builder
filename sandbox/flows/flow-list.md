@@ -2920,4 +2920,3 @@ These go-live features aren't built yet. Each ticket adds its flows here when it
 | --- | --- | --- |
 | #64 | Last backup dates on Settings | When a backup was last tried, and when one last worked |
 | #66 | Delete All Data on Settings | Delete all with `DELETE` and a fresh code, a wrong code, and the empty screens after |
-| #94 | Changes to the balances on Settings | Entering, replacing, correcting and deleting a savings balance |

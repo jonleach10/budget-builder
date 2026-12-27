@@ -94,6 +94,8 @@ function useQuestion(listed: readonly SavingsAccountLine[]) {
     entries: account.entries.filter(({ id }) => id !== deletedId),
   }));
   const asked = question && askedAbout(question, accounts);
+  // Or it would open again by itself, if what it's about came back.
+  if (question !== null && asked === null) setQuestion(null);
 
   function ask(next: Question | null) {
     show(null);
@@ -192,7 +194,8 @@ export function SavingsSection({
           <p className="text-caption text-muted-foreground md:max-w-[640px]">{savings.hint}</p>
         )}
       </div>
-      {savings !== null && <SavingsAccounts listed={savings.accounts} />}
+      {/* There without a list too, so what a change did is still said when the list can't be read after it. */}
+      <SavingsAccounts listed={savings?.accounts ?? []} />
     </section>
   );
 }

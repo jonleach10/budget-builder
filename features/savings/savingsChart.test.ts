@@ -81,7 +81,15 @@ describe("the Savings line, as balances", () => {
     const { savings, note } = shown("us");
 
     expect(savings).toEqual(runs(["$5,100.00", 3], ["$5,300.00", 7], ["$5,250.00", 2]));
-    expect(note).toBe("Savings shows month-end balances.");
+    expect(note).toBe(
+      "Savings shows month-end balances. They're known up to Oct 31, so later months repeat the last ones.",
+    );
+  });
+
+  it("gives no day once every account's balance is from the current month", () => {
+    const rows = [...US_ROWS, usRow("2026-11-02", 100, 525_100)];
+
+    expect(shown("us", { data: { ...DATA, rows } }).note).toBe("Savings shows month-end balances.");
   });
 
   it("works a German one out from an entry, on both sides of it", () => {
@@ -89,7 +97,9 @@ describe("the Savings line, as balances", () => {
 
     // The €100.00 that left in May was still there before it.
     expect(savings).toEqual(runs(["€2,100.00", 5], ["€2,000.00", 7]));
-    expect(note).toBe("Savings shows month-end balances.");
+    expect(note).toBe(
+      "Savings shows month-end balances. They're known up to Jun 30, so later months repeat the last ones.",
+    );
   });
 
   it("converts Germany's at the newest saved rate on or before each month-end, in Combined", () => {
@@ -114,8 +124,10 @@ describe("the Savings line, as balances", () => {
     const { savings, note, layout } = shown("us", { data: later });
 
     expect(savings).toEqual(runs(["No balance yet", 9], ["$5,310.00", 1], ["$5,260.00", 2]));
+    // The new account's one row is the older of the two.
     expect(note).toBe(
-      "Savings shows month-end balances from September 2026, the first month with one for every savings account.",
+      "Savings shows month-end balances from September 2026, the first month with one for every savings account. " +
+        "They're known up to Sep 2, so later months repeat the last ones.",
     );
     expect(layout.series[0].dots).toHaveLength(3);
     expect(layout.series[0].segments).toHaveLength(1);
@@ -127,7 +139,8 @@ describe("the Savings line, as balances", () => {
 
     expect(savings).toEqual(runs(["No EUR rate", 10], ["$7,450.00", 2]));
     expect(note).toBe(
-      "Savings shows month-end balances from October 2026, the first month with a saved EUR rate.",
+      "Savings shows month-end balances from October 2026, the first month with a saved EUR rate. " +
+        "They're known up to Jun 30, so later months repeat the last ones.",
     );
   });
 
@@ -204,7 +217,8 @@ describe("the Brokerage line", () => {
       ["brokerage", true],
     ]);
     expect(note).toBe(
-      "Savings shows month-end balances. Brokerage shows money moved in since December 1, 2025, not market value.",
+      "Savings shows month-end balances. They're known up to Oct 31, so later months repeat the last ones. " +
+        "Brokerage shows money moved in since December 1, 2025, not market value.",
     );
   });
 

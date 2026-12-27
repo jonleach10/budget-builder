@@ -350,12 +350,12 @@ _Avoid_: Money saved, savings
 _In code_: `netSaved`.
 
 **Money saved**:
-What the month put aside, shown on Overview: the rows of type Saved, such as money into brokerage, plus the net change in the savings accounts. The net change is every row on them, hidden and split ones included, so it can be negative. A move from checking to savings counts once, on the savings side, because the other side is a Transfer. It counts twice if the checking side is typed Saved and the savings side isn't, since nothing stored links the two. Combined adds each row's USD amount at its saved rate.
+What the month put aside, shown on Overview: the rows of type Saved, such as money into brokerage, plus the net change in the savings accounts. The net change is every row on them, hidden and split ones included, so it can be negative. A move from checking to savings counts once, on the savings side, because the other side is a Transfer. It counts twice if only the checking side is typed Saved, and not at all if only the savings side is, since nothing stored links the two. Combined adds each row's USD amount at its saved rate.
 _Avoid_: Net saved, savings
 _In code_: `moneySaved`, from rows with the `type` `saved` and `netChangeByMonth` in `features/savings/`.
 
 **Savings line**:
-In the Overview's trend, what the view's savings accounts held together at each month's end. It starts at the first month where every one of them has a savings balance. When even the current month lacks one, it's the running total of their net change since the first of the 12 months, and a note says so and why. Combined converts Germany's balances at the newest saved rate on or before each month's end.
+In the Overview's trend, what the view's savings accounts held together at each month's end. It starts at the first month where every one of them has a savings balance. Months after the last known one repeat it, and the note gives its day, the oldest account's with several. When even the current month lacks one, it's the running total of their net change since the first of the 12 months, and a note says so and why. Combined converts Germany's balances at the newest saved rate on or before each month's end.
 _Avoid_: Money saved, Net saved
 _In code_: `buildSavingsTrend` in `features/savings/savingsChart.ts`.
 

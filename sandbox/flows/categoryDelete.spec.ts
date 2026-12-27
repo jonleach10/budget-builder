@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { pageNotice as notice } from "./notice.ts";
 import { expect, test, type Page } from "./test.ts";
 import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
@@ -29,9 +30,6 @@ async function open(page: Page, address: string): Promise<void> {
 
 const deleteButton = (page: Page, category: string) =>
   page.getByRole("button", { name: `Delete ${category}`, exact: true });
-
-// Inside the page, because Next's dev badge is a status too while it renders.
-const notice = (page: Page) => page.getByRole("main").getByRole("status");
 
 async function addCategory(page: Page, name: string): Promise<void> {
   await open(page, "/settings");
