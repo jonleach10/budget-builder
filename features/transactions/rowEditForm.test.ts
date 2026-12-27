@@ -7,6 +7,7 @@ import {
   fieldsFor,
   isUnsaved,
   linksShown,
+  needsReload,
   reimbursementFrom,
   rowForm,
   rowWarning,
@@ -82,14 +83,30 @@ describe("shownRow", () => {
     expect(shownRow(line())).not.toHaveProperty("tripId");
   });
 
-  it("sends the trip this form sent before, none too, because that save can have landed", () => {
-    expect(shownRow(line(), IN_LAKE, { trip: null }).sentTrip).toBeNull();
-    expect(shownRow(line(), null, { trip: IN_LAKE, label: "x" }).sentTrip).toEqual(IN_LAKE);
-    expect(shownRow(line(), IN_LAKE, { label: "x" })).not.toHaveProperty("sentTrip");
+  it("sends every trip this form sent before, because any of those saves can have landed", () => {
+    expect(shownRow(line(), IN_LAKE, [null, IN_LAKE]).sentTrips).toEqual([null, IN_LAKE]);
+    expect(shownRow(line(), IN_LAKE)).not.toHaveProperty("sentTrips");
   });
 });
 
-describe("sentAgain, for a row that has left the page", () => {
+describe("needsReload, when the page can't show what was stored", () => {
+  const stored = rowForm(line({ type: "reimbursement", categoryId: null, category: null, moneyIn: true }));
+
+  it("is for a reimbursement that was sent as another type and is put back", () => {
+    expect(needsReload(stored, stored, { type: "income" })).toBe(true);
+    expect(needsReload(stored, stored, { type: null })).toBe(true);
+  });
+
+  it("isn't for a type that wasn't sent, another type now, or payments chosen since", () => {
+    expect(needsReload(stored, stored, { label: "Sam" })).toBe(false);
+    expect(needsReload(stored, stored, { type: "reimbursement" })).toBe(false);
+    expect(needsReload(stored, withFormType(stored, "income"), { type: "income" })).toBe(false);
+    expect(needsReload(stored, { ...stored, payments: PAYMENTS }, { type: "income" })).toBe(false);
+    expect(needsReload(rowForm(MONEY_IN), stored, { type: "income" })).toBe(false);
+  });
+});
+
+describe("sentAgain, when the page can't show what was stored", () => {
   const form = rowForm(line());
 
   it("sends every field sent before as it's now, though it looks as it did at first", () => {
@@ -105,6 +122,8 @@ describe("sentAgain, for a row that has left the page", () => {
     expect(sentAgain({}, form)).toEqual({});
     const again = withFormType({ ...form, label: "Sam" }, "reimbursement");
     expect(sentAgain({ type: "reimbursement", label: "Refund", trip: IN_LAKE }, again)).toEqual({ label: "Sam" });
+    // Split by another tab since, which no plain edit can write.
+    expect(sentAgain({ type: "income" }, { ...form, type: "split", categoryId: "" })).toEqual({});
   });
 });
 

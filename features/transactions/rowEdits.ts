@@ -332,8 +332,8 @@ export type ShownRow = {
   paired: boolean;
   /** The trip it was in, or null. An edit of the trip is refused when it's in another by now. */
   tripId?: string | null;
-  /** The trip this form sent before, null for none. That save can have landed though it failed. */
-  sentTrip?: RowTrip | null;
+  /** Every trip this form sent before, null for none. Any of those saves can have landed. */
+  sentTrips?: readonly (RowTrip | null)[];
 };
 
 /** The trip the screen showed, as a stored row has it. Left out when the screen didn't say. */
@@ -366,8 +366,9 @@ function movedTrip(row: RowState, { trip }: RowEdit, shown: ShownRow | undefined
   if (trip === undefined || before === undefined) return false;
   const now = toRowTrip(row);
   if ((now?.tripId ?? null) === before || isSameTrip(now, trip)) return false;
-  const sent = shown?.sentTrip;
-  return sent === undefined || !isRowTrip(sent) || !isSameTrip(now, sent);
+  // A server action can be sent anything.
+  const sent: unknown = shown?.sentTrips;
+  return !Array.isArray(sent) || !sent.some((one) => isRowTrip(one) && isSameTrip(now, one));
 }
 
 /** Why this edit can't be saved on this row, whatever else it changes, or null. */

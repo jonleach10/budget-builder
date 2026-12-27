@@ -5,7 +5,7 @@ import { holdNextSave, letReplySettle, loseNextReply } from "./heldSaves.ts";
 import { shotName, WIDTHS } from "./widths.ts";
 
 /**
- * LATE-06 to LATE-08: what the owner can do after a save's reply is late or
+ * LATE-06 to LATE-08, and LATE-12: what the owner can do after a save's reply is late or
  * lost. Each flow saves what's already stored, or puts back what it changed.
  */
 
@@ -256,6 +256,33 @@ test("a label stored by a late reply can be taken back in the dialog that sent i
   await expect(cinemaRow(page)).toContainText(LATE_LABEL);
   await label.fill("");
   await saveRow();
+  await expect(dialog).toBeHidden();
+
+  await page.reload();
+  await expect(cinemaRow(page)).toBeVisible();
+  await expect(cinemaRow(page)).not.toContainText(LATE_LABEL);
+});
+
+// LATE-12
+test("a label and hiding stored by a save whose reply was lost can be taken back in the same dialog", async ({
+  page,
+}) => {
+  await page.goto(`/transactions?month=${lastMonth()}`, { waitUntil: "networkidle" });
+  const dialog = page.getByRole("dialog");
+  const label = dialog.getByLabel("Label", { exact: true });
+  const hide = dialog.getByLabel("Hide this row from totals");
+  await cinemaRow(page).getByRole("button", { name: /^Edit / }).click();
+  await label.fill(LATE_LABEL);
+  await hide.check();
+  const { lost } = await loseNextReply(page);
+  await dialog.getByRole("button", { name: "Save Row" }).click();
+  await lost;
+  await expect(dialog).toContainText("The server can't be reached.");
+
+  // Both look as they did at first, and the page can't know that they were stored.
+  await label.fill("");
+  await hide.uncheck();
+  await dialog.getByRole("button", { name: "Save Row" }).click();
   await expect(dialog).toBeHidden();
 
   await page.reload();

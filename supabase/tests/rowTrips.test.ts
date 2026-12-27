@@ -220,15 +220,15 @@ describe("a row that another tab moved since", () => {
   ])("isn't one that this form moved before, so it can be put %s", async (_name, chosen) => {
     await save({ trip: IN_MUSEUMS });
 
-    expect(await save({ trip: chosen }, { ...shownIn(LAKE), sentTrip: IN_MUSEUMS })).toEqual({ ok: true });
+    expect(await save({ trip: chosen }, { ...shownIn(LAKE), sentTrips: [IN_MUSEUMS, { tripId: id("ee"), tripCategoryId: null }] })).toEqual({ ok: true });
     expect(await tripOf()).toEqual([chosen?.tripId ?? null, chosen?.tripCategoryId ?? null]);
   });
 
   it("is still refused when this form had sent another trip, or something that isn't one", async () => {
     await moveTo(null);
 
-    for (const sentTrip of [IN_MUSEUMS, "city" as unknown as RowTrip]) {
-      expect(await save({ trip: IN_LODGING }, { ...shownIn(CITY), sentTrip })).toEqual(CHANGED);
+    for (const sentTrips of [[], [IN_MUSEUMS], ["city"], "city"] as unknown as RowTrip[][]) {
+      expect(await save({ trip: IN_LODGING }, { ...shownIn(CITY), sentTrips })).toEqual(CHANGED);
     }
   });
 

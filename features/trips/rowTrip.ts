@@ -18,6 +18,8 @@ export type RowTrips = {
   choices: readonly TripChoice[];
   /** The one the row is in. */
   trip: RowTrip | null;
+  /** The form has sent another trip since, so the row may not be in that one any more. */
+  mayHaveLeft?: boolean;
 };
 
 /** The same while it's read, and when it can't be. */

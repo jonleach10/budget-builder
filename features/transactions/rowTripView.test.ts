@@ -58,6 +58,13 @@ describe("Trip and Trip Category", () => {
     expect(rowTripView(trips(stored), form).trip.hint).toBe(hint);
   });
 
+  it("don't say the row leaves a trip once the form has sent another, because it may have left", () => {
+    const sent = { ...trips(FOOD), mayHaveLeft: true };
+
+    expect(rowTripView(sent, { type: "spending", trip: CITY }).trip.hint).toBeNull();
+    expect(rowTripView(sent, { type: "personal", trip: CITY }).trip.hint).toBe("Only Spending rows count in a trip's total.");
+  });
+
   it("can't be used until the trips are read, when they can't be, or without any", () => {
     const unread = rowTripView("loading", { type: "spending" });
     const failed = rowTripView("failed", { type: "spending" });
