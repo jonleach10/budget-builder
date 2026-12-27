@@ -303,9 +303,19 @@ _Avoid_: Money saved, savings
 _In code_: `netSaved`.
 
 **Money saved**:
-The total of the month's rows of type Saved, shown on Overview.
+What the month put aside, shown on Overview: the rows of type Saved, such as money into brokerage, plus the net change in the savings accounts. The net change is every row on them, hidden and split ones included, so it can be negative. A move from checking to savings counts once, on the savings side, because the other side is a Transfer. It counts twice if the checking side is typed Saved and the savings side isn't, since nothing stored links the two. Combined adds each row's USD amount at its saved rate.
 _Avoid_: Net saved, savings
-_In code_: `moneySaved`, from rows with the `type` `saved`.
+_In code_: `moneySaved`, from rows with the `type` `saved` and `netChangeByMonth` in `features/savings/`.
+
+**Savings line**:
+In the Overview's trend, what the view's savings accounts held together at each month's end. It starts at the first month where every one of them has a savings balance. When even the current month lacks one, it's the running total of their net change since the first of the 12 months, and a note says so and why. Combined converts Germany's balances at the newest saved rate on or before each month's end.
+_Avoid_: Money saved, Net saved
+_In code_: `buildSavingsTrend` in `features/savings/savingsChart.ts`.
+
+**Brokerage line**:
+In the Overview's trend, the running total of the rows of type Saved since the first of the 12 months. It's what was moved in, not what the investments are worth. A view with no Saved rows in those months has no such line.
+_Avoid_: brokerage balance, portfolio value
+_In code_: the `brokerage` series of `buildSavingsTrend`.
 
 **Savings balance**:
 What a savings account held at the end of a day. Overview shows it for the end of the month shown, or the newest one in the current month, and Settings shows today's, each dated by the newest day it knows of. It's the bank's own running balance on the newest day with rows, which Chase's files carry, or it's worked out from an entered balance. The newer of the two is used, and the entered one on the same day. It counts every row, hidden and split ones included, so reviewing or categorizing rows never changes it. There's none before the account's first row or entry, whichever is earlier. Combined adds both countries' in USD, the German one at the newest saved rate on or before its date.
