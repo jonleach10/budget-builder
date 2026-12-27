@@ -36,6 +36,7 @@ function insertRow(user: TestUser, account: string, { on, minor, balance, hidden
     account_id: `'${account}'`,
     posted_on: `'${on}'`,
     amount_minor: String(minor),
+    currency: account === GERMAN_SAVINGS ? "'EUR'" : "'USD'",
     base_amount_minor: String(minor),
     balance_minor: balance === null ? "null" : String(balance),
     hidden: String(hidden),
