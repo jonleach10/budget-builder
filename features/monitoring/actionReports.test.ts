@@ -8,6 +8,7 @@ import * as ruleActions from "@/features/rules/actions";
 import type { RuleForm } from "@/features/rules/rules";
 import * as categoryActions from "@/features/settings/actions";
 import * as countriesActions from "@/features/settings/countriesActions";
+import * as savingsActions from "@/features/savings/actions";
 import * as splitActions from "@/features/splits/actions";
 import * as transactionActions from "@/features/transactions/actions";
 import * as tripActions from "@/features/trips/actions";
@@ -37,6 +38,7 @@ const ACTIONS = {
   ...reimbursementActions,
   ...reviewActions,
   ...ruleActions,
+  ...savingsActions,
   ...splitActions,
   ...transactionActions,
   ...tripActions,
@@ -47,6 +49,7 @@ const OTHER_ROW = "11111111-2222-4333-8444-666666666666";
 const RULE: RuleForm = { matchOn: "descriptionStartsWith", value: "SAMPLE REWE", type: "income", categoryId: "" };
 const ACCOUNT = { kind: "chase-checking", name: "SAMPLE REWE", lastFour: "1111" };
 const PART = { storedId: null, amountMinor: -500, type: "personal", categoryId: null, name: "SAMPLE REWE" } as const;
+const BALANCE = { on: "2026-10-31", amountMinor: 1250 };
 const UNDO = {
   ruleId: "rule-1",
   created: true,
@@ -83,6 +86,9 @@ const REFUSALS: Case[] = [
   ["saveReimbursementAction", () => ACTIONS.saveReimbursementAction(ROW, { links: [] }), "/transactions", ["set-reimbursement"]],
   ["saveSplitAction", () => ACTIONS.saveSplitAction(ROW, { parts: [PART, PART], shown: null }), "/transactions", ["read-row"]],
   ["removeSplitAction", () => ACTIONS.removeSplitAction(ROW, [OTHER_ROW]), "/transactions", ["read-row"]],
+  ["enterBalanceAction", () => ACTIONS.enterBalanceAction({ accountId: ROW, balance: BALANCE, replaces: null }), "/settings", ["read-savings-balances"]],
+  ["correctBalanceAction", () => ACTIONS.correctBalanceAction({ id: ROW, ...BALANCE }, { ...BALANCE, amountMinor: 1 }), "/settings", ["read-savings-balances"]],
+  ["deleteBalanceAction", () => ACTIONS.deleteBalanceAction({ id: ROW, ...BALANCE }), "/settings", ["read-savings-balances"]],
   ["createTripAction", () => ACTIONS.createTripAction("SAMPLE REWE"), "/trips", ["read-trips"]],
   ["renameTripAction", () => ACTIONS.renameTripAction(ROW, "SAMPLE REWE"), "/trips/[id]", ["read-trips"]],
   // It counts the rows that would leave the trip beside reading the trips.

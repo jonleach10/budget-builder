@@ -1,38 +1,18 @@
+import { useState } from "react";
 import { CircleAlert } from "lucide-react";
-import type {
-  SavingsAccountLine,
-  SavingsEntryLine,
-  SavingsSectionData,
-} from "./savingsLines";
+import { OutlineButton } from "@/components/ui/action-buttons";
+import { Notice, useNotice } from "@/components/ui/notice";
+import { CorrectBalanceDialog, DeleteBalanceDialog, EnterBalanceDialog } from "./BalanceDialogs";
+import { EnteredBalances, type EntryActions } from "./EnteredBalances";
+import type { DayBalance } from "./savingsChanges";
+import type { SavingsAccountLine, SavingsSectionData } from "./savingsLines";
 
-/** On a phone the amount is under the date. The third column is for the entry's own actions. */
-function EntryRow({ entry }: { entry: SavingsEntryLine }) {
-  return (
-    <li className="grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 text-body-sm md:grid-cols-[160px_140px_minmax(0,1fr)] md:px-4 md:py-1">
-      <span className="text-foreground">{entry.dateText}</span>
-      <span className="col-start-1 text-foreground tabular-nums md:col-start-auto md:text-right">
-        {entry.amountText}
-      </span>
-    </li>
-  );
-}
-
-function Entries({ account }: { account: SavingsAccountLine }) {
-  return (
-    <div className="overflow-hidden rounded-xl bg-frost-wash shadow-hairline md:col-span-full">
-      <h4 className="border-b border-border px-4 py-2 text-caption font-medium text-muted-foreground">
-        Balances You Entered
-      </h4>
-      <ul
-        aria-label={`Balances entered for ${account.name}`}
-        className="divide-y divide-border">
-        {account.entries.map((entry) => (
-          <EntryRow key={entry.id} entry={entry} />
-        ))}
-      </ul>
-    </div>
-  );
-}
+/** The dialog that's open. It looks its account and entry up each time, so it never asks about an old one. */
+type Asking = { accountId: string } & (
+  | { about: "new" }
+  | { about: "correction"; entryId: string; balance: DayBalance }
+  | { about: "delete"; entryId: string }
+);
 
 function Balance({ balance }: Pick<SavingsAccountLine, "balance">) {
   return (
@@ -51,8 +31,15 @@ function Balance({ balance }: Pick<SavingsAccountLine, "balance">) {
   );
 }
 
-/** The third column on a desktop is for the account's own action, which a phone puts under the balance. */
-function AccountRow({ account }: { account: SavingsAccountLine }) {
+function AccountRow({
+  account,
+  actions,
+  onEnter,
+}: {
+  account: SavingsAccountLine;
+  actions: EntryActions;
+  onEnter: () => void;
+}) {
   return (
     <li className="grid gap-x-6 gap-y-2.5 p-4 md:grid-cols-[minmax(0,1fr)_240px_auto] md:items-start md:gap-y-3 md:px-6 md:py-5">
       <div className="min-w-0">
@@ -62,8 +49,94 @@ function AccountRow({ account }: { account: SavingsAccountLine }) {
         <p className="mt-0.5 text-caption text-muted-foreground">{account.detail}</p>
       </div>
       <Balance balance={account.balance} />
-      {account.entries.length > 0 && <Entries account={account} />}
+      <OutlineButton aria-label={`Enter Balance for ${account.name}`} onClick={onEnter}>
+        Enter Balance
+      </OutlineButton>
+      {account.entries.length > 0 && <EnteredBalances account={account} actions={actions} />}
     </li>
+  );
+}
+
+function AskingDialog({
+  asking,
+  accounts,
+  onClose,
+  onDone,
+}: {
+  asking: Asking;
+  accounts: readonly SavingsAccountLine[];
+  onClose: () => void;
+  onDone: (text: string) => void;
+}) {
+  const account = accounts.find(({ id }) => id === asking.accountId);
+  if (account === undefined) return null;
+  const shared = { account, onClose, onDone };
+  if (asking.about === "new") return <EnterBalanceDialog {...shared} />;
+
+  const entry = account.entries.find(({ id }) => id === asking.entryId);
+  if (entry === undefined) return null;
+  return asking.about === "delete" ? (
+    <DeleteBalanceDialog {...shared} entry={entry} />
+  ) : (
+    <CorrectBalanceDialog {...shared} entry={entry} balance={asking.balance} />
+  );
+}
+
+/** The accounts, what can be done with each, and what the last change did. */
+function SavingsAccounts({ accounts }: { accounts: readonly SavingsAccountLine[] }) {
+  const { message, show, region } = useNotice();
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  function ask(next: Asking) {
+    show(null);
+    setAsking(next);
+  }
+  function edit(entryId: string | null) {
+    show(null);
+    setEditingId(entryId);
+  }
+
+  return (
+    <>
+      <div className={message === null ? "contents" : "md:px-6 md:pb-5"}>
+        <Notice message={message} region={region} />
+      </div>
+      <ul className="divide-y divide-border rounded-2xl bg-card shadow-glass md:rounded-none md:border-t md:border-border md:bg-transparent md:shadow-none">
+        {accounts.map((account) => (
+          <AccountRow
+            key={account.id}
+            account={account}
+            onEnter={() => ask({ about: "new", accountId: account.id })}
+            actions={{
+              editingId,
+              edit,
+              correct: (entry, balance) =>
+                ask({
+                  about: "correction",
+                  accountId: account.id,
+                  entryId: entry.id,
+                  balance,
+                }),
+              remove: (entry) =>
+                ask({ about: "delete", accountId: account.id, entryId: entry.id }),
+            }}
+          />
+        ))}
+      </ul>
+      {asking !== null && (
+        <AskingDialog
+          asking={asking}
+          accounts={accounts}
+          onClose={() => setAsking(null)}
+          onDone={(text) => {
+            if (asking.about === "correction") setEditingId(null);
+            setAsking(null);
+            show({ tone: "done", text });
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -93,11 +166,7 @@ export function SavingsSection({
         )}
       </div>
       {savings !== null && savings.accounts.length > 0 && (
-        <ul className="divide-y divide-border rounded-2xl bg-card shadow-glass md:rounded-none md:border-t md:border-border md:bg-transparent md:shadow-none">
-          {savings.accounts.map((account) => (
-            <AccountRow key={account.id} account={account} />
-          ))}
-        </ul>
+        <SavingsAccounts accounts={savings.accounts} />
       )}
     </section>
   );

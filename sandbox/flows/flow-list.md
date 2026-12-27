@@ -50,7 +50,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-10, SPL-08, SPL-12, TRP-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
-| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, OVR-05, SET-01 to SET-10, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13, SPL-07 |
+| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, OVR-05, SET-01 to SET-12, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13, SPL-07 |
 | `/test-error` | Test Error, which no screen links to | ERR-03, ERR-05, ERR-09 |
 | Any other address | Page Not Found | NAV-02, ERR-09, SEC-01 |
 
@@ -1641,7 +1641,37 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 2. Put the balances and rows of OVR-06 into the database, and an entry from five months earlier, then reload the page.
 3. Change to US Only, then open Settings again.
 
-**Result**: in step 1 the section says that Commerzbank files have no balance, so enter one for a date. Sandbox Savings, "Ending 4444 · USD", shows the bank's newest balance and "From the bank" with its date. Sandbox Commerzbank Savings, "Ending 5555 · EUR", says "No balance yet" and "Enter the balance from your banking app for any recent date." In step 2 it shows €9,662.40, "From your entry on Oct 10, plus 2 rows" with last month's date, and both entries under Balances You Entered, newest first. In step 3 only Sandbox Savings is listed, and nothing in the section names Germany, Commerzbank or euros. On a phone, the heading is above the card, and each entry's amount is under its date. Nothing scrolls sideways.
+**Result**: in step 1 the section says that Commerzbank files have no balance, so enter one for a date. Sandbox Savings, "Ending 4444 · USD", shows the bank's newest balance and "From the bank" with its date. Sandbox Commerzbank Savings, "Ending 5555 · EUR", says "No balance yet" and "Enter the balance from your banking app for any recent date." In step 2 it shows €9,662.40, "From your entry on Oct 10, plus 2 rows" with last month's date, and both entries under Balances You Entered, newest first, each with Edit and Delete. Each account has Enter Balance. In step 3 only Sandbox Savings is listed, and nothing in the section names Germany, Commerzbank or euros. On a phone, the heading is above the card, and each entry's amount is under its date. Nothing scrolls sideways.
+
+### SET-11 Enter, replace, correct and delete a balance
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: the rows and entered balances of OVR-06 and SET-10, and one balance made on the screen. All of it is taken out again.
+- **Start**: `/settings`, with last month's entry on the 10th and an older one.
+- **Automated in**: `savingsEntries.spec.ts`.
+
+1. Click Enter Balance on Sandbox Commerzbank Savings. Pick a day after today, type an amount and click Save Balance.
+2. Pick the 20th of last month in its place, type 9,700.00 and click Save Balance.
+3. Click Enter Balance again, pick the same day, type 9710.5 and click Replace Balance.
+4. Click Edit on the new entry. Pick the 10th and click Save, then pick the 21st, type 9720 and click Save. Look at Correct Balance and click Save Correction.
+5. Open the Overview in Germany for last month.
+6. Back on Settings, click Delete on the entry, then Cancel. Click it again, then Delete Balance.
+
+**Result**: step 1 says beside the date "That date is after today. Enter today or an earlier date." and stores nothing. After step 2 a message in the section says the balance is saved, and the account shows it as today's. In step 3 the dialog says the day already has a balance of €9,700.00 and that saving replaces it, before it does. In step 4 the 10th is refused beside the date, because it has a balance. Correct Balance shows the old day and amount beside the new ones, and the message says what changed. Step 5 shows €9,720.00, dated the 21st. The question in step 6 names the balance and the entry that takes over, Cancel deletes nothing, and after the delete the account shows what it did before step 1. On a phone, Edit is a pencil. Nothing scrolls sideways.
+
+### SET-12 A balance that changed elsewhere
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: as SET-11.
+- **Start**: `/settings`, with last month's entry on the 10th.
+- **Automated in**: `savingsEntries.spec.ts`, at desktop width.
+
+1. Click Delete on the entry. Change its amount in another tab, then click Delete Balance.
+2. Enter a balance for the 20th, and lose the reply. Click Save Balance again.
+
+**Result**: step 1 says that nothing was deleted, because the balance has changed, and the question now holds the new amount. After step 2 the balance is stored once.
 
 ## Countries
 
