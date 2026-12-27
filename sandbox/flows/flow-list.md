@@ -1656,22 +1656,24 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 3. Click Enter Balance again, pick the same day, type 9710.5 and click Replace Balance.
 4. Click Edit on the new entry. Pick the 10th and click Save, then pick the 21st, type 9720 and click Save. Look at Correct Balance and click Save Correction.
 5. Open the Overview in Germany for last month.
-6. Back on Settings, click Delete on the entry, then Cancel. Click it again, then Delete Balance.
+6. Back on Settings, click Delete on the entry, then Cancel. Tab to it, press Enter, and press Enter on Delete Balance.
 
-**Result**: step 1 says beside the date "That date is after today. Enter today or an earlier date." and stores nothing. After step 2 a message in the section says the balance is saved, and the account shows it as today's. In step 3 the dialog says the day already has a balance of €9,700.00 and that saving replaces it, before it does. In step 4 the 10th is refused beside the date, because it has a balance. Correct Balance shows the old day and amount beside the new ones, and the message says what changed. Step 5 shows €9,720.00, dated the 21st. The question in step 6 names the balance and the entry that takes over, Cancel deletes nothing, and after the delete the account shows what it did before step 1. On a phone, Edit is a pencil. Nothing scrolls sideways.
+**Result**: step 1 says beside the date "That date is after today. Enter today or an earlier date." and stores nothing. In step 2 that goes as the date changes, and after it a message in the section says the balance is saved, and the account shows it as today's. In step 3 the dialog says the day already has a balance of €9,700.00 and that saving replaces it, before it does, and the message after names both amounts. In step 4 the keyboard is in Date, and the 10th is refused beside the date, because it has a balance. Correct Balance shows the old day and amount beside the new ones, and the message says what changed. Step 5 shows €9,720.00, dated the 21st. The question in step 6 names the balance and the entry that takes over, Cancel deletes nothing, and after the delete the account shows what it did before step 1, with the keyboard on the message. On a phone, Edit is a pencil. Nothing scrolls sideways.
 
 ### SET-12 A balance that changed elsewhere
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
-- **Changes**: as SET-11.
-- **Start**: `/settings`, with last month's entry on the 10th.
+- **Changes**: as SET-11, and the account's savings marker, which is put back.
+- **Start**: `/settings`, with last month's entry on the 10th and an older one.
 - **Automated in**: `savingsEntries.spec.ts`, at desktop width.
 
 1. Click Delete on the entry. Change its amount in another tab, then click Delete Balance.
 2. Enter a balance for the 20th, and lose the reply. Click Save Balance again.
+3. Click Edit on the older entry, type 9100 and click Save. Delete that entry in another tab, then click Save Correction.
+4. Fill in Enter Balance. Take the account's savings marker away in another tab, then click Save Balance.
 
-**Result**: step 1 says that nothing was deleted, because the balance has changed, and the question now holds the new amount. After step 2 the balance is stored once.
+**Result**: step 1 says that nothing was deleted, because the balance has changed, and the question now holds the new amount. After step 2 the balance is stored once. In steps 3 and 4 nothing is stored. The dialog closes with the entry or the account it was about, and the section says that nothing was saved, and why.
 
 ## Countries
 

@@ -28,8 +28,12 @@ describe("checkBalance", () => {
     });
   });
 
-  it.each(["", "2026-02-30", "10/31/2026"])("asks for a date in place of %j", (date) => {
+  it.each(["", "2026-02-30", "10/31/2026", "0202-10-20", "1999-12-31"])("asks for a date in place of %j", (date) => {
     expect(check(date, "1")).toEqual({ ok: false, errors: { date: "Enter a date." } });
+  });
+
+  it("takes the first day there can be", () => {
+    expect(check("2000-01-01", "1")).toMatchObject({ ok: true });
   });
 
   it.each(["", "9.850,00", "12.345", "lots"])("asks for an amount in place of %j", (amount) => {

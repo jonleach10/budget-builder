@@ -26,6 +26,26 @@ function insertReplying(error: unknown): SupabaseClient {
   } as unknown as SupabaseClient;
 }
 
+/**
+ * Takes a change or a delete, and keeps what each puts in its address. It knows
+ * `eq` alone, so a write that filters any other way fails its test.
+ */
+function filteringClient() {
+  const filters: string[] = [];
+  const request = {
+    update: () => request,
+    delete: () => request,
+    select: () => request,
+    eq(column: string, value: unknown) {
+      filters.push(`${column}=eq.${String(value)}`);
+      return request;
+    },
+    then: (onDone: (reply: unknown) => unknown) =>
+      Promise.resolve({ data: [{ id: "e1" }], error: null }).then(onDone),
+  };
+  return { client: { from: () => request } as unknown as SupabaseClient, filters };
+}
+
 describe("savingsWrites", () => {
   it.each<[string, (store: SavingsChangeStore) => Promise<unknown>, string]>([
     ["reading an entry", (store) => store.entry("e1"), "read-savings-balances"],
@@ -70,5 +90,14 @@ describe("savingsWrites", () => {
       ["account_id=eq.acct-1", "balance_on=eq.2026-10-31"],
       ["account_id=eq.acct-1", "balance_on=eq.2026-10-30"],
     ]);
+  });
+
+  it("changes and deletes by the entry's ID alone, for the same reason", async () => {
+    const { client, filters } = filteringClient();
+    const store = savingsWrites(client, fakeReporter().report);
+
+    expect(await store.change("e1", BALANCE)).toBe("done");
+    expect(await store.remove("e2")).toBe("done");
+    expect(filters).toEqual(["id=eq.e1", "id=eq.e2"]);
   });
 });

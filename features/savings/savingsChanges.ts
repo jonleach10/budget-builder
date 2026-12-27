@@ -1,7 +1,7 @@
 import { isIsoDate } from "@/features/fx/dates";
 import { isStoredId } from "@/features/import/storedTransactions";
 import type { ActionResult, WriteResult } from "@/lib/actionResult";
-import { MOST_MINOR } from "./balanceInput";
+import { MOST_MINOR, OLDEST_DAY } from "./balanceInput";
 
 /** What the owner says an account held at the end of a day. */
 export type DayBalance = { on: string; amountMinor: number };
@@ -40,7 +40,7 @@ const TAKEN = failure(
   "Nothing was saved, because that date already has a balance. Delete that one first, or enter another date.",
 );
 const ACCOUNT_GONE = failure(
-  "This account is no longer a savings account. Reload the page to see the current list.",
+  "Nothing was saved, because this account is no longer a savings account.",
 );
 
 /** A server action can be sent anything, so this checks more than the types do. */
@@ -50,6 +50,7 @@ function isBalance(value: unknown, newestDay: string): value is DayBalance {
   return (
     typeof on === "string" &&
     isIsoDate(on) &&
+    on >= OLDEST_DAY &&
     on <= newestDay &&
     Number.isSafeInteger(amountMinor) &&
     Math.abs(amountMinor ?? 0) <= MOST_MINOR

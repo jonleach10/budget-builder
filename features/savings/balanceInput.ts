@@ -5,6 +5,9 @@ import type { DayBalance } from "./savingsChanges";
 /** The most a balance can be, above zero or below: 10,000,000.00, as a budget amount. */
 export const MOST_MINOR = 1_000_000_000;
 
+/** An earlier day is a year that's only half typed, such as 0202. */
+export const OLDEST_DAY = "2000-01-01";
+
 const BAD_AMOUNT = "Enter an amount such as 9,850.00.";
 const TOO_LARGE = "Enter an amount from -10,000,000.00 to 10,000,000.00.";
 
@@ -21,7 +24,7 @@ export function ownersToday(now: Date = new Date()): string {
 }
 
 function dateError(date: string, today: string): string | undefined {
-  if (!isIsoDate(date)) return "Enter a date.";
+  if (!isIsoDate(date) || date < OLDEST_DAY) return "Enter a date.";
   return date > today ? "That date is after today. Enter today or an earlier date." : undefined;
 }
 
