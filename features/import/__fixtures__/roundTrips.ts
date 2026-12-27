@@ -21,9 +21,12 @@ export function roundTripNetwork() {
     return new Promise((resolve) => waiting.push(resolve));
   }
 
-  /** Lets work that isn't waiting on the network, such as hashing, finish first. */
+  /**
+   * Lets work that isn't waiting on the network, such as hashing, finish first. Too
+   * short, and on a busy machine a request that belongs to a round misses it.
+   */
   async function settle(): Promise<void> {
-    for (let pass = 0; pass < 5; pass++) {
+    for (let pass = 0; pass < 50; pass++) {
       await new Promise((resolve) => setTimeout(resolve, 1));
     }
   }
