@@ -124,6 +124,7 @@ const DATABASE: Record<DatabaseOperation, boolean> = {
   "read-nearest-budget-amounts": true,
   "read-payments": true,
   "read-rates": true,
+  "read-recurring-rows": true,
   "read-reimbursement-links": true,
   "read-reimbursements": true,
   "read-review-rows": true,

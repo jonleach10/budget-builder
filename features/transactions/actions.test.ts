@@ -78,6 +78,7 @@ describe("server actions", () => {
       "/(app)/trips/[id]",
       "/accounts",
       "/budget",
+      "/recurring",
       "/review",
       "/rules",
       "/transactions",

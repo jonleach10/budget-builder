@@ -36,6 +36,8 @@ describe("routeOfAddress", () => {
     ["/trips/SAMPLE-REWE", "/trips/[id]"],
     ["/trips", "/trips"],
     ["/budget", "/budget"],
+    ["/recurring", "/recurring"],
+    ["/recurring/SAMPLE-REWE", "other"],
     ["/trips/one/two", "other"],
     ["/SAMPLE-REWE", "other"],
   ])("reads %s as %s, with nothing of what was typed", (address, route) => {

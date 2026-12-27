@@ -45,6 +45,7 @@ describe.each(ACTIONS)("%s", (_name, act) => {
       "/(app)/trips/[id]",
       "/accounts",
       "/budget",
+      "/recurring",
       "/review",
       "/rules",
       "/transactions",
