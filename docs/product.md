@@ -21,11 +21,12 @@ It's also a portfolio project. The code is public, and a demo on fake data will 
 - **Budget.** Each category has a fixed monthly amount, set per country, with no rollover. A new month copies the nearest budgeted month.
 - **Trips.** A trip adds up Spending rows across months, accounts and both budgets, in USD, under its own trip categories. Each trip category can have a planned amount. The rows still count in their monthly budgets.
 - **Report.** Overview shows the US, Germany and Combined views with a 12-month trend of income, spending, savings and brokerage, and what the joint savings accounts held at the end of the month. The owner checks these on a phone.
+- **See what repeats.** Recurring lists the merchants that charge every month or every year, what each costs in a year, and when the next charge is expected. It flags a price that changed and a charge that didn't come. It's worked out from the rows each time, so there's nothing to set up and nothing is stored.
 - **Back up.** One button on Settings downloads a single file holding a readable CSV for every table and an exact copy for restoring. A backup that would leave rows out fails instead. Settings shows when a backup was last tried and when one last worked.
 - **Delete.** Delete All Data clears transactions, trips, savings balances, rules, budget amounts and FX rates, all of it or none of it, after the owner types `DELETE` and enters a fresh MFA code. Accounts, categories, settings and the login stay, so the owner can import again straight away.
 - **Restore.** A script in the repo loads a backup into a new Supabase project. It refuses a project that already holds rows.
 
-Screens: Overview, Budget, Trips, Accounts, Transactions, Review Inbox, Import, Rules and Settings.
+Screens: Overview, Budget, Trips, Accounts, Recurring, Transactions, Review Inbox, Import, Rules and Settings.
 
 ## How money is counted
 
@@ -46,6 +47,7 @@ Screens: Overview, Budget, Trips, Accounts, Transactions, Review Inbox, Import, 
 - A reimbursement is money another person pays back. The part linked to a payment comes off that payment, in the payment's month. The part not linked counts as income in the month it posts.
 - A charge can be split into parts, each with its own category or Personal. The parts count in its place, in its month, and it stays one row with the amount the bank charged. What was on the shop's earlier bills is suggested, and never saved by itself.
 - A trip counts each of its rows at the USD amount saved with it, less what was paid back. A part of a split charge can be in a trip on its own. Deleting a trip keeps its rows.
+- A recurring charge is what the bank took, whole, even if the row was split, is in a trip or was partly paid back. Personal charges count too, so the yearly total isn't a budget figure.
 - Months are calendar months by posting date. Pending rows are ignored.
 
 The budget covers joint money only. Personal accounts are never imported, so income shows only what reaches joint money.
@@ -68,6 +70,6 @@ It's done when:
 - Budget against actual shows in one currency.
 - A fake-data demo is available.
 
-Not in the first version: AI, alerts, recurring-bill detection, manual cash entries, shared access, savings goals, debt or investment tracking, moving a purchase between country budgets, scheduled backups, and restoring inside the app.
+Not in the first version: AI, alerts, dismissing or renaming a recurring charge, manual cash entries, shared access, savings goals, debt or investment tracking, moving a purchase between country budgets, scheduled backups, and restoring inside the app.
 
 CSV is the only import for now, with room for a sync source later.
