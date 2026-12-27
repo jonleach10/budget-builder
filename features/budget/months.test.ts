@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addMonths,
   currentMonth,
+  firstDayName,
   lastDayOf,
   lastMonths,
   monthName,
@@ -57,6 +58,7 @@ describe("month names", () => {
   it("gives the full and short names", () => {
     expect(monthName("2026-10")).toBe("October 2026");
     expect(shortMonthName("2026-01")).toBe("Jan");
+    expect(firstDayName("2025-12")).toBe("December 1, 2025");
   });
 });
 
