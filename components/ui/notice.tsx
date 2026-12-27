@@ -4,6 +4,7 @@ import * as React from "react"
 import { CircleAlert, CircleCheck } from "lucide-react"
 
 import { OutlineButton } from "@/components/ui/action-buttons"
+import { asksToLogIn } from "@/lib/loggedOut"
 import { asksForReload } from "@/lib/outOfStep"
 import { cn } from "@/lib/utils"
 
@@ -12,6 +13,17 @@ function ReloadButton({ className }: { className?: string }) {
   return (
     <OutlineButton className={className} onClick={() => window.location.reload()}>
       Reload
+    </OutlineButton>
+  );
+}
+
+/** Goes with a message that says the owner is logged out. A new tab, so what was typed stays here. */
+function LogInButton({ className }: { className?: string }) {
+  return (
+    <OutlineButton asChild type={undefined} className={className}>
+      <a href="/login" target="_blank" rel="noreferrer">
+        Log In
+      </a>
     </OutlineButton>
   );
 }
@@ -42,6 +54,7 @@ function Notice({
   const own = React.useRef<HTMLDivElement>(null)
   const region = given ?? own
   const reloads = message !== null && asksForReload(message.text)
+  const logsIn = message !== null && asksToLogIn(message.text)
 
   React.useEffect(() => {
     // An open dialog, or a phone's menu, hides the page behind it from screen readers.
@@ -77,9 +90,10 @@ function Notice({
               {message.text}
             </span>
           </p>
-          {(actions || reloads) && (
+          {(actions || reloads || logsIn) && (
             <div className="flex w-full gap-2 md:w-auto [&>*]:flex-1 md:[&>*]:flex-none">
               {reloads && <ReloadButton />}
+              {logsIn && <LogInButton />}
               {actions}
             </div>
           )}
@@ -130,6 +144,7 @@ function FieldError({ id, message }: { id?: string; message: string | null }) {
         </p>
       )}
       {message !== null && asksForReload(message) && <ReloadButton className="mt-2" />}
+      {message !== null && asksToLogIn(message) && <LogInButton className="mt-2" />}
     </div>
   );
 }
