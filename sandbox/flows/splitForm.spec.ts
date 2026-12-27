@@ -365,7 +365,7 @@ test.describe("at desktop width", () => {
     const dialog = await openForm(page);
     await dialog.getByRole("button", { name: "Add What's Left" }).click();
     await dialog.getByLabel("Category of part 3").selectOption({ label: "Health" });
-    splitRow(BILL, [["Another tab", -3_000, "Travel"], [null, -796, null]]);
+    splitRow(BILL, [["Another tab", -3_000, "Shopping"], [null, -796, null]]);
 
     const save = dialog.getByRole("button", { name: "Save Split" });
     const refused = dialog.getByRole("alert").filter({ hasText: "has changed since you opened it" });
