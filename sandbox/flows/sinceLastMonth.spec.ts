@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { addRows, monthsAgo, sql, takeRowsOut, USER } from "./ownerRows.ts";
+import { accountId, addRows, monthsAgo, sql, takeRowsOut, USER } from "./ownerRows.ts";
 import { expect, test, type Locator, type Page } from "./test.ts";
 import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
@@ -36,8 +36,31 @@ function named(month: string): string {
 const setCountries = (countries: "us-only" | "us-and-germany") =>
   sql(`update public.settings set countries = '${countries}' where user_id = ${USER}`);
 
+let hiddenHere: string[] = [];
+
+/**
+ * Other flows type some of the seed's German rows, which all have one rate. Those would
+ * move the averages of the newest months, so they're hidden while OVR-09 runs.
+ */
+function hideGermanSpending(): void {
+  const found = sql(`
+    update public.transactions set hidden = true
+    where account_id in (${accountId(GERMAN)}, ${accountId("5555")}) and not hidden
+      and type in ('spending', 'split') and posted_on >= '${LAST}-01'
+    returning id`);
+  hiddenHere = found === "" ? [] : found.split("\n");
+}
+
+function showHiddenAgain(): void {
+  if (hiddenHere.length === 0) return;
+  const ids = hiddenHere.map((row) => `'${row}'`).join(", ");
+  sql(`update public.transactions set hidden = false where id in (${ids})`);
+  hiddenHere = [];
+}
+
 function takeAllOut(): void {
   setCountries("us-and-germany");
+  showHiddenAgain();
   takeRowsOut(ROWS);
   sql(`delete from public.fx_rates where ${RATES_OF_MONTHS}`);
 }
@@ -74,8 +97,9 @@ function addOldMonths(): void {
   sql(`insert into public.fx_rates (user_id, rate_date, base, quote, rate) values ${rates.join(", ")}`);
 }
 
-/** €100.00 in each month, at 1.10 and then 1.05. No other German row on the seed's months counts. */
+/** €100.00 in each month, at 1.10 and then 1.05, and no other German row that counts. */
 function addNewestMonths(): void {
+  hideGermanSpending();
   const market = { lastFour: GERMAN, minor: -10_000, description: "MUSTER FLOW MARKT", category: "Groceries" };
   addRows([
     { ...market, id: ROWS[7], postedOn: `${LAST}-15`, euro: { rate: "1.10", baseMinor: -11_000 } },

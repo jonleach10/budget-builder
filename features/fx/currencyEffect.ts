@@ -52,9 +52,13 @@ function atRateOf({ eur, usd }: EurosInUsd, amount: number): number {
 /**
  * The average of the rates locked on the month's German rows, in ten-thousandths
  * of a dollar, or null when there's none. It's for showing, and never feeds back
- * into a money value. Each row weighs in by its size, so the average is always
- * between rates the rows really got. Dollars over euros net of refunds isn't: a
- * refund that nearly cancels the month can make that $6.05, or below zero.
+ * into a money value. Each row weighs in by its size, so the average is between
+ * rates the rows really got. Dollars over euros net of refunds isn't: a refund that
+ * nearly cancels the month can make that $6.05, or below zero.
+ *
+ * It comes from each row's dollars, which import rounded to the cent. That can move
+ * it past the rows' own rates in a month of a few euros, and not to be seen from
+ * about €100.00.
  */
 export function averageRate({ germany }: MonthSpent): number | null {
   if (germany === null || germany.bank.eur === 0) return null;

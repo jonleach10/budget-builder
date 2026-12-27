@@ -313,7 +313,7 @@ describe("Since Last Month", () => {
 
     expect(html).toMatch(/tabular-nums text-muted-foreground">\$0\.00</);
     expect(html).toMatch(/tabular-nums text-moon-mist">-\$880\.00</);
-    expect(html).not.toMatch(/ember|teal/);
+    expect(html).not.toMatch(/text-ember|text-deep-teal/);
   });
 
   it("shows only the message when there's nothing to compare", () => {

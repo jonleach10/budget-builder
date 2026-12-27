@@ -97,17 +97,23 @@ function ratesCaption(rate: number | null, lastRate: number | null, { month, las
 }
 
 /**
- * Says what the rate did, when the rates shown say the same. They can disagree
- * with the amount, such as in a month with more refunds than spending, or by the
- * cent that rounding at import leaves. Then the amount stands without it.
+ * €100.00, the fewest euros in each month to say which way the rate went. The rates
+ * come from dollars rounded to the cent at import. On a row of €1.10 that cent moves
+ * the rate by more than a month often does.
  */
-function hintFor(
-  effect: number,
-  rate: number | null,
-  lastRate: number | null,
-  last: string,
-): string | null {
+const ENOUGH_EUROS = 10_000;
+
+const eurosIn = ({ germany }: MonthSpent): number => germany?.bank.eur ?? 0;
+
+/**
+ * Says what the rate did, when the rates shown say the same. They can disagree
+ * with the amount, such as in a month with more refunds than spending. Then the
+ * amount stands without it.
+ */
+function hintFor(effect: number, now: MonthSpent, before: MonthSpent, last: string): string | null {
+  const [rate, lastRate] = [averageRate(now), averageRate(before)];
   if (rate === null || lastRate === null || effect === 0) return null;
+  if (Math.min(eurosIn(now), eurosIn(before)) < ENOUGH_EUROS) return null;
   if (Math.sign(effect) !== Math.sign(rate - lastRate)) return null;
   const [cost, did] = effect > 0 ? ["more", "raised"] : ["fewer", "lowered"];
   return `The euro cost ${cost} dollars than in ${nameOf(last)}, which ${did} Spent by ${money(Math.abs(effect))}.`;
@@ -141,7 +147,7 @@ function shownChange(now: MonthSpent, before: MonthSpent, months: Months): Shown
         ]
       : [],
     leftOut: leftOutText(hasUs, hasGermany),
-    hint: hintFor(currencyEffect, rate, lastRate, last),
+    hint: hintFor(currencyEffect, now, before, last),
   };
 }
 

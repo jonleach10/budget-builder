@@ -349,7 +349,7 @@ The saved ECB rate for the first day of a month, or the latest one in the seven 
 _In code_: `findRate` for the date `${month}-01`.
 
 **Average rate**:
-The average of the locked rates on a month's German rows that count in Spent, weighted by each row's size, a refund's included. So it's always between rates the rows really got, and a refund can't distort it. It comes from the bank's own amounts, the whole of a split row and of one that was paid back. Overview shows it to four decimals and never stores it.
+The average of the locked rates on a month's German rows that count in Spent, weighted by each row's size, a refund's included. So it's between rates the rows really got, and a refund can't distort it. It comes from dollars rounded to the cent, which can move it a little in a month with under €100.00 of rows. The card then doesn't say which way the euro went. It comes from the bank's own amounts, the whole of a split row and of one that was paid back. Overview shows it to four decimals and never stores it.
 _Avoid_: exchange rate, first-of-month rate
 _In code_: `averageRate`, from `bank` on `MonthSpent`.
 

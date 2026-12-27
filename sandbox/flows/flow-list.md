@@ -375,7 +375,7 @@ A lost connection still says "The server can't be reached. Check your connection
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
-- **Changes**: €100.00 on Sandbox Girokonto last month at 1.10, and €100.00 this month at 1.05, put straight into the database and taken out again. Countries is switched to US Only for step 2, and back after it.
+- **Changes**: €100.00 on Sandbox Girokonto last month at 1.10, and €100.00 this month at 1.05, put straight into the database and taken out again. German rows that other flows typed as Spending in those months are hidden, and shown again after. Countries is switched to US Only for step 2, and back after it.
 - **Start**: `/`, in Combined, for the current month.
 - **Automated in**: `sinceLastMonth.spec.ts`.
 

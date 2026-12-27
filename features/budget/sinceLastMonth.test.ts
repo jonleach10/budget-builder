@@ -249,6 +249,31 @@ describe("the hint", () => {
     expect(change.hint).toBeNull();
   });
 
+  it("isn't there when one month has too few euros for its rate to be sure", () => {
+    // €1.10 at 1.0837 is saved as $1.19, which makes it 1.0818. So the euro looks
+    // dearer in October, at 1.0825, when it was cheaper.
+    const small = [germanRow("2026-09-08", -110, "1.0837")];
+    const change = changeOf([germanRow("2026-10-08", -200000, "1.0825")], small);
+
+    expect(change.lines.at(-1)).toMatchObject({
+      amount: "+$1.36",
+      caption: "The euro averaged $1.0825 in October and $1.0818 in September.",
+    });
+    expect(change.hint).toBeNull();
+  });
+
+  it.each([
+    [-9999, false],
+    [-10000, true],
+  ])("with %i cents in each month is there: %s", (minor, isThere) => {
+    const change = changeOf(
+      [germanRow("2026-10-08", minor, "1.05")],
+      [germanRow("2026-09-08", minor, "1.10")],
+    );
+
+    expect(change.hint !== null).toBe(isThere);
+  });
+
   it("isn't there for a cent of rounding at rates that look the same", () => {
     // Each €0.05 is $0.054 at 1.08, saved as $0.05, so two of them come out a cent short.
     const now = [-100000, -5, -5].map((minor) => germanRow("2026-10-03", minor, "1.08"));
