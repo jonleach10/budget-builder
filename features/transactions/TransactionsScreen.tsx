@@ -544,6 +544,31 @@ function HeaderMonthControl({
   );
 }
 
+/** The month's rows as the list shows them, with a sent edit applied and the filters. */
+function useShownRows(
+  { lines: stored, categories }: TransactionsScreenData,
+  filters: TransactionFilters,
+  month: string,
+) {
+  // A saved edit shows in the list as it's sent, and lasts until the server's
+  // rows arrive. A failed save drops it, and the stored row shows again.
+  const [shownLines, showEdit] = useOptimistic(
+    stored,
+    (lines: readonly TransactionLine[], change: RowEditChange) =>
+      withRowEdit(lines, change, categories),
+  );
+
+  // The controls follow each keystroke at once. The rows follow the deferred
+  // filters, which React lets a newer keystroke interrupt, so typing on a phone
+  // doesn't wait for a long month's rows.
+  const shownFilters = useDeferredValue(filters);
+  const view = useMemo(
+    () => transactionsView(shownLines, shownFilters, month),
+    [shownLines, shownFilters, month],
+  );
+  return { ...view, showEdit };
+}
+
 function ReadyTransactions({
   month,
   screen,
@@ -558,22 +583,7 @@ function ReadyTransactions({
   // It's about one month.
   const { message, show, region } = useNotice<NoticeMessage & { month: string }>();
   const showDone = (text: string) => show({ tone: "done", text, month });
-  // A saved edit shows in the list as it's sent, and lasts until the server's
-  // rows arrive. A failed save drops it, and the stored row shows again.
-  const [shownLines, showEdit] = useOptimistic(
-    screen.lines,
-    (lines: readonly TransactionLine[], change: RowEditChange) =>
-      withRowEdit(lines, change, screen.categories),
-  );
-
-  // The controls follow each keystroke at once. The rows follow the deferred
-  // filters, which React lets a newer keystroke interrupt, so typing on a phone
-  // doesn't wait for a long month's rows.
-  const shownFilters = useDeferredValue(filters);
-  const { lines, subtitle, empty } = useMemo(
-    () => transactionsView(shownLines, shownFilters, month),
-    [shownLines, shownFilters, month],
-  );
+  const { lines, subtitle, empty, showEdit } = useShownRows(screen, filters, month);
   const selection = useRowSelection(month, lines);
   // Looked up each time, so a save that partly lands shows what's now stored.
   // The dialogs read the stored row, never the one being saved.
@@ -585,10 +595,7 @@ function ReadyTransactions({
       title="Transactions"
       subtitle={subtitle}
       action={
-        <HeaderMonthControl
-          month={month}
-          hrefFor={(to) => transactionsHref(to, filters)}
-        />
+        <HeaderMonthControl month={month} hrefFor={(to) => transactionsHref(to, filters)} />
       }>
       {empty?.kind === "month" ? (
         <EmptyMonth title={empty.title} text={empty.text} />
