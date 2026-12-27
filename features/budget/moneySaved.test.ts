@@ -91,6 +91,21 @@ describe("Money Saved", () => {
     expect(await moneySaved(typed)).toBe("$250.00");
   });
 
+  // Known limits, which the owner is told of: nothing stored links a move's two
+  // rows once one of them is typed Saved.
+  it.each([
+    ["twice when only its checking side is typed Saved", "move-out", "$500.00"],
+    ["not at all when only its savings side is, like money back from brokerage", "move-in", "$0.00"],
+  ])("counts a move %s", async (_how, savedId, total) => {
+    const typed = move.map((row) => ({
+      ...row,
+      type: row.id === savedId ? "saved" : row.type,
+      transfer_pair_id: null,
+    }));
+
+    expect(await moneySaved(typed)).toBe(total);
+  });
+
   it("falls when money moves from savings back to checking", async () => {
     const back = [
       storedRow("back-out", { ...onSavings, minor: -40000, type: "transfer" }),

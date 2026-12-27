@@ -32,7 +32,13 @@ function firstDayOf(month: string): string {
   return `${name} 1, ${year}`;
 }
 
-const START = firstDayOf(monthsAgo(11));
+/** The app's 12 months end at the current month in UTC, which can still be last month's by this machine's calendar. */
+function trendStart(): string {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1)).toISOString().slice(0, 7);
+}
+
+const START = firstDayOf(trendStart());
 
 /** $500.00 into brokerage, and €100.00 into the German savings account at 1.08, both last month. */
 function addMoves(): void {
@@ -110,6 +116,9 @@ for (const width of WIDTHS) {
         "Savings",
         "Brokerage",
       ]);
+      await expect(
+        trend.getByRole("table", { name: "Income, Spending, Savings and Brokerage by month", exact: true }),
+      ).toBeVisible();
       const tableRow = trend.getByRole("row").filter({ hasText: named(LAST) });
       await expect(tableRow.getByRole("cell").nth(2)).toHaveText("$8,009.36");
       await expect(tableRow.getByRole("cell").nth(3)).toHaveText("+$500.00");
