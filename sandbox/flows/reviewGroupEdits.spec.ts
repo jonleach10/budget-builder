@@ -47,14 +47,17 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("Save Row keeps the open group in its place, and the notice is about that row", async ({ page }) => {
-  // An Accept first, so there's an earlier count in the notice.
+  // An Accept first, so there's an earlier count in the notice. The bank pays
+  // interest on the 27th, so this group has one row more from that day on.
+  const interestRows = await countOf(page, "INTEREST PAYMENT");
+  expect(interestRows).toBeGreaterThan(1);
   await groupButton(page, "INTEREST PAYMENT").click();
   await merchants(page).getByLabel("Type").selectOption({ label: "Income" });
   await page.getByRole("button", { name: /^Accept \d+ Rows?$/ }).click();
   const skip = page.getByRole("button", { name: "Skip", exact: true });
   await expect(skip.or(page.getByText(/^\d+ rows? (was|were) saved\.$/))).toBeVisible();
   if (await skip.isVisible()) await skip.click();
-  await expect(page.getByRole("main").getByRole("status")).toHaveText("3 rows were saved.");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(`${interestRows} rows were saved.`);
 
   const name = "Beispiel Apotheke";
   await groupButton(page, name).click();
