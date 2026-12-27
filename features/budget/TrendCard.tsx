@@ -56,16 +56,20 @@ export function TrendTable({
   );
 }
 
+// Joins names as "A, B and C".
+const NAMES = new Intl.ListFormat("en-GB");
+
 /** One table for both charts. The note is above it, because it says what Savings and Brokerage are. */
 function BothTables({ layout, savings }: { layout: ChartLayout; savings: SavingsTrend }) {
+  const both = sideBySide(layout, savings.layout);
   return (
     <>
       <p className="max-w-[620px] px-4 pb-3 text-caption text-muted-foreground md:px-6">
         {savings.note}
       </p>
       <TrendTable
-        layout={sideBySide(layout, savings.layout)}
-        caption="Income, spending and savings by month"
+        layout={both}
+        caption={`${NAMES.format(both.series.map(({ label }) => label))} by month`}
       />
     </>
   );

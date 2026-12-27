@@ -5,7 +5,13 @@ import {
   type ChartLayout,
   type ChartValue,
 } from "@/features/budget/lineChartLayout";
-import { firstDayName, lastDayOf, monthName, shortMonthName } from "@/features/budget/months";
+import {
+  firstDayName,
+  lastDayOf,
+  monthName,
+  shortDateAsOf,
+  shortMonthName,
+} from "@/features/budget/months";
 import type { BudgetView } from "@/features/budget/screenParams";
 import { convertMoney } from "@/features/fx/convertMoney";
 import { newestRate, type RatesByDate } from "@/features/fx/findRate";
@@ -89,6 +95,17 @@ function balanceSentence(months: readonly string[], ends: readonly MonthEnd[], s
   return `Savings shows month-end balances from ${monthName(months[start])}, ${first}.`;
 }
 
+/**
+ * Says up to which day the balances are known, once that's before the current
+ * month. With several accounts it's the oldest one's day, as on the tile, so an
+ * old figure never reads as a new month's.
+ */
+function knownUpTo(newest: readonly AccountBalance[], current: string): string {
+  const oldest = newest.flatMap(({ balance }) => (balance === null ? [] : [balance.on])).sort()[0];
+  if (oldest.slice(0, 7) >= current) return "";
+  return ` They're known up to ${shortDateAsOf(oldest, current)}, so later months repeat the last ones.`;
+}
+
 function runningTotal(values: readonly number[]): number[] {
   return values.map((_, index) => sumMinor(values.slice(0, index + 1)));
 }
@@ -111,17 +128,18 @@ function savingsLine(
   const at = balancesAt({ accounts: shown, ...stored });
   const ends = months.map((month) => monthEnd(view, at(lastDayOf(month)), rates, lastDayOf(month)));
   const start = ends.findIndex(isFigure);
+  const last = months.length - 1;
+  const newest = at(lastDayOf(months[last]));
   const line = { key: "savings", label: "Savings", color: "chart-3" } as const;
   if (start !== -1) {
     return {
       balances: true,
-      sentence: balanceSentence(months, ends, start),
+      sentence: balanceSentence(months, ends, start) + knownUpTo(newest, months[last]),
       series: { ...line, values: ends.map((end) => (isFigure(end) ? end : BEFORE_THE_LINE[end])) },
     };
   }
 
-  const last = months.length - 1;
-  const names = missingNames(view, shown, at(lastDayOf(months[last])));
+  const names = missingNames(view, shown, newest);
   const why =
     ends[last] === "no-rate"
       ? "no EUR rate was found"
