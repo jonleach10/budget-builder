@@ -200,7 +200,7 @@ function toLine({ series, account, yearly }: Shown, context: Context): Recurring
   };
 }
 
-/** Counts and adds up what's in the total alone, and says what isn't. */
+/** Counts and adds up what's in the total alone, and says once of each other charge why it isn't. */
 function summaryOf(shown: readonly Shown[], view: BudgetView): RecurringSummary {
   const currency = viewCurrency(view);
   const counted = shown.filter(({ series }) => series.counted);
@@ -216,7 +216,11 @@ function summaryOf(shown: readonly Shown[], view: BudgetView): RecurringSummary 
     notes: [
       ...totalNotes({
         varying,
-        noType: count(({ status, latest }) => status !== "stopped" && latest.type === null),
+        noType: count(
+          ({ status, outOfDate, latest }) =>
+            status !== "stopped" && !outOfDate && latest.type === null,
+        ),
+        outOfDate: count(({ outOfDate }) => outOfDate),
         stopped: count(({ status }) => status === "stopped"),
       }),
       ...(counted.some(({ series }) => series.yearly.currency !== currency) ? [EURO_CHARGES] : []),

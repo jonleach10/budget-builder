@@ -61,7 +61,7 @@ function ChargeName({ line: { href, title, bankText, next } }: { line: Recurring
         href={href}
         className={cn(
           LINK,
-          "inline-flex min-h-11 items-center [overflow-wrap:anywhere] md:min-h-0",
+          "inline-flex min-h-11 items-center [overflow-wrap:anywhere] xl:min-h-0",
           next === null ? "text-muted-foreground" : "text-foreground",
         )}>
         {title}
@@ -162,9 +162,13 @@ function GroupHint({ group: { lines, note } }: { group: RecurringGroup }) {
   );
 }
 
+/**
+ * For windows wide enough for all six columns beside the sidebar. In a narrower one the
+ * yearly cost, which the page is about, would start out of view, so that has the cards.
+ */
 function ChargesTable({ groups }: { groups: readonly RecurringGroup[] }) {
   return (
-    <div className="hidden overflow-x-auto md:block">
+    <div className="hidden overflow-x-auto xl:block">
       <table className="w-full min-w-[900px] table-fixed text-body-sm tabular-nums">
         <caption className="sr-only">Recurring charges</caption>
         <thead className="border-t border-border bg-background text-caption text-muted-foreground">
@@ -200,7 +204,7 @@ function ChargesTable({ groups }: { groups: readonly RecurringGroup[] }) {
 function ChargeCard({ line }: { line: RecurringLine }) {
   const { cadence, account, category, details, yearly, next, flags } = line;
   return (
-    <li className={cn("px-4 py-2", next === null && "text-muted-foreground")}>
+    <li className={cn("px-4 py-2 md:px-6", next === null && "text-muted-foreground")}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <ChargeName line={line} />
@@ -218,10 +222,10 @@ function ChargeCard({ line }: { line: RecurringLine }) {
 
 function ChargeCards({ groups }: { groups: readonly RecurringGroup[] }) {
   return (
-    <div className="text-body-sm tabular-nums md:hidden">
+    <div className="text-body-sm tabular-nums xl:hidden">
       {groups.map((group) => (
         <Fragment key={group.title}>
-          <h3 className="border-y border-border bg-frost-wash px-4 py-2.5 text-caption font-medium text-moon-mist">
+          <h3 className="border-y border-border bg-frost-wash px-4 py-2.5 text-caption font-medium text-moon-mist md:px-6">
             {group.title}
             <GroupHint group={group} />
           </h3>

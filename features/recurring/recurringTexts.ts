@@ -27,10 +27,12 @@ function sentence(count: number, one: string, many: string): string[] {
 export function totalNotes({
   varying,
   noType,
+  outOfDate,
   stopped,
 }: {
   varying: number;
   noType: number;
+  outOfDate: number;
   stopped: number;
 }): string[] {
   return [
@@ -43,6 +45,11 @@ export function totalNotes({
       noType,
       "charge has no type yet, so it isn't counted.",
       "charges have no type yet, so they aren't counted.",
+    ),
+    ...sentence(
+      outOfDate,
+      "charge is past its date, and its account has no newer rows, so it isn't counted.",
+      "charges are past their dates, and their accounts have no newer rows, so they aren't counted.",
     ),
     ...sentence(stopped, "stopped charge isn't counted.", "stopped charges aren't counted."),
   ];

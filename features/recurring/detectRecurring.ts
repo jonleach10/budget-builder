@@ -3,7 +3,7 @@ import { merchantKey } from "@/features/categorize/pastCategories";
 import { addDays } from "@/features/fx/dates";
 import { rowTitle, type RowTitle } from "@/features/transactions/rowTitle";
 import { sumMinor, type Money } from "@/lib/money";
-import { daysBetween, medianDay, nextMonthly, yearAfter } from "./calendar";
+import { daysBetween, middleDay, nextMonthly, yearAfter } from "./calendar";
 
 /**
  * Finds the charges that come every month or every year, from stored rows and today's
@@ -44,13 +44,18 @@ export type RecurringSeries = {
   varies: boolean;
   nextExpected: string;
   status: Status;
+  /**
+   * Not imported for so long that it would have stopped by now. Its account may have
+   * ended, such as a card that was replaced, and the same charge can be on the new one.
+   */
+  outOfDate: boolean;
   priceChange: { from: Money; to: Money } | null;
   /** Missed, or a price change that's still news. */
   needsLook: boolean;
   yearly: Money;
   /** The same from the USD amounts locked on the charges. */
   yearlyBase: Money;
-  /** In the yearly total: it hasn't stopped, and its latest charge has a type. */
+  /** In the yearly total: it hasn't stopped, isn't out of date, and its latest charge has a type. */
   counted: boolean;
 };
 
@@ -175,11 +180,14 @@ type Prices = { varies: boolean; changed: boolean };
 
 /**
  * A price that moved once is a fixed one that changed. It's news while the changed charge
- * is the latest. A price that moved more than once lately is one that varies. A yearly
- * charge is never called varying: its latest amount is the best guess at the next.
+ * is the latest. A price that moved more than once lately is one that varies. The first
+ * charge can be a trial at its own price, so once there are enough others, the step from
+ * it isn't a move. A yearly charge is never called varying: its latest amount is the best
+ * guess at the next.
  */
 function pricesOf(amounts: readonly number[], cadence: Cadence): Prices {
-  const recent = amounts.slice(-PRICE_CHARGES);
+  const settled = amounts.length > MONTHLY.fewestCharges ? amounts.slice(1) : amounts;
+  const recent = settled.slice(-PRICE_CHARGES);
   const moves = recent.slice(1).map((amount, index) => !samePrice(recent[index], amount));
   const varies = cadence === "monthly" && moves.filter(Boolean).length > 1;
   return { varies, changed: !varies && moves[moves.length - 1] };
@@ -214,7 +222,8 @@ function datesOf(run: readonly RecurringRow[], { cadence, tolerance }: CadenceRu
     const next = yearAfter(latest);
     return { next, stoppedAfter: addDays(next, YEARLY_STOPPED_DAYS) };
   }
-  const usualDay = medianDay(dates);
+  // The last three alone, because a charge every 28 days moves back a little each month.
+  const usualDay = middleDay(dates.slice(-MONTHLY.fewestCharges));
   const next = nextMonthly(latest, usualDay);
   return { next, stoppedAfter: addDays(nextMonthly(next, usualDay), tolerance) };
 }
@@ -256,6 +265,8 @@ function toSeries(
   const { varies, changed } = pricesOf(amounts, cadence);
   const dates = datesOf(run, rule);
   const status = statusOf(dates, tolerance, days);
+  const outOfDate = status === "not-imported" && days.today > dates.stoppedAfter;
+  const isCurrent = status !== "stopped" && !outOfDate;
   const isNews =
     cadence === "monthly" || days.today <= addDays(latest.posted_on, YEARLY_NEWS_DAYS);
   const money = (minor: number): Money => ({ minor, currency });
@@ -276,14 +287,15 @@ function toSeries(
     varies,
     nextExpected: dates.next,
     status,
+    outOfDate,
     priceChange: changed ? { from: money(before), to: money(now) } : null,
-    needsLook: status === "missed" || (changed && isNews && status !== "stopped"),
+    needsLook: status === "missed" || (changed && isNews && isCurrent),
     yearly: money(yearlyCost(amounts, cadence, varies)),
     yearlyBase: {
       minor: yearlyCost(run.map((row) => -row.base_amount_minor), cadence, varies),
       currency: base_currency,
     },
-    counted: status !== "stopped" && latest.type !== null,
+    counted: isCurrent && latest.type !== null,
   };
 }
 

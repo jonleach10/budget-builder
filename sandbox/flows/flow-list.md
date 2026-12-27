@@ -353,7 +353,7 @@ A lost connection still says "The server can't be reached. Check your connection
 3. Open last month in Germany.
 4. Open last month in Combined.
 
-**Result**: in step 1 Money Saved is $1,503.12: $500.00 into brokerage and the $1,003.12 the savings account gained. The $250.00 of that from Checking counts once. The note says that Savings shows month-end balances, from which month and why, and that Brokerage shows money moved in, with the day the 12 months start, and not market value. The tooltip has $8,009.36 for Savings and +$500.00 for Brokerage, whose line is dashed. Step 2 shows one table with Income, Spending, Savings and Brokerage, and the same note. In step 3 Money Saved is €100.00, and there's no Brokerage line. Savings shows the change since the 12 months started, with a plus sign, and the note says it's because Sandbox Commerzbank Savings has no balance yet. In step 4 Money Saved is $1,611.12, with the €100.00 as $108.00, and the note says Savings shows the change because Germany has no balance yet. The page never scrolls sideways.
+**Result**: in step 1 Money Saved is $1,503.12: $500.00 into brokerage and the $1,003.12 the savings account gained. The $250.00 of that from Checking counts once. The note says that Savings shows month-end balances, with their first month and why when they start partway through the 12, and their last day when the current month has none, and that Brokerage shows money moved in, with the day the 12 months start, and not market value. The tooltip has $8,009.36 for Savings and +$500.00 for Brokerage, whose line is dashed. Step 2 shows one table with Income, Spending, Savings and Brokerage, and the same note. In step 3 Money Saved is €100.00, and there's no Brokerage line. Savings shows the change since the 12 months started, with a plus sign, and the note says it's because Sandbox Commerzbank Savings has no balance yet. In step 4 Money Saved is $1,611.12, with the €100.00 as $108.00, and the note says Savings shows the change because Germany has no balance yet. The page never scrolls sideways.
 
 ### OVR-08 What changed since last month
 
@@ -2772,7 +2772,7 @@ What the page says of a charge depends on the day, so these flows put rows of th
 
 1. Read the summary, then the list.
 
-**Result**: the gym is under Needs a Look, with "Expected ..., not charged" and the date. The meal kit is muted under Stopped at the end, with "No charge since ..." and no yearly cost. The storage is under Recurring, says "Needs Review", which opens the Review Inbox, and "Not in the total". Only the gym's $504.00 is added to the total. The summary says that a stopped charge, and one with no type yet, aren't counted.
+**Result**: the gym is under Needs a Look, with "Expected ..., not charged" and the date. The meal kit is muted under Stopped at the end, with "No charge since ..." and no yearly cost. The storage is under Recurring, says "Needs Review", which opens the Review Inbox on a desktop, and "Not in the total". Only the gym's $504.00 is added to the total. The summary says that a stopped charge, and one with no type yet, aren't counted.
 
 ### REC-06 A charge's rows in Transactions
 
