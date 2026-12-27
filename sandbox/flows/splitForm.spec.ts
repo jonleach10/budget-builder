@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { loseNextReply } from "./heldSaves.ts";
+import { holdNextSave, loseNextReply } from "./heldSaves.ts";
 import { addRows, choosePayments, monthsAgo, splitRow, sql, takeRowsOut, USER } from "./ownerRows.ts";
 import { expect, test, type Locator, type Page } from "./test.ts";
 import { DESKTOP, expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
@@ -117,6 +117,8 @@ for (const width of WIDTHS) {
       const dialog = form(page);
       const button = (name: string) => dialog.getByRole("button", { name, exact: true });
       const save = button("Save Split");
+      // Not in the first label, which the earlier bills may fill in under the owner's hands.
+      await expect(button("Add Part")).toBeFocused();
 
       await expect(dialog).toContainText("Filled in 2 parts from earlier bills.");
       await expect(dialog.getByText("can't be loaded")).toHaveCount(0);
@@ -180,6 +182,7 @@ for (const width of WIDTHS) {
       await editRow.getByRole("button", { name: "Edit Split..." }).click();
       const dialog = form(page);
       await expect(dialog).toContainText("Everything is split");
+      await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
       await dialog.getByLabel("Label of part 2").fill("Musicbox Duo");
       await dialog.getByLabel("Amount of part 2, Musicbox Duo").fill("14.99");
       await dialog.getByRole("button", { name: "Add What's Left" }).click();
@@ -199,7 +202,7 @@ for (const width of WIDTHS) {
       await dialog.getByRole("button", { name: "Remove Split..." }).click();
       const question = page.getByRole("alertdialog", { name: "Remove Split" });
       await expect(question).toContainText(
-        "This deletes all 4 parts, with their labels, categories and trips. The row goes back to the Review Inbox as Spending with no category.",
+        "This deletes all 4 parts, with their labels and categories. The row goes back to the Review Inbox as Spending with no category.",
       );
       await picture(page, shotName("spl-11-remove", width));
       await question.getByRole("button", { name: "Remove Split" }).click();
@@ -263,10 +266,25 @@ test.describe("at desktop width", () => {
     await expect(music).toHaveValue("17.99");
     await expect(save).toBeFocused();
 
+    // "16.99" passes through "16.", which is only wrong once the owner stops there.
+    const notAnAmount = dialog.getByText("Enter an amount such as 450.00.");
+    await music.fill("");
+    await music.pressSequentially("16.");
+    await expect(dialog).toContainText("Left to split$17.99");
+    await expect(notAnAmount).toHaveCount(0);
+    await music.blur();
+    await expect(notAnAmount).toBeVisible();
     await music.fill("16.99");
+    await expect(notAnAmount).toHaveCount(0);
+
+    // With a category missing, that's what's next.
+    const category = dialog.getByLabel("Category of part 2, Musicbox Family");
+    await category.selectOption({ label: "Select a category" });
     await dialog.getByRole("button", { name: "Spread What's Left" }).click();
     await expect(dialog.getByLabel("Amount of part 1, Cloud Storage 200 GB")).toHaveValue("3.14");
     await expect(music).toHaveValue("17.84");
+    await expect(category).toBeFocused();
+    await category.selectOption({ label: "Entertainment" });
     await expect(dialog).toContainText("Everything is split");
 
     await music.fill("17.85");
@@ -349,11 +367,21 @@ test.describe("at desktop width", () => {
     await dialog.getByLabel("Category of part 3").selectOption({ label: "Health" });
     splitRow(BILL, [["Another tab", -3_000, "Travel"], [null, -796, null]]);
 
-    await dialog.getByRole("button", { name: "Save Split" }).click();
-    await expect(
-      dialog.getByRole("alert").filter({ hasText: "has changed since you opened it" }),
-    ).toBeVisible();
+    const save = dialog.getByRole("button", { name: "Save Split" });
+    const refused = dialog.getByRole("alert").filter({ hasText: "has changed since you opened it" });
+    await save.click();
+    await expect(refused).toBeVisible();
     await picture(page, "spl-13-changed");
+    expect(storedParts()).toBe("Another tab -3000, - -796");
+
+    // The refusal refreshed the page behind the form, which now knows the other tab's
+    // split. The form still names the one it opened with.
+    await expect(page.getByText("2 Parts", { exact: true })).toHaveCount(1);
+    const again = await holdNextSave(page);
+    await save.click();
+    await again.sent;
+    await again.send();
+    await expect(refused).toBeVisible();
     expect(storedParts()).toBe("Another tab -3000, - -796");
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await page.getByRole("button", { name: `Edit Split of ${SHOP}` }).click();

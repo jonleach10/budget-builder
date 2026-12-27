@@ -170,6 +170,27 @@ describe("what the shop's bills bring", () => {
     expect(viewSplitForm(added).offered).toEqual([]);
   });
 
+  it("doesn't offer a suggestion again after it was renamed, and does once its part is gone", () => {
+    const form = learnt(TWO_BILLS);
+    const { key } = form.parts[0];
+    const renamed = after(form, { do: "name", key, name: "Cloud Storage 2 TB" });
+    const offered = (of: SplitForm) => viewSplitForm(of).offered.map(({ part }) => part.name);
+
+    expect(offered(renamed)).toEqual(["Paper Notes"]);
+    expect(offered(after(renamed, { do: "remove", key }))).toEqual(["Cloud Storage 200 GB", "Paper Notes"]);
+  });
+
+  it("doesn't offer one with no name again after its amount changed", () => {
+    const parts: PartSample[] = [[null, -1000, "shopping"], ["Scarf", -400, "shopping"]];
+    const bills = historyOf({ "2026-10-15": parts, "2026-11-14": parts });
+    const form = learnt(bills, newForm({ ...BILL, amount: { minor: -1500, currency: "USD" } }));
+
+    const given = after(form, { do: "give", key: form.parts[0].key });
+    expect(amountsIn(given)).toEqual(["11.00", "4.00"]);
+    expect(viewSplitForm(given).offered).toEqual([]);
+    expect(viewSplitForm(after(form, { do: "spread" })).offered).toEqual([]);
+  });
+
   it("only offers once the owner has typed, and keeps what they typed", () => {
     const typing = newForm();
     const form = learnt(
@@ -267,7 +288,7 @@ describe("amounts", () => {
     ["", null],
     ["0", "Enter an amount above 0.00."],
     ["0.00", "Enter an amount above 0.00."],
-    ["-3", "Enter an amount of 0.00 or more."],
+    ["-3", "Enter an amount above 0.00."],
     ["abc", "Enter an amount such as 450.00."],
     ["1.999", "Enter an amount such as 450.00."],
     ["99999999", "Enter 10,000,000.00 or less."],
@@ -374,6 +395,25 @@ describe("Add Here", () => {
 
   it("isn't offered under a part typed by hand", () => {
     expect(canTake(withAmounts(["30.00", "7.00"]))).toEqual([false, false]);
+  });
+});
+
+describe("where focus goes when a button settled the amounts", () => {
+  const charge = { ...BILL, amount: { minor: -3247, currency: "USD" } };
+  const ready = withAmounts(["10.00", "20.00"], charge);
+  const [, second] = ready.parts;
+
+  it("is Save, or the first category that's still missing", () => {
+    expect(after(ready, { do: "spread" }).focus).toEqual({ to: "save" });
+
+    const unsorted = after(ready, { do: "choice", key: second.key, choice: "" });
+    expect(after(unsorted, { do: "spread" }).focus).toEqual({ to: "category", key: second.key });
+  });
+
+  it("is Add Part while there's still something left", () => {
+    const [{ part }] = viewSplitForm(learnt(TWO_BILLS)).offered;
+
+    expect(after(learnt(TWO_BILLS), { do: "addSuggested", part }).focus).toEqual({ to: "add" });
   });
 });
 

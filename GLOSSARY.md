@@ -253,7 +253,7 @@ _Avoid_: left over (that's a reimbursement's), remainder
 _In code_: `left` from `checkSplit` and from `viewSplitForm`, `spreadLeft`.
 
 **Due**:
-Said of a purchase last seen on an earlier bill from the same shop 25 to 35 days ago, or 350 to 380 days for a yearly one. A due purchase is filled in if it was on last month's bill and on one a month before that. Otherwise it's only offered, as a yearly one and a whole bill with no name always are. One as large as the charge is never suggested, because a split needs two parts. The same purchase means the same name, ignoring capitals and extra spaces. With no name, it means the same amount and category.
+Said of a purchase last seen on an earlier bill from the same shop 25 to 35 days ago, or 350 to 380 days for a yearly one. A due purchase is filled in if it was on last month's bill and on one a month before that. Otherwise it's only offered, as a yearly one always is. Three are never suggested: one that's also on a bill up to 24 days later, because this month's is there, one as large as the charge, because a split needs two parts, and a whole bill with no label, because it can hold several purchases. The same purchase means the same name, ignoring capitals and extra spaces. With no name, it means the same amount and category.
 _Avoid_: recurring, expected
 _In code_: `suggestParts`, with `filledIn` and `offered`. `loadShopBills` reads the bills it goes by. `choiceForName` gives the category a typed name had on any of the shop's bills, due or not.
 

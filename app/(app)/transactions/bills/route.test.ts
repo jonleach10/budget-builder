@@ -75,10 +75,13 @@ describe("the address of a shop's bills", () => {
     expectReports(reported, ["read-accounts"]);
   });
 
-  it.each(["", "?row=1", `?row=${ROW}`])("fails for a row it can't find: %j", async (query) => {
+  it.each(["", "?row=1", `?row=${ROW}`])("says 404 for a row it can't find: %j", async (query) => {
     useDatabase({ data: [] });
 
-    expect((await ask(query)).status).toBe(500);
+    const reply = await ask(query);
+
+    expect(reply.status).toBe(404);
+    expect(reply.headers.get("cache-control")).toBe("no-store");
     expectReports(takeReports().reported, []);
   });
 });

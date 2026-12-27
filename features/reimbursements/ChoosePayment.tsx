@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { glassField } from "@/components/ui/native-select";
 import { FieldError } from "@/components/ui/notice";
 import { currencyFor } from "@/features/budget/budget";
+import { useSettledError } from "@/hooks/use-settled-error";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/money";
 import {
@@ -85,7 +86,7 @@ function PaymentText({ payment: { shown, room, old } }: { payment: PaymentToChoo
 }
 
 function PartField({
-  part: { payment, text, edited, error, counts },
+  part: { payment, text, edited, error: problem, counts },
   currency,
   over,
   onType,
@@ -97,6 +98,7 @@ function PartField({
   onType: (text: string) => void;
 }) {
   const fieldId = useId();
+  const { error, typing } = useSettledError(problem);
   const { shown, room } = payment;
   // Amounts show dollars first, so only a part of dollars for dollars needs no currency.
   const inDollars = currency === currencyFor("US") && room.currency === currency;
@@ -118,6 +120,7 @@ function PartField({
           aria-invalid={error !== null || (over && edited) || undefined}
           aria-describedby={`${fieldId}-counts ${fieldId}-error`}
           onChange={(event) => onType(event.target.value)}
+          {...typing}
         />
         {edited && <Badge quiet>Edited</Badge>}
         <span id={`${fieldId}-counts`} className="text-caption text-moon-mist tabular-nums">

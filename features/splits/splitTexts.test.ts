@@ -82,6 +82,6 @@ it("says what was saved, and what goes with a removed split", () => {
   expect(splitSavedNotice("Dec 16", 4, true)).toBe("The split of the row from Dec 16 was saved.");
   expect(splitRemovedNotice("Dec 16")).toContain("It needs review again.");
   expect(removeText(3)).toBe(
-    "This deletes all 3 parts, with their labels, categories and trips. The row goes back to the Review Inbox as Spending with no category.",
+    "This deletes all 3 parts, with their labels and categories. The row goes back to the Review Inbox as Spending with no category.",
   );
 });

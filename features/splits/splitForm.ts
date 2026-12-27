@@ -29,12 +29,17 @@ export type DraftPart = {
   choice: string;
   /** Filled in from the name, so another name can fill in another. */
   isAutoChoice: boolean;
-  /** The earlier bills it was suggested from, newest first. Empty for any other part. */
+  /** What it was filled in from, whatever was typed over it since. Null for any other part. */
+  suggestion: SuggestedPart | null;
+  /** The earlier bills that suggestion was on, newest first. */
   seenOn: readonly string[];
 };
 
 /** Where focus goes when a button is replaced or its part is gone. A new object each time. */
-type Focus = { to: "part"; key: number } | { to: "add" } | { to: "save" };
+type Focus =
+  | { to: "part" | "category"; key: number }
+  | { to: "add" }
+  | { to: "save" };
 
 export type SplitForm = {
   bill: Bill;
@@ -87,6 +92,7 @@ function draft(key: number, fields: Fields = {}): DraftPart {
     amount: "",
     choice: "",
     isAutoChoice: false,
+    suggestion: null,
     seenOn: [],
     ...fields,
   };
@@ -147,11 +153,16 @@ type TypedAmount = {
   error: string | null;
 };
 
+const NOT_ABOVE_ZERO: TypedAmount = { minor: null, error: "Enter an amount above 0.00." };
+
 function typedAmount(text: string, bill: Bill): TypedAmount {
+  // A budget can be 0.00, so the shared check would ask for "0.00 or more".
+  if (text.trim().startsWith("-")) return NOT_ABOVE_ZERO;
+
   const check = checkAmount(text, bill.amount.currency);
   if (!check.ok) return { minor: null, error: check.message };
   if (check.minor === null) return { minor: null, error: null };
-  if (check.minor === 0) return { minor: null, error: "Enter an amount above 0.00." };
+  if (check.minor === 0) return NOT_ABOVE_ZERO;
   return { minor: bill.amount.minor < 0 ? -check.minor : check.minor, error: null };
 }
 
@@ -231,9 +242,19 @@ function isReady(form: SplitForm, { left, isComplete }: Sums): boolean {
   );
 }
 
-/** For a button that settles the amounts and goes away with that. */
-function thenSave(form: SplitForm): SplitForm {
-  return { ...form, focus: isReady(form, sumsOf(form)) ? { to: "save" } : { to: "add" } };
+/** What a button that settles the amounts leaves to do, because it goes away with that. */
+function nextStep(form: SplitForm): Focus {
+  const sums = sumsOf(form);
+  if (isReady(form, sums)) return { to: "save" };
+
+  const unsorted = form.parts.find(({ choice }) => choice === "");
+  return unsorted !== undefined && sums.left === 0 && sums.isComplete
+    ? { to: "category", key: unsorted.key }
+    : { to: "add" };
+}
+
+function thenNextStep(form: SplitForm): SplitForm {
+  return { ...form, focus: nextStep(form) };
 }
 
 function addPart(form: SplitForm, fields: Fields = {}): SplitForm {
@@ -269,6 +290,7 @@ function fromSuggestion(
     name: part.name ?? "",
     amount: plain(part.amount),
     choice: choiceOf(part, categoryIds),
+    suggestion: part,
     seenOn: history === null ? [] : datesSeen(part, bill, history),
   };
 }
@@ -278,7 +300,7 @@ function addSuggested(form: SplitForm, part: SuggestedPart): SplitForm {
   const empty = form.parts.find(isEmpty);
   const added =
     empty === undefined ? addPart(form, fields) : change(form, empty.key, fields);
-  return thenSave(added);
+  return thenNextStep(added);
 }
 
 function remove(form: SplitForm, key: number): SplitForm {
@@ -295,7 +317,7 @@ function remove(form: SplitForm, key: number): SplitForm {
 /** Changes amounts by position. Signed or not, because no field shows a sign. */
 function withAmounts(form: SplitForm, minors: readonly number[]): SplitForm {
   const { currency } = form.bill.amount;
-  return thenSave({
+  return thenNextStep({
     ...form,
     parts: form.parts.map((part, index) => ({
       ...part,
@@ -338,7 +360,7 @@ function give(form: SplitForm, key: number): SplitForm {
     minor: Math.abs(minor) + left,
     currency: form.bill.amount.currency,
   });
-  return thenSave(change(form, key, { amount }));
+  return thenNextStep(change(form, key, { amount }));
 }
 
 /** Only fills in a category that the owner hasn't chosen by hand. */
@@ -467,17 +489,23 @@ function partThatsOver({ parts }: SplitForm, { typed, left }: Sums): number | nu
   return matches.length === 1 ? matches[0] : null;
 }
 
-/** A purchase the form already has, by its name, isn't offered again. */
+/**
+ * A purchase the form already has isn't offered again: one that filled in a part,
+ * also after that part was renamed or got another amount, or one typed by hand.
+ */
 function offeredTo(form: SplitForm, { typed }: Sums): OfferedPart[] {
   const { bill, history, parts, isNew } = form;
   if (!isNew || history === null) return [];
 
   const { filledIn, offered } = suggestParts(bill, history);
-  const inForm = parts.map(({ name, choice }, index) => ({
-    name: hasText(name) ? name : null,
-    amount: { minor: typed[index].minor ?? 0, currency: bill.amount.currency },
-    ...choiceToPart(choice),
-  }));
+  const inForm = parts.flatMap(({ name, choice, suggestion }, index): SuggestedPart[] => {
+    const now = {
+      name: hasText(name) ? name : null,
+      amount: { minor: typed[index].minor ?? 0, currency: bill.amount.currency },
+      ...choiceToPart(choice),
+    };
+    return suggestion === null ? [now] : [now, suggestion];
+  });
   return [...filledIn, ...offered]
     .filter((part) => !inForm.some((mine) => isSamePurchase(mine, part)))
     .map((part) => ({ part, seenOn: datesSeen(part, bill, history) }));

@@ -2229,7 +2229,7 @@ The owner marks one in Edit Row, and chooses its payments there or under Reimbur
 3. In the sandbox's database, link $150.00 from someone else to the dinner. Click Save Payments.
 4. Click Save Payments again.
 
-**Result**: step 1 says the parts are $50.00 more than the reimbursement, and Save Payments is unavailable. Step 2 puts 100.00 back. Step 3 says the reimbursement wasn't linked and why, and the dinner now has $50.00 left to pay back and a part of 50.00. Step 4 stores that.
+**Result**: step 1 says the parts are $50.00 more than the reimbursement, and Save Payments is unavailable. An amount that isn't finished, such as 15., is only called wrong once its field loses focus. Step 2 puts 100.00 back. Step 3 says the reimbursement wasn't linked and why, and the dinner now has $50.00 left to pay back and a part of 50.00. Step 4 stores that.
 
 ### RMB-09 A failed or lost save in Choose Payment
 
@@ -2393,7 +2393,7 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 3. Click Add What's Left. Type Star Map, and select Personal, not in the budget.
 4. Click Save Split, then Show 4 Parts.
 
-**Result**: in step 1 the form has the two parts that were on both bills, with their amounts, categories and "Suggested: on the ... and ... bills". Paper Notes is offered as "Seen once". $17.98 is left, and Save Split is unavailable. In steps 2 and 3 the new part's label has focus at once, and $4.99, then nothing is left. In step 4 a notice says the row was split into 4 parts, and they show under the row in order. It took 8 clicks, with a menu counted as 2.
+**Result**: in step 1 focus is on Add Part, and the form has the two parts that were on both bills, with their amounts, categories and "Suggested: on the ... and ... bills". Paper Notes is offered as "Seen once". $17.98 is left, and Save Split is unavailable. In steps 2 and 3 the new part's label has focus at once, and $4.99, then nothing is left. In step 4 a notice says the row was split into 4 parts, and they show under the row in order. It took 8 clicks, with a menu counted as 2.
 
 ### SPL-10 Settle what's left or over
 
@@ -2404,11 +2404,11 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 - **Automated in**: `splitForm.spec.ts`, at desktop width.
 
 1. Click Split... on the third bill, then Add $1.00 Here under Musicbox Family.
-2. Change that amount back to 16.99, and click Spread What's Left.
+2. Change that amount back to 16.99, stopping at 16. on the way. Take its category away, and click Spread What's Left. Select the category again.
 3. Change it from 17.84 to 17.85, and click Take $0.01 Off the Largest Part.
 4. Click Add beside Paper Notes. Remove that part again, and click Save Split.
 
-**Result**: step 1 makes it $17.99, nothing is left, and Save Split has focus. Step 2 shares the dollar by size: $3.14 and $17.84. In step 3 the form first says it's $0.01 over, and then nothing is left. In step 4 it's over by $1.99, and the form says that Paper Notes is $1.99 and to remove it if it's no longer on the bill. The two parts are saved.
+**Result**: step 1 makes it $17.99, nothing is left, and Save Split has focus. In step 2, 16. is only called wrong once the field loses focus. The dollar is shared by size, $3.14 and $17.84, and focus goes to the missing category. In step 3 the form first says it's $0.01 over, and then nothing is left. In step 4 it's over by $1.99, and the form says that Paper Notes is $1.99 and to remove it if it's no longer on the bill. The two parts are saved.
 
 ### SPL-11 Change a split, and remove it
 
@@ -2422,7 +2422,7 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 2. Rename its second part and lower its amount to 14.99. Click Add What's Left and type Musicbox Family. Click Save Split.
 3. Click Edit Split... on the row, then Remove Split... and Remove Split.
 
-**Result**: in step 1 the form opens with the stored parts and suggests none. In step 2 the typed name brings its category from the other bill. Both dialogs close, and a notice says the split was saved. The renamed part is still in its trip, and no other part is in one. In step 3 a question says that the 4 parts go, with their labels, categories and trips, and that the row goes back to the Review Inbox. The row is then Spending with no category.
+**Result**: in step 1 the form opens with the stored parts and suggests none, with focus on Cancel. In step 2 the typed name brings its category from the other bill. Both dialogs close, and a notice says the split was saved. The renamed part is still in its trip, and no other part is in one. In step 3 a question says that the 4 parts go, with their labels and categories, and that the row goes back to the Review Inbox. The row is then Spending with no category.
 
 ### SPL-12 Split a row in the Review Inbox
 
@@ -2448,9 +2448,9 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 1. Hold the read of the earlier bills. Click Split... on the third bill, type Musicbox Family, and let the read through. Click Cancel.
 2. Lose that read. Click Split... again, fill in two parts by hand, and click Save Split.
 3. With the row not split again, fill in the form, lose the reply to Save Split, and click it again.
-4. With the row not split again, fill in the form. Split the row in the sandbox's database, as another tab would, and click Save Split.
+4. With the row not split again, fill in the form. Split the row in the sandbox's database, as another tab would, and click Save Split twice.
 
-**Result**: in step 1 the form can be used while it says it's looking at earlier bills. What was typed stays and gets its category, and the other purchases are only offered. In step 2 the form says that earlier bills can't be loaded and that the row can still be split by hand, and the split is saved. In step 3 the form stays open and says the server can't be reached. The second click closes it, and the parts are the ones stored the first time. In step 4 the save is refused, because the split has changed since the form opened. The other tab's parts are untouched, and opening the form again shows them.
+**Result**: in step 1 the form can be used while it says it's looking at earlier bills. What was typed stays and gets its category, and the other purchases are only offered. In step 2 the form says that earlier bills can't be loaded and that the row can still be split by hand, and the split is saved. In step 3 the form stays open and says the server can't be reached. The second click closes it, and the parts are the ones stored the first time. In step 4 the save is refused both times, because the split has changed since the form opened. The other tab's parts are untouched, and opening the form again shows them.
 
 ### SPL-14 A payment that was paid back
 

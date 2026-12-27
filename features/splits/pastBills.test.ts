@@ -256,27 +256,59 @@ describe("suggestParts", () => {
   const whole = (days: number, name: string | null = null) => wholeBill(before(days), -1299, { name });
   const part = (days: number) => splitBill(before(days), [[null, -1299, "Education"]]);
 
-  it.each<[string, Past, "filledIn" | "offered"]>([
-    ["only offers a whole bill with no name", history(whole(60), whole(30)), "offered"],
-    ["only offers one after a part like it", history(part(60), whole(30)), "offered"],
-    ["fills in a part with no name after a whole bill like it", history(whole(60), part(30)), "filledIn"],
-    ["fills in a whole bill the owner labelled", history(whole(60, "Lingo Learn"), whole(30, "Lingo Learn")), "filledIn"],
-  ])("%s", (_name, past, where) => {
+  it.each<[string, Past, number[], number[]]>([
+    ["never a whole bill with no name", history(whole(60), whole(30)), [], []],
+    ["never one after a part like it", history(part(60), whole(30)), [], []],
+    ["a part with no name as seen once, whatever whole bill was like it", history(whole(60), part(30)), [], [-1299]],
+    ["a whole bill the owner labelled", history(whole(60, "Lingo Learn"), whole(30, "Lingo Learn")), [-1299], []],
+  ])("suggests %s", (_name, past, filledIn, offered) => {
     const suggested = suggestParts(BILL, past);
 
-    expect(suggested[where].map(({ amount }) => amount.minor)).toEqual([-1299]);
-    expect(suggested.filledIn.length + suggested.offered.length).toBe(1);
+    expect(suggested.filledIn.map(({ amount }) => amount.minor)).toEqual(filledIn);
+    expect(suggested.offered.map(({ amount }) => amount.minor)).toEqual(offered);
   });
 
-  it("offers a whole bill with no name as a part with nothing extra on it", () => {
-    expect(suggestParts(BILL, history(whole(60), whole(30))).offered).toEqual([
-      { name: null, amount: { minor: -1299, currency: "USD" }, type: "spending", category: "Education" },
-    ]);
+  it("suggests no visit of a shop the owner goes to twice a week, once one receipt was split", () => {
+    const visits = [26, 29, 33, 352, 355, 359, 362, 366, 369, 373, 376, 380].map((days) =>
+      wholeBill(before(days), -2000 - days),
+    );
+    const receipt = splitBill(before(12), [["Socks", -999, "Shopping"], [null, -2100, "Groceries"]]);
+
+    expect(suggestParts(BILL, history(...visits, receipt))).toEqual(NONE);
+  });
+
+  describe("a purchase that a later bill in the month has", () => {
+    // Review goes newest first, so the later bill is split first.
+    const EARLY = { ...BILL, postedOn: "2026-12-10" };
+    const onLater = (postedOn: string, sign = 1) =>
+      history(
+        splitBill("2026-10-15", [CLOUD, MUSIC]),
+        splitBill("2026-11-14", [CLOUD, MUSIC]),
+        splitBill(postedOn, [[" cloud storage  200 gb", -399 * sign, "Dining"], ["Scarf", -999 * sign, "Shopping"]]),
+      );
+    const suggested = (past: Past) => suggestParts(EARLY, past).filledIn.map(({ name }) => name);
+
+    it("isn't suggested on the earlier one, and the others still are", () => {
+      expect(suggested(onLater("2026-12-16"))).toEqual(["Musicbox Family"]);
+      expect(suggestParts(EARLY, onLater("2026-12-16")).offered).toEqual([]);
+    });
+
+    it.each([
+      [24, ["Musicbox Family"]],
+      [25, ["Cloud Storage 200 GB", "Musicbox Family"]],
+    ])("counts up to %i days later as this month: %j", (days, names) => {
+      expect(suggested(onLater(addDays(EARLY.postedOn, days)))).toEqual(names);
+    });
+
+    it("doesn't count when that one is a refund", () => {
+      expect(suggested(onLater("2026-12-16", -1))).toEqual(["Cloud Storage 200 GB", "Musicbox Family"]);
+    });
   });
 
   it("doesn't suggest the whole charge as one part", () => {
     // The same bill every month, never split. A split needs two parts.
-    const past = history(wholeBill("2026-10-16", -3796), wholeBill("2026-11-15", -3796));
+    const name = "Lingo Learn";
+    const past = history(wholeBill("2026-10-16", -3796, { name }), wholeBill("2026-11-15", -3796, { name }));
 
     expect(suggestParts(BILL, past)).toEqual(NONE);
   });
@@ -309,7 +341,11 @@ describe("suggestParts", () => {
     ["is in another currency", { amount: { minor: -1299, currency: "EUR" } }],
     ["is money back", { amount: { minor: 1299, currency: "USD" } }],
   ])("learns nothing from a bill that %s", (_name, change) => {
-    expect(names(history(wholeBill(before(30), -1299, change)))).toEqual(NONE);
+    const named = (extra: Partial<ShopRow> = {}) =>
+      history(wholeBill(before(30), -1299, { name: "Lingo Learn", ...extra }));
+
+    expect(names(named()).offered).toEqual(["Lingo Learn"]);
+    expect(names(named(change))).toEqual(NONE);
   });
 
   it("goes by the earlier bill when a later one is already split", () => {

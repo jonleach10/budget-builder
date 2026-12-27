@@ -22,7 +22,7 @@ const NOT_SAVED = failure("The split wasn't saved. Try again.");
 const NOT_REMOVED = failure("The split wasn't removed. Try again.");
 const ROW_GONE = failure("This row no longer exists. Reload the page to see the current rows.");
 const CHANGED = failure(
-  "Nothing was saved, because this row's split has changed since you opened it. Close this, then open it again.",
+  "Nothing was saved, because this row's split has changed since you opened it. Open the row on Transactions to see it.",
 );
 
 const REFUSED: Record<Exclude<SplitRefusal, "row-gone">, Failure> = {

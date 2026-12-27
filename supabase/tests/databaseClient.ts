@@ -143,8 +143,6 @@ export function databaseClient(
       gte: (column: string, value: string) => keep(column, ">=", value),
       lte: (column: string, value: string) => keep(column, "<=", value),
       lt: (column: string, value: string) => keep(column, "<", value),
-      // As Supabase's API does, takes a star for a percent sign.
-      ilike: (column: string, value: string) => keep(column, "ilike", value.replaceAll("*", "%")),
       in(column: string, list: readonly string[]) {
         values.push(list);
         conditions.push(`${column}::text = any($${values.length}::text[])`);

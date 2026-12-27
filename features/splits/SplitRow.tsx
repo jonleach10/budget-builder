@@ -113,15 +113,18 @@ export function SplitRowForm({
             change={change}
           />
           <OfferedParts form={form} view={view} change={change} />
-          <PartButtons view={view} ids={ids} change={change} />
-          <p id={hintId} className={cn(CAPTION, "min-h-4")}>
+          <PartButtons view={view} ids={ids} startsHere={shown === null} change={change} />
+          <p id={hintId} role="status" className={cn(CAPTION, "min-h-4")}>
             {view.hint}
           </p>
           <FieldError message={saveError} />
 
           <DialogFooter className="max-md:flex-col-reverse">
             {shown !== null && <RemoveButton onClick={() => setRemoving(true)} />}
-            <OutlineButton className="max-md:w-full" onClick={onClose}>
+            <OutlineButton
+              data-first-focus={shown !== null || undefined}
+              className="max-md:w-full"
+              onClick={onClose}>
               Cancel
             </OutlineButton>
             <Button

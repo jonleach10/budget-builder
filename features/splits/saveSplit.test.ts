@@ -85,7 +85,7 @@ describe("saveSplit", () => {
 
     expect(await saveSplit(store, ROW, { parts, shown })).toMatchObject({
       ok: false,
-      message: expect.stringContaining("has changed since you opened it"),
+      message: expect.stringContaining("has changed since you opened it. Open the row on Transactions to see it."),
     });
     expect(sent).toEqual([]);
   });
@@ -156,7 +156,7 @@ describe("removeSplit", () => {
     expect(await removeSplit(storeOf("failed").store, ROW, [A, B])).toEqual(failed);
     expect(await removeSplit(storeOf(SPLIT, "failed").store, ROW, [A, B])).toEqual(failed);
     expect(await removeSplit(storeOf(SPLIT).store, ROW, [B, A])).toMatchObject({
-      message: expect.stringContaining("has changed since you opened it"),
+      message: expect.stringContaining("has changed since you opened it. Open the row on Transactions to see it."),
     });
   });
 });

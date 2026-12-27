@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { glassField, NativeSelect } from "@/components/ui/native-select";
 import { FieldError } from "@/components/ui/notice";
 import { LABEL_LIMIT } from "@/features/transactions/rowEdits";
+import { useSettledError } from "@/hooks/use-settled-error";
 import { cn } from "@/lib/utils";
 import { namesUsed } from "./pastBills";
 import {
@@ -60,7 +61,7 @@ export function LeftToSplit({ form, view }: { form: SplitForm; view: SplitView }
             )}
             {text}
           </span>
-          <span className={cn("text-body font-medium tabular-nums", tone)}>{sizeText(left)}</span>
+          <span className={cn("text-subheading font-medium tabular-nums", tone)}>{sizeText(left)}</span>
         </p>
         {overBy !== null && (
           <p className="text-caption text-moon-mist">
@@ -127,7 +128,7 @@ function PartFields({
   const { key } = part;
   const title = partTitle(part, index);
   const labelId = ids.label(key);
-  const { error } = view.parts[index];
+  const { error, typing } = useSettledError(view.parts[index].error);
   return (
     <li className="grid grid-cols-[112px_minmax(0,1fr)_44px] gap-2 border-t border-border py-3 first:border-t-0 md:grid-cols-[minmax(0,1fr)_112px_200px_32px]">
       <Input
@@ -151,8 +152,10 @@ function PartFields({
         aria-invalid={error !== null || undefined}
         aria-describedby={`${labelId}-error`}
         onChange={(event) => change({ do: "amount", key, amount: event.target.value })}
+        {...typing}
       />
       <NativeSelect
+        id={ids.category(key)}
         aria-label={`Category of ${title}`}
         className="col-span-2 md:col-span-1"
         value={part.choice}
@@ -231,11 +234,21 @@ export function OfferedParts({
 export function PartButtons({
   view: { left, canAddLeft, canSpread, canTakeOff },
   ids,
+  startsHere,
   change,
-}: Pick<PartProps, "view" | "ids" | "change">) {
+}: Pick<PartProps, "view" | "ids" | "change"> & {
+  /**
+   * Focus starts on Add Part. In the first label, letters typed as the bills
+   * arrive would go into a name they had just filled in.
+   */
+  startsHere: boolean;
+}) {
   return (
     <div className="flex flex-wrap gap-2">
-      <OutlineButton id={ids.add} onClick={() => change({ do: "add" })}>
+      <OutlineButton
+        id={ids.add}
+        data-first-focus={startsHere || undefined}
+        onClick={() => change({ do: "add" })}>
         Add Part
       </OutlineButton>
       {canAddLeft && (

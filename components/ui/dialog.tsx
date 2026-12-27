@@ -93,8 +93,16 @@ function DialogContent({
       />
       <DialogPrimitive.Content
         data-slot="dialog-content"
-        onOpenAutoFocus={() => {
+        onOpenAutoFocus={(event) => {
           opener.current = document.activeElement as HTMLElement | null
+
+          // Focus starts on the control marked `data-first-focus`, or on the first
+          // one there is. The dialog still opens at its top.
+          const dialog = event.currentTarget as HTMLElement
+          const first = dialog.querySelector<HTMLElement>("[data-first-focus]")
+          if (first === null) return
+          event.preventDefault()
+          first.focus({ preventScroll: true })
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()

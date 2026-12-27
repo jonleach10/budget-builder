@@ -2,7 +2,7 @@ import { useEffect, useReducer, useState } from "react";
 import { useSave } from "@/hooks/use-save";
 import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
 import { saveSplitAction } from "./actions";
-import { changeSplitForm, openSplitForm, partsToSave } from "./splitForm";
+import { changeSplitForm, openSplitForm, partsToSave, type SplitForm } from "./splitForm";
 import { splitSavedNotice } from "./splitTexts";
 import { useShopBills } from "./useShopBills";
 
@@ -10,9 +10,19 @@ import { useShopBills } from "./useShopBills";
 export function controlIds(formId: string) {
   return {
     label: (key: number) => `${formId}-label-${key}`,
+    category: (key: number) => `${formId}-category-${key}`,
     add: `${formId}-add`,
     save: `${formId}-save`,
   };
+}
+
+function controlFor(
+  focus: NonNullable<SplitForm["focus"]>,
+  ids: ReturnType<typeof controlIds>,
+): string {
+  if (focus.to === "part") return ids.label(focus.key);
+  if (focus.to === "category") return ids.category(focus.key);
+  return ids[focus.to];
 }
 
 function open({ id, charge, split }: TransactionLine, categoryIds: readonly string[]) {
@@ -47,8 +57,7 @@ export function useSplitRow(
   useEffect(() => {
     if (focus === null) return;
     const ids = controlIds(formId);
-    const target = focus.to === "part" ? ids.label(focus.key) : ids[focus.to];
-    document.getElementById(target)?.focus();
+    document.getElementById(controlFor(focus, ids))?.focus();
   }, [focus, formId]);
 
   function save() {

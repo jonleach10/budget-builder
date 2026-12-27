@@ -73,5 +73,5 @@ export function splitRemovedNotice(date: string): string {
 }
 
 export function removeText(parts: number): string {
-  return `This deletes all ${parts} parts, with their labels, categories and trips. The row goes back to the Review Inbox as Spending with no category.`;
+  return `This deletes all ${parts} parts, with their labels and categories. The row goes back to the Review Inbox as Spending with no category.`;
 }

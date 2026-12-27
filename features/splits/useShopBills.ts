@@ -6,19 +6,29 @@ import type { BillsState } from "./splitTexts";
 /** Long enough for a slow connection. The form can be used meanwhile. */
 const BILLS_LIMIT_MS = 15_000;
 
-/** Null when they can't be read, or when an expired session sends the request to log in. */
+/**
+ * Null when they can't be read, when no answer has come within 15 seconds, or when
+ * an expired session sends the request to log in. `closed` stops it.
+ */
 export async function fetchShopBills(
   rowId: string,
-  signal: AbortSignal,
+  closed: AbortSignal,
 ): Promise<ShopHistory | null> {
+  const request = new AbortController();
+  const stop = () => request.abort();
+  const limit = setTimeout(stop, BILLS_LIMIT_MS);
+  closed.addEventListener("abort", stop);
   try {
     const reply = await fetch(`/transactions/bills?row=${encodeURIComponent(rowId)}`, {
-      signal,
+      signal: request.signal,
       redirect: "error",
     });
     return reply.ok ? ((await reply.json()) as ShopHistory) : null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(limit);
+    closed.removeEventListener("abort", stop);
   }
 }
 
@@ -30,22 +40,15 @@ export function useShopBills(rowId: string, change: Dispatch<SplitFormAction>): 
   const [state, setState] = useState<BillsState>("loading");
 
   useEffect(() => {
-    const request = new AbortController();
-    const limit = setTimeout(() => request.abort(), BILLS_LIMIT_MS);
-    let closed = false;
+    const form = new AbortController();
 
-    void fetchShopBills(rowId, request.signal).then((history) => {
-      clearTimeout(limit);
-      if (closed) return;
+    void fetchShopBills(rowId, form.signal).then((history) => {
+      if (form.signal.aborted) return;
       if (history !== null) change({ do: "learn", history });
       setState(history === null ? "failed" : "ready");
     });
 
-    return () => {
-      closed = true;
-      clearTimeout(limit);
-      request.abort();
-    };
+    return () => form.abort();
   }, [rowId, change]);
 
   return state;

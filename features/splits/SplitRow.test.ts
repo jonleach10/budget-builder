@@ -95,6 +95,21 @@ describe("the Split form as it opens", () => {
     expect(html).toMatch(/<button(?![^>]*disabled="")[^>]*type="submit"[^>]*>Save Split</);
   });
 
+  it("starts focus on Add Part, and on Cancel for a split that's there already", () => {
+    const first = (line: TransactionLine) =>
+      renderForm(line).match(/<button[^>]*data-first-focus[^>]*>([^<]*)</g)?.map((tag) => tag.replace(/<[^>]*>|</g, ""));
+
+    expect(first(LINE)).toEqual(["Add Part"]);
+    expect(first(SPLIT)).toEqual(["Cancel"]);
+  });
+
+  it("announces why it can't be saved, and says so to Save Split too", () => {
+    const [, id] = renderForm(LINE).match(/<p id="([^"]*)" role="status"[^>]*>A split needs at least 2 parts\./) ?? [];
+
+    expect(id).toBeDefined();
+    expect(renderForm(LINE)).toContain(`aria-describedby="${id}" disabled=""`);
+  });
+
   it("says which currency the parts are in on a euro row", () => {
     const euros = {
       ...LINE,
@@ -130,7 +145,7 @@ function renderState(form: SplitForm): string {
       createElement(LeftToSplit, { form, view }),
       createElement(PartList, { form, view, categories: CATEGORIES, ids, namesId: "names", change }),
       createElement(OfferedParts, { form, view, change }),
-      createElement(PartButtons, { view, ids, change }),
+      createElement(PartButtons, { view, ids, startsHere: true, change }),
     ),
   );
 }
@@ -219,6 +234,7 @@ describe("the form with what the shop's bills brought", () => {
 describe("fetchShopBills", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   const { signal } = new AbortController();
@@ -229,7 +245,41 @@ describe("fetchShopBills", () => {
     vi.stubGlobal("fetch", fetch);
 
     expect(await fetchShopBills("bill", signal)).toEqual(bills);
-    expect(fetch).toHaveBeenCalledWith("/transactions/bills?row=bill", { signal, redirect: "error" });
+    expect(fetch).toHaveBeenCalledWith("/transactions/bills?row=bill", {
+      signal: expect.any(AbortSignal),
+      redirect: "error",
+    });
+  });
+
+  /** A server that never answers. The request only ends when it's given up on. */
+  function silenceServer() {
+    vi.stubGlobal("fetch", (_address: string, { signal: request }: { signal: AbortSignal }) =>
+      new Promise((_answer, giveUp) => {
+        request.addEventListener("abort", () => giveUp(new DOMException("Aborted", "AbortError")));
+      }),
+    );
+  }
+
+  it("gives up after 15 seconds with no answer", async () => {
+    vi.useFakeTimers();
+    silenceServer();
+    const settled = vi.fn();
+    const read = fetchShopBills("bill", signal).then(settled);
+
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await read;
+    expect(settled).toHaveBeenCalledWith(null);
+  });
+
+  it("gives up as the form closes", async () => {
+    silenceServer();
+    const form = new AbortController();
+    const read = fetchShopBills("bill", form.signal);
+
+    form.abort();
+    expect(await read).toBeNull();
   });
 
   it.each<[string, () => Promise<Response>]>([

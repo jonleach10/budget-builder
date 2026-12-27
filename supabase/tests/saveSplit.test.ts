@@ -267,10 +267,14 @@ describe("the shop's bills", () => {
   const bill = (name: string, extra: Record<string, string>) =>
     insertTransaction(OWNER, name, { id: `'${id(name)}'`, description: "'SYNTHETIC BILL'", ...extra });
 
-  const idsIn = async (countries: "us-only" | "us-and-germany" = "us-and-germany") =>
-    (await loadShopBills(app.client, BILL, countries, () => undefined))?.rows
-      .map((row) => row.id.slice(-2))
-      .sort();
+  async function historyIn(countries: "us-only" | "us-and-germany" = "us-and-germany") {
+    const history = await loadShopBills(app.client, BILL, countries, () => undefined);
+    if (history === null || history === "missing") throw new Error("Expected the bills.");
+    return history;
+  }
+
+  const idsIn = async (countries?: "us-only") =>
+    (await historyIn(countries)).rows.map((row) => row.id.slice(-2)).sort();
 
   it("are the same merchant's, in the same currency, from 13 months back, with their parts", async () => {
     await db.exec(`
@@ -286,8 +290,8 @@ describe("the shop's bills", () => {
 
     expect(await idsIn()).toEqual(["01", "02", "03", "c1"]);
 
-    const history = await loadShopBills(app.client, BILL, "us-and-germany", () => undefined);
-    expect(history?.rows.find((row) => row.id === id("01"))).toEqual({
+    const history = await historyIn();
+    expect(history.rows.find((row) => row.id === id("01"))).toEqual({
       id: id("01"),
       postedOn: "2026-11-14",
       amount: { minor: -1250, currency: "USD" },
@@ -296,7 +300,7 @@ describe("the shop's bills", () => {
       hidden: false,
       name: "App bill",
     });
-    expect(history?.parts.map(({ transactionId, name, amount, category }) => [transactionId, name, amount.minor, category])).toEqual(
+    expect(history.parts.map(({ transactionId, name, amount, category }) => [transactionId, name, amount.minor, category])).toEqual(
       expect.arrayContaining([
         [BILL, "Book", -3000, EDUCATION],
         [BILL, null, -796, null],
