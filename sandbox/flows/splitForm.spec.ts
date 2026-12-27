@@ -322,7 +322,10 @@ test.describe("at desktop width", () => {
     await openTransactions(page);
     await splitButton(page).click();
     const dialog = form(page);
-    await expect(dialog).toContainText("Looking at earlier bills from this shop...");
+    // The form can't show trips yet, so it says what a save does with them.
+    await expect(dialog).toContainText(
+      "Looking at earlier bills from this shop... Every part gets the row's trip, if it has one.",
+    );
     await dialog.getByLabel("Label of part 1").fill("Musicbox Family");
     letThrough();
     // What was typed stays, with its category from the earlier bills, and the rest is offered.
@@ -335,7 +338,7 @@ test.describe("at desktop width", () => {
     await page.route(BILLS, (route) => route.abort());
     await splitButton(page).click();
     await expect(dialog).toContainText(
-      "Earlier bills can't be loaded, so nothing is suggested. You can still split this row by hand.",
+      "Earlier bills can't be loaded, so nothing is suggested. You can still split this row by hand. Trips can't be loaded either. Every part gets the row's trip, if it has one.",
     );
     await picture(page, "spl-13-by-hand");
     await dialog.getByLabel("Amount of part 1").fill("30.00");

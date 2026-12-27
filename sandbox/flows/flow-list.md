@@ -42,7 +42,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
-| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04 |
+| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09 |
 | `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-09, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
@@ -2452,7 +2452,7 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 3. With the row not split again, fill in the form, lose the reply to Save Split, and click it again.
 4. With the row not split again, fill in the form. Split the row in the sandbox's database, as another tab would, and click Save Split twice.
 
-**Result**: in step 1 the form can be used while it says it's looking at earlier bills. What was typed stays and gets its category, and the other purchases are only offered. In step 2 the form says that earlier bills can't be loaded and that the row can still be split by hand, and the split is saved. In step 3 the form stays open and says the server can't be reached. The second click closes it, and the parts are the ones stored the first time. In step 4 the save is refused both times, because the split has changed since the form opened. The other tab's parts are untouched, and opening the form again shows them.
+**Result**: in step 1 the form can be used while it says it's looking at earlier bills, and that every part gets the row's trip. What was typed stays and gets its category, and the other purchases are only offered. In step 2 the form says that earlier bills and trips can't be loaded, that the row can still be split by hand, and that every part gets the row's trip. The split is saved. In step 3 the form stays open and says the server can't be reached. The second click closes it, and the parts are the ones stored the first time. In step 4 the save is refused both times, because the split has changed since the form opened. The other tab's parts are untouched, and opening the form again shows them.
 
 ### SPL-14 A payment that was paid back
 
@@ -2590,14 +2590,15 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 - **Session**: Fake owner, with TRP-01's trip and a second trip, Sample City Trip, both with nothing in them.
 - **Release**: Go-live.
 - **Changes**: Nothing, once it's done.
-- **Start**: `/transactions`, 48 months ago.
+- **Start**: `/budget`, 48 months ago.
 - **Automated in**: `trips.spec.ts`, at both widths.
 
-1. Click Edit on the $600.00 flight, then Split... Enter Seats and 450, and select a category, the trip and its category Flights. Click Add What's Left, select a category, and click Save Split.
-2. Click Trips in the sidebar, and open the trip.
-3. Click Edit on Seats, then Edit Split... Select the second trip for Seats, then the first one again. Select the second trip for the other part, and click Save Split.
+1. Look at the month's total on Budget. On Transactions, click Edit on the $600.00 flight, then Split... Enter Seats and 450, and select a category, the trip and its category Flights. Click Add What's Left, select a category, and click Save Split.
+2. Open the trip. Click Edit on Seats, then Edit Split... Select the second trip for Seats, then the first one again. Select the first trip for the other part too, and click Save Split.
+3. In the same way, move the other part to the second trip.
+4. In the same way, select No Trip for the other part. Look at Budget again.
 
-**Result**: in step 1 the new part shows No Trip, because the row is in none, and it's saved in none. In step 2 the trip shows $450.00 spent, with Seats under Flights. In step 3 the trip category goes when the trip changes, and is No Trip Category when the first trip is selected again. The trip still shows $450.00, and Seats has no trip category. The other part is in the second trip. Nothing scrolls sideways.
+**Result**: in step 1 the new part shows No Trip, because the row is in none, and it's saved in none. In step 2 the trip category goes when the trip changes, and is No Trip Category when the first trip is selected again. The trips spent $450.00 and $0.00 after step 1, $600.00 and $0.00 after step 2, $450.00 and $150.00 after step 3, and $450.00 and $0.00 after step 4. The trip's own page follows each save at once. Budget shows $600.00 for the month before step 1 and after step 4. Nothing scrolls sideways.
 
 ## A user with no rows
 
