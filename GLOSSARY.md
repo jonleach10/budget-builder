@@ -219,7 +219,7 @@ _Avoid_: Suggestion, which is a category
 _In code_: `suggestPayments`. `shareOut` works out the parts to start from once payments are chosen, by what's left to pay back on each.
 
 **Trip**:
-Spending rows the owner groups across months, accounts and both country budgets, with one total in USD. The rows still count in their months. A row is in one trip at most, and a split row is in none itself: each part has its own. Deleting a trip keeps its rows, and they leave it. The Split form puts each part in a trip. The app has no way to put a whole row in one yet.
+Spending rows the owner groups across months, accounts and both country budgets, with one total in USD. The rows still count in their months. A row is in one trip at most, chosen in Edit Row. A split row is in none itself: each part has its own, chosen in the Split form. Deleting a trip keeps its rows, and they leave it.
 _Avoid_: event, project
 _In code_: `features/trips/`, with `/trips` and `/trips/[id]`. `tripLedger` gives every line in a trip, and `buildTripPage` one trip's page.
 

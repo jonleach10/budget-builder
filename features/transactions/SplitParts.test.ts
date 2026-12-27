@@ -143,6 +143,7 @@ describe("Edit Row on a split row", () => {
         line: row,
         form: rowForm(row),
         categories: CATEGORIES,
+        trips: "loading",
         fieldId: "edit",
         saving: false,
         unsaved: false,
@@ -158,7 +159,7 @@ describe("Edit Row on a split row", () => {
 
     expect(html).not.toContain("<select");
     expect(html).toContain(
-      "This row is split into 2 parts. Each part has its own type and category, so the row has none to change.",
+      "This row is split into 2 parts. Each part has its own type, category and trip, so the row has none to change.",
     );
     expect(html).toContain(">Label</label>");
     expect(html).toContain("Hide this row from totals");

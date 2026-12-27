@@ -76,6 +76,46 @@ describe("the write to a row as the screen showed it", () => {
       ],
     ]);
   });
+
+  it.each([
+    ["a trip", "trip-1", 'eq("trip_id", "trip-1")'],
+    ["no trip", null, 'is("trip_id", null)'],
+  ])("is guarded on %s too, when the edit names one", async (_name, tripId, guard) => {
+    const { client, requests } = callRecorder();
+    const shown = { type: null, category_id: null, transfer_pair_id: null, trip_id: tripId };
+
+    await rowEditStore(client, ignoreReports).updateAsShown("a", shown, { trip_id: "trip-2", trip_category_id: null });
+
+    expect(requests[0].slice(-2)).toEqual([guard, 'select("id")']);
+  });
+});
+
+describe("a write that names a deleted trip", () => {
+  const SHOWN = { type: null, category_id: null, transfer_pair_id: null };
+  const refusedFor = (key: string) => ({
+    data: null,
+    error: {
+      code: "23503",
+      message: `insert or update on table "transactions" violates foreign key constraint "${key}"`,
+    },
+  });
+
+  it.each([
+    ["transactions_trip_fkey", "trip-gone", []],
+    ["transactions_trip_category_fkey", "trip-gone", []],
+    // A category of the budget that's gone still fails as it did.
+    ["transactions_user_id_category_id_fkey", "failed", ["change-row"]],
+  ])("says so without a report, by its key: %s", async (key, outcome, codes) => {
+    for (const ask of [
+      (store: RowEditStore) => store.update("a", null, { trip_id: "trip-2" }),
+      (store: RowEditStore) => store.updateAsShown("a", SHOWN, { trip_id: "trip-2" }),
+    ]) {
+      const { report, reported } = fakeReporter();
+
+      expect(await ask(rowEditStore(replyingClient(refusedFor(key)), report))).toBe(outcome);
+      expectReports(reported, codes);
+    }
+  });
 });
 
 describe("a request that fails", () => {

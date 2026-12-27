@@ -13,6 +13,16 @@ export type TripChoice = {
   categories: { id: string; name: string }[];
 };
 
+/** What Edit Row reads of trips as it opens. */
+export type RowTrips = {
+  choices: readonly TripChoice[];
+  /** The one the row is in. */
+  trip: RowTrip | null;
+};
+
+/** The same while it's read, and when it can't be. */
+export type RowTripsRead = RowTrips | "loading" | "failed";
+
 export function toRowTrip({ trip_id, trip_category_id }: Partial<Trip>): RowTrip | null {
   return trip_id == null
     ? null

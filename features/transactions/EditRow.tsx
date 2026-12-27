@@ -19,6 +19,7 @@ import { FieldError } from "@/components/ui/notice";
 import { ChoosePaymentDialog } from "@/features/reimbursements/ChoosePayment";
 import { usePaymentsToChoose } from "@/features/reimbursements/usePaymentsToChoose";
 import { SplitRowDialog } from "@/features/splits/SplitRow";
+import type { RowTripsRead } from "@/features/trips/rowTrip";
 import { cn } from "@/lib/utils";
 import { CheckField } from "./CheckField";
 import { LinkedRows } from "./LinkedRows";
@@ -33,6 +34,8 @@ import {
   type RowWarning,
 } from "./rowEditForm";
 import { LABEL_LIMIT } from "./rowEdits";
+import { RowTripFields } from "./RowTripFields";
+import { rowTripView } from "./rowTripView";
 import { SplitSection } from "./SplitSection";
 import type {
   TransactionLine,
@@ -112,6 +115,7 @@ export function EditRowFields({
   line,
   form,
   categories,
+  trips,
   fieldId,
   saving,
   unsaved,
@@ -123,6 +127,8 @@ export function EditRowFields({
   line: TransactionLine;
   form: RowForm;
   categories: TransactionsScreenData["categories"];
+  /** The trips to choose from and the row's own, once they're read. */
+  trips: RowTripsRead;
   fieldId: string;
   saving: boolean;
   /** The owner changed something here that isn't saved. */
@@ -208,6 +214,13 @@ export function EditRowFields({
           </div>
         </div>
       )}
+      {line.type !== "split" && (
+        <RowTripFields
+          view={rowTripView(trips, form)}
+          fieldId={fieldId}
+          onChange={(trip) => onChange({ ...form, trip })}
+        />
+      )}
 
       <SplitSection
         line={line}
@@ -272,7 +285,7 @@ export function EditRowForm({
   onSaving,
   onSplit,
 }: EditRowProps) {
-  const { form, setForm, unsaved, saveError, saving, save } = useEditRow(line, {
+  const { form, setForm, trips, unsaved, saveError, saving, save } = useEditRow(line, {
     onClose,
     onSaved,
     onSaving,
@@ -296,6 +309,7 @@ export function EditRowForm({
             line={line}
             form={form}
             categories={categories}
+            trips={trips}
             fieldId={fieldId}
             saving={saving}
             unsaved={unsaved}

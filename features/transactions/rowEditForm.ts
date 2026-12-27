@@ -3,6 +3,7 @@ import type { HandedBack } from "@/features/reimbursements/choosePayments";
 import { droppedLinksText } from "@/features/reimbursements/linkTexts";
 import type { ReimbursementSave } from "@/features/reimbursements/saveReimbursement";
 import { TYPE_OPTIONS } from "@/features/rules/rules";
+import { isSameTrip, type RowTrip } from "@/features/trips/rowTrip";
 import {
   cleanLabel,
   EDIT_TYPE_OPTIONS,
@@ -20,6 +21,8 @@ export type RowForm = {
   hidden: boolean;
   /** What Choose Payment handed back, not stored yet. Left out, the payments are as stored. */
   payments?: HandedBack;
+  /** The trip the owner chose, null for none. Left out, it's as stored. */
+  trip?: RowTrip | null;
 };
 
 export function rowForm(line: TransactionLine): RowForm {
@@ -47,10 +50,10 @@ export function typeChoices(line: TransactionLine, form: RowForm) {
   );
 }
 
-/** Takes the place of a split row's type and category, which only its parts have. */
+/** Takes the place of a split row's type, category and trip, which only its parts have. */
 export function splitNote({ split }: TransactionLine): string {
   const parts = split === undefined ? "parts" : `${split.parts.length} parts`;
-  return `This row is split into ${parts}. Each part has its own type and category, so the row has none to change.`;
+  return `This row is split into ${parts}. Each part has its own type, category and trip, so the row has none to change.`;
 }
 
 /**
@@ -70,12 +73,12 @@ export function withFormType(
 
 /**
  * The fields as they can be saved on this row. One that was split since the dialog
- * opened has no type, category or payments to choose, so a choice made before that
- * is dropped, and the label and hiding can still be saved.
+ * opened has no type, category, payments or trip to choose, so a choice made before
+ * that is dropped, and the label and hiding can still be saved.
  */
 export function fieldsFor(line: TransactionLine, form: RowForm): RowForm {
   return line.type === "split"
-    ? { ...form, type: "split", categoryId: "", payments: undefined }
+    ? { ...form, type: "split", categoryId: "", payments: undefined, trip: undefined }
     : form;
 }
 
@@ -83,7 +86,8 @@ export function fieldsFor(line: TransactionLine, form: RowForm): RowForm {
  * What to compare the fields with when saving: `opened`, what they showed when
  * the dialog opened. A late reply can change `line` since, and a field the owner
  * left alone must not undo that. A field this dialog has already `sent` may be
- * stored by now, so it's compared with the row, and can be put back.
+ * stored by now, so it's compared with the row, and can be put back. The row's trip
+ * isn't on `line`, so a trip sent before is compared with nothing, and sent again.
  */
 export function comparedWith(
   opened: RowForm,
@@ -96,7 +100,15 @@ export function comparedWith(
     type: "type" in sent ? now.type : opened.type,
     categoryId: "categoryId" in sent ? now.categoryId : opened.categoryId,
     hidden: "hidden" in sent ? now.hidden : opened.hidden,
+    trip: "trip" in sent ? undefined : opened.trip,
   });
+}
+
+/** Nothing until the owner chooses one, so a trip that isn't read yet can't be cleared. */
+function tripEdit(start: RowForm, { trip }: RowForm): Pick<RowEdit, "trip"> {
+  if (trip === undefined) return {};
+  const isStored = start.trip !== undefined && isSameTrip(trip, start.trip);
+  return isStored ? {} : { trip };
 }
 
 /** `reimbursementFrom` saves this type, and the function it goes through clears the category. */
@@ -122,6 +134,7 @@ export function editFrom(start: RowForm, form: RowForm): RowEdit {
     ...plainEdit(start, form),
     ...(cleanLabel(label) === cleanLabel(start.label) ? {} : { label }),
     ...(hidden === start.hidden ? {} : { hidden }),
+    ...tripEdit(start, form),
   };
 }
 
@@ -161,10 +174,16 @@ export function droppedLinks(line: TransactionLine, form: RowForm): string | nul
 /**
  * What the row held when the screen loaded, sent with the edit, so a row that
  * hasn't changed since is saved with no read first. The stored category, even
- * one the list can't name, because the save compares it with what's stored.
+ * one the list can't name, because the save compares it with what's stored. The
+ * trip is the one the form read as it opened, and left out until it has.
  */
-export function shownRow(line: TransactionLine): ShownRow {
-  return { type: line.type, categoryId: line.categoryId, paired: line.paired };
+export function shownRow(line: TransactionLine, trip?: RowTrip | null): ShownRow {
+  return {
+    type: line.type,
+    categoryId: line.categoryId,
+    paired: line.paired,
+    ...(trip === undefined ? {} : { tripId: trip?.tripId ?? null }),
+  };
 }
 
 /**

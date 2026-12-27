@@ -223,7 +223,7 @@ test("a label stored by a late reply stays when the next save changes only the c
   page,
 }) => {
   const { held, dialog, label, saveRow } = await labelWithNoAnswer(page);
-  const category = dialog.getByLabel("Category");
+  const category = dialog.getByLabel("Category", { exact: true });
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
 

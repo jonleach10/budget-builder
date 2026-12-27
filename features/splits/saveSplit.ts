@@ -1,6 +1,12 @@
 import { isStoredId } from "@/features/import/storedTransactions";
 import { cleanLabel } from "@/features/transactions/rowEdits";
-import { isRowTrip, isSameTrip, toRowTrip, toStoredTrip } from "@/features/trips/rowTrip";
+import {
+  isRowTrip,
+  isSameTrip,
+  toRowTrip,
+  toStoredTrip,
+  type RowTrip,
+} from "@/features/trips/rowTrip";
 import type { ActionResult } from "@/lib/actionResult";
 import { inPositionOrder } from "@/lib/ordering";
 import { checkSplit } from "./checkSplit";
@@ -14,7 +20,15 @@ import { tripForNewPart } from "./storedTrips";
  */
 export type ShownSplit = readonly string[] | null;
 
-export type SplitSave = { parts: readonly PartToSave[]; shown: ShownSplit };
+export type SplitSave = {
+  parts: readonly PartToSave[];
+  shown: ShownSplit;
+  /**
+   * The trip the row itself was in when a first split's form read it, null for none.
+   * Left out for a row that's split, and until the trips are read.
+   */
+  rowTrip?: RowTrip | null;
+};
 
 type Failure = Extract<ActionResult, { ok: false }>;
 
@@ -25,6 +39,9 @@ const NOT_REMOVED = failure("The split wasn't removed. Try again.");
 const ROW_GONE = failure("This row no longer exists. Reload the page to see the current rows.");
 const CHANGED = failure(
   "Nothing was saved, because this row's split has changed since you opened it. Open the row on Transactions to see it.",
+);
+const ROW_TRIP_CHANGED = failure(
+  "Nothing was saved, because this row's trip has changed since you opened it. Close the form, then open it again to see its trip.",
 );
 
 const REFUSED: Record<Exclude<SplitRefusal, "row-gone">, Failure> = {
@@ -71,8 +88,9 @@ function isAcceptedShown(shown: unknown): shown is ShownSplit {
 /** A server action can be sent anything, so this checks more than the types do. */
 function isAcceptedSave(id: string, save: SplitSave): boolean {
   if (!isStoredId(id) || typeof save !== "object" || save === null) return false;
-  const { parts, shown } = save;
+  const { parts, shown, rowTrip } = save;
   if (!isAcceptedShown(shown) || !Array.isArray(parts)) return false;
+  if (rowTrip !== undefined && !isRowTrip(rowTrip)) return false;
   if (parts.length > MOST_PARTS || !parts.every(isAcceptedPart)) return false;
 
   // Two parts can't both be the stored one, or its trip would count twice.
@@ -165,6 +183,10 @@ export async function saveSplit(
 
   if (holds(row, save.parts)) return { ok: true };
   if (!isSameSplit(shownNow(row), save.shown)) return CHANGED;
+  // The parts name the trip the form showed, which would undo another tab's choice.
+  if (save.rowTrip !== undefined && !isSameTrip(save.rowTrip, toRowTrip(row))) {
+    return ROW_TRIP_CHANGED;
+  }
 
   const { currency } = row;
   const { problem } = checkSplit(

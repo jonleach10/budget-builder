@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { saveReimbursementAction } from "@/features/reimbursements/actions";
+import { useRowTrips } from "@/features/trips/useRowTrips";
 import { useSave } from "@/hooks/use-save";
 import { editRowAction } from "./actions";
 import type { RowEditChange } from "./optimisticRows";
@@ -35,8 +36,11 @@ export function useEditRow(
   line: TransactionLine,
   { onClose, onSaved, onSaving }: EditRowEvents,
 ) {
-  const [opened] = useState(() => rowForm(line));
-  const [typed, setForm] = useState(opened);
+  const trips = useRowTrips(line.id, line.type === "split");
+  const storedTrip = typeof trips === "object" ? trips.trip : undefined;
+  const [fields] = useState(() => rowForm(line));
+  const opened = { ...fields, trip: storedTrip };
+  const [typed, setForm] = useState(fields);
   const form = fieldsFor(line, typed);
   // Every field a save from this dialog has sent, stored or not.
   const sentRef = useRef<RowEdit>({});
@@ -48,7 +52,7 @@ export function useEditRow(
     const start = comparedWith(opened, line, sentRef.current);
     const reimbursement = reimbursementFrom(start, form);
     const edit = reimbursement?.edit ?? editFrom(start, form);
-    const shown = shownRow(line);
+    const shown = shownRow(line, storedTrip);
 
     run(
       () => {
@@ -73,5 +77,6 @@ export function useEditRow(
     );
   }
 
-  return { form, setForm, unsaved: isUnsaved(line, opened, form), saveError, saving, save };
+  const unsaved = isUnsaved(line, opened, form);
+  return { form, setForm, trips, unsaved, saveError, saving, save };
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { RowTrip } from "@/features/trips/rowTrip";
 import {
   comparedWith,
   editFrom,
@@ -54,6 +55,8 @@ const PAIRED = line({
   pairedWith: { account: "US Checking", amount: "-$812.40" },
 });
 
+const IN_LAKE: RowTrip = { tripId: "lake", tripCategoryId: "food" };
+
 function edited(row: TransactionLine, changes: Partial<RowForm>) {
   return editFrom(rowForm(row), { ...rowForm(row), ...changes });
 }
@@ -70,6 +73,55 @@ describe("shownRow", () => {
 
   it("sends the stored category even when the list can't name it", () => {
     expect(shownRow(line({ category: null })).categoryId).toBe("cat-groceries");
+  });
+
+  it("sends the trip the form read, or none, and says nothing of one it hasn't read", () => {
+    expect(shownRow(line(), IN_LAKE).tripId).toBe("lake");
+    expect(shownRow(line(), null).tripId).toBeNull();
+    expect(shownRow(line())).not.toHaveProperty("tripId");
+  });
+});
+
+describe("the trip Edit Row sends", () => {
+  /** The form as it opened, with the row's trip once it's read. */
+  const opened = (trip?: RowTrip | null): RowForm => ({ ...rowForm(line()), trip });
+  const sends = (start: RowForm, chosen?: RowTrip | null, before: RowEdit = {}) =>
+    editFrom(comparedWith(start, line(), before), { ...rowForm(line()), trip: chosen });
+  const CITY = { tripId: "city", tripCategoryId: null };
+
+  it("is the one chosen, with its category, or none", () => {
+    expect(sends(opened(IN_LAKE), CITY)).toEqual({ trip: CITY });
+    expect(sends(opened(IN_LAKE), { ...IN_LAKE, tripCategoryId: null })).toEqual({
+      trip: { ...IN_LAKE, tripCategoryId: null },
+    });
+    expect(sends(opened(IN_LAKE), null)).toEqual({ trip: null });
+  });
+
+  it("is left out when nobody chose one, or the row's own was chosen again", () => {
+    expect(sends(opened(IN_LAKE))).toEqual({});
+    expect(sends(opened())).toEqual({});
+    expect(sends(opened(IN_LAKE), { ...IN_LAKE })).toEqual({});
+    expect(sends(opened(null), null)).toEqual({});
+  });
+
+  it("is sent when the row's own is put back after a save that may have stored another", () => {
+    expect(sends(opened(IN_LAKE), IN_LAKE, { trip: CITY })).toEqual({ trip: IN_LAKE });
+  });
+
+  it("is dropped once the row is split, because only its parts have one", () => {
+    const now = line({ type: "split", typeLabel: "Split", categoryId: null, category: null });
+    const start = comparedWith(opened(IN_LAKE), now, {});
+
+    expect(editFrom(start, fieldsFor(now, { ...opened(), label: "Bill", trip: CITY }))).toEqual({ label: "Bill" });
+  });
+
+  it("goes with a new reimbursement too, and counts as a change on its own", () => {
+    const start = { ...rowForm(MONEY_IN), trip: IN_LAKE };
+    const form = { ...withFormType(rowForm(MONEY_IN), "reimbursement"), trip: CITY };
+
+    expect(reimbursementFrom(start, form)?.edit).toEqual({ trip: CITY });
+    expect(isUnsaved(line(), opened(IN_LAKE), { ...rowForm(line()), trip: CITY })).toBe(true);
+    expect(isUnsaved(line(), opened(IN_LAKE), rowForm(line()))).toBe(false);
   });
 });
 

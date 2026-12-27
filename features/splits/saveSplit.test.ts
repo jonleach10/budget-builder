@@ -121,6 +121,35 @@ describe("saveSplit", () => {
     expect(sent).toEqual([]);
   });
 
+  describe("a first split of a row in a trip", () => {
+    const IN_FOOD: SplitRow = { ...WHOLE, trip_id: TRIP, trip_category_id: FOOD };
+    const food = { tripId: TRIP, tripCategoryId: FOOD };
+    const parts = [part({ trip: food }), part({ amountMinor: -796, trip: food })];
+
+    it.each<[string, SplitRow]>([
+      ["another trip", { ...IN_FOOD, trip_id: OTHER_TRIP, trip_category_id: null }],
+      ["another of its categories", { ...IN_FOOD, trip_category_id: null }],
+      ["no trip", WHOLE],
+    ])("writes nothing when the row is in %s by now, and says so", async (_name, row) => {
+      const { store, sent } = storeOf(row);
+
+      expect(await saveSplit(store, ROW, { parts, shown: null, rowTrip: food })).toMatchObject({
+        ok: false,
+        message: expect.stringContaining("this row's trip has changed since you opened it"),
+      });
+      expect(sent).toEqual([]);
+    });
+
+    it("saves while the row is where the form read it, in none too, or before it was read", async () => {
+      for (const [row, rowTrip] of [[IN_FOOD, food], [WHOLE, null], [IN_FOOD, undefined]] as const) {
+        const { store, sent } = storeOf(row);
+
+        expect(await saveSplit(store, ROW, { parts, shown: null, rowTrip })).toEqual({ ok: true });
+        expect(sent).toHaveLength(1);
+      }
+    });
+  });
+
   it.each<[string, PartToSave[]]>([
     ["a cent short", [part({}), part({ amountMinor: -795 })]],
     ["one part", [part({ amountMinor: -3796 })]],
@@ -149,6 +178,7 @@ describe("saveSplit", () => {
     ["half a cent", ROW, { parts: [part({ amountMinor: -0.5 }), PARTS[1]], shown: null }],
     ["a trip with no word on its category", ROW, { parts: [part({ trip: { tripId: TRIP } as PartToSave["trip"] }), PARTS[1]], shown: null }],
     ["a trip that isn't an ID", ROW, { parts: [part({ trip: { tripId: "trip-1", tripCategoryId: null } }), PARTS[1]], shown: null }],
+    ["a row's trip that isn't one", ROW, { parts: PARTS, shown: null, rowTrip: "trip-1" }],
     ["one stored part twice", ROW, { parts: [part({ storedId: A }), part({ storedId: A })], shown: null }],
     ["a list without end", ROW, { parts: Array.from({ length: 201 }, () => part({})), shown: null }],
   ])("reads nothing for %s", async (_name, row, save) => {
