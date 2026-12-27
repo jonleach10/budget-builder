@@ -48,6 +48,7 @@ function ready(extra: Partial<ReadyOverview> = {}): ReadyOverview {
     incomeHint: null,
     netSaved: "$2,415.39",
     moneySaved: "$1,000.00",
+    savings: { value: "$8,009.36", hasBalance: true, hint: "As of Oct 27", enterHref: null },
     trend: TREND,
     ...extra,
   };
@@ -102,6 +103,43 @@ describe("OverviewScreen", () => {
     ]) {
       expect(html).toContain(text);
     }
+  });
+
+  it("shows the savings balance with its date, as the fourth tile, and no link", () => {
+    const html = render(ready());
+
+    expect(html).toMatch(/Money Saved<.*>Savings Balance<.*>\$8,009\.36<.*>As of Oct 27</);
+    expect(html).not.toContain('href="/settings"');
+  });
+
+  it("says there's no savings balance yet, and links to Settings", () => {
+    const savings = {
+      value: "No balance yet",
+      hasBalance: false,
+      hint: null,
+      enterHref: "/settings",
+    };
+
+    const html = render(ready({ savings }));
+
+    expect(html).toContain('<span class="text-muted-foreground">No balance yet</span>');
+    expect(html).toMatch(/<a[^>]*href="\/settings"[^>]*>Enter a balance in Settings<\/a>/);
+    expect(html).not.toContain("As of");
+  });
+
+  it("shows a balance that leaves a country out with what it says, and the link", () => {
+    const savings = {
+      value: "$8,009.36",
+      hasBalance: true,
+      hint: "US only, as of Oct 27. Germany has no balance yet.",
+      enterHref: "/settings",
+    };
+
+    const html = render(ready({ savings }));
+
+    expect(html).toContain("$8,009.36");
+    expect(html).toContain("US only, as of Oct 27. Germany has no balance yet.");
+    expect(html).toContain(">Enter a balance in Settings</a>");
   });
 
   it("names the meter for screen readers", () => {

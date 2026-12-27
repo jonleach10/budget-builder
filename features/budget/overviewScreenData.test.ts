@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { SavingsData, SavingsRow } from "@/features/savings/balancesAt";
 import { unlinked } from "./__fixtures__/unlinked";
+import { BudgetError } from "./errors";
 import {
   buildOverviewScreen,
   type OverviewData,
@@ -48,6 +50,28 @@ const LEDGER: LedgerRow[] = [
   }),
 ];
 
+const US_SAVINGS = { id: "acct-us", country: "US", currency: "USD" } as const;
+const GERMAN_SAVINGS = { id: "acct-de", country: "DE", currency: "EUR" } as const;
+
+function savingsRow(
+  postedOn: string,
+  amountMinor: number,
+  balanceMinor: number,
+  accountId: string = US_SAVINGS.id,
+): SavingsRow {
+  return { accountId, postedOn, amountMinor, balanceMinor };
+}
+
+/** The US account's rows start in September. The bank gives no German balance. */
+const SAVINGS: SavingsData = {
+  accounts: [GERMAN_SAVINGS, US_SAVINGS],
+  rows: [
+    savingsRow("2026-09-30", 312, 700312),
+    savingsRow("2026-10-05", 25000, 725312),
+    savingsRow("2026-10-27", 75000, 800312),
+  ],
+};
+
 function data(extra: Partial<OverviewData> = {}): OverviewData {
   return {
     categories: [{ id: "cat-groceries", name: "Groceries", position: 0 }],
@@ -63,6 +87,7 @@ function data(extra: Partial<OverviewData> = {}): OverviewData {
     trendLedger: LEDGER,
     rates: { "2026-10-01": "1.08" },
     hasTransactions: true,
+    savings: SAVINGS,
     ...extra,
   };
 }
@@ -249,5 +274,102 @@ describe("buildOverviewScreen", () => {
     );
 
     expect(screen.status).toBe("no-rate");
+  });
+});
+
+describe("the savings balance", () => {
+  const NONE = {
+    value: "No balance yet",
+    hasBalance: false,
+    hint: null,
+    enterHref: "/settings",
+  };
+  const RATES = { "2026-08-01": "1.08", "2026-09-01": "1.08", "2026-10-01": "1.08" };
+
+  /** The tile for a month, seen in October 2026. */
+  function tile(view: BudgetView, month: string, savings: SavingsData = SAVINGS) {
+    const screen = build(view, data({ savings, rates: RATES }), month);
+    if (screen.status !== "ready") throw new Error("Expected a ready screen.");
+    return screen.savings;
+  }
+
+  const held = (value: string, date: string) => ({
+    value,
+    hasBalance: true,
+    hint: `As of ${date}`,
+    enterHref: null,
+  });
+  const usOnly = (value: string, date: string) => ({
+    value,
+    hasBalance: true,
+    hint: `US only, as of ${date}. Germany has no balance yet.`,
+    enterHref: "/settings",
+  });
+
+  it.each([
+    ["us", "2026-10", held("$8,003.12", "Oct 27")],
+    ["us", "2026-09", held("$7,003.12", "Sep 30")],
+    ["us", "2026-08", NONE],
+    ["germany", "2026-10", NONE],
+    ["germany", "2026-09", NONE],
+    ["combined", "2026-10", usOnly("$8,003.12", "Oct 27")],
+    ["combined", "2026-09", usOnly("$7,003.12", "Sep 30")],
+    ["combined", "2026-08", NONE],
+  ] as const)("in %s for %s is the month's end's, or none", (view, month, expected) => {
+    expect(tile(view, month)).toEqual(expected);
+  });
+
+  it.each(["us", "germany", "combined"] as const)(
+    "is none in %s when no account has a balance, now or in an earlier month",
+    (view) => {
+      for (const month of ["2026-10", "2026-09"]) {
+        expect(tile(view, month, { ...SAVINGS, rows: [] })).toEqual(NONE);
+        // Before the owner has marked an account as savings.
+        expect(tile(view, month, { accounts: [], rows: [] })).toEqual(NONE);
+      }
+    },
+  );
+
+  it("is the newest one in a current month with no rows yet, with that one's date", () => {
+    const rows = SAVINGS.rows.filter(({ postedOn }) => postedOn < "2026-10-01");
+
+    expect(tile("us", "2026-10", { ...SAVINGS, rows })).toEqual(held("$7,003.12", "Sep 30"));
+  });
+
+  it("has the year with its date when it isn't this year", () => {
+    const savings = { ...SAVINGS, rows: [savingsRow("2025-12-31", 312, 600312)] };
+
+    expect(tile("us", "2026-09", savings)).toEqual(held("$6,003.12", "Dec 31, 2025"));
+  });
+
+  it("names no German account, or Germany, in the US view", () => {
+    for (const month of ["2026-10", "2026-08"]) {
+      expect(JSON.stringify(tile("us", month))).not.toMatch(/German|DE|EUR|€|acct/);
+    }
+  });
+
+  it("shows a German balance in euros, and refuses to leave one out of Combined", () => {
+    const savings = {
+      ...SAVINGS,
+      rows: [...SAVINGS.rows, savingsRow("2026-10-04", 100, 123456, GERMAN_SAVINGS.id)],
+    };
+
+    expect(tile("germany", "2026-10", savings)).toEqual(held("€1,234.56", "Oct 4"));
+    expect(() => tile("combined", "2026-10", savings)).toThrow(BudgetError);
+  });
+
+  describe("with two savings accounts in a country", () => {
+    const accounts = [...SAVINGS.accounts, { ...US_SAVINGS, id: "acct-second" }];
+    const second = savingsRow("2026-10-02", 5000, 100000, "acct-second");
+
+    it("adds them up, dated by the older balance", () => {
+      expect(tile("us", "2026-10", { accounts, rows: [...SAVINGS.rows, second] })).toEqual(
+        held("$9,003.12", "Oct 2"),
+      );
+    });
+
+    it("is none while one of them has none, so no total leaves an account out", () => {
+      expect(tile("us", "2026-10", { ...SAVINGS, accounts })).toEqual(NONE);
+    });
   });
 });

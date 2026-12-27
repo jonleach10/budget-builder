@@ -117,6 +117,17 @@ function before(tables: ScreenTables) {
           hasTransactions: (
             tables.transactions as unknown as TransactionRow[]
           ).some((row) => shown.has(row.account_id)),
+          savings: {
+            accounts: tables.accounts.filter(({ is_savings }) => is_savings),
+            rows: tables.transactions
+              .filter(({ account_id }) => account_id === "acct-savings")
+              .map((row) => ({
+                accountId: "acct-savings",
+                postedOn: String(row.posted_on),
+                amountMinor: Number(row.amount_minor),
+                balanceMinor: Number(row.balance_minor),
+              })),
+          },
         });
       }, ignoreReports),
   };
@@ -192,8 +203,11 @@ function readFrom(tables: Tables) {
   return recording;
 }
 
+/** All but the savings balance's read, which savingsFigures.test.ts checks. */
 const transactionReads = (recording: ReturnType<typeof recordingClient>) =>
-  recording.requests.filter(({ table }) => table === "transactions");
+  recording.requests.filter(
+    ({ table, columns }) => table === "transactions" && !columns.includes("balance_minor"),
+  );
 
 /** The settings row, read through the same fake, so its round trip is counted. */
 function withSettings(tables: ScreenTables, countries: Countries): Tables {

@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { Check, TriangleAlert, Upload } from "lucide-react";
+import { IntentLink } from "@/components/intent-link";
 import { PageFrame } from "@/components/page-frame";
 import { Notice } from "@/components/ui/notice";
+import type { SavingsTile } from "@/features/savings/savingsTile";
 import { cn } from "@/lib/utils";
 import type {
   OverviewScreenData,
@@ -29,20 +31,41 @@ function Tile({
   label,
   value,
   hint,
-  className,
+  children,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   hint?: string;
-  className?: string;
+  children?: ReactNode;
 }) {
   return (
-    <div className={cn("rounded-2xl bg-card p-4 shadow-glass md:p-6", className)}>
+    <div className="rounded-2xl bg-card p-4 shadow-glass md:p-6">
       <Figure label={label} value={value} />
       {hint && (
         <div className="mt-1 text-caption text-muted-foreground">{hint}</div>
       )}
+      {children}
     </div>
+  );
+}
+
+function SavingsBalance({ savings }: { savings: SavingsTile }) {
+  const { value, hasBalance, hint, enterHref } = savings;
+  return (
+    <Tile
+      label="Savings Balance"
+      value={hasBalance ? value : <span className="text-muted-foreground">{value}</span>}
+      hint={hint ?? undefined}>
+      {enterHref !== null && (
+        <div className="mt-1 text-caption">
+          <IntentLink
+            href={enterHref}
+            className="rounded-sm text-foreground underline underline-offset-2 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-ring">
+            Enter a balance in Settings
+          </IntentLink>
+        </div>
+      )}
+    </Tile>
   );
 }
 
@@ -95,7 +118,7 @@ function MonthSummary({ screen }: { screen: ReadyOverview }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
         <Tile
           label="Income"
           value={screen.income}
@@ -110,8 +133,8 @@ function MonthSummary({ screen }: { screen: ReadyOverview }) {
           label="Money Saved"
           value={screen.moneySaved}
           hint="Brokerage and other savings"
-          className="col-span-2 md:col-span-1"
         />
+        <SavingsBalance savings={screen.savings} />
       </div>
     </section>
   );

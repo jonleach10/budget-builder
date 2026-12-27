@@ -14,6 +14,8 @@ import {
   readReimbursementLinks,
   type DatedLink,
 } from "@/features/reimbursements/readLinks";
+import type { SavingsRow } from "@/features/savings/balancesAt";
+import { readSavingsRows } from "@/features/savings/readSavingsRows";
 import { SplitError } from "@/features/splits/errors";
 import { PART_COLUMNS, PART_FIGURE_COLUMNS } from "@/features/splits/readParts";
 import { TripError } from "@/features/trips/errors";
@@ -31,7 +33,7 @@ import { settle, unsettle, type Settled } from "@/lib/settled";
 import { currencyFor, type Country } from "./budget";
 import { buildBudgetScreen, type BudgetScreenData } from "./budgetScreenData";
 import { BudgetError } from "./errors";
-import { addMonths } from "./months";
+import { addMonths, lastDayOf } from "./months";
 import {
   buildOverviewScreen,
   type OverviewScreenData,
@@ -446,15 +448,26 @@ export async function loadBudgetViews(
   };
 }
 
+/** An account as Overview reads it, which also says whose savings it adds up. */
+type OverviewAccount = AccountRow & { currency: string; is_savings: boolean };
+
+function readOverviewAccounts(client: SupabaseClient): Promise<OverviewAccount[]> {
+  return readList(
+    client.from("accounts").select("id, name, country, currency, is_savings"),
+    "read-accounts",
+  );
+}
+
 type OverviewReads = {
   client: SupabaseClient;
-  accounts: AccountRow[];
+  accounts: OverviewAccount[];
   categories: CategoryRow[];
   amounts: BudgetAmountRow[];
   rates: Settled<RatesByDate>;
   trendRows: FigureRow[];
   monthRows: FigureRow[];
   links: ReimbursementLink[];
+  savingsRows: SavingsRow[];
 };
 
 /**
@@ -470,9 +483,9 @@ async function readOverview(
   const trendEnd = addMonths(current, 1);
   const inTrend = month >= trendFirst && month < trendEnd;
 
-  const [accounts, categories, amounts, rates, trendRows, links, outsideRows] =
+  const [accounts, categories, amounts, rates, trendRows, links, outsideRows, savingsRows] =
     await Promise.all([
-      readAccounts(client),
+      readOverviewAccounts(client),
       readCategories(client),
       readMonthAmounts(client, month),
       settle(readRates(client, month)),
@@ -491,6 +504,7 @@ async function readOverview(
             month,
             addMonths(month, 1),
           ),
+      readSavingsRows(client, lastDayOf(month)),
     ]);
   return {
     client,
@@ -499,6 +513,7 @@ async function readOverview(
     amounts,
     rates,
     links,
+    savingsRows,
     trendRows,
     monthRows:
       outsideRows ??
@@ -541,6 +556,10 @@ export async function loadOverviewViews(
             hasTransactions,
             ledger: ledgerOf(monthRows),
             trendLedger: ledgerOf(trendRows),
+            savings: {
+              accounts: accounts.filter(({ is_savings }) => is_savings),
+              rows: reads.savingsRows,
+            },
           };
         }, reportOverview);
 
