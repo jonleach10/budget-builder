@@ -12,17 +12,36 @@ export type SavingsRow = {
   balanceMinor: number | null;
 };
 
+/** What the owner says an account held at the end of a day, in the account's currency. One a day at most. */
+export type SavingsEntry = {
+  id: string;
+  accountId: string;
+  on: string;
+  amountMinor: number;
+};
+
 export type SavingsData = {
   accounts: readonly SavingsAccount[];
   rows: readonly SavingsRow[];
+  entries: readonly SavingsEntry[];
 };
 
-/** What an account held at the end of the day `on`, and who says so. */
-type SavingsBalance = { amount: Money; on: string; source: "bank" };
+/**
+ * Whose figure a balance is: the bank's own, or one worked out from an entry and
+ * the rows between its day and the date asked for.
+ */
+export type BalanceSource = "bank" | { enteredOn: string; rows: number };
+
+type SavingsBalance = {
+  amount: Money;
+  /** The newest day, up to the date asked for, that the balance knows of. */
+  on: string;
+  source: BalanceSource;
+};
 
 export type AccountBalance = {
   account: SavingsAccount;
-  /** Null when nothing on or before the date gives one. */
+  /** Null when neither the bank nor an entry gives one. */
   balance: SavingsBalance | null;
 };
 
@@ -100,28 +119,115 @@ function byDay(rows: readonly SavingsRow[]): [day: string, rows: SavingsRow[]][]
   return [...days].sort(([a], [b]) => (a < b ? -1 : 1));
 }
 
-/** The newest day whose end is certain. A guess is never shown in its place. */
-function bankBalance(rows: readonly SavingsRow[], currency: string): SavingsBalance | null {
-  let newest: SavingsBalance | null = null;
+/** A day with rows, and what's known by its end. */
+type Day = {
+  on: string;
+  /** What every row up to the day's end adds up to, and how many there are. */
+  sum: number;
+  count: number;
+  /** The newest day up to this one whose end the bank's balances settle. A guess is never kept. */
+  bank: { on: string; minor: number } | null;
+};
+
+function daysOf(rows: readonly SavingsRow[]): Day[] {
+  const days: Day[] = [];
+  let sum = 0;
+  let count = 0;
   let end: number | null = null;
+  let bank: Day["bank"] = null;
   for (const [on, day] of byDay(rows)) {
+    sum = sumMinor([sum, ...day.map(({ amountMinor }) => amountMinor)]);
+    count += day.length;
     end = endOfDay(day, end);
-    if (end !== null) newest = { amount: { minor: end, currency }, on, source: "bank" };
+    if (end !== null) bank = { on, minor: end };
+    days.push({ on, sum, count, bank });
   }
-  return newest;
+  return days;
+}
+
+/** The last item on or before a date, of some sorted oldest first. */
+function lastUpTo<Item extends { on: string }>(items: readonly Item[], date: string): Item | null {
+  let low = 0;
+  let high = items.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (items[middle].on <= date) low = middle + 1;
+    else high = middle;
+  }
+  return low === 0 ? null : items[low - 1];
+}
+
+type History = {
+  days: readonly Day[];
+  /** Oldest first. */
+  entries: readonly SavingsEntry[];
+};
+
+/**
+ * The entry nearest to a date, and the newer of two as near. One from after the
+ * date only counts once there's a row on or before it: earlier than that, nobody
+ * knows which rows are missing between the date and the entry.
+ */
+function closestEntry({ days, entries }: History, date: string): SavingsEntry | null {
+  const before = lastUpTo(entries, date);
+  const after = entries.find(({ on }) => on > date);
+  if (after === undefined || lastUpTo(days, date) === null) return before;
+  if (before === null) return after;
+
+  const at = Date.parse(date);
+  return at - Date.parse(before.on) < Date.parse(after.on) - at ? before : after;
 }
 
 /**
- * Each savings account's balance at the end of a date, in the accounts' order.
- * Rows after the date are ignored, and every row up to it counts, whatever its
- * type or category.
+ * The bank's own balance stands unless the owner entered one on its day or
+ * later, up to the date asked for. So an entry corrects what comes after it, and
+ * never a day the bank had already settled. A day the bank's rows can't settle
+ * gives no balance to compare, and its rows still count from an entry.
  */
-export function balancesAt({ accounts, rows }: SavingsData, date: string): AccountBalance[] {
-  return accounts.map((account) => ({
+function balanceOn(history: History, currency: string, date: string): SavingsBalance | null {
+  const day = lastUpTo(history.days, date);
+  const entered = lastUpTo(history.entries, date);
+  const bank = day?.bank ?? null;
+  if (bank !== null && (entered === null || entered.on < bank.on)) {
+    return { amount: { minor: bank.minor, currency }, on: bank.on, source: "bank" };
+  }
+
+  const entry = closestEntry(history, date);
+  if (entry === null) return null;
+  // Forward or back, it's the entry and what the rows between the two dates did.
+  const entryDay = lastUpTo(history.days, entry.on);
+  const minor = sumMinor([entry.amountMinor, day?.sum ?? 0, -(entryDay?.sum ?? 0)]);
+  const known = [day, entered].flatMap((item) => (item === null ? [] : [item.on]));
+  return {
+    amount: { minor, currency },
+    on: known.sort()[known.length - 1],
+    source: {
+      enteredOn: entry.on,
+      rows: Math.abs((day?.count ?? 0) - (entryDay?.count ?? 0)),
+    },
+  };
+}
+
+/**
+ * Works through the rows once, and gives each savings account's balance at the
+ * end of any date, in the accounts' order. Asking for a second date costs a look
+ * at the days, not at the rows. Every row counts, whatever its type or category.
+ */
+export function balancesAt({
+  accounts,
+  rows,
+  entries,
+}: SavingsData): (date: string) => AccountBalance[] {
+  const histories = accounts.map((account) => ({
     account,
-    balance: bankBalance(
-      rows.filter(({ accountId, postedOn }) => accountId === account.id && postedOn <= date),
-      account.currency,
-    ),
+    days: daysOf(rows.filter(({ accountId }) => accountId === account.id)),
+    entries: entries
+      .filter(({ accountId }) => accountId === account.id)
+      .sort((a, b) => (a.on < b.on ? -1 : 1)),
   }));
+  return (date) =>
+    histories.map(({ account, ...history }) => ({
+      account,
+      balance: balanceOn(history, account.currency, date),
+    }));
 }

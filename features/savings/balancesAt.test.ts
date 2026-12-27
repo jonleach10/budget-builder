@@ -19,7 +19,7 @@ function row(
 
 /** What the Chase account held at the end of a date, as [amount, day], or null. */
 function heldAt(date: string, rows: readonly SavingsRow[]) {
-  const [{ balance }] = balancesAt({ accounts: [CHASE], rows }, date);
+  const [{ balance }] = balancesAt({ accounts: [CHASE], rows, entries: [] })(date);
   return balance === null ? null : [balance.amount.minor, balance.on];
 }
 
@@ -40,7 +40,7 @@ describe("balancesAt", () => {
   ];
 
   it("gives the bank's balance on the newest day, with its currency, day and source", () => {
-    expect(balancesAt({ accounts: [CHASE], rows }, "2026-11-30")).toEqual([
+    expect(balancesAt({ accounts: [CHASE], rows, entries: [] })("2026-11-30")).toEqual([
       {
         account: CHASE,
         balance: { amount: { minor: 80_000, currency: "USD" }, on: "2026-11-03", source: "bank" },
@@ -69,7 +69,7 @@ describe("balancesAt", () => {
   it("keeps accounts apart, and lists one with no balance", () => {
     const both = [...rows, row("2026-11-20", 100, 100, "acct-other")];
 
-    const found = balancesAt({ accounts: [GERMAN, CHASE], rows: both }, "2026-11-30");
+    const found = balancesAt({ accounts: [GERMAN, CHASE], rows: both, entries: [] })("2026-11-30");
 
     expect(found.map(({ account, balance }) => [account.id, balance?.amount.minor])).toEqual([
       ["acct-de", undefined],
