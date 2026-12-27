@@ -45,7 +45,7 @@ const NO_ACCOUNTS =
 function hintFor(countries: Countries | null): string {
   return showsGermany(countries)
     ? "Commerzbank files have no balance, so enter one for a date. Budget Builder works out every month-end from it, before and after that date, up to the latest import."
-    : "Chase files have a balance, so enter one only to correct it. The newer of the two is used.";
+    : "Chase files have a balance, so enter one only to correct it. The newer of the two is used, and yours if they're from the same day.";
 }
 
 function sourceText(

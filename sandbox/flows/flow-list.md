@@ -1751,7 +1751,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 
 1. Look at the subtitle, Countries, Base Currency and Savings Balances.
 
-**Result**: the subtitle says "Categories group spending in the US budget." Countries shows US Only, "Chase accounts and one budget in USD.", and a Switch to US and Germany... button, the one place the screen names Germany. Base Currency says "Every budget and amount uses this currency." Savings Balances says "Chase files have a balance, so enter one only to correct it. The newer of the two is used.", and lists Sandbox Savings alone. With US and Germany, Countries shows US and Germany and a Switch to US Only... button, and the subtitle and Base Currency read as in SET-05. On a phone, Settings opens from the menu at the top left, the switch button fills the Countries card's width, and nothing scrolls sideways.
+**Result**: the subtitle says "Categories group spending in the US budget." Countries shows US Only, "Chase accounts and one budget in USD.", and a Switch to US and Germany... button, the one place the screen names Germany. Base Currency says "Every budget and amount uses this currency." Savings Balances says "Chase files have a balance, so enter one only to correct it. The newer of the two is used, and yours if they're from the same day.", and lists Sandbox Savings alone. With US and Germany, Countries shows US and Germany and a Switch to US Only... button, and the subtitle and Base Currency read as in SET-05. On a phone, Settings opens from the menu at the top left, the switch button fills the Countries card's width, and nothing scrolls sideways.
 
 ### CTY-09 Switch countries in Settings
 
