@@ -148,7 +148,8 @@ test.describe("on a phone", () => {
     const shown = dialog.getByRole("list", { name: "Rows this rule sorts" });
     const first = shown.getByRole("listitem").first();
     const visible = (text: RegExp) => first.locator("span:visible", { hasText: text });
-    await expect(visible(/^[A-Z][a-z]{2} \d{1,2}$/)).toHaveCount(1);
+    // A date in another year has its year, as in January.
+    await expect(visible(/^[A-Z][a-z]{2} \d{1,2}(, \d{4})?$/)).toHaveCount(1);
     await expect(visible(new RegExp(`^${PARCEL}Q\\d{2}[0-9A-Z]{2}$`))).toHaveCount(1);
     await expect(visible(/^Sandbox Card$/)).toHaveCount(1);
     await expect(visible(/^-\$\d+\.\d{2}$/)).toHaveCount(1);
