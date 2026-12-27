@@ -109,7 +109,10 @@ test("an amount typed and deleted again isn't saved over another device's", asyn
   await amountFor(page, "Groceries").pressSequentially("1");
   await amountFor(page, "Groceries").press("Backspace");
   await amountFor(page, "Dining").fill("100");
-  await save(page);
+  await amountFor(page, "Dining").press("Enter");
+  // Enter is done with the field, so the notice comes into view, as after a click.
+  const saved = page.getByRole("main").getByRole("status").filter({ hasText: "Budget saved." });
+  await expect(saved).toBeFocused();
 
   await page.reload();
   await expect(amountFor(page, "Dining")).toHaveValue("100.00");
