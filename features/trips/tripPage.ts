@@ -21,6 +21,7 @@ import {
   notInTotalText,
   plainDollars,
   rowsText,
+  STILL_IN_BUDGET,
   tripSubtitle,
   type LeftText,
 } from "./tripTexts";
@@ -120,7 +121,6 @@ type TripPageSource = Omit<TripsSource, "trips" | "links"> & {
 };
 
 const NO_TRIP_CATEGORY = "No Trip Category";
-const STILL_IN_BUDGET = "Rows still count in their monthly budgets.";
 const ENTER_A_PLAN = "Enter a planned amount for a trip category to see what's left.";
 
 function usedOf(spent: number, planned: number) {

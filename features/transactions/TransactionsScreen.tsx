@@ -23,6 +23,7 @@ import { MonthControl } from "@/features/budget/ScreenControls";
 import { AmountWithOriginal, EmptyPanel } from "@/features/budget/ScreenParts";
 import { TYPE_OPTIONS } from "@/features/rules/rules";
 import { SplitRowDialog } from "@/features/splits/SplitRow";
+import { AddToTrip } from "@/features/trips/AddToTrip";
 import { cn } from "@/lib/utils";
 import { CheckField } from "./CheckField";
 import { EditRowDialog } from "./EditRow";
@@ -36,6 +37,8 @@ import {
 } from "./filterTransactions";
 import { LinkNotes, LinkTag, ReimbursementTag } from "./LinkTags";
 import { withRowEdit, type RowEditChange } from "./optimisticRows";
+import { isSelected, useRowSelection } from "./rowSelection";
+import { SelectRow } from "./SelectRow";
 import { partsText, rowKey, SplitProblem, useRowParts } from "./SplitParts";
 import { SplitButton } from "./SplitSection";
 import type {
@@ -251,27 +254,35 @@ type RowActions = {
   onEdit: EditRow;
   /** Opens the Split form, on a row that has the button. */
   onSplit: EditRow;
+  /** By ID. A row that was split since can still be among them. */
+  selectedIds: ReadonlySet<string>;
+  onSelect: (id: string, on: boolean) => void;
 };
 
 type RowProps = RowActions & { line: TransactionLine };
 
-function RowButtons({ line, onEdit, onSplit }: RowProps) {
+/** The margin keeps a control that gets the keyboard clear of the bar at the foot of the screen. */
+function RowButtons({ line, onEdit, onSplit, selectedIds, onSelect }: RowProps) {
   return (
-    <div className="flex shrink-0 flex-col items-end gap-1.5">
-      <EditButton line={line} onEdit={onEdit} />
+    <div className="flex shrink-0 flex-col items-end gap-1.5 [&_:is(button,input)]:scroll-mb-28">
+      <div className="flex items-center gap-1">
+        <SelectRow line={line} selected={isSelected(line, selectedIds)} onSelect={onSelect} />
+        <EditButton line={line} onEdit={onEdit} />
+      </div>
       <SplitButton line={line} onSplit={() => onSplit(line.id)} />
     </div>
   );
 }
 
 /** One bank row, and under it the parts of a split one while they're open. */
-function TableRow({ line, onEdit, onSplit }: RowProps) {
+function TableRow({ line, ...actions }: RowProps) {
   const { toggle, list } = useRowParts(line);
   return (
     <>
       <tr
         className={cn(
           "border-b border-border align-top last:border-b-0",
+          isSelected(line, actions.selectedIds) && "bg-frost-wash",
           line.hidden && "opacity-60",
         )}>
         <td className="py-2.5 pr-2 pl-6 text-muted-foreground">{line.date}</td>
@@ -292,7 +303,7 @@ function TableRow({ line, onEdit, onSplit }: RowProps) {
           <AmountWithOriginal line={line} counted={countedOf(line)} />
         </td>
         <td className="py-1.5 pr-6 pl-2 text-right">
-          <RowButtons line={line} onEdit={onEdit} onSplit={onSplit} />
+          <RowButtons line={line} {...actions} />
         </td>
       </tr>
       {list !== null && (
@@ -369,12 +380,13 @@ function TransactionTable({
   );
 }
 
-function CardRow({ line, onEdit, onSplit }: RowProps) {
+function CardRow({ line, ...actions }: RowProps) {
   const { toggle, list } = useRowParts(line);
   return (
     <li
       className={cn(
         "flex flex-col gap-2 px-4 py-3",
+        isSelected(line, actions.selectedIds) && "bg-frost-wash",
         line.hidden && "opacity-60",
       )}>
       <div className="flex items-start justify-between gap-3">
@@ -387,7 +399,7 @@ function CardRow({ line, onEdit, onSplit }: RowProps) {
         <div className="min-w-0 text-caption text-muted-foreground [overflow-wrap:anywhere]">
           {`${line.date} · ${line.account}`}
         </div>
-        <RowButtons line={line} onEdit={onEdit} onSplit={onSplit} />
+        <RowButtons line={line} {...actions} />
       </div>
       <div className="flex flex-wrap gap-1.5 empty:hidden">
         {line.needsReview && <Badge>Needs Review</Badge>}
@@ -494,17 +506,14 @@ export function MonthRows({
   empty,
   filters,
   onChange,
-  onEdit,
-  onSplit,
+  ...actions
 }: RowActions & {
   lines: readonly TransactionLine[];
   empty: Exclude<EmptyState, { kind: "month" }> | null;
   filters: TransactionFilters;
   onChange: (filters: TransactionFilters) => void;
 }) {
-  if (empty === null) {
-    return <TransactionList lines={lines} onEdit={onEdit} onSplit={onSplit} />;
-  }
+  if (empty === null) return <TransactionList lines={lines} {...actions} />;
   if (empty.kind === "all-hidden") {
     return <NoResults title={empty.title} text={empty.text} />;
   }
@@ -545,9 +554,10 @@ function ReadyTransactions({
   const { filters, setFilters, clearHeld } = useTransactionFilters(month, screen);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [splittingId, setSplittingId] = useState<string | null>(null);
-  // A split leaves no other sign once its dialog has closed. It's about one month.
+  // A split, or rows added to a trip, leave no other sign once the dialog has closed.
+  // It's about one month.
   const { message, show, region } = useNotice<NoticeMessage & { month: string }>();
-  const showSplit = (text: string) => show({ tone: "done", text, month });
+  const showDone = (text: string) => show({ tone: "done", text, month });
   // A saved edit shows in the list as it's sent, and lasts until the server's
   // rows arrive. A failed save drops it, and the stored row shows again.
   const [shownLines, showEdit] = useOptimistic(
@@ -564,6 +574,7 @@ function ReadyTransactions({
     () => transactionsView(shownLines, shownFilters, month),
     [shownLines, shownFilters, month],
   );
+  const selection = useRowSelection(month, lines);
   // Looked up each time, so a save that partly lands shows what's now stored.
   // The dialogs read the stored row, never the one being saved.
   const storedLine = (wanted: string | null) =>
@@ -597,6 +608,16 @@ function ReadyTransactions({
             onChange={setFilters}
             onEdit={setEditingId}
             onSplit={setSplittingId}
+            selectedIds={selection.ids}
+            onSelect={selection.select}
+          />
+          <AddToTrip
+            selected={selection.selected}
+            onClear={selection.clear}
+            onAdded={(notice) => {
+              selection.clear();
+              showDone(notice);
+            }}
           />
           <EditRowDialog
             line={storedLine(editingId)}
@@ -608,14 +629,14 @@ function ReadyTransactions({
             }}
             onSaved={() => show(null)}
             onSaving={showEdit}
-            onSplit={showSplit}
+            onSplit={showDone}
           />
           <SplitRowDialog
             line={storedLine(splittingId)}
             categories={screen.categories}
             onClose={() => setSplittingId(null)}
             onDone={(notice) => {
-              showSplit(notice);
+              showDone(notice);
               setSplittingId(null);
             }}
           />

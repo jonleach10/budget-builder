@@ -13,12 +13,16 @@ const TRIP_GONE: readonly unknown[] = [
   missingKey("transactions_trip_category_fkey"),
 ];
 
-/** A trip that's gone is the owner's to put right, so it isn't reported. */
+/** A trip that's gone is the owner's to put right, so a store that sees this doesn't report it. */
+export function isTripGone(error: { message: string } | null): boolean {
+  return error !== null && TRIP_GONE.includes(error.message);
+}
+
 function rowWrite(
   reply: { data: readonly unknown[] | null; error: { message: string } | null },
   report: Reporter,
 ): RowWrite {
-  return reply.error !== null && TRIP_GONE.includes(reply.error.message)
+  return isTripGone(reply.error)
     ? "trip-gone"
     : changedRows(reply, "change-row", report);
 }
