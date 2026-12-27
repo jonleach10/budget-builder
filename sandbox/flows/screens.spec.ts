@@ -7,6 +7,7 @@ const SCREENS = [
   ["Budget", "/budget"],
   ["Trips", "/trips"],
   ["Accounts", "/accounts"],
+  ["Recurring", "/recurring"],
   ["Transactions", "/transactions"],
   ["Review Inbox", "/review"],
   ["Review Inbox, No Merchant", "/review?section=no-merchant"],

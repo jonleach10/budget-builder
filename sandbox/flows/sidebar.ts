@@ -4,6 +4,7 @@ export const SCREENS = [
   ["Budget", "/budget"],
   ["Trips", "/trips"],
   ["Accounts", "/accounts"],
+  ["Recurring", "/recurring"],
   ["Transactions", "/transactions"],
   ["Review Inbox", "/review"],
   ["Import", "/import"],

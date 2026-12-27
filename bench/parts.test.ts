@@ -157,6 +157,7 @@ describe("benchRoutes", () => {
 
     expect(paths).toContain("/budget?month=2026-12&view=combined");
     expect(paths).toContain("/accounts?account=giro-id");
+    expect(paths).toContain("/recurring");
     expect(paths).toContain("/settings");
     expect(new Set(routes.map(({ name }) => name)).size).toBe(routes.length);
     expect(routes.filter((route) => route.signedOut).map(({ path }) => path)).toEqual(["/login"]);
