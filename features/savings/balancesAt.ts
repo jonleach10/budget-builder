@@ -30,7 +30,7 @@ export type SavingsData = {
  * Whose figure a balance is: the bank's own, or one worked out from an entry and
  * the rows between its day and the date asked for.
  */
-export type BalanceSource = "bank" | { enteredOn: string; rows: number };
+type BalanceSource = "bank" | { enteredOn: string; rows: number };
 
 type SavingsBalance = {
   amount: Money;
