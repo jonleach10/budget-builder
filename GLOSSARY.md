@@ -208,6 +208,16 @@ The part of a reimbursement that no counting link uses. It counts as Income in t
 _Avoid_: remainder, unlinked
 _In code_: `leftOver`, `leftOverIncome`.
 
+**Left to pay back**:
+A payment's amount less what its reimbursements hold. A hidden reimbursement still holds its part, so this can be less than the counted amount. A link on a row that's no longer a reimbursement holds nothing.
+_Avoid_: left over (that's the reimbursement's side), counted amount
+_In code_: `roomLeft`, and `room` on `linkFor` and `shareOut`.
+
+**Suggested payment**:
+A payment offered for a reimbursement: Spending with something left to pay back, posted on the same day or up to 90 days before. The same currency comes first, then an exact match, then the newest. It's never linked until the owner chooses it.
+_Avoid_: Suggestion, which is a category
+_In code_: `suggestPayments`. `shareOut` works out the parts to start from once payments are chosen, by what's left to pay back on each.
+
 **Trip**:
 Spending rows the owner groups across months, accounts and both country budgets, with one total in USD. The rows still count in their months. A row is in one trip at most.
 _Avoid_: event, project
