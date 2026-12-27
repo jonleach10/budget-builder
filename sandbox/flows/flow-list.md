@@ -41,7 +41,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
-| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-06, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
+| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-07, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
 | `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04 |
 | `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-08, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/trips/{trip}` | The trip's name | TRP-01 to TRP-07 |
@@ -271,7 +271,7 @@ A lost connection still says "The server can't be reached. Check your connection
 
 1. Look at the current month in the US view.
 
-**Result**: the Overview shows Budgeted, Spent and Remaining, a meter for how much is used, and Income, Net Saved, Money Saved and Savings Balance, four across on a desktop and two by two on a phone. A line says how many rows need review and aren't in the budget totals, and it links to the Review Inbox. The 12-Month Trend shows a chart of Income and Spending ending at the current month. On a phone, Remaining comes first.
+**Result**: the Overview shows Budgeted, Spent and Remaining, a meter for how much is used, and Income, Net Saved, Money Saved and Savings Balance, four across on a desktop and two by two on a phone. A line says how many rows need review and aren't in the budget totals, and it links to the Review Inbox. The 12-Month Trend shows a chart of Income and Spending ending at the current month, and under it one of Savings, with Brokerage when the view has Saved rows, as OVR-07 checks. On a phone, Remaining comes first.
 
 ### OVR-02 Change the view and the month
 
@@ -296,7 +296,7 @@ A lost connection still says "The server can't be reached. Check your connection
 1. In 12-Month Trend, click Show Table.
 2. Click Show Chart.
 
-**Result**: step 1 swaps the chart for a table of Income and Spending by month. Step 2 brings the chart back. The table fits a phone with no sideways scroll of the page.
+**Result**: step 1 swaps both charts for one table by month, with Income, Spending and Savings, and Brokerage when it has a line. The note about the savings lines is above it. Step 2 brings the charts back. The page fits a phone with no sideways scroll. A table with all four columns can scroll inside its card.
 
 ### OVR-04 Combined with no saved rate
 
@@ -338,6 +338,21 @@ A lost connection still says "The server can't be reached. Check your connection
 3. Open last month in Combined.
 
 **Result**: step 1 shows €9,662.40, which is the entry and both rows after it, dated by the newer one. Step 2 shows €9,750.00, which is the entry less the row before it, dated by that month's own row. Step 3 shows $18,444.75, both accounts in USD, and says "US as of Oct 27, Germany as of Oct 20" with last month's dates. No view has the link to Settings. Nothing scrolls sideways.
+
+### OVR-07 Savings and Brokerage over the year
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: two rows last month, put straight into the database and taken out again: $500.00 from Checking into brokerage, typed Saved, and €100.00 into Sandbox Commerzbank Savings.
+- **Start**: `/`, last month, US view.
+- **Automated in**: `savingsChart.spec.ts`.
+
+1. Read Money Saved, then the note under Savings and Brokerage, and point at last month in that chart.
+2. Click Show Table.
+3. Open last month in Germany.
+4. Open last month in Combined.
+
+**Result**: in step 1 Money Saved is $1,503.12: $500.00 into brokerage and the $1,003.12 the savings account gained. The $250.00 of that from Checking counts once. The note says that Savings shows month-end balances, from which month and why, and that Brokerage shows money moved in, with the day the 12 months start, and not market value. The tooltip has $8,009.36 for Savings and +$500.00 for Brokerage, whose line is dashed. Step 2 shows one table with Income, Spending, Savings and Brokerage, and the same note. In step 3 Money Saved is €100.00, and there's no Brokerage line. Savings shows the change since the 12 months started, with a plus sign, and the note says it's because Sandbox Commerzbank Savings has no balance yet. In step 4 Money Saved is $1,611.12, with the €100.00 as $108.00, and the note says Savings shows the change because Germany has no balance yet. The page never scrolls sideways.
 
 ## Budget
 
@@ -2808,4 +2823,3 @@ These go-live features aren't built yet. Each ticket adds its flows here when it
 | #64 | Last backup dates on Settings | When a backup was last tried, and when one last worked |
 | #66 | Delete All Data on Settings | Delete all with `DELETE` and a fresh code, a wrong code, and the empty screens after |
 | #94 | Changes to the balances on Settings | Entering, replacing, correcting and deleting a savings balance |
-| #95 | Savings and Brokerage on the Overview | The chart, and Money Saved with the month's change in savings |
