@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { link, payment, reimbursement } from "./__fixtures__/linkedRows";
-import { chosenPayments, tripStepText, withPayment, withTripPayments } from "./choosePayments";
+import {
+  chosenPayments,
+  tripSelectedText,
+  tripStepText,
+  withPayment,
+  withTripPayments,
+} from "./choosePayments";
 import type { ReimbursementLink } from "./countedAmounts";
 import { paymentsToChoose, type NamedPostedRow } from "./paymentsToChoose";
 
@@ -88,6 +94,14 @@ describe("a trip's payments", () => {
     expect(tripStepText({ notShown, splits })).toBe(
       `Every payment in the trip with something left to pay back is selected, and the reimbursement is shared across them.${said}`,
     );
+  });
+
+  it("are counted once they're selected, and a payment in no trip isn't among them", () => {
+    const [three] = choosing([flights, hotel, dinner, coffee]).trips;
+    const [one] = choosing([flights, coffee]).trips;
+
+    expect(tripSelectedText(three)).toBe("3 payments in Lake Weekend are selected.");
+    expect(tripSelectedText(one)).toBe("1 payment in Lake Weekend is selected.");
   });
 
   it("come beside what was selected before, with its typed part, and once each", () => {

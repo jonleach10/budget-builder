@@ -155,8 +155,7 @@ export function databaseClient(
       },
       /**
        * Takes the forms the app sends: `column.eq.value`, `column.is.null`,
-       * `column.not.is.null`, and
-       * `and(...)` around a list of those.
+       * `column.not.is.null`, and `and(...)` around a list of those.
        */
       or(filters: string) {
         function one(filter: string): string {

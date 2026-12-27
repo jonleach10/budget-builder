@@ -340,7 +340,7 @@ for (const width of WIDTHS) {
       await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(2);
       await expect(dialog.getByLabel(/^Part for SAMPLE AIRLINE/)).toHaveValue("75.00");
       await expect(dialog.getByLabel(new RegExp(`^Part for ${DINNER_NAME}`))).toHaveValue("25.00");
-      const selected = dialog.getByText(`Every payment in ${TRIP} with something left to pay back.`);
+      const selected = dialog.getByText(`2 payments in ${TRIP} are selected.`);
       await expect(selected).toBeVisible();
       await picture(page, shotName("trp-06-shared", width));
       // It's about what was just done, so the next change takes it away.

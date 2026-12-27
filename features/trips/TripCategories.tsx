@@ -40,11 +40,19 @@ function AddTripCategoryForm({
   const [error, setError] = useState<AddError | null>(null);
   const { pending, run } = useServerAction();
   const id = useId();
-  // Only the field that's wrong is marked, and has the message read with it.
-  const marked = (field: keyof NewTripCategory) => ({
-    "aria-invalid": error?.field === field,
-    "aria-describedby": error?.field === field ? `${id}-error` : undefined,
-  });
+  // Only the field that's wrong has the edge, and has the message read with it.
+  const marked = (field: keyof NewTripCategory) => {
+    const isWrong = error?.field === field;
+    return {
+      "aria-invalid": isWrong,
+      "aria-describedby": isWrong ? `${id}-error` : undefined,
+      className: cn(
+        glassField,
+        field === "planned" && "tabular-nums",
+        isWrong && "ring-1 ring-ember-glow/25 ring-inset",
+      ),
+    };
+  };
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -75,7 +83,6 @@ function AddTripCategoryForm({
           </Label>
           <Input
             id={`${id}-name`}
-            className={glassField}
             placeholder="Activities"
             autoComplete="off"
             value={name}
@@ -89,7 +96,6 @@ function AddTripCategoryForm({
           </Label>
           <Input
             id={`${id}-planned`}
-            className={cn(glassField, "tabular-nums")}
             inputMode="decimal"
             placeholder="0.00"
             autoComplete="off"
