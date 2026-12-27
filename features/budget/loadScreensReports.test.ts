@@ -61,6 +61,7 @@ describe("Overview", () => {
     [{ failingTable: "budget_amounts" }, "read-budget-amounts"],
     [{ failingTable: "transactions" }, "read-month-rows"],
     [{ failingFilter: "account.is_savings=eq.true" }, "read-savings-rows"],
+    [{ failingTable: "savings_balances" }, "read-savings-balances"],
     // As it fails where the table isn't there yet, or was taken out again.
     [{ failingTable: "reimbursement_links" }, "read-reimbursement-links"],
     // Combined can't be shown, and the other views are.

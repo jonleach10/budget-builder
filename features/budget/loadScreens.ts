@@ -14,8 +14,8 @@ import {
   readReimbursementLinks,
   type DatedLink,
 } from "@/features/reimbursements/readLinks";
-import type { SavingsRow } from "@/features/savings/balancesAt";
-import { readSavingsRows } from "@/features/savings/readSavingsRows";
+import type { SavingsData } from "@/features/savings/balancesAt";
+import { readSavings } from "@/features/savings/savingsStore";
 import { SplitError } from "@/features/splits/errors";
 import { PART_COLUMNS, PART_FIGURE_COLUMNS } from "@/features/splits/readParts";
 import { TripError } from "@/features/trips/errors";
@@ -68,6 +68,9 @@ const AMOUNT_COLUMNS = "month, country, category_id, amount_minor";
 
 // findRate looks back up to 7 days, for a first of the month with no rate.
 const RATE_LOOKBACK_DAYS = 7;
+
+/** How long before the month shown a German savings balance can be from and still be converted. */
+const SAVINGS_RATE_MONTHS = 12;
 
 type ListReply = { data: unknown; error: unknown };
 
@@ -225,20 +228,23 @@ export function ratesByDate(
   return Object.fromEntries(rows.map((row) => [row.rate_date, row.rate]));
 }
 
-/** Only ever reads saved rates, so rendering a screen fetches nothing. */
+/**
+ * The rates saved from one date to another, a year and a month apart at most, so
+ * they fit in one page. Rendering a screen never fetches one.
+ */
 async function readRates(
   client: SupabaseClient,
-  month: string,
+  from: string,
+  to: string,
 ): Promise<RatesByDate> {
-  const first = `${month}-01`;
   const rows = await readList<{ rate_date: string; rate: string }>(
     client
       .from("fx_rates")
       .select("rate_date, rate")
       .eq("base", currencyFor("DE"))
       .eq("quote", currencyFor("US"))
-      .gte("rate_date", addDays(first, -RATE_LOOKBACK_DAYS))
-      .lte("rate_date", first),
+      .gte("rate_date", from)
+      .lte("rate_date", to),
     "read-rates",
   );
   return ratesByDate(rows);
@@ -388,6 +394,7 @@ export async function loadBudgetViews(
     countriesRead,
     async (): Promise<BudgetReads> => {
       const client = await serverClient();
+      const first = `${month}-01`;
       const [accounts, categories, monthAmounts, us, de, rates, rows, links] =
         await Promise.all([
           readAccounts(client),
@@ -395,7 +402,7 @@ export async function loadBudgetViews(
           readMonthAmounts(client, month),
           settle(readNeighbourAmounts(client, month, "US")),
           settle(readNeighbourAmounts(client, month, "DE")),
-          settle(readRates(client, month)),
+          settle(readRates(client, addDays(first, -RATE_LOOKBACK_DAYS), first)),
           readShownRows<TransactionRow>(
             client,
             TRANSACTION_COLUMNS,
@@ -467,12 +474,14 @@ type OverviewReads = {
   trendRows: FigureRow[];
   monthRows: FigureRow[];
   links: ReimbursementLink[];
-  savingsRows: SavingsRow[];
+  savings: Pick<SavingsData, "rows" | "entries">;
 };
 
 /**
  * The trend's rows hold the month's when the month is in the trend, so it isn't
- * read twice. Every read starts at once.
+ * read twice. Every read starts at once. The rates go back a year before the month,
+ * because a savings balance can be that old, and its date isn't known until the
+ * same round trip is back.
  */
 async function readOverview(
   month: string,
@@ -483,12 +492,12 @@ async function readOverview(
   const trendEnd = addMonths(current, 1);
   const inTrend = month >= trendFirst && month < trendEnd;
 
-  const [accounts, categories, amounts, rates, trendRows, links, outsideRows, savingsRows] =
+  const [accounts, categories, amounts, rates, trendRows, links, outsideRows, savings] =
     await Promise.all([
       readOverviewAccounts(client),
       readCategories(client),
       readMonthAmounts(client, month),
-      settle(readRates(client, month)),
+      settle(readRates(client, `${addMonths(month, -SAVINGS_RATE_MONTHS)}-01`, lastDayOf(month))),
       readShownRowsInParts<FigureRow>(
         client,
         FIGURE_COLUMNS,
@@ -504,7 +513,7 @@ async function readOverview(
             month,
             addMonths(month, 1),
           ),
-      readSavingsRows(client, lastDayOf(month)),
+      readSavings(client),
     ]);
   return {
     client,
@@ -513,7 +522,7 @@ async function readOverview(
     amounts,
     rates,
     links,
-    savingsRows,
+    savings,
     trendRows,
     monthRows:
       outsideRows ??
@@ -558,7 +567,7 @@ export async function loadOverviewViews(
             trendLedger: ledgerOf(trendRows),
             savings: {
               accounts: accounts.filter(({ is_savings }) => is_savings),
-              rows: reads.savingsRows,
+              ...reads.savings,
             },
           };
         }, reportOverview);

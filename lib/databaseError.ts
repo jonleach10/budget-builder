@@ -40,6 +40,7 @@ export type DatabaseOperation =
   | "read-row"
   | "read-rows-by-id"
   | "read-rules"
+  | "read-savings-balances"
   | "read-savings-rows"
   | "read-settings"
   | "read-share-rows"

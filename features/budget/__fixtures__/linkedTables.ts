@@ -34,7 +34,7 @@ export function storedRow(
     hidden = false,
   }: RowOptions,
 ) {
-  const currency = account === "acct-giro" ? "EUR" : "USD";
+  const currency = account === "acct-giro" || account === "acct-de-empty" ? "EUR" : "USD";
   return {
     id,
     account_id: account as string,
@@ -108,12 +108,28 @@ export function storedLink(
   };
 }
 
+/** A balance the owner entered for the end of a day. */
+export function storedEntry(
+  account: (typeof ACCOUNTS)[number]["id"],
+  balanceOn: string,
+  minor: number,
+) {
+  return {
+    id: `entry-${account}-${balanceOn}`,
+    account_id: account as string,
+    balance_on: balanceOn,
+    amount_minor: minor,
+  };
+}
+
 /** Every table the screens read, with Dining budgeted at 500.00 in each country in October 2026. */
 export function linkedTables(
   transactions: readonly StoredRow[],
   links: readonly ReturnType<typeof storedLink>[],
+  entries: readonly ReturnType<typeof storedEntry>[] = [],
 ) {
   return {
+    savings_balances: entries,
     accounts: ACCOUNTS,
     categories: CATEGORIES,
     budget_amounts: (["US", "DE"] as const).map((country) => ({

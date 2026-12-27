@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { RatesByDate } from "@/features/fx/findRate";
 import type { SavingsData, SavingsRow } from "@/features/savings/balancesAt";
 import { unlinked } from "./__fixtures__/unlinked";
-import { BudgetError } from "./errors";
 import {
   buildOverviewScreen,
   type OverviewData,
@@ -56,7 +56,7 @@ const GERMAN_SAVINGS = { id: "acct-de", country: "DE", currency: "EUR" } as cons
 function savingsRow(
   postedOn: string,
   amountMinor: number,
-  balanceMinor: number,
+  balanceMinor: number | null,
   accountId: string = US_SAVINGS.id,
 ): SavingsRow {
   return { accountId, postedOn, amountMinor, balanceMinor };
@@ -70,6 +70,7 @@ const SAVINGS: SavingsData = {
     savingsRow("2026-10-05", 25000, 725312),
     savingsRow("2026-10-27", 75000, 800312),
   ],
+  entries: [],
 };
 
 function data(extra: Partial<OverviewData> = {}): OverviewData {
@@ -284,11 +285,17 @@ describe("the savings balance", () => {
     hint: null,
     enterHref: "/settings",
   };
-  const RATES = { "2026-08-01": "1.08", "2026-09-01": "1.08", "2026-10-01": "1.08" };
+  const RATES: RatesByDate = {
+    "2026-08-01": "1.08",
+    "2026-09-01": "1.08",
+    "2026-10-01": "1.08",
+    "2026-10-02": "1.10",
+    "2026-10-05": "1.20",
+  };
 
   /** The tile for a month, seen in October 2026. */
-  function tile(view: BudgetView, month: string, savings: SavingsData = SAVINGS) {
-    const screen = build(view, data({ savings, rates: RATES }), month);
+  function tile(view: BudgetView, month: string, savings: SavingsData = SAVINGS, rates = RATES) {
+    const screen = build(view, data({ savings, rates }), month);
     if (screen.status !== "ready") throw new Error("Expected a ready screen.");
     return screen.savings;
   }
@@ -325,7 +332,7 @@ describe("the savings balance", () => {
       for (const month of ["2026-10", "2026-09"]) {
         expect(tile(view, month, { ...SAVINGS, rows: [] })).toEqual(NONE);
         // Before the owner has marked an account as savings.
-        expect(tile(view, month, { accounts: [], rows: [] })).toEqual(NONE);
+        expect(tile(view, month, { accounts: [], rows: [], entries: [] })).toEqual(NONE);
       }
     },
   );
@@ -348,14 +355,80 @@ describe("the savings balance", () => {
     }
   });
 
-  it("shows a German balance in euros, and refuses to leave one out of Combined", () => {
-    const savings = {
+  describe("with a balance entered for the German account", () => {
+    const entry = (on: string, amountMinor: number, accountId: string = GERMAN_SAVINGS.id) => ({
+      id: `entry-${on}`,
+      accountId,
+      on,
+      amountMinor,
+    });
+    const germanRows = [
+      savingsRow("2026-09-10", 1000, null, GERMAN_SAVINGS.id),
+      savingsRow("2026-10-04", -20000, null, GERMAN_SAVINGS.id),
+    ];
+    const entered: SavingsData = {
       ...SAVINGS,
-      rows: [...SAVINGS.rows, savingsRow("2026-10-04", 100, 123456, GERMAN_SAVINGS.id)],
+      rows: [...SAVINGS.rows, ...germanRows],
+      entries: [entry("2026-10-01", 985000)],
     };
 
-    expect(tile("germany", "2026-10", savings)).toEqual(held("€1,234.56", "Oct 4"));
-    expect(() => tile("combined", "2026-10", savings)).toThrow(BudgetError);
+    it("shows Germany's in euros, after the entry and before it", () => {
+      expect(tile("germany", "2026-10", entered)).toEqual(held("€9,650.00", "Oct 4"));
+      expect(tile("germany", "2026-09", entered)).toEqual(held("€9,850.00", "Sep 10"));
+    });
+
+    it("adds both in USD, at the newest rate on or before the German balance's date", () => {
+      // €9,650.00 at October 2's 1.10, then €9,850.00 at September 1's 1.08.
+      expect(tile("combined", "2026-10", entered)).toEqual({
+        value: "$18,618.12",
+        hasBalance: true,
+        hint: "US as of Oct 27, Germany as of Oct 4",
+        enterHref: null,
+      });
+      expect(tile("combined", "2026-09", entered)).toMatchObject({
+        value: "$17,641.12",
+        hint: "US as of Sep 30, Germany as of Sep 10",
+      });
+    });
+
+    it("says so when it's the US that has none", () => {
+      expect(tile("combined", "2026-10", { ...entered, rows: germanRows })).toEqual({
+        value: "$10,615.00",
+        hasBalance: true,
+        hint: "Germany only, as of Oct 4. The US has no balance yet.",
+        enterHref: "/settings",
+      });
+    });
+
+    it("leaves Germany out of Combined with no rate that old, says why, and shows the rest", () => {
+      const early = { ...SAVINGS, entries: [entry("2026-09-10", 985000)] };
+      const rates = { "2026-10-01": "1.08" };
+      const why = "No EUR rate was found for Germany's balance from Sep 10.";
+
+      expect(tile("combined", "2026-10", early, rates)).toEqual({
+        value: "$8,003.12",
+        hasBalance: true,
+        hint: `US only, as of Oct 27. ${why}`,
+        enterHref: null,
+      });
+      expect(tile("combined", "2026-10", { ...early, rows: [] }, rates)).toEqual({
+        value: "No EUR rate",
+        hasBalance: false,
+        hint: why,
+        enterHref: "/settings",
+      });
+    });
+
+    it("leaves the US view as it was", () => {
+      expect(tile("us", "2026-10", entered)).toEqual(held("$8,003.12", "Oct 27"));
+    });
+
+    it("lets a newer entry correct the bank's figure", () => {
+      const corrected = { ...SAVINGS, entries: [entry("2026-10-28", 790000, US_SAVINGS.id)] };
+
+      expect(tile("us", "2026-10", corrected)).toEqual(held("$7,900.00", "Oct 28"));
+      expect(tile("us", "2026-09", corrected)).toEqual(held("$7,003.12", "Sep 30"));
+    });
   });
 
   describe("with two savings accounts in a country", () => {
@@ -363,9 +436,9 @@ describe("the savings balance", () => {
     const second = savingsRow("2026-10-02", 5000, 100000, "acct-second");
 
     it("adds them up, dated by the older balance", () => {
-      expect(tile("us", "2026-10", { accounts, rows: [...SAVINGS.rows, second] })).toEqual(
-        held("$9,003.12", "Oct 2"),
-      );
+      const both = { ...SAVINGS, accounts, rows: [...SAVINGS.rows, second] };
+
+      expect(tile("us", "2026-10", both)).toEqual(held("$9,003.12", "Oct 2"));
     });
 
     it("is none while one of them has none, so no total leaves an account out", () => {

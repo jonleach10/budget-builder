@@ -2,13 +2,15 @@ import { currencyFor, type Country } from "@/features/budget/budget";
 import { BudgetError } from "@/features/budget/errors";
 import { lastDayOf, shortDateAsOf } from "@/features/budget/months";
 import { countryOf, type ScreenParams } from "@/features/budget/screenParams";
+import { convertMoney } from "@/features/fx/convertMoney";
+import { newestRate, type RatesByDate } from "@/features/fx/findRate";
 import { formatMoney, sumMinor, type Money } from "@/lib/money";
 import { balancesAt, type AccountBalance, type SavingsData } from "./balancesAt";
 
 /** The Overview's Savings Balance, as text. */
 export type SavingsTile = {
   value: string;
-  /** False when `value` says there's no balance. */
+  /** False when `value` says why there's no figure. */
   hasBalance: boolean;
   hint: string | null;
   /** Where to enter a balance, while one is missing. */
@@ -48,33 +50,83 @@ function heldIn(country: Country, balances: readonly AccountBalance[]): Held | n
   };
 }
 
+/** Germany's balance in USD, or null when no saved rate is as old as it is. */
+function inUsd({ amount, on }: Held, rates: RatesByDate): Money | null {
+  const rate = newestRate(rates, on);
+  return rate === undefined ? null : convertMoney(amount, rate, currencyFor("US"));
+}
+
+/**
+ * Both countries' balances in USD. A country that's left out is named, with why,
+ * so a figure for one never reads as the whole. A German balance with no saved
+ * rate is left out that way too, and the rest of the screen still shows.
+ */
+function combinedTile(
+  us: Held | null,
+  germany: Held | null,
+  rates: RatesByDate,
+  dateText: (on: string) => string,
+): SavingsTile {
+  if (germany === null) {
+    if (us === null) return NO_BALANCE;
+    return {
+      value: formatMoney(us.amount),
+      hasBalance: true,
+      hint: `US only, as of ${dateText(us.on)}. Germany has no balance yet.`,
+      enterHref: ENTER_HREF,
+    };
+  }
+
+  const converted = inUsd(germany, rates);
+  if (converted === null) {
+    const noRate = `No EUR rate was found for Germany's balance from ${dateText(germany.on)}.`;
+    if (us === null) return { ...NO_BALANCE, value: "No EUR rate", hint: noRate };
+    return {
+      value: formatMoney(us.amount),
+      hasBalance: true,
+      hint: `US only, as of ${dateText(us.on)}. ${noRate}`,
+      enterHref: null,
+    };
+  }
+  if (us === null) {
+    return {
+      value: formatMoney(converted),
+      hasBalance: true,
+      hint: `Germany only, as of ${dateText(germany.on)}. The US has no balance yet.`,
+      enterHref: ENTER_HREF,
+    };
+  }
+  return {
+    value: formatMoney({ ...us.amount, minor: sumMinor([us.amount.minor, converted.minor]) }),
+    hasBalance: true,
+    hint: `US as of ${dateText(us.on)}, Germany as of ${dateText(germany.on)}`,
+    enterHref: null,
+  };
+}
+
 /**
  * The savings balance at the end of the selected month, which for the current
- * month is the newest one. No German account has a balance until the owner can
- * enter one (#94), so Combined's is the US one, and says so. A German balance
- * there is refused until #94 converts it, so it's never left out in silence.
+ * month is the newest one. Only Combined uses the rates.
  */
 export function buildSavingsTile(
   { month, view }: ScreenParams,
   current: string,
   data: SavingsData,
+  rates: RatesByDate,
 ): SavingsTile {
-  const balances = balancesAt(data, lastDayOf(month));
-  const combined = view === "combined";
-  if (combined && heldIn("DE", balances) !== null) {
-    throw new BudgetError("conversion-currency-mismatch");
+  const balances = balancesAt(data)(lastDayOf(month));
+  const dateText = (on: string) => shortDateAsOf(on, current);
+
+  const country = countryOf(view);
+  if (country === null) {
+    return combinedTile(heldIn("US", balances), heldIn("DE", balances), rates, dateText);
   }
-
-  const held = heldIn(countryOf(view) ?? "US", balances);
+  const held = heldIn(country, balances);
   if (held === null) return NO_BALANCE;
-
-  const date = shortDateAsOf(held.on, current);
   return {
     value: formatMoney(held.amount),
     hasBalance: true,
-    hint: combined
-      ? `US only, as of ${date}. Germany has no balance yet.`
-      : `As of ${date}`,
-    enterHref: combined ? ENTER_HREF : null,
+    hint: `As of ${dateText(held.on)}`,
+    enterHref: null,
   };
 }
