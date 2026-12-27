@@ -139,16 +139,19 @@ export function editFrom(start: RowForm, form: RowForm): RowEdit {
 }
 
 /**
- * Every field this dialog has `sent`, as it's now, for a row that has left the page.
- * Nothing there shows what such a save stored, so a field that was put back has to go
- * again. The trip isn't here, because `editFrom` sends it again anyway.
+ * Every field this dialog has `sent`, as it's now, for when the page can't show what
+ * those saves stored: the row has left it, or a reply was lost. A field that was put
+ * back then has to go again. The trip isn't here, because `editFrom` sends it again
+ * anyway.
  */
 export function sentAgain(sent: RowEdit, { label, hidden, type, categoryId }: RowForm): RowEdit {
   const isSorted = "type" in sent || "categoryId" in sent;
+  // A plain edit can't write either of these.
+  const isPlain = type !== "reimbursement" && type !== "split";
   return {
     ...("label" in sent ? { label } : {}),
     ...("hidden" in sent ? { hidden } : {}),
-    ...(isSorted && type !== "reimbursement"
+    ...(isSorted && isPlain
       ? { type: type === "" ? null : type, categoryId: categoryId === "" ? null : categoryId }
       : {}),
   };
@@ -171,6 +174,21 @@ export function reimbursementFrom(
   };
 }
 
+/**
+ * Whether the form is back at a stored reimbursement after it sent another type, when
+ * the page can't show what that save stored. Making the row one again would replace its
+ * payments, and the form doesn't have them, so only a reload can tell.
+ */
+export function needsReload(start: RowForm, form: RowForm, sent: RowEdit): boolean {
+  return (
+    form.type === "reimbursement" &&
+    form.payments === undefined &&
+    start.type === "reimbursement" &&
+    sent.type !== undefined &&
+    sent.type !== "reimbursement"
+  );
+}
+
 /** Whether the owner changed anything since the dialog opened. */
 export function isUnsaved(line: TransactionLine, opened: RowForm, form: RowForm): boolean {
   const start = comparedWith(opened, line, {});
@@ -191,20 +209,20 @@ export function droppedLinks(line: TransactionLine, form: RowForm): string | nul
  * What the row held when the screen loaded, sent with the edit, so a row that
  * hasn't changed since is saved with no read first. The stored category, even
  * one the list can't name, because the save compares it with what's stored. The
- * trip is the one the form read as it opened, and left out until it has. `sent` is
- * what the form sent before, whose trip can be stored by now.
+ * trip is the one the form read as it opened, and left out until it has. `sentTrips`
+ * are the ones it sent before, any of which can be stored by now.
  */
 export function shownRow(
   line: TransactionLine,
   trip?: RowTrip | null,
-  sent: RowEdit = {},
+  sentTrips: readonly (RowTrip | null)[] = [],
 ): ShownRow {
   return {
     type: line.type,
     categoryId: line.categoryId,
     paired: line.paired,
     ...(trip === undefined ? {} : { tripId: trip?.tripId ?? null }),
-    ...(sent.trip === undefined ? {} : { sentTrip: sent.trip }),
+    ...(sentTrips.length === 0 ? {} : { sentTrips }),
   };
 }
 

@@ -1,4 +1,4 @@
-import type { RowTrip, RowTripsRead, TripChoice } from "@/features/trips/rowTrip";
+import type { RowTrip, RowTrips, RowTripsRead, TripChoice } from "@/features/trips/rowTrip";
 import type { RowForm } from "./rowEditForm";
 
 type Option = { value: string; text: string };
@@ -23,13 +23,12 @@ function closed(option: Option, hint: string | null): Field {
 }
 
 function tripHint(
-  stored: RowTrip | null,
+  { trip: stored, mayHaveLeft = false, choices }: RowTrips,
   chosen: TripChoice | undefined,
   type: RowForm["type"],
-  choices: readonly TripChoice[],
 ): string | null {
   const before = choices.find(({ id }) => id === stored?.tripId);
-  if (before !== undefined && before !== chosen) {
+  if (before !== undefined && before !== chosen && !mayHaveLeft) {
     return `Saving moves this row out of ${before.name}.`;
   }
   return chosen !== undefined && type !== "spending"
@@ -79,7 +78,7 @@ export function rowTripView(read: RowTripsRead, form: Pick<RowForm, "trip" | "ty
       value: chosen?.id ?? "",
       options: [NO_TRIP, ...read.choices.map(toOption)],
       disabled: false,
-      hint: tripHint(read.trip, chosen, form.type, read.choices),
+      hint: tripHint(read, chosen, form.type),
     },
     category: categoryField(trip, chosen),
   };
