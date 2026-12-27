@@ -35,7 +35,7 @@ export async function fetchShopBills(
 /**
  * Reads the shop's earlier bills and the trips once, as the form opens, and gives them
  * to it. Nothing waits for them: a slow or failed read leaves a form to fill in by
- * hand, which says in words what happens to the parts' trips.
+ * hand. A new split's form, and any after a failed read, says what happens to trips.
  */
 export function useShopBills(rowId: string, change: Dispatch<SplitFormAction>): BillsState {
   const [state, setState] = useState<BillsState>("loading");
