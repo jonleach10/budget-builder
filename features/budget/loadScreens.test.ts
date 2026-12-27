@@ -114,6 +114,7 @@ function before(tables: ScreenTables) {
             addMonths(CURRENT, 1 - TREND_MONTHS),
             addMonths(CURRENT, 1),
           ),
+          lastMonthLedger: rowsIn(addMonths(params.month, -1), params.month),
           hasTransactions: (
             tables.transactions as unknown as TransactionRow[]
           ).some((row) => shown.has(row.account_id)),
@@ -317,15 +318,30 @@ describe("loadOverviewViews", () => {
     expect(reads.filter(({ counted }) => !counted).every(({ rows }) => rows === 0)).toBe(true);
   });
 
-  it("reads a month outside the trend on its own, at the same time", async () => {
-    const recording = readFrom(screenTables(TEN_TIMES));
+  it.each<[string, number, number[]]>([
+    ["the trend's second month", -10, []],
+    ["the trend's first month", -11, [-12]],
+    ["a month before the trend", -20, [-20, -21]],
+    ["next month", 1, [1]],
+  ])(
+    "reads what the trend lacks of a month and the one before it, at the same time, for %s",
+    async (_name, ago, alone) => {
+      const recording = readFrom(screenTables(TEN_TIMES));
 
-    await loadOverviewViews(addMonths(CURRENT, -20), CURRENT);
+      await loadOverviewViews(addMonths(CURRENT, ago), CURRENT);
 
-    // Two requests a quarter, and one for the month.
-    expect(transactionReads(recording)).toHaveLength((TREND_MONTHS / 3) * 2 + 1);
-    expect(recording.serialRoundTrips()).toBe(1);
-  });
+      // After the trend's two requests a quarter.
+      const reads = transactionReads(recording).slice((TREND_MONTHS / 3) * 2);
+      expect(reads.map(({ filters }) => filters)).toEqual(
+        alone.map((month) => [
+          "hidden=eq.false",
+          `posted_on=gte.${addMonths(CURRENT, month)}-01`,
+          `posted_on=lt.${addMonths(CURRENT, month + 1)}-01`,
+        ]),
+      );
+      expect(recording.serialRoundTrips()).toBe(1);
+    },
+  );
 
   it("reads no row's text and no hidden row", async () => {
     const recording = readFrom(screenTables(SEED));

@@ -9,6 +9,7 @@ import type {
   ReadyOverview,
 } from "./overviewScreenData";
 import { type BudgetView, VIEWS, viewsFor } from "./screenParams";
+import type { SinceLastMonth } from "./sinceLastMonth";
 import { TrendCard, TrendTable } from "./TrendCard";
 
 vi.mock("@/features/auth/requireSession", () => ({
@@ -72,6 +73,7 @@ function ready(extra: Partial<ReadyOverview> = {}): ReadyOverview {
     netSaved: "$2,415.39",
     moneySaved: "$1,000.00",
     savings: { value: "$8,009.36", hasBalance: true, hint: "As of Oct 27", enterHref: null },
+    sinceLastMonth: null,
     trend: TREND,
     savingsTrend: SAVINGS_TREND,
     ...extra,
@@ -249,6 +251,81 @@ describe("OverviewScreen", () => {
 
   it("links to itself, keeping the month and view", () => {
     expect(render(ready())).toContain('href="/?month=2026-09&amp;view=us"');
+  });
+});
+
+describe("Since Last Month", () => {
+  const CARD: SinceLastMonth = {
+    comparedWith: "Combined, compared with September 2026",
+    change: {
+      soFar: "October isn't over.",
+      amount: "-$880.00",
+      caption: "Spent so far is lower.",
+      lines: [
+        { label: "Germany spending", caption: "Priced at September's average rate", amount: "-$880.00", isZero: false },
+        { label: "Currency effect", caption: null, amount: "$0.00", isZero: true },
+      ],
+      leftOut: "No US spending is counted.",
+      hint: "The euro cost fewer dollars.",
+    },
+    message: null,
+    review: "2 rows in September need review.",
+  };
+  const cardIn = (screen: ReadyOverview) => {
+    const html = render(screen);
+    return html.slice(html.indexOf('aria-label="Since last month"'), html.indexOf('aria-label="12-month trend"'));
+  };
+
+  it("is between the month's figures and the trend", () => {
+    const html = render(ready({ sinceLastMonth: CARD }));
+    const places = ["Month summary", "Since last month", "12-month trend"].map((name) =>
+      html.indexOf(`aria-label="${name}"`),
+    );
+
+    expect(places).not.toContain(-1);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+  });
+
+  it("leads with the month in progress, and says the rest in order", () => {
+    const texts = [...cardIn(ready({ sinceLastMonth: CARD })).matchAll(/>([^<]+)</g)].map(([, text]) =>
+      text.replaceAll("&#x27;", "'"),
+    );
+
+    expect(texts).toEqual([
+      "Since Last Month",
+      "Combined, compared with September 2026",
+      "October isn't over.",
+      "-$880.00",
+      "Spent so far is lower.",
+      "Germany spending",
+      "Priced at September's average rate",
+      "-$880.00",
+      "Currency effect",
+      "$0.00",
+      "No US spending is counted.",
+      "The euro cost fewer dollars.",
+      "2 rows in September need review.",
+    ]);
+  });
+
+  it("mutes a line of $0.00, and colors no amount", () => {
+    const html = cardIn(ready({ sinceLastMonth: CARD }));
+
+    expect(html).toMatch(/tabular-nums text-muted-foreground">\$0\.00</);
+    expect(html).toMatch(/tabular-nums text-moon-mist">-\$880\.00</);
+    expect(html).not.toMatch(/ember|teal/);
+  });
+
+  it("shows only the message when there's nothing to compare", () => {
+    const message = "No spending is counted in September.";
+    const html = cardIn(ready({ sinceLastMonth: { ...CARD, change: null, message, review: null } }));
+
+    expect(html).toContain(message);
+    expect(html).not.toMatch(/\$|<ul/);
+  });
+
+  it("isn't there without a comparison", () => {
+    expect(render(ready())).not.toMatch(/since last month/i);
   });
 });
 

@@ -18,6 +18,7 @@ import {
   reviewHref,
   reviewText,
 } from "./screenText";
+import { buildSinceLastMonth, type SinceLastMonth } from "./sinceLastMonth";
 import {
   compareView,
   inView,
@@ -33,6 +34,11 @@ import {
 export type OverviewData = ViewData & {
   /** The rows of the 12 months the trend covers, whichever month is selected. */
   trendLedger: readonly LedgerRow[];
+  /**
+   * Holds the rows of the month before the selected one, and can hold others. Null
+   * when they couldn't be read. Only Combined uses them.
+   */
+  lastMonthLedger: readonly LedgerRow[] | null;
   hasTransactions: boolean;
   /** Both countries' savings accounts, with every row on them and every balance entered. */
   savings: NamedSavingsData;
@@ -56,6 +62,8 @@ export type ReadyOverview = {
   netSaved: string;
   moneySaved: string;
   savings: SavingsTile;
+  /** Null in the US and Germany views, which convert nothing. */
+  sinceLastMonth: SinceLastMonth | null;
   trend: ChartLayout;
   /** Null when the view has no savings account, and no Saved row in the trend's months. */
   savingsTrend: SavingsTrend | null;
@@ -177,6 +185,10 @@ export function buildOverviewScreen(
       sumMinor([flows.saved, netChangeByMonth(data.savings, view)(month)]),
     ),
     savings: buildSavingsTile({ month, view }, current, data.savings, data.rates),
+    sinceLastMonth:
+      view === "combined"
+        ? buildSinceLastMonth({ month, current }, data.ledger, data.lastMonthLedger)
+        : null,
     trend: incomeAndSpending(points, currency),
     savingsTrend: buildSavingsTrend(
       { view, months: points.map((point) => point.month), currency },

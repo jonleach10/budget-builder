@@ -92,6 +92,7 @@ function data(extra: Partial<OverviewData> = {}): OverviewData {
     ],
     ledger: LEDGER,
     trendLedger: LEDGER,
+    lastMonthLedger: [],
     rates: { "2026-10-01": "1.08" },
     hasTransactions: true,
     savings: SAVINGS,
@@ -246,6 +247,19 @@ describe("buildOverviewScreen", () => {
 
     expect(ready("germany", input).income).toBe("€1,000.00");
     expect(ready("combined", input).income).toBe("$1,080.00");
+  });
+
+  it("compares with last month in Combined alone", () => {
+    const lastMonthLedger = [usRow({ id: "september", postedOn: "2026-09-03" })];
+    const input = data({ lastMonthLedger });
+
+    expect(ready("us", input).sinceLastMonth).toBeNull();
+    expect(ready("germany", input).sinceLastMonth).toBeNull();
+    // $400.00 in both months.
+    expect(ready("combined", input).sinceLastMonth).toMatchObject({
+      comparedWith: "Combined, compared with September 2026",
+      change: { amount: "$0.00" },
+    });
   });
 
   it("gives the scope of each view", () => {

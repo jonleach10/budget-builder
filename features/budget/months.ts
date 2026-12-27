@@ -43,7 +43,8 @@ export function lastMonths(end: string, count: number): string[] {
   );
 }
 
-function nameOf(month: string): string {
+/** Such as "October", beside a text that already gives the year. */
+export function nameOf(month: string): string {
   return MONTH_NAMES[Number(month.slice(5, 7)) - 1];
 }
 
