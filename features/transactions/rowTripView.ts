@@ -10,6 +10,8 @@ export type RowTripView = { trip: Field; category: Field };
 
 const NO_TRIP: Option = { value: "", text: "No Trip" };
 const NO_CATEGORY: Option = { value: "", text: "No Trip Category" };
+const UNREAD =
+  "Trips can't be loaded, so this row keeps its trip. To change it, close the row, then open it again.";
 
 const toOption = ({ id, name }: { id: string; name: string }): Option => ({
   value: id,
@@ -62,7 +64,7 @@ export function rowTripView(read: RowTripsRead, form: Pick<RowForm, "trip" | "ty
   }
   if (read === "failed") {
     return {
-      trip: closed({ value: "", text: "-" }, "Trips can't be loaded. This row keeps its trip."),
+      trip: closed({ value: "", text: "-" }, UNREAD),
       category: closed({ value: "", text: "-" }, null),
     };
   }

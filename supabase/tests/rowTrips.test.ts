@@ -109,7 +109,7 @@ const moveTo = (trip: RowTrip | null, row = HOTEL) =>
 const CHANGED = {
   ok: false,
   message:
-    "This row wasn't saved, because its trip has changed since you opened it. Close the row, then open it again to see its trip.",
+    "This row wasn't saved, because its trip has changed since you opened it. Open the row on Transactions to see its trip.",
 };
 
 /** What each trip spent, by the list. */
@@ -172,6 +172,8 @@ describe("a row that another tab moved since", () => {
   it.each<[string, RowTrip | null, RowTrip | null]>([
     ["put in another trip", IN_MUSEUMS, { tripId: LAKE, tripCategoryId: null }],
     ["put in another trip, and is taken out here", IN_MUSEUMS, null],
+    // Its category would go without a word.
+    ["put in the trip chosen here too, under a category", IN_MUSEUMS, { tripId: CITY, tripCategoryId: null }],
     ["taken out of its trip", null, { tripId: LAKE, tripCategoryId: null }],
   ])("isn't moved back when it was %s", async (_name, now, chosen) => {
     await moveTo(now);
@@ -209,6 +211,25 @@ describe("a row that another tab moved since", () => {
 
     expect(await save({ trip: IN_MUSEUMS, label: "Hotel" })).toEqual({ ok: true });
     expect(await tripOf()).toEqual([CITY, MUSEUMS]);
+  });
+
+  it.each<[string, RowTrip | null]>([
+    ["back where it was", IN_LODGING],
+    ["in no trip", null],
+    ["under no category there", { tripId: CITY, tripCategoryId: null }],
+  ])("isn't one that this form moved before, so it can be put %s", async (_name, chosen) => {
+    await save({ trip: IN_MUSEUMS });
+
+    expect(await save({ trip: chosen }, { ...shownIn(LAKE), sentTrip: IN_MUSEUMS })).toEqual({ ok: true });
+    expect(await tripOf()).toEqual([chosen?.tripId ?? null, chosen?.tripCategoryId ?? null]);
+  });
+
+  it("is still refused when this form had sent another trip, or something that isn't one", async () => {
+    await moveTo(null);
+
+    for (const sentTrip of [IN_MUSEUMS, "city" as unknown as RowTrip]) {
+      expect(await save({ trip: IN_LODGING }, { ...shownIn(CITY), sentTrip })).toEqual(CHANGED);
+    }
   });
 
   it("is saved when only another field changed meanwhile", async () => {

@@ -139,6 +139,22 @@ export function editFrom(start: RowForm, form: RowForm): RowEdit {
 }
 
 /**
+ * Every field this dialog has `sent`, as it's now, for a row that has left the page.
+ * Nothing there shows what such a save stored, so a field that was put back has to go
+ * again. The trip isn't here, because `editFrom` sends it again anyway.
+ */
+export function sentAgain(sent: RowEdit, { label, hidden, type, categoryId }: RowForm): RowEdit {
+  const isSorted = "type" in sent || "categoryId" in sent;
+  return {
+    ...("label" in sent ? { label } : {}),
+    ...("hidden" in sent ? { hidden } : {}),
+    ...(isSorted && type !== "reimbursement"
+      ? { type: type === "" ? null : type, categoryId: categoryId === "" ? null : categoryId }
+      : {}),
+  };
+}
+
+/**
  * What to save the row with as a reimbursement, or null when it isn't one or
  * nothing about that changed. Its links are null when the form holds no payments,
  * which isn't the same as payments the owner cleared.
@@ -175,14 +191,20 @@ export function droppedLinks(line: TransactionLine, form: RowForm): string | nul
  * What the row held when the screen loaded, sent with the edit, so a row that
  * hasn't changed since is saved with no read first. The stored category, even
  * one the list can't name, because the save compares it with what's stored. The
- * trip is the one the form read as it opened, and left out until it has.
+ * trip is the one the form read as it opened, and left out until it has. `sent` is
+ * what the form sent before, whose trip can be stored by now.
  */
-export function shownRow(line: TransactionLine, trip?: RowTrip | null): ShownRow {
+export function shownRow(
+  line: TransactionLine,
+  trip?: RowTrip | null,
+  sent: RowEdit = {},
+): ShownRow {
   return {
     type: line.type,
     categoryId: line.categoryId,
     paired: line.paired,
     ...(trip === undefined ? {} : { tripId: trip?.tripId ?? null }),
+    ...(sent.trip === undefined ? {} : { sentTrip: sent.trip }),
   };
 }
 

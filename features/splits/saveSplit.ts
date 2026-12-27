@@ -41,7 +41,7 @@ const CHANGED = failure(
   "Nothing was saved, because this row's split has changed since you opened it. Open the row on Transactions to see it.",
 );
 const ROW_TRIP_CHANGED = failure(
-  "Nothing was saved, because this row's trip has changed since you opened it. Close the form, then open it again to see its trip.",
+  "Nothing was saved, because this row's trip has changed since you opened it. Open the row on Transactions to see its trip.",
 );
 
 const REFUSED: Record<Exclude<SplitRefusal, "row-gone">, Failure> = {

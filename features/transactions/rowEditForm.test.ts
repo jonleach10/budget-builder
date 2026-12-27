@@ -10,6 +10,7 @@ import {
   reimbursementFrom,
   rowForm,
   rowWarning,
+  sentAgain,
   shownRow,
   typeChoices,
   withFormType,
@@ -79,6 +80,31 @@ describe("shownRow", () => {
     expect(shownRow(line(), IN_LAKE).tripId).toBe("lake");
     expect(shownRow(line(), null).tripId).toBeNull();
     expect(shownRow(line())).not.toHaveProperty("tripId");
+  });
+
+  it("sends the trip this form sent before, none too, because that save can have landed", () => {
+    expect(shownRow(line(), IN_LAKE, { trip: null }).sentTrip).toBeNull();
+    expect(shownRow(line(), null, { trip: IN_LAKE, label: "x" }).sentTrip).toEqual(IN_LAKE);
+    expect(shownRow(line(), IN_LAKE, { label: "x" })).not.toHaveProperty("sentTrip");
+  });
+});
+
+describe("sentAgain, for a row that has left the page", () => {
+  const form = rowForm(line());
+
+  it("sends every field sent before as it's now, though it looks as it did at first", () => {
+    expect(sentAgain({ label: "Refund", hidden: true }, form)).toEqual({ label: "", hidden: false });
+    expect(sentAgain({ type: "income", categoryId: null }, form)).toEqual({
+      type: "spending",
+      categoryId: "cat-groceries",
+    });
+    expect(sentAgain({ categoryId: "cat-dining" }, withFormType(form, ""))).toEqual({ type: null, categoryId: null });
+  });
+
+  it("sends nothing that wasn't sent before, and no type for a reimbursement", () => {
+    expect(sentAgain({}, form)).toEqual({});
+    const again = withFormType({ ...form, label: "Sam" }, "reimbursement");
+    expect(sentAgain({ type: "reimbursement", label: "Refund", trip: IN_LAKE }, again)).toEqual({ label: "Sam" });
   });
 });
 

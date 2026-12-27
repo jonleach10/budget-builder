@@ -70,7 +70,7 @@ describe("Trip and Trip Category", () => {
     }
     expect(texts(unread.trip.options)).toEqual(["Loading trips..."]);
     expect(texts(failed.trip.options)).toEqual(["-"]);
-    expect(failed.trip.hint).toBe("Trips can't be loaded. This row keeps its trip.");
+    expect(failed.trip.hint).toMatch(/^Trips can't be loaded, so this row keeps its trip\. To change it, /);
     expect(none.trip.hint).toBe("Create a trip on Trips first.");
   });
 });

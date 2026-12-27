@@ -279,6 +279,7 @@ function EditRowHeading({ onClose }: { onClose: () => void }) {
 export function EditRowForm({
   line,
   categories,
+  hasLeft,
   onClose,
   onLeave = onClose,
   onSaved,
@@ -286,6 +287,7 @@ export function EditRowForm({
   onSplit,
 }: EditRowProps) {
   const { form, setForm, trips, unsaved, saveError, saving, save } = useEditRow(line, {
+    hasLeft,
     onClose,
     onSaved,
     onSaving,
@@ -361,6 +363,7 @@ export function EditRowForm({
 export function EditRowDialog({
   line,
   categories,
+  hasLeft,
   onClose,
   onLeave,
   onSaved,
@@ -381,6 +384,7 @@ export function EditRowDialog({
             key={line.id}
             line={line}
             categories={categories}
+            hasLeft={hasLeft}
             onClose={onClose}
             onLeave={onLeave}
             onSaved={onSaved}

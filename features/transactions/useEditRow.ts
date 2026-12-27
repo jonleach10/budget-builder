@@ -11,12 +11,15 @@ import {
   isUnsaved,
   reimbursementFrom,
   rowForm,
+  sentAgain,
   shownRow,
 } from "./rowEditForm";
 import type { RowEdit } from "./rowEdits";
 import type { TransactionLine } from "./transactionsScreenData";
 
 export type EditRowEvents = {
+  /** The page no longer has the row, so `line` is what it held when Edit was clicked. */
+  hasLeft?: boolean;
   onClose: () => void;
   /** Called with the row after it saved, before the dialog closes. */
   onSaved?: (line: TransactionLine) => void;
@@ -34,7 +37,7 @@ export type EditRowEvents = {
  */
 export function useEditRow(
   line: TransactionLine,
-  { onClose, onSaved, onSaving }: EditRowEvents,
+  { hasLeft = false, onClose, onSaved, onSaving }: EditRowEvents,
 ) {
   const trips = useRowTrips(line.id, line.type === "split");
   const storedTrip = typeof trips === "object" ? trips.trip : undefined;
@@ -51,8 +54,11 @@ export function useEditRow(
     setSaveError(null);
     const start = comparedWith(opened, line, sentRef.current);
     const reimbursement = reimbursementFrom(start, form);
-    const edit = reimbursement?.edit ?? editFrom(start, form);
-    const shown = shownRow(line, storedTrip);
+    const edit = {
+      ...(hasLeft ? sentAgain(sentRef.current, form) : {}),
+      ...(reimbursement?.edit ?? editFrom(start, form)),
+    };
+    const shown = shownRow(line, storedTrip, sentRef.current);
 
     run(
       () => {
@@ -63,7 +69,7 @@ export function useEditRow(
         };
         return reimbursement === null
           ? editRowAction(line.id, edit, shown)
-          : saveReimbursementAction(line.id, { ...reimbursement, shown });
+          : saveReimbursementAction(line.id, { links: reimbursement.links, edit, shown });
       },
       (result) => {
         if (!result.ok) {

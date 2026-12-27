@@ -143,6 +143,7 @@ function ReadyTrip({ trip: { page, lines, categories } }: { trip: TripScreenData
         // Looked up each time, so a save that partly lands shows what's now stored. A row
         // that left the trip meanwhile stays open, or the reason a save was refused goes too.
         line={lineNow(editing?.id) ?? editing}
+        hasLeft={editing !== null && lineNow(editing.id) === null}
         categories={categories}
         onClose={() => setEditing(null)}
         onSaved={() => show(null)}

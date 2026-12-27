@@ -44,7 +44,7 @@ export function rowEditStore(
     async read(id) {
       const { data, error } = await client
         .from("transactions")
-        .select("type, category_id, transfer_pair_id, trip_id")
+        .select("type, category_id, transfer_pair_id, trip_id, trip_category_id")
         .eq("id", id);
       if (error || data === null) {
         report(new DatabaseError("read-row"));

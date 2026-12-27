@@ -1,7 +1,13 @@
 import type { TransactionType } from "@/features/categorize/transactionType";
 import { isStoredId } from "@/features/import/storedTransactions";
 import { isTransactionType, RULE_TYPE_OPTIONS } from "@/features/rules/rules";
-import { isRowTrip, toStoredTrip, type RowTrip } from "@/features/trips/rowTrip";
+import {
+  isRowTrip,
+  isSameTrip,
+  toRowTrip,
+  toStoredTrip,
+  type RowTrip,
+} from "@/features/trips/rowTrip";
 import type { ActionResult, WriteResult } from "@/lib/actionResult";
 
 export const LABEL_LIMIT = 100;
@@ -37,8 +43,9 @@ export type RowState = {
   type: TransactionType | null;
   category_id: string | null;
   transfer_pair_id: string | null;
-  /** Left out where the trip isn't part of what decides an edit. */
+  /** Both left out where the trip isn't part of what decides an edit. */
   trip_id?: string | null;
+  trip_category_id?: string | null;
 };
 
 export type RowChanges = {
@@ -205,7 +212,7 @@ const SPLIT_TRIP: Failure = {
 const TRIP_CHANGED: Failure = {
   ok: false,
   message:
-    "This row wasn't saved, because its trip has changed since you opened it. Close the row, then open it again to see its trip.",
+    "This row wasn't saved, because its trip has changed since you opened it. Open the row on Transactions to see its trip.",
 };
 
 const TRIP_GONE: Failure = {
@@ -325,6 +332,8 @@ export type ShownRow = {
   paired: boolean;
   /** The trip it was in, or null. An edit of the trip is refused when it's in another by now. */
   tripId?: string | null;
+  /** The trip this form sent before, null for none. That save can have landed though it failed. */
+  sentTrip?: RowTrip | null;
 };
 
 /** The trip the screen showed, as a stored row has it. Left out when the screen didn't say. */
@@ -346,15 +355,19 @@ function unpairedState(shown: unknown): RowState | null {
 }
 
 /**
- * Whether the row is in another trip than the one shown, and not in the one chosen
- * either, as it is when a save's reply was lost. An edit names a trip with its
- * category, so changing the category alone would move the row back.
+ * Whether something else put the row in another trip than the one shown. An edit
+ * names a trip with its category, so changing the category alone would move the row
+ * back. A row that's exactly where this form put it, or wants it, wasn't moved: that's
+ * a save whose reply was lost, or one that landed in part. Another tab can have chosen
+ * the same trip, so its category has to match too.
  */
 function movedTrip(row: RowState, { trip }: RowEdit, shown: ShownRow | undefined): boolean {
   const before = shownTrip(shown).trip_id;
   if (trip === undefined || before === undefined) return false;
-  const now = row.trip_id ?? null;
-  return now !== before && now !== (trip?.tripId ?? null);
+  const now = toRowTrip(row);
+  if ((now?.tripId ?? null) === before || isSameTrip(now, trip)) return false;
+  const sent = shown?.sentTrip;
+  return sent === undefined || !isRowTrip(sent) || !isSameTrip(now, sent);
 }
 
 /** Why this edit can't be saved on this row, whatever else it changes, or null. */
