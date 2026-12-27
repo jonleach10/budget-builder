@@ -170,6 +170,24 @@ describe("a backup with no login session", () => {
       message: expect.stringContaining("Check your connection"),
     });
   });
+
+  it.each([
+    [503, "keeps the session, so it's an outage", "Check your connection", true],
+    // Supabase's client drops a session that ran out on these, so logged out is true by then.
+    [540, "a paused project", LOGGED_OUT, false],
+    [544, "a slow gateway", LOGGED_OUT, false],
+    [408, "a request that took too long", LOGGED_OUT, false],
+    [429, "too many requests", LOGGED_OUT, false],
+  ])("says what's true when a session ran out and the server answers %i: %s", async (status, _what, message, kept) => {
+    await vi.advanceTimersByTimeAsync(2 * HOUR);
+    vi.stubGlobal("fetch", async () => Response.json({ message: "SYNTHETIC" }, { status }));
+
+    const backup = makeBackupInTab(newClient(), new Date(), ignoreReports);
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+
+    await expect(backup).resolves.toMatchObject({ ok: false, message: expect.stringContaining(message) });
+    expect(document.cookie.includes("base64-")).toBe(kept);
+  });
 });
 
 describe("the login session, after a backup in this tab", () => {
