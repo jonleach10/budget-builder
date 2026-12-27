@@ -82,7 +82,7 @@ describe("the Savings line, as balances", () => {
 
     expect(savings).toEqual(runs(["$5,100.00", 3], ["$5,300.00", 7], ["$5,250.00", 2]));
     expect(note).toBe(
-      "Savings shows month-end balances. They're known up to Oct 31, so later months repeat the last ones.",
+      "Savings shows month-end balances. They're complete up to Oct 31. After that, an account with no newer balance counts at its last one.",
     );
   });
 
@@ -98,7 +98,7 @@ describe("the Savings line, as balances", () => {
     // The €100.00 that left in May was still there before it.
     expect(savings).toEqual(runs(["€2,100.00", 5], ["€2,000.00", 7]));
     expect(note).toBe(
-      "Savings shows month-end balances. They're known up to Jun 30, so later months repeat the last ones.",
+      "Savings shows month-end balances. They're complete up to Jun 30. After that, an account with no newer balance counts at its last one.",
     );
   });
 
@@ -127,7 +127,7 @@ describe("the Savings line, as balances", () => {
     // The new account's one row is the older of the two.
     expect(note).toBe(
       "Savings shows month-end balances from September 2026, the first month with one for every savings account. " +
-        "They're known up to Sep 2, so later months repeat the last ones.",
+        "They're complete up to Sep 2. After that, an account with no newer balance counts at its last one.",
     );
     expect(layout.series[0].dots).toHaveLength(3);
     expect(layout.series[0].segments).toHaveLength(1);
@@ -140,7 +140,7 @@ describe("the Savings line, as balances", () => {
     expect(savings).toEqual(runs(["No EUR rate", 10], ["$7,450.00", 2]));
     expect(note).toBe(
       "Savings shows month-end balances from October 2026, the first month with a saved EUR rate. " +
-        "They're known up to Jun 30, so later months repeat the last ones.",
+        "They're complete up to Jun 30. After that, an account with no newer balance counts at its last one.",
     );
   });
 
@@ -217,7 +217,7 @@ describe("the Brokerage line", () => {
       ["brokerage", true],
     ]);
     expect(note).toBe(
-      "Savings shows month-end balances. They're known up to Oct 31, so later months repeat the last ones. " +
+      "Savings shows month-end balances. They're complete up to Oct 31. After that, an account with no newer balance counts at its last one. " +
         "Brokerage shows money moved in since December 1, 2025, not market value.",
     );
   });

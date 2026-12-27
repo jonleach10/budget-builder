@@ -45,8 +45,9 @@ export type RecurringSeries = {
   nextExpected: string;
   status: Status;
   /**
-   * Not imported for so long that it would have stopped by now. Its account may have
-   * ended, such as a card that was replaced, and the same charge can be on the new one.
+   * Not imported, while another account's rows go past the day it would have stopped.
+   * Its account may have ended, such as a card that was replaced, and the same charge can
+   * be on the new one. When no account goes that far, only an import is missing.
    */
   outOfDate: boolean;
   priceChange: { from: Money; to: Money } | null;
@@ -256,7 +257,8 @@ function toSeries(
   key: string,
   run: readonly RecurringRow[],
   rule: CadenceRule,
-  days: { covered: string; today: string },
+  /** How far the account's own rows go, and the rows of the account that goes furthest. */
+  days: { covered: string; furthest: string; today: string },
 ): RecurringSeries {
   const { cadence, tolerance } = rule;
   const latest = run[run.length - 1];
@@ -265,7 +267,7 @@ function toSeries(
   const { varies, changed } = pricesOf(amounts, cadence);
   const dates = datesOf(run, rule);
   const status = statusOf(dates, tolerance, days);
-  const outOfDate = status === "not-imported" && days.today > dates.stoppedAfter;
+  const outOfDate = status === "not-imported" && days.furthest > dates.stoppedAfter;
   const isCurrent = status !== "stopped" && !outOfDate;
   const isNews =
     cadence === "monthly" || days.today <= addDays(latest.posted_on, YEARLY_NEWS_DAYS);
@@ -305,13 +307,14 @@ export function detectRecurring(
   today: string,
 ): RecurringSeries[] {
   const coveredOn = coveredDays(rows);
+  const furthest = [...coveredOn.values()].sort().at(-1) ?? "";
   return [...chargesBySeries(rows)].flatMap(([key, found]) => {
     const charges = inOrder(found);
     for (const rule of [MONTHLY, YEARLY]) {
       const run = runOf(charges, rule);
       if (run.length < rule.fewestCharges) continue;
       const covered = coveredOn.get(run[0].account_id) ?? "";
-      return [toSeries(key, run, rule, { covered, today })];
+      return [toSeries(key, run, rule, { covered, furthest, today })];
     }
     return [];
   });
