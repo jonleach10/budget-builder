@@ -12,8 +12,8 @@ const USD = currencyFor("US");
 export type TripRow = {
   /** The bank row's, which every part of it shares. */
   id: string;
-  /** Only on a part, and its own. */
-  partId?: string;
+  /** Only on a part, and its own. Null, as `partsInPlace` gives it, is a whole row too. */
+  partId?: string | null;
   postedOn: string;
   type: string | null;
   /** The budget's category, which a row needs before it counts. */
@@ -74,6 +74,11 @@ export type TripTotals = {
 /** What tells one line of a trip from another: a part's own ID, or its row's. */
 export function lineIdOf({ id, partId }: Pick<TripRow, "id" | "partId">): string {
   return partId ?? id;
+}
+
+/** A whole row has a null part ID or none at all, by who made it. */
+function isPart({ partId }: Pick<TripRow, "partId">): boolean {
+  return partId != null;
 }
 
 /** Whether a listed row is in the total. */
@@ -197,8 +202,8 @@ export function tripTotals({
     rows: bankRows(listed),
     countedRows: bankRows(counted),
     notInTotal: {
-      rows: notCounted.filter(({ partId }) => partId === undefined).length,
-      parts: notCounted.filter(({ partId }) => partId !== undefined).length,
+      rows: notCounted.filter((row) => !isPart(row)).length,
+      parts: notCounted.filter(isPart).length,
     },
     onHiddenAccounts: bankRows(visible.filter(({ onShownAccount }) => !onShownAccount)),
   };
