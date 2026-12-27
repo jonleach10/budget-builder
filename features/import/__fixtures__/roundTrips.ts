@@ -7,6 +7,9 @@
  */
 export type RoundTripLog = { label: string; round: number }[];
 
+/** Far longer than the work between two requests takes, and under a test's own limit of 5 seconds. */
+const LONGEST_WORK_MS = 3_000;
+
 export function roundTripNetwork() {
   let waiting: (() => void)[] = [];
   let rounds = 0;
@@ -34,7 +37,11 @@ export function roundTripNetwork() {
     );
 
     for (;;) {
-      await settle();
+      // On a busy machine the work before a request can outlast one settling.
+      const giveUpAt = Date.now() + LONGEST_WORK_MS;
+      do {
+        await settle();
+      } while (!finished && waiting.length === 0 && Date.now() < giveUpAt);
       if (finished) return work;
       if (waiting.length === 0) {
         throw new Error("The work is stuck with no request waiting.");
