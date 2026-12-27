@@ -27,6 +27,15 @@ import { deleteTripCategoryText } from "./tripTexts";
 /** Without a field when nothing that was typed is wrong, such as a lost connection. */
 type AddError = { message: string; field?: keyof NewTripCategory };
 
+/** Only the field that's wrong has the edge, and has the message read with it. */
+function markedField(isWrong: boolean, errorId: string, className?: string) {
+  return {
+    "aria-invalid": isWrong,
+    "aria-describedby": isWrong ? errorId : undefined,
+    className: cn(glassField, className, isWrong && "ring-1 ring-ember-glow/25 ring-inset"),
+  };
+}
+
 function AddTripCategoryForm({
   tripId,
   onAdding,
@@ -40,19 +49,8 @@ function AddTripCategoryForm({
   const [error, setError] = useState<AddError | null>(null);
   const { pending, run } = useServerAction();
   const id = useId();
-  // Only the field that's wrong has the edge, and has the message read with it.
-  const marked = (field: keyof NewTripCategory) => {
-    const isWrong = error?.field === field;
-    return {
-      "aria-invalid": isWrong,
-      "aria-describedby": isWrong ? `${id}-error` : undefined,
-      className: cn(
-        glassField,
-        field === "planned" && "tabular-nums",
-        isWrong && "ring-1 ring-ember-glow/25 ring-inset",
-      ),
-    };
-  };
+  const marked = (field: keyof NewTripCategory, className?: string) =>
+    markedField(error?.field === field, `${id}-error`, className);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -101,7 +99,7 @@ function AddTripCategoryForm({
             autoComplete="off"
             value={planned}
             onChange={(event) => setPlanned(event.target.value)}
-            {...marked("planned")}
+            {...marked("planned", "tabular-nums")}
           />
         </div>
       </div>
