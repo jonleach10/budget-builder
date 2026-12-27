@@ -288,6 +288,10 @@ test.describe("at desktop width", () => {
     await expect(dialog).toHaveCount(0);
     const kept = `${ENTERED_ON} 985100, ${LAST}-20 970000`;
     expect(storedEntries()).toBe(`${OLD_ENTERED_ON} 900000, ${kept}`);
+    // The list comes after the result, and has to be in before the next change elsewhere.
+    await expect(accountIn(section, page, GERMAN)).toContainText(
+      `€9,700.00From your entry on ${shown(`${LAST}-20`)}`,
+    );
 
     // The question goes with its entry, so the section says why nothing was saved.
     const editOld = `Edit the ${shown(OLD_ENTERED_ON)} balance`;
