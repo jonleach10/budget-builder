@@ -12,6 +12,7 @@ import {
   VIEW_LABELS,
   type BudgetView,
   type ScreenParams,
+  type ViewParams,
 } from "./screenParams";
 import { useChooseView } from "./ViewSlots";
 
@@ -97,15 +98,15 @@ export function ScreenControls({
 
 /**
  * Each view is a link to its address. Inside `ViewSlots`, which holds every view
- * of the month, a plain click shows the view in place, with no request.
+ * of the screen, a plain click shows the view in place, with no request.
  */
-function ViewSwitcher({
+export function ViewSwitcher({
   path,
   params,
   views,
 }: {
   path: string;
-  params: ScreenParams;
+  params: ViewParams;
   views: readonly BudgetView[];
 }) {
   const { month, view } = params;
