@@ -163,6 +163,8 @@ describe("a charge", () => {
 
   it("that was missed says when it was expected, and a phone isn't told it's next", () => {
     expect(lineOf("SAMPLE GYM CLUB")).toMatchObject({
+      // The month of its last charge, not this one.
+      href: "/transactions?month=2026-10&account=acct-checking&type=spending&category=cat-health",
       next: { text: "Nov 20", note: null },
       details: "Last $42.00, Oct 20",
       flags: [{ kind: "missed", text: "Expected Nov 20, not charged" }],
