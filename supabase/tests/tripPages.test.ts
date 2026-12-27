@@ -73,7 +73,10 @@ async function categoryId(name: string): Promise<string> {
   return found.id;
 }
 
-/** The hotel in the trip under Lodging, and the bill's first part under Food. */
+/**
+ * The hotel in the trip under Lodging, and both parts of the bill: the first under
+ * Food, and a Personal one, which isn't in the total. They're one row to every count.
+ */
 async function fill(): Promise<{ lodging: string; food: string }> {
   await addTripCategory(store, trip, { name: "Lodging", planned: "700" });
   await addTripCategory(store, trip, { name: "Food", planned: "" });
@@ -85,7 +88,7 @@ async function fill(): Promise<{ lodging: string; food: string }> {
     p_transaction_id: BILL,
     p_parts: [
       { amount_minor: -2000, type: "spending", category_id: OWNER.categoryId, note: "Picnic", trip_id: trip, trip_category_id: food },
-      { amount_minor: -1796, type: "personal", category_id: null, note: null, trip_id: null, trip_category_id: null },
+      { amount_minor: -1796, type: "personal", category_id: null, note: null, trip_id: trip, trip_category_id: null },
     ],
   });
   expect(error).toBeNull();
@@ -99,7 +102,7 @@ async function pageNow() {
 }
 
 describe("a trip on the real tables", () => {
-  it("adds up its rows and one part of a split row, in the list and on its page", async () => {
+  it("adds up its rows and the Spending part of a split row, in the list and on its page", async () => {
     await fill();
 
     expect(await pageNow()).toMatchObject({
@@ -142,6 +145,20 @@ describe("a trip on the real tables", () => {
       ["Lodging", "$600.00"],
       ["No Trip Category", "$20.00"],
     ]);
+  });
+
+  it("loses a category with its planned amount only when that amount was shown", async () => {
+    const { lodging } = await fill();
+    const shown = { id: lodging, shownTransactions: 1 };
+
+    expect(
+      await deleteTripCategory(store, trip, { ...shown, shownPlannedMinor: null }),
+    ).toMatchObject({ ok: false });
+    expect((await pageNow()).summary.plan).toMatchObject({ planned: "$700.00" });
+    expect(
+      await deleteTripCategory(store, trip, { ...shown, shownPlannedMinor: 70000 }),
+    ).toMatchObject({ ok: true });
+    expect((await pageNow()).ordered.map(({ name }) => name)).toEqual(["Food"]);
   });
 
   it("is deleted with a count that's right, and its rows and parts stay", async () => {

@@ -2554,7 +2554,7 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 2. Click Select Payments. Type SAMPLE in the search field.
 3. Click Save Payments, and open the trip.
 
-**Result**: step 1 opens a small dialog with the trip selected, and says what it does. Step 2 selects the flight and the dinner, and shares the $100.00 by what's left of each: $75.00 and $25.00. The line above the list says that every payment in the trip with something left is there, until the search. Nothing is saved before step 3. The trip then shows $700.00.
+**Result**: step 1 opens a small dialog with the trip selected, and says what it does. Step 2 selects the flight and the dinner, and shares the $100.00 by what's left of each: $75.00 and $25.00. The line above the list says that 2 payments in the trip are selected, until the search. Nothing is saved before step 3. The trip then shows $700.00.
 
 ### TRP-07 Planned amounts that can't be saved
 

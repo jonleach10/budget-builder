@@ -286,9 +286,14 @@ export function tripStepText({
   return sentences.join(" ");
 }
 
-/** What the list holds right after the step. */
-export function tripSelectedText({ name }: Pick<TripPayments, "name">): string {
-  return `Every payment in ${name} with something left to pay back.`;
+/** What the step just did. The list under it can hold payments of no trip too. */
+export function tripSelectedText({
+  name,
+  paymentIds: { length },
+}: Pick<TripPayments, "name" | "paymentIds">): string {
+  return length === 1
+    ? `1 payment in ${name} is selected.`
+    : `${length.toLocaleString("en-US")} payments in ${name} are selected.`;
 }
 
 /** How many payments the dialog lists at once, beside the selected ones. */
