@@ -1,5 +1,5 @@
 import { useEffect, useState, type Dispatch } from "react";
-import type { ShopHistory } from "./pastBills";
+import type { SplitReads } from "./partTrips";
 import type { SplitFormAction } from "./splitForm";
 import type { BillsState } from "./splitTexts";
 
@@ -13,7 +13,7 @@ const BILLS_LIMIT_MS = 15_000;
 export async function fetchShopBills(
   rowId: string,
   closed: AbortSignal,
-): Promise<ShopHistory | null> {
+): Promise<SplitReads | null> {
   const request = new AbortController();
   const stop = () => request.abort();
   const limit = setTimeout(stop, BILLS_LIMIT_MS);
@@ -23,7 +23,7 @@ export async function fetchShopBills(
       signal: request.signal,
       redirect: "error",
     });
-    return reply.ok ? ((await reply.json()) as ShopHistory) : null;
+    return reply.ok ? ((await reply.json()) as SplitReads) : null;
   } catch {
     return null;
   } finally {
@@ -33,8 +33,9 @@ export async function fetchShopBills(
 }
 
 /**
- * Reads the shop's earlier bills once, as the form opens, and gives them to it.
- * Nothing waits for them: a slow or failed read leaves a form to fill in by hand.
+ * Reads the shop's earlier bills and the trips once, as the form opens, and gives them
+ * to it. Nothing waits for them: a slow or failed read leaves a form to fill in by
+ * hand, which says in words what happens to the parts' trips.
  */
 export function useShopBills(rowId: string, change: Dispatch<SplitFormAction>): BillsState {
   const [state, setState] = useState<BillsState>("loading");
@@ -44,7 +45,7 @@ export function useShopBills(rowId: string, change: Dispatch<SplitFormAction>): 
 
     void fetchShopBills(rowId, form.signal).then((history) => {
       if (form.signal.aborted) return;
-      if (history !== null) change({ do: "learn", history });
+      if (history !== null) change({ do: "learn", history, trips: history.trips });
       setState(history === null ? "failed" : "ready");
     });
 

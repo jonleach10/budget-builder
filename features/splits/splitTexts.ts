@@ -1,5 +1,6 @@
 import { shortDateAsOf } from "@/features/budget/months";
 import { formatMoney, type Money } from "@/lib/money";
+import { removalLeavesTrips, type PartTrips } from "./partTrips";
 import type { Bill, SuggestedPart } from "./pastBills";
 import type { DraftPart, SplitForm } from "./splitForm";
 
@@ -49,16 +50,28 @@ export function overText(part: DraftPart, index: number, over: Money): string {
 
 export type BillsState = "loading" | "ready" | "failed";
 
-/** What the form says about the shop's earlier bills. Null when there's nothing to say. */
+/** What a save does with trips while the form can't show them. */
+const TRIPS_UNSEEN = {
+  new: "Every part gets the row's trip, if it has one.",
+  edit: "Each part keeps its trip, and a new part gets the one that all of them share.",
+};
+
+/**
+ * What the form says about the shop's earlier bills, and about trips until they're
+ * read. Null when there's nothing to say.
+ */
 export function billsText({ isNew, filledIn }: SplitForm, bills: BillsState): string | null {
   if (bills === "failed") {
     return isNew
-      ? "Earlier bills can't be loaded, so nothing is suggested. You can still split this row by hand."
-      : "Earlier bills can't be loaded, so a label doesn't fill in its category.";
+      ? `Earlier bills can't be loaded, so nothing is suggested. You can still split this row by hand. Trips can't be loaded either. ${TRIPS_UNSEEN.new}`
+      : `Earlier bills can't be loaded, so a label doesn't fill in its category. Trips can't be loaded either. ${TRIPS_UNSEEN.edit}`;
   }
-  if (!isNew) return null;
-  if (bills === "loading") return "Looking at earlier bills from this shop...";
-  if (filledIn === 0) return null;
+  if (bills === "loading") {
+    return isNew
+      ? `Looking at earlier bills from this shop... ${TRIPS_UNSEEN.new}`
+      : `Loading trips... ${TRIPS_UNSEEN.edit}`;
+  }
+  if (!isNew || filledIn === 0) return null;
   return `Filled in ${filledIn === 1 ? "1 part" : `${filledIn} parts`} from earlier bills. Check before you save.`;
 }
 
@@ -72,6 +85,13 @@ export function splitRemovedNotice(date: string): string {
   return `The split was removed from the row from ${date}. It needs review again.`;
 }
 
-export function removeText(parts: number): string {
-  return `This deletes all ${parts} parts, with their labels and categories. The row goes back to the Review Inbox as Spending with no category.`;
+/** What goes with a removed split. `trips` is null until they're read, or when they can't be. */
+export function removeText(parts: number, trips: PartTrips | null): string {
+  const text = `This deletes all ${parts} parts, with their labels and categories. The row goes back to the Review Inbox as Spending with no category.`;
+  if (trips === null) {
+    return `${text} If its parts aren't all in the same trip, the row won't be in one.`;
+  }
+  return removalLeavesTrips(trips)
+    ? `${text} Its parts aren't all in the same trip, so the row won't be in one.`
+    : text;
 }
