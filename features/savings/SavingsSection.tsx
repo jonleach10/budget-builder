@@ -1,18 +1,41 @@
 import { useState } from "react";
 import { CircleAlert } from "lucide-react";
 import { OutlineButton } from "@/components/ui/action-buttons";
-import { Notice, useNotice } from "@/components/ui/notice";
+import { Notice, useNotice, type NoticeMessage } from "@/components/ui/notice";
 import { CorrectBalanceDialog, DeleteBalanceDialog, EnterBalanceDialog } from "./BalanceDialogs";
 import { EnteredBalances, type EntryActions } from "./EnteredBalances";
 import type { DayBalance } from "./savingsChanges";
-import type { SavingsAccountLine, SavingsSectionData } from "./savingsLines";
+import type { SavingsAccountLine, SavingsEntryLine, SavingsSectionData } from "./savingsLines";
 
-/** The dialog that's open. It looks its account and entry up each time, so it never asks about an old one. */
-type Asking = { accountId: string } & (
+/** What a dialog is about, by ID. */
+type Question = { accountId: string } & (
   | { about: "new" }
   | { about: "correction"; entryId: string; balance: DayBalance }
   | { about: "delete"; entryId: string }
 );
+
+/** The same with what the list holds for it. */
+type Asked = { account: SavingsAccountLine } & (
+  | { about: "new" }
+  | { about: "correction"; entry: SavingsEntryLine; balance: DayBalance }
+  | { about: "delete"; entry: SavingsEntryLine }
+);
+
+/**
+ * Looks a question's account and entry up in the list as it is now, so no dialog
+ * asks about an old one. Null once either is gone, such as after a change in
+ * another tab.
+ */
+function askedAbout(question: Question, accounts: readonly SavingsAccountLine[]): Asked | null {
+  const account = accounts.find(({ id }) => id === question.accountId);
+  if (account === undefined) return null;
+  if (question.about === "new") return { about: "new", account };
+  const entry = account.entries.find(({ id }) => id === question.entryId);
+  if (entry === undefined) return null;
+  return question.about === "delete"
+    ? { about: "delete", account, entry }
+    : { about: "correction", account, entry, balance: question.balance };
+}
 
 function Balance({ balance }: Pick<SavingsAccountLine, "balance">) {
   return (
@@ -57,85 +80,89 @@ function AccountRow({
   );
 }
 
-function AskingDialog({
-  asking,
-  accounts,
-  onClose,
-  onDone,
-}: {
-  asking: Asking;
-  accounts: readonly SavingsAccountLine[];
-  onClose: () => void;
-  onDone: (text: string) => void;
-}) {
-  const account = accounts.find(({ id }) => id === asking.accountId);
-  if (account === undefined) return null;
-  const shared = { account, onClose, onDone };
-  if (asking.about === "new") return <EnterBalanceDialog {...shared} />;
+/** The question that's open, what was last deleted, and what the section says about either. */
+function useQuestion(listed: readonly SavingsAccountLine[]) {
+  const { message, show, region } = useNotice();
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [refused, setRefused] = useState<NoticeMessage | null>(null);
+  const [deletedId, setDeletedId] = useState<string | null>(null);
 
-  const entry = account.entries.find(({ id }) => id === asking.entryId);
-  if (entry === undefined) return null;
-  return asking.about === "delete" ? (
-    <DeleteBalanceDialog {...shared} entry={entry} />
-  ) : (
-    <CorrectBalanceDialog {...shared} entry={entry} balance={asking.balance} />
-  );
+  // Gone as its dialog closes, before the list catches up. The dialog would give
+  // the keyboard back to its bin, which is about to go, and lose it.
+  const accounts = listed.map((account) => ({
+    ...account,
+    entries: account.entries.filter(({ id }) => id !== deletedId),
+  }));
+  const asked = question && askedAbout(question, accounts);
+
+  function ask(next: Question | null) {
+    show(null);
+    setRefused(null);
+    setQuestion(next);
+  }
+
+  return {
+    accounts,
+    asked,
+    refusal: refused?.text ?? null,
+    region,
+    // A refusal whose dialog went with its entry would never be seen there.
+    message: message ?? (asked === null ? refused : null),
+    ask,
+    refuse: (text: string | null) => setRefused(text === null ? null : { tone: "error", text }),
+    finish(done: string) {
+      if (question?.about === "delete") setDeletedId(question.entryId);
+      ask(null);
+      show({ tone: "done", text: done });
+    },
+  };
 }
 
 /** The accounts, what can be done with each, and what the last change did. */
-function SavingsAccounts({ accounts }: { accounts: readonly SavingsAccountLine[] }) {
-  const { message, show, region } = useNotice();
-  const [asking, setAsking] = useState<Asking | null>(null);
+function SavingsAccounts({ listed }: { listed: readonly SavingsAccountLine[] }) {
+  const { accounts, asked, refusal, region, message, ask, refuse, finish } = useQuestion(listed);
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  function ask(next: Asking) {
-    show(null);
-    setAsking(next);
-  }
-  function edit(entryId: string | null) {
-    show(null);
-    setEditingId(entryId);
-  }
+  const shared = {
+    refusal,
+    onRefused: refuse,
+    onClose: () => ask(null),
+    onDone(text: string) {
+      if (asked?.about === "correction") setEditingId(null);
+      finish(text);
+    },
+  };
 
   return (
     <>
       <div className={message === null ? "contents" : "md:px-6 md:pb-5"}>
         <Notice message={message} region={region} />
       </div>
-      <ul className="divide-y divide-border rounded-2xl bg-card shadow-glass md:rounded-none md:border-t md:border-border md:bg-transparent md:shadow-none">
-        {accounts.map((account) => (
-          <AccountRow
-            key={account.id}
-            account={account}
-            onEnter={() => ask({ about: "new", accountId: account.id })}
-            actions={{
-              editingId,
-              edit,
-              correct: (entry, balance) =>
-                ask({
-                  about: "correction",
-                  accountId: account.id,
-                  entryId: entry.id,
-                  balance,
-                }),
-              remove: (entry) =>
-                ask({ about: "delete", accountId: account.id, entryId: entry.id }),
-            }}
-          />
-        ))}
-      </ul>
-      {asking !== null && (
-        <AskingDialog
-          asking={asking}
-          accounts={accounts}
-          onClose={() => setAsking(null)}
-          onDone={(text) => {
-            if (asking.about === "correction") setEditingId(null);
-            setAsking(null);
-            show({ tone: "done", text });
-          }}
-        />
+      {accounts.length > 0 && (
+        <ul className="divide-y divide-border rounded-2xl bg-card shadow-glass md:rounded-none md:border-t md:border-border md:bg-transparent md:shadow-none">
+          {accounts.map((account) => (
+            <AccountRow
+              key={account.id}
+              account={account}
+              onEnter={() => ask({ about: "new", accountId: account.id })}
+              actions={{
+                editingId,
+                edit(entryId) {
+                  ask(null);
+                  setEditingId(entryId);
+                },
+                correct: ({ id }, balance) =>
+                  ask({ about: "correction", accountId: account.id, entryId: id, balance }),
+                remove: ({ id }) =>
+                  ask({ about: "delete", accountId: account.id, entryId: id }),
+              }}
+            />
+          ))}
+        </ul>
       )}
+      {asked?.about === "new" && <EnterBalanceDialog {...shared} account={asked.account} />}
+      {asked?.about === "correction" && <CorrectBalanceDialog {...shared} {...asked} />}
+      {asked?.about === "delete" && <DeleteBalanceDialog {...shared} {...asked} />}
     </>
   );
 }
@@ -165,9 +192,7 @@ export function SavingsSection({
           <p className="text-caption text-muted-foreground md:max-w-[640px]">{savings.hint}</p>
         )}
       </div>
-      {savings !== null && savings.accounts.length > 0 && (
-        <SavingsAccounts accounts={savings.accounts} />
-      )}
+      {savings !== null && <SavingsAccounts listed={savings.accounts} />}
     </section>
   );
 }

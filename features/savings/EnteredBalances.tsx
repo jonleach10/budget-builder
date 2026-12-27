@@ -1,13 +1,14 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, type FormEvent } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { IconButton, OutlineButton } from "@/components/ui/action-buttons";
 import { Button } from "@/components/ui/button";
 import { formatPlainAmount } from "@/lib/money";
-import { BalanceFields, type TypedBalance } from "./BalanceFields";
-import { checkBalance, ownersToday, type BalanceErrors } from "./balanceInput";
+import { BalanceFields } from "./BalanceFields";
+import { checkBalance, ownersToday } from "./balanceInput";
 import type { DayBalance } from "./savingsChanges";
 import type { SavingsAccountLine, SavingsEntryLine } from "./savingsLines";
 import { takenText } from "./savingsTexts";
+import { useTypedBalance } from "./useTypedBalance";
 
 export type EntryActions = {
   /** The entry whose fields are open, one at a time. */
@@ -60,11 +61,10 @@ function EntryRow({ entry, actions }: Omit<RowProps, "account">) {
 /** The entry's day and amount as fields, in its row's place. Save asks before anything is stored. */
 function EditedRow({ account, entry, actions }: RowProps) {
   const { currency, entries } = account;
-  const [typed, setTyped] = useState<TypedBalance>({
+  const { typed, errors, setErrors, change } = useTypedBalance(() => ({
     date: entry.on,
     amount: formatPlainAmount(entry.amount),
-  });
-  const [errors, setErrors] = useState<BalanceErrors>({});
+  }));
   const id = useId();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -94,7 +94,8 @@ function EditedRow({ account, entry, actions }: RowProps) {
           currency={currency}
           typed={typed}
           errors={errors}
-          onChange={setTyped}
+          onChange={change}
+          focusDate
           className="md:grid-cols-[160px_140px]"
         />
         <div className="flex gap-2 max-md:[&>*]:flex-1">

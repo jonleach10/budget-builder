@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SavingsEntryLine } from "./savingsLines";
 import {
   balanceText,
-  correctedText,
+  changedText,
   deletedText,
   deleteText,
   replacesText,
@@ -37,9 +37,15 @@ describe("what the dialogs and notices say", () => {
     [text("2026-10-02", 958_000), "is now €9,580.00 on Oct 2."],
     [text("2026-10-01", 958_000), "is now €9,580.00."],
     [text("2026-10-02", 985_000), "is now on Oct 2."],
-  ])("says what a correction changed, and only that", (now, said) => {
-    expect(correctedText("Commerzbank Savings", OCT_1, now)).toBe(
+  ])("names the old balance and says what changed, and only that", (now, said) => {
+    expect(changedText("Commerzbank Savings", OCT_1, now)).toBe(
       `The Oct 1 balance of €9,850.00 ${said} Month-ends for Commerzbank Savings are updated.`,
+    );
+  });
+
+  it("claims no change when there's none, as after a late reply", () => {
+    expect(changedText("Commerzbank Savings", OCT_1, OCT_1)).toBe(
+      "The Oct 1 balance of €9,850.00 is saved.",
     );
   });
 });

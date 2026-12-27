@@ -120,6 +120,7 @@ describe("entering a balance", () => {
   it.each<[string, Partial<Record<keyof NewBalance, unknown>>]>([
     ["a day after today", { balance: { ...NEW, on: "2026-11-09" } }],
     ["a day that isn't one", { balance: { ...NEW, on: "2026-02-30" } }],
+    ["a year that's half typed", { balance: { ...NEW, on: "0202-10-20" } }],
     ["no day", { balance: { amountMinor: 1 } }],
     ["part of a cent", { balance: { ...NEW, amountMinor: 1.5 } }],
     ["an amount as text", { balance: { ...NEW, amountMinor: "1" } }],
@@ -143,7 +144,11 @@ describe("entering a balance", () => {
     ["the day can't be read", { entryOn: async () => "failed" as const }, "Try again."],
     ["it can't be written", { add: async () => "failed" as const }, "Try again."],
     ["the day was taken in between", { add: async () => "taken" as const }, "have changed"],
-    ["the account is gone", { add: async () => "missing" as const }, "no longer a savings account"],
+    [
+      "the account is gone",
+      { add: async () => "missing" as const },
+      "Nothing was saved, because this account is no longer a savings account.",
+    ],
   ])("says so when %s", async (_why, changes, said) => {
     expect(await enter(fakeStore([], changes).store)).toMatchObject({
       ok: false,

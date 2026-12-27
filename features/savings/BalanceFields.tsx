@@ -5,9 +5,7 @@ import { FieldError } from "@/components/ui/notice";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { BalanceErrors } from "./balanceInput";
-
-/** What's in the two fields, as typed. */
-export type TypedBalance = { date: string; amount: string };
+import type { TypedBalance } from "./useTypedBalance";
 
 const WRONG = "ring-1 ring-ember-glow/25 ring-inset";
 
@@ -18,13 +16,16 @@ export function BalanceFields({
   typed,
   errors,
   onChange,
+  focusDate = false,
   className,
 }: {
   id: string;
   currency: string;
   typed: TypedBalance;
   errors: BalanceErrors;
-  onChange: (typed: TypedBalance) => void;
+  onChange: (field: keyof TypedBalance, value: string) => void;
+  /** For fields that open in place of the button that had the keyboard. */
+  focusDate?: boolean;
   className: string;
 }) {
   const symbol = formatMoney({ minor: 0, currency }).replace(/[\d.,]+/, "");
@@ -37,11 +38,12 @@ export function BalanceFields({
         <Input
           id={`${id}-date`}
           type="date"
+          autoFocus={focusDate}
           className={cn(glassField, "scheme-dark", errors.date !== undefined && WRONG)}
           value={typed.date}
           aria-invalid={errors.date !== undefined}
           aria-describedby={`${id}-date-error`}
-          onChange={(event) => onChange({ ...typed, date: event.target.value })}
+          onChange={(event) => onChange("date", event.target.value)}
         />
         <FieldError id={`${id}-date-error`} message={errors.date ?? null} />
       </div>
@@ -68,7 +70,7 @@ export function BalanceFields({
             value={typed.amount}
             aria-invalid={errors.amount !== undefined}
             aria-describedby={`${id}-amount-error`}
-            onChange={(event) => onChange({ ...typed, amount: event.target.value })}
+            onChange={(event) => onChange("amount", event.target.value)}
           />
         </div>
         <FieldError id={`${id}-amount-error`} message={errors.amount ?? null} />

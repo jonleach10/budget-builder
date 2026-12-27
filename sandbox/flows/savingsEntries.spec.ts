@@ -25,10 +25,15 @@ const OLD_ENTERED_ON = `${monthsAgo(6)}-28`;
 const setCountries = (countries: "us-only" | "us-and-germany") =>
   sql(`update public.settings set countries = '${countries}' where user_id = ${USER}`);
 
+/** Whether the German account is a savings account, as the seed has it. */
+const setSavings = (isSavings: boolean) =>
+  sql(`update public.accounts set is_savings = ${isSavings} where id = ${accountId("5555")}`);
+
 function takeAllOut(): void {
   // The seed enters none, so every one is this file's.
   sql(`delete from public.savings_balances where user_id = ${USER}`);
   takeRowsOut(ROWS);
+  setSavings(true);
 }
 
 /** €9,850.00 at the end of the 10th. Then €200.00 goes out, on a row that's hidden, and €12.40 comes in. */
@@ -178,6 +183,7 @@ for (const width of WIDTHS) {
       expect(storedEntries()).toBe(`${OLD_ENTERED_ON} 900000, ${ENTERED_ON} 985000`);
 
       await fillBalance(dialog, NEW_DAY, "9,700.00");
+      await expect(dialog).not.toContainText("That date is after today.");
       await picture(page, dialog, shotName("set-11-enter", width));
       await dialog.getByRole("button", { name: "Save Balance" }).click();
       await expect(section.getByRole("status")).toHaveText(
@@ -193,6 +199,9 @@ for (const width of WIDTHS) {
       );
       await picture(page, dialog, shotName("set-11-replace", width));
       await dialog.getByRole("button", { name: "Replace Balance" }).click();
+      await expect(section.getByRole("status")).toHaveText(
+        `The ${shown(NEW_DAY)} balance of €9,700.00 is now €9,710.50. Month-ends for ${GERMAN} are updated.`,
+      );
       await expect(german).toContainText(`€9,710.50From your entry on ${shown(NEW_DAY)}`);
       expect(storedEntries()).toBe(
         `${OLD_ENTERED_ON} 900000, ${ENTERED_ON} 985000, ${NEW_DAY} 971050`,
@@ -201,10 +210,12 @@ for (const width of WIDTHS) {
       // Corrected in its own row, then shown old beside new before it's saved.
       await section.getByRole("button", { name: `Edit the ${shown(NEW_DAY)} balance` }).click();
       const fields = section.getByRole("form", { name: `Edit the ${shown(NEW_DAY)} balance` });
+      await expect(fields.getByLabel("Date")).toBeFocused();
       await fillBalance(fields, ENTERED_ON, "9720");
       await fields.getByRole("button", { name: "Save" }).click();
       await expect(fields).toContainText(`${shown(ENTERED_ON)} already has a balance of €9,850.00.`);
       await fillBalance(fields, MOVED_DAY, "9720");
+      await expect(fields).not.toContainText("already has a balance");
       await picture(page, german, shotName("set-11-edit", width));
       await expectNoSidewaysScroll(page);
       await fields.getByRole("button", { name: "Save" }).click();
@@ -234,12 +245,14 @@ for (const width of WIDTHS) {
       await picture(page, question, shotName("set-11-delete", width));
       await question.getByRole("button", { name: "Cancel" }).click();
       expect(storedEntries()).toContain(MOVED_DAY);
-      await section.getByRole("button", { name: `Delete the ${shown(MOVED_DAY)} balance` }).click();
-      await question.getByRole("button", { name: "Delete Balance" }).click();
+      // By keyboard, because the bin that had it goes with the entry.
+      await section.getByRole("button", { name: `Delete the ${shown(MOVED_DAY)} balance` }).press("Enter");
+      await question.getByRole("button", { name: "Delete Balance" }).press("Enter");
       await expect(section.getByRole("status")).toHaveText(
         `The ${shown(MOVED_DAY)} balance of €9,720.00 was deleted.`,
       );
       await expect(german).toContainText(`€9,662.40From your entry on ${shown(ENTERED_ON)}, plus 2 rows`);
+      await expect(section.getByRole("status")).toBeFocused();
       expect(storedEntries()).toBe(`${OLD_ENTERED_ON} 900000, ${ENTERED_ON} 985000`);
     });
   });
@@ -273,8 +286,36 @@ test.describe("at desktop width", () => {
     await expect(dialog).toContainText("The server can't be reached. Check your connection and try again.");
     await dialog.getByRole("button", { name: "Save Balance" }).click();
     await expect(dialog).toHaveCount(0);
-    expect(storedEntries()).toBe(
-      `${OLD_ENTERED_ON} 900000, ${ENTERED_ON} 985100, ${LAST}-20 970000`,
+    const kept = `${ENTERED_ON} 985100, ${LAST}-20 970000`;
+    expect(storedEntries()).toBe(`${OLD_ENTERED_ON} 900000, ${kept}`);
+
+    // The question goes with its entry, so the section says why nothing was saved.
+    const editOld = `Edit the ${shown(OLD_ENTERED_ON)} balance`;
+    await section.getByRole("button", { name: editOld }).click();
+    const fields = section.getByRole("form", { name: editOld });
+    await fillBalance(fields, OLD_ENTERED_ON, "9100");
+    await fields.getByRole("button", { name: "Save" }).click();
+    const correction = page.getByRole("dialog", { name: "Correct Balance" });
+    await expect(correction).toBeVisible();
+    sql(`delete from public.savings_balances where id = '${OLD_ENTRY}'`);
+    await correction.getByRole("button", { name: "Save Correction" }).click();
+    await expect(correction).toHaveCount(0);
+    await expect(section.getByRole("status")).toHaveText(
+      "Nothing was saved, because the balances entered for this account have changed. Check them, then try again.",
     );
+    await expect(section.getByRole("status")).toBeFocused();
+    expect(storedEntries()).toBe(kept);
+
+    // The same with its account.
+    await section.getByRole("button", { name: `Enter Balance for ${GERMAN}` }).click();
+    await fillBalance(dialog, `${LAST}-22`, "9800");
+    setSavings(false);
+    await dialog.getByRole("button", { name: "Save Balance" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(section.getByRole("status")).toHaveText(
+      "Nothing was saved, because this account is no longer a savings account.",
+    );
+    await expect(accountIn(section, page, GERMAN)).toHaveCount(0);
+    expect(storedEntries()).toBe(kept);
   });
 });

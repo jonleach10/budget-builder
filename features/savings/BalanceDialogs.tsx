@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, Info, Trash2 } from "lucide-react";
 import { DangerButton, OutlineButton } from "@/components/ui/action-buttons";
 import { Button } from "@/components/ui/button";
@@ -15,25 +15,33 @@ import { useSave } from "@/hooks/use-save";
 import type { ActionResult } from "@/lib/actionResult";
 import { cn } from "@/lib/utils";
 import { correctBalanceAction, deleteBalanceAction, enterBalanceAction } from "./actions";
-import { BalanceFields, type TypedBalance } from "./BalanceFields";
-import { checkBalance, ownersToday, type BalanceErrors } from "./balanceInput";
+import { BalanceFields } from "./BalanceFields";
+import { checkBalance, ownersToday } from "./balanceInput";
 import type { DayBalance, ShownEntry } from "./savingsChanges";
 import type { SavingsAccountLine, SavingsEntryLine } from "./savingsLines";
 import {
   balanceText,
-  correctedText,
+  changedText,
   deletedText,
   deleteText,
   replacesText,
   savedText,
 } from "./savingsTexts";
+import { useTypedBalance } from "./useTypedBalance";
 
-/** Each is mounted only while it's open. `onDone` gets what the section can say. */
+/** Each is mounted only while it's open. */
 type DialogProps = {
   account: SavingsAccountLine;
+  /** Why the last try was refused. The section holds it, because what the dialog is about can be gone by then. */
+  refusal: string | null;
+  onRefused: (text: string | null) => void;
   onClose: () => void;
+  /** Gets what the section can say. */
   onDone: (text: string) => void;
 };
+
+/** On a phone the buttons share the row. */
+const BUTTON_ROW = "flex-wrap [&>*]:flex-1 md:[&>*]:flex-none";
 
 const shownEntry = ({ id, on, amount }: SavingsEntryLine): ShownEntry => ({
   id,
@@ -72,30 +80,39 @@ function BalanceDialog({
 }
 
 /** Replaces the balance of a day that has one, once the dialog has said so. */
-export function EnterBalanceDialog({ account, onClose, onDone }: DialogProps) {
-  const { currency, entries } = account;
-  const [typed, setTyped] = useState<TypedBalance>(() => ({ date: ownersToday(), amount: "" }));
-  const [errors, setErrors] = useState<BalanceErrors>({});
-  const [refusal, setRefusal] = useState<string | null>(null);
+export function EnterBalanceDialog({
+  account,
+  refusal,
+  onRefused,
+  onClose,
+  onDone,
+}: DialogProps) {
+  const { name, currency, entries } = account;
+  const { typed, errors, setErrors, change } = useTypedBalance(() => ({
+    date: ownersToday(),
+    amount: "",
+  }));
   const { saving, run } = useSave();
   const id = useId();
   const replaced = entries.find(({ on }) => on === typed.date);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setRefusal(null);
+    onRefused(null);
     const today = ownersToday();
     const check = checkBalance(typed, { currency, today });
     setErrors(check.ok ? {} : check.errors);
     if (!check.ok) return;
     const { balance } = check;
     const replaces = replaced === undefined ? null : shownEntry(replaced);
+    const now = balanceText(balance, currency, today);
+    const done =
+      replaces === null
+        ? savedText(now)
+        : changedText(name, balanceText(replaces, currency, today), now);
     run(
       () => enterBalanceAction({ accountId: account.id, balance, replaces }),
-      (result) => {
-        if (result.ok) onDone(savedText(balanceText(balance, currency, today)));
-        else setRefusal(result.message);
-      },
+      (result) => (result.ok ? onDone(done) : onRefused(result.message)),
     );
   }
 
@@ -107,7 +124,7 @@ export function EnterBalanceDialog({ account, onClose, onDone }: DialogProps) {
       <form noValidate onSubmit={handleSubmit}>
         <DialogFields saving={saving}>
           <p className="flex items-center justify-between gap-3 rounded-md bg-frost-wash px-3.5 py-2.5 text-body-sm shadow-hairline">
-            <span className="min-w-0 text-foreground [overflow-wrap:anywhere]">{account.name}</span>
+            <span className="min-w-0 text-foreground [overflow-wrap:anywhere]">{name}</span>
             <span className="text-caption text-muted-foreground">{currency}</span>
           </p>
           <BalanceFields
@@ -115,7 +132,7 @@ export function EnterBalanceDialog({ account, onClose, onDone }: DialogProps) {
             currency={currency}
             typed={typed}
             errors={errors}
-            onChange={setTyped}
+            onChange={change}
             className="md:grid-cols-2"
           />
           <div role="status" className="empty:absolute">
@@ -127,7 +144,7 @@ export function EnterBalanceDialog({ account, onClose, onDone }: DialogProps) {
             )}
           </div>
           <FieldError message={refusal} />
-          <DialogFooter>
+          <DialogFooter className={BUTTON_ROW}>
             <OutlineButton onClick={onClose}>Cancel</OutlineButton>
             <Button type="submit" className="h-11 md:h-9">
               {saving ? "Saving..." : replaced === undefined ? "Save Balance" : "Replace Balance"}
@@ -161,18 +178,14 @@ function Change({ label, old, now }: { label: string; old: string; now: string }
   );
 }
 
-/** What both confirmations share: they send one change of an entry, and say why it was refused. */
-function useEntryChange(onDone: (text: string) => void) {
-  const [refusal, setRefusal] = useState<string | null>(null);
+/** What both confirmations share: they send one change of an entry. */
+function useEntryChange({ onRefused, onDone }: Pick<DialogProps, "onRefused" | "onDone">) {
   const { saving, run } = useSave();
   function send(action: () => Promise<ActionResult>, done: string) {
-    setRefusal(null);
-    run(action, (result) => {
-      if (result.ok) onDone(done);
-      else setRefusal(result.message);
-    });
+    onRefused(null);
+    run(action, (result) => (result.ok ? onDone(done) : onRefused(result.message)));
   }
-  return { refusal, saving, send };
+  return { saving, send };
 }
 
 /** Shows an entry's old and new values before the new ones are saved. */
@@ -180,11 +193,17 @@ export function CorrectBalanceDialog({
   account: { name, currency },
   entry,
   balance,
+  refusal,
+  onRefused,
   onClose,
   onDone,
 }: DialogProps & { entry: SavingsEntryLine; balance: DayBalance }) {
-  const { refusal, saving, send } = useEntryChange(onDone);
-  const now = balanceText(balance, currency, ownersToday());
+  const { saving, send } = useEntryChange({ onRefused, onDone });
+  const shown = shownEntry(entry);
+  // Both by the device's own day, so a day that stays the same reads the same.
+  const today = ownersToday();
+  const old = balanceText(shown, currency, today);
+  const now = balanceText(balance, currency, today);
   return (
     <BalanceDialog
       title="Correct Balance"
@@ -207,22 +226,19 @@ export function CorrectBalanceDialog({
               </tr>
             </thead>
             <tbody>
-              <Change label="Date" old={entry.dateText} now={now.dateText} />
-              <Change label="Amount" old={entry.amountText} now={now.amountText} />
+              <Change label="Date" old={old.dateText} now={now.dateText} />
+              <Change label="Amount" old={old.amountText} now={now.amountText} />
             </tbody>
           </table>
         </div>
         <FieldError message={refusal} />
-        <DialogFooter>
+        <DialogFooter className={BUTTON_ROW}>
           <OutlineButton onClick={onClose}>Cancel</OutlineButton>
           <Button
             type="button"
             className="h-11 md:h-9"
             onClick={() =>
-              send(
-                () => correctBalanceAction(shownEntry(entry), balance),
-                correctedText(name, entry, now),
-              )
+              send(() => correctBalanceAction(shown, balance), changedText(name, old, now))
             }>
             {saving ? "Saving..." : "Save Correction"}
           </Button>
@@ -236,10 +252,12 @@ export function CorrectBalanceDialog({
 export function DeleteBalanceDialog({
   account,
   entry,
+  refusal,
+  onRefused,
   onClose,
   onDone,
 }: DialogProps & { entry: SavingsEntryLine }) {
-  const { refusal, saving, send } = useEntryChange(onDone);
+  const { saving, send } = useEntryChange({ onRefused, onDone });
   return (
     <Dialog
       open
@@ -251,7 +269,7 @@ export function DeleteBalanceDialog({
         <DialogDescription>{deleteText(account, entry)}</DialogDescription>
         <DialogFields saving={saving}>
           <FieldError message={refusal} />
-          <DialogFooter>
+          <DialogFooter className={BUTTON_ROW}>
             <OutlineButton onClick={onClose}>Cancel</OutlineButton>
             <DangerButton
               onClick={() =>

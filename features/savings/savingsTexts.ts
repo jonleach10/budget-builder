@@ -32,7 +32,9 @@ export function savedText({ dateText, amountText }: BalanceText): string {
   return `The ${dateText} balance of ${amountText} is saved.`;
 }
 
-export function correctedText(name: string, old: BalanceText, now: BalanceText): string {
+/** Names the old balance, so one that was changed by mistake can be typed again. */
+export function changedText(name: string, old: BalanceText, now: BalanceText): string {
+  if (old.dateText === now.dateText && old.amountText === now.amountText) return savedText(now);
   const amount = old.amountText === now.amountText ? "" : ` ${now.amountText}`;
   const day = old.dateText === now.dateText ? "" : ` on ${now.dateText}`;
   return `The ${old.dateText} balance of ${old.amountText} is now${amount}${day}. Month-ends for ${name} are updated.`;
