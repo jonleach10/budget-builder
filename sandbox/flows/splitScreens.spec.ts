@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { pageNotice } from "./notice.ts";
 import { accountId, addRows, monthsAgo, splitRow, sql, takeRowsOut, USER } from "./ownerRows.ts";
 import { expect, test, type Locator, type Page, type Response } from "./test.ts";
 import { DESKTOP, expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
@@ -261,7 +262,7 @@ test.describe("at desktop width", () => {
     const category = "Split check";
     const remove = page.getByRole("button", { name: `Delete ${category}`, exact: true });
     // Inside the page, because Next's dev badge is a status too while it renders.
-    const notice = page.getByRole("main").getByRole("status");
+    const notice = pageNotice(page);
     await open(page, "/settings", "Settings");
     await page.getByRole("textbox", { name: "New Category" }).fill(category);
     await page.getByRole("button", { name: "Add Category" }).click();
