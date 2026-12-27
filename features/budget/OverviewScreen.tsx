@@ -60,7 +60,7 @@ function SavingsBalance({ savings }: { savings: SavingsTile }) {
         <div className="mt-1 text-caption">
           <IntentLink
             href={enterHref}
-            className="rounded-sm text-foreground underline underline-offset-2 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-ring">
+            className="inline-flex min-h-11 items-center rounded-sm text-foreground underline underline-offset-2 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-ring md:min-h-0">
             Enter a balance in Settings
           </IntentLink>
         </div>

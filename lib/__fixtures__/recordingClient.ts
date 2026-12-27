@@ -86,8 +86,12 @@ export function recordingClient(tables: Tables, options: RecordingOptions = {}) 
     let limit = Number.MAX_SAFE_INTEGER;
     let single = false;
 
+    /** A column of a joined row has to be in one of them, as one of the table's own has to. */
     function check(column: string) {
-      if (rows.length > 0 && !known.has(column.split(".")[0])) unknown.push(column);
+      const isKnown = column.includes(".")
+        ? rows.some((row) => valueAt(row, column) !== undefined)
+        : known.has(column);
+      if (rows.length > 0 && !isKnown) unknown.push(column);
     }
 
     function keep(
