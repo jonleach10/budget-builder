@@ -36,11 +36,14 @@ export type DatabaseOperation =
   | "read-rules"
   | "read-settings"
   | "read-share-rows"
+  | "read-shop-rows"
+  | "read-split-shops"
   | "read-transfer-rows"
   | "rename-account"
   | "save-budget-amounts"
   | "save-countries"
   | "set-reimbursement"
+  | "set-split"
   | "undo-rule-sort"
   | "undo-transfer-pair";
 

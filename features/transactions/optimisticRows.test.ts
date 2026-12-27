@@ -137,7 +137,13 @@ function memoryStore(start: readonly StoredTransaction[]) {
 }
 
 const screenOf = (rows: readonly StoredTransaction[]) =>
-  buildTransactionsScreen({ rows, links: [], accounts: ACCOUNTS, categories: CATEGORIES });
+  buildTransactionsScreen({
+    rows,
+    links: [],
+    accounts: ACCOUNTS,
+    categories: CATEGORIES,
+    splitShops: new Set(),
+  });
 
 describe("editedLine", () => {
   const before = screenOf(ROWS);

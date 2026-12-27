@@ -63,6 +63,7 @@ function screen(
     links: [],
     accounts: ACCOUNTS,
     categories: CATEGORIES,
+    splitShops: new Set(),
     ...extra,
   });
 }
@@ -93,6 +94,7 @@ describe("buildTransactionsScreen", () => {
       paired: false,
       pairedWith: null,
       moneyIn: false,
+      charge: { postedOn: "2026-10-03", amount: { minor: -4000, currency: "USD" } },
       links: null,
       hidden: false,
     });
