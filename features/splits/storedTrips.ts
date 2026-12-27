@@ -11,7 +11,7 @@ export type TripHolder = Trip & {
 
 /**
  * What a new part gets: the row's own trip, or the one all its parts share. The form
- * shows it and a save goes by it, so nothing is saved that wasn't on screen.
+ * shows it and sends it. A save made before the form knew the trips works it out here.
  */
 export function tripForNewPart(row: TripHolder): RowTrip | null {
   return row.type === "split" ? sharedTrip(row.parts.map(toRowTrip)) : toRowTrip(row);

@@ -14,7 +14,7 @@ export type PartTrips = {
 /** What the form reads as it opens: the shop's bills, and the trips. */
 export type SplitReads = ShopHistory & { trips: PartTrips };
 
-/** The trip the form shows for a part, which is the one a save gives it. */
+/** The trip the form shows for a part. Once the trips are read, a save sends it for every part. */
 export function shownTrip(
   { storedId, chosenTrip }: { storedId: string | null; chosenTrip?: RowTrip | null },
   trips: PartTrips | null,

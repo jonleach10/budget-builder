@@ -22,7 +22,7 @@ export const PERSONAL_CHOICE = "personal";
 export type DraftPart = {
   /** Stays the same while the form is open, so a field keeps its focus. */
   key: number;
-  /** The stored part it came from, whose trip it keeps. Null for a new one. */
+  /** The stored part it came from. Null for a new one. */
   storedId: string | null;
   name: string;
   /** As typed, with no sign. */
@@ -467,7 +467,7 @@ export type SplitView = {
     error: string | null;
     /** Add Here can be offered under it. */
     canTakeLeft: boolean;
-    /** The one a save gives it. Null for none, and until the trips are read. */
+    /** The one a save sends. Null for none, and until the trips are read. */
     trip: RowTrip | null;
   }[];
   /** Why it can't be saved yet, or null when it can. */
@@ -550,8 +550,9 @@ export type PartToSave = {
   /** The stored part it replaces. Null for a new one. */
   storedId: string | null;
   /**
-   * The trip the owner chose, or null for none. Left out when nobody chose: a stored
-   * part then keeps its own, and a new one gets the row's or the shared one.
+   * The trip the form shows, or null for none, whether the owner chose it or not. Left
+   * out only while the trips aren't read: a stored part then keeps its own, and a new
+   * one gets the row's or the shared one.
    */
   trip?: RowTrip | null;
   /** Signed as the bank's. */
@@ -567,7 +568,7 @@ export function partsToSave(form: SplitForm): PartToSave[] | null {
   if (!isReady(form, sums)) return null;
   return form.parts.map(({ storedId, name, choice, chosenTrip }, index) => ({
     storedId,
-    ...(chosenTrip === undefined ? {} : { trip: chosenTrip }),
+    ...(form.trips === null ? {} : { trip: shownTrip({ storedId, chosenTrip }, form.trips) }),
     amountMinor: sums.typed[index].minor ?? 0,
     type: choice === PERSONAL_CHOICE ? "personal" : "spending",
     categoryId: choice === PERSONAL_CHOICE ? null : choice,

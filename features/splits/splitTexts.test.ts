@@ -75,11 +75,10 @@ describe("what the form says about the earlier bills", () => {
   });
 
   it("says less on a row that's split already, where nothing is suggested", () => {
-    const trips = "Each part keeps its trip, and a new part gets the one that all of them share.";
-    expect(billsText(edit, "loading")).toBe(`Loading trips... ${trips}`);
+    expect(billsText(edit, "loading")).toBe("Loading trips...");
     expect(billsText(edit, "ready")).toBeNull();
     expect(billsText(edit, "failed")).toBe(
-      `Earlier bills can't be loaded, so a label doesn't fill in its category. Trips can't be loaded either. ${trips}`,
+      "Earlier bills can't be loaded, so a label doesn't fill in its category. Trips can't be loaded either. Each part keeps its trip, and a new part gets the one that all of them share.",
     );
   });
 });

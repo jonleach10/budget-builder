@@ -43,7 +43,7 @@ const REFUSED: Record<Exclude<SplitRefusal, "row-gone">, Failure> = {
     "The split wasn't saved, because a category you selected no longer exists. Reload the page, then try again.",
   ),
   "trip-gone": failure(
-    "The split wasn't saved, because a trip or trip category you selected no longer exists. Reload the page, then try again.",
+    "The split wasn't saved, because the trip or trip category of a part no longer exists. Reload the page, then try again.",
   ),
 };
 
@@ -99,7 +99,7 @@ function contentOf({ amountMinor, type, categoryId, name }: PartToSave): PartCon
   };
 }
 
-/** Whether a stored part is what this one asks for. A trip that nobody chose asks for nothing. */
+/** Whether a stored part is what this one asks for. One sent without a trip asks for none in particular. */
 function isStoredAs(wanted: PartToSave, part: SplitRow["parts"][number]): boolean {
   const { amount_minor, type, category_id, note } = contentOf(wanted);
   return (
@@ -122,8 +122,9 @@ function holds({ type, parts }: SplitRow, wanted: readonly PartToSave[]): boolea
 }
 
 /**
- * Every part with both its trip fields: the trip the owner chose, or else the stored
- * part's own, whatever else changed about it. A new part gets `tripForNewPart`.
+ * Every part with both its trip fields: the trip the form showed. A save made before
+ * the form knew the trips names none, and then a stored part keeps its own, whatever
+ * else changed about it, and a new one gets `tripForNewPart`.
  */
 function withTrips(row: SplitRow, parts: readonly PartToSave[]): PartToStore[] {
   const stored = new Map<string, Trip>(

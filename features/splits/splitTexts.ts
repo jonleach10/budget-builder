@@ -69,7 +69,7 @@ export function billsText({ isNew, filledIn }: SplitForm, bills: BillsState): st
   if (bills === "loading") {
     return isNew
       ? `Looking at earlier bills from this shop... ${TRIPS_UNSEEN.new}`
-      : `Loading trips... ${TRIPS_UNSEEN.edit}`;
+      : "Loading trips...";
   }
   if (!isNew || filledIn === 0) return null;
   return `Filled in ${filledIn === 1 ? "1 part" : `${filledIn} parts`} from earlier bills. Check before you save.`;

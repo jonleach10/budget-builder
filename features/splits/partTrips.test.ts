@@ -84,21 +84,40 @@ describe("the trip a part shows", () => {
 describe("the trip a save sends", () => {
   const STORED = split(IN_FOOD, IN_CITY);
 
-  it("is left out of a part nobody chose one for, so a stored part keeps its own", () => {
-    expect(partsToSave(opened(STORED))?.map((part) => "trip" in part)).toEqual([false, false]);
+  const sent = (form: SplitForm) => partsToSave(form)?.map(({ trip }) => trip);
+
+  it("is the one shown, also for a part nobody touched and for one in no trip", () => {
+    expect(sent(opened(STORED))).toEqual([food, city]);
+    expect(sent(opened(split(IN_FOOD, NO_TRIP)))).toEqual([food, null]);
   });
 
-  it("is what the owner chose, or none, and only for that part", () => {
+  it("is the one shown on a new part too", () => {
+    const form = opened(split(IN_FOOD, IN_FOOD));
+    const started = after(form, { do: "amount", key: form.parts[1].key, amount: "10.00" }, { do: "addLeft" });
+    const ready = after(started, { do: "choice", key: started.parts[2].key, choice: "personal" });
+
+    expect(shown(ready)).toEqual([food, food, food]);
+    expect(sent(ready)).toEqual([food, food, food]);
+  });
+
+  it("is what the owner chose, or none, and the others stay as shown", () => {
     const form = opened(STORED);
     const [first, second] = form.parts;
 
     const moved = after(form, { do: "trip", key: second.key, trip: lake });
     expect(shown(moved)).toEqual([food, lake]);
-    expect(partsToSave(moved)?.map(({ trip }) => trip)).toEqual([undefined, lake]);
+    expect(sent(moved)).toEqual([food, lake]);
 
     const cleared = after(form, { do: "trip", key: first.key, trip: null });
     expect(shown(cleared)).toEqual([null, city]);
-    expect(partsToSave(cleared)?.map(({ trip }) => trip)).toEqual([null, undefined]);
+    expect(sent(cleared)).toEqual([null, city]);
+  });
+
+  it("is left out until the trips are read, so nothing is sent that wasn't shown", () => {
+    const stored = ["a", "b"].map((id) => ({ id, name: null, type: "personal", categoryId: null, minor: -1500 }));
+    const unread = partsToSave(openSplitForm(BILL, stored, []));
+
+    expect(unread?.map((part) => "trip" in part)).toEqual([false, false]);
   });
 
   it("stays while the rest of the part changes", () => {
