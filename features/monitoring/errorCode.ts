@@ -5,6 +5,7 @@ import type { FxErrorReason } from "@/features/fx/errors";
 import type { StatementErrorCode } from "@/features/import/errors";
 import type { ReimbursementErrorCode } from "@/features/reimbursements/errors";
 import type { SplitErrorCode } from "@/features/splits/errors";
+import type { TripErrorCode } from "@/features/trips/errors";
 import type { DatabaseOperation } from "@/lib/databaseError";
 import type { MoneyErrorReason } from "@/lib/money";
 import type { TestErrorCode } from "./testError";
@@ -63,6 +64,12 @@ const SPLIT: Record<SplitErrorCode, boolean> = {
   "cannot-spread": true,
 };
 
+/** Stored rows that a foreign key or import keeps right, or the app's own mistake. */
+const TRIP: Record<TripErrorCode, boolean> = {
+  "unknown-trip-category": true,
+  "not-in-usd": true,
+};
+
 /** The statement or its account's setup, which the message explains. */
 const STATEMENT: Record<StatementErrorCode, boolean> = {
   "unknown-format": false,
@@ -83,16 +90,22 @@ const DATABASE: Record<DatabaseOperation, boolean> = {
   "add-account": true,
   "add-category": true,
   "add-rule": true,
+  "add-trip": true,
+  "add-trip-category": true,
   "change-category": true,
   "change-review-rows": true,
   "change-row": true,
   "change-rule": true,
+  "change-trip": true,
+  "change-trip-category": true,
   "clear-transfer-pair": true,
   "copy-budget-amounts": true,
   "count-backup-rows": true,
   "count-category-use": true,
   "delete-category": true,
   "delete-rule": true,
+  "delete-trip": true,
+  "delete-trip-category": true,
   "import-transactions": true,
   "pair-transfer": true,
   "read-account-months": true,
@@ -119,6 +132,9 @@ const DATABASE: Record<DatabaseOperation, boolean> = {
   "read-shop-rows": true,
   "read-split-shops": true,
   "read-transfer-rows": true,
+  "read-trip-categories": true,
+  "read-trip-rows": true,
+  "read-trips": true,
   "rename-account": true,
   "save-budget-amounts": true,
   "save-countries": true,
@@ -163,6 +179,7 @@ const TABLES = new Map<unknown, Readonly<Record<string, boolean>>>([
   ["BudgetError", BUDGET],
   ["ReimbursementError", REIMBURSEMENT],
   ["SplitError", SPLIT],
+  ["TripError", TRIP],
   ["StatementError", STATEMENT],
   ["DatabaseError", DATABASE],
   ["ReadRowsError", DATABASE],

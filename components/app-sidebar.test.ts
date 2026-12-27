@@ -47,6 +47,7 @@ describe("AppSidebar", () => {
     const labels = [
       "Overview",
       "Budget",
+      "Trips",
       "Accounts",
       "Transactions",
       "Review Inbox",
@@ -63,6 +64,7 @@ describe("AppSidebar", () => {
   it.each([
     ["Overview", "/"],
     ["Budget", "/budget"],
+    ["Trips", "/trips"],
     ["Accounts", "/accounts"],
     ["Transactions", "/transactions"],
     ["Review Inbox", "/review"],
@@ -81,6 +83,17 @@ describe("AppSidebar", () => {
 
   it("marks the current screen", () => {
     expect(html).toMatch(/data-active="true"[^>]*href="\/budget"/);
+  });
+
+  it("marks Trips on the page of one trip, and nothing beside it", () => {
+    link.pathname = "/trips/11111111-2222-4333-8444-555555555555";
+    try {
+      const marked = renderSidebar().match(/data-active="true"[^>]*href="[^"]*"/g);
+      expect(marked).toHaveLength(1);
+      expect(marked?.[0]).toContain('href="/trips"');
+    } finally {
+      link.pathname = "/budget";
+    }
   });
 
   it("no longer has Quick Start or Templates", () => {

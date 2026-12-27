@@ -16,6 +16,7 @@ import {
 } from "@/features/reimbursements/readLinks";
 import { SplitError } from "@/features/splits/errors";
 import { PART_COLUMNS, PART_FIGURE_COLUMNS } from "@/features/splits/readParts";
+import { TripError } from "@/features/trips/errors";
 import type { DatabaseOperation } from "@/lib/databaseError";
 import { MoneyError } from "@/lib/money";
 import { inPositionOrder } from "@/lib/ordering";
@@ -281,6 +282,7 @@ export async function orNull<Screen>(
       error instanceof BudgetError ||
       error instanceof ReimbursementError ||
       error instanceof SplitError ||
+      error instanceof TripError ||
       error instanceof MoneyError ||
       error instanceof FxError;
     if (!known) throw error;

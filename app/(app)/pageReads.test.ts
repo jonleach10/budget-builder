@@ -13,6 +13,8 @@ import ReviewPage from "./review/page";
 import RulesPage from "./rules/page";
 import SettingsPage from "./settings/page";
 import TransactionsPage from "./transactions/page";
+import TripPage from "./trips/[id]/page";
+import TripsPage from "./trips/page";
 
 /**
  * What each page did, in order: the session check's start and end, each Supabase
@@ -78,6 +80,7 @@ function setUp(countries: Countries) {
   const recording = recordingClient({
     ...screenTables(SEED),
     settings: [{ countries }],
+    trips: [{ id: TRIP, name: "Lake Weekend" }],
   });
   page.recording = recording;
   page.events = [];
@@ -95,6 +98,8 @@ afterEach(() => {
 
 const searchParams = (params: Record<string, string>) => Promise.resolve(params);
 
+const TRIP = "11111111-2222-4333-8444-555555555555";
+
 const PAGES = [
   ["Overview", () => OverviewPage({ searchParams: searchParams({}) })],
   ["Budget", () => BudgetPage({ searchParams: searchParams({ view: "germany" }) })],
@@ -103,6 +108,8 @@ const PAGES = [
     "Accounts",
     () => AccountsPage({ searchParams: searchParams({ account: "acct-card" }) }),
   ],
+  ["Trips", () => TripsPage()],
+  ["Trip", () => TripPage({ params: Promise.resolve({ id: TRIP }) })],
 ] as const;
 
 describe("an app page", () => {

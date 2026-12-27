@@ -10,6 +10,7 @@ import * as categoryActions from "@/features/settings/actions";
 import * as countriesActions from "@/features/settings/countriesActions";
 import * as splitActions from "@/features/splits/actions";
 import * as transactionActions from "@/features/transactions/actions";
+import * as tripActions from "@/features/trips/actions";
 import type { RowEdit } from "@/features/transactions/rowEdits";
 import { REFUSED, replyingClient, type CannedReply } from "@/lib/__fixtures__/replyingClient";
 import { expectReports } from "./__fixtures__/expectReports";
@@ -38,6 +39,7 @@ const ACTIONS = {
   ...ruleActions,
   ...splitActions,
   ...transactionActions,
+  ...tripActions,
 };
 
 const ROW = "11111111-2222-4333-8444-555555555555";
@@ -81,6 +83,15 @@ const REFUSALS: Case[] = [
   ["saveReimbursementAction", () => ACTIONS.saveReimbursementAction(ROW, { links: [] }), "/transactions", ["set-reimbursement"]],
   ["saveSplitAction", () => ACTIONS.saveSplitAction(ROW, { parts: [PART, PART], shown: null }), "/transactions", ["read-row"]],
   ["removeSplitAction", () => ACTIONS.removeSplitAction(ROW, [OTHER_ROW]), "/transactions", ["read-row"]],
+  ["createTripAction", () => ACTIONS.createTripAction("SAMPLE REWE"), "/trips", ["read-trips"]],
+  ["renameTripAction", () => ACTIONS.renameTripAction(ROW, "SAMPLE REWE"), "/trips/[id]", ["read-trips"]],
+  // It counts the rows that would leave the trip beside reading the trips.
+  ["deleteTripAction", () => ACTIONS.deleteTripAction(ROW, 0), "/trips/[id]", ["read-trips", "read-trip-rows"]],
+  ["addTripCategoryAction", () => ACTIONS.addTripCategoryAction(ROW, { name: "SAMPLE REWE", planned: "12.50" }), "/trips/[id]", ["read-trip-categories"]],
+  ["renameTripCategoryAction", () => ACTIONS.renameTripCategoryAction(ROW, { id: OTHER_ROW, name: "SAMPLE REWE" }), "/trips/[id]", ["read-trip-categories"]],
+  ["orderTripCategoriesAction", () => ACTIONS.orderTripCategoriesAction(ROW, [OTHER_ROW]), "/trips/[id]", ["read-trip-categories"]],
+  ["deleteTripCategoryAction", () => ACTIONS.deleteTripCategoryAction(ROW, { id: OTHER_ROW, shownTransactions: 0 }), "/trips/[id]", ["read-trip-rows"]],
+  ["savePlannedAmountsAction", () => ACTIONS.savePlannedAmountsAction(ROW, { [OTHER_ROW]: "12.50" }), "/trips/[id]", ["change-trip-category"]],
   // The rules are read beside the write, for the offer.
   ["acceptGroupAction", () => ACTIONS.acceptGroupAction([ROW], { type: "income" }), "/review", ["read-rules", "change-review-rows"]],
   ["labelGroupAction", () => ACTIONS.labelGroupAction([ROW], "SAMPLE REWE"), "/review", ["change-review-rows"]],

@@ -154,7 +154,8 @@ export function databaseClient(
         return builder;
       },
       /**
-       * Takes the forms the app sends: `column.eq.value`, `column.is.null`, and
+       * Takes the forms the app sends: `column.eq.value`, `column.is.null`,
+       * `column.not.is.null`, and
        * `and(...)` around a list of those.
        */
       or(filters: string) {
@@ -162,6 +163,7 @@ export function databaseClient(
           const [column, operator, ...rest] = filter.split(".");
           const value = rest.join(".");
           if (operator === "is" && value === "null") return `${column} is null`;
+          if (operator === "not" && value === "is.null") return `${column} is not null`;
           if (operator !== "eq") throw new Error(`Unsupported filter: ${operator}`);
           values.push(value);
           return `${column}::text = $${values.length}`;

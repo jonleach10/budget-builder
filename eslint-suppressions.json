@@ -150,11 +150,6 @@
       "count": 1
     }
   },
-  "features/settings/SettingsScreen.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "features/transactions/EditRow.tsx": {
     "max-lines-per-function": {
       "count": 1

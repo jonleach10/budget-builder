@@ -73,13 +73,15 @@ describe("server actions", () => {
 
     await transactionActions.editRowAction("row-1", { hidden: true });
 
-    expect(vi.mocked(revalidatePath).mock.calls.flat().sort()).toEqual([
+    expect(vi.mocked(revalidatePath).mock.calls.map(([path]) => path).sort()).toEqual([
       "/",
       "/accounts",
       "/budget",
       "/review",
       "/rules",
       "/transactions",
+      "/trips",
+      "/trips/[id]",
     ]);
   });
 });

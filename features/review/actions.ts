@@ -1,7 +1,6 @@
 "use server";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { revalidatePath } from "next/cache";
 import { requireSession, serverClient } from "@/features/auth/requireSession";
 import { currentMonth } from "@/features/budget/months";
 import {
@@ -23,6 +22,7 @@ import {
   type WrittenRowsKept,
 } from "@/features/transactions/rowEditStore";
 import type { ActionResult } from "@/lib/actionResult";
+import { refreshRowScreens } from "@/lib/refreshScreens";
 import { settle, unsettle, type Settled } from "@/lib/settled";
 import { confirmTransfer } from "./confirmTransfer";
 import { labelGroup } from "./groupLabel";
@@ -69,7 +69,7 @@ export async function acceptGroupAction(
       ? await offerAfterAccept(reads, kept.rows as ReviewRow[], ids, edit)
       : null;
   // A failed batch can still have saved rows, so every screen refreshes.
-  refreshScreens();
+  refreshRowScreens();
   return offer === null || !result.ok ? result : { ...result, offer };
 }
 
@@ -84,7 +84,7 @@ export async function labelGroupAction(
   await requireSession();
   const result = await labelGroup(rowEditStore(await serverClient(), report), ids, label);
   // A label shows wherever the row does, and a failed batch can still save some.
-  refreshScreens();
+  refreshRowScreens();
   return result;
 }
 
@@ -133,7 +133,7 @@ export async function confirmTransferAction(
   await requireSession();
   const result = await confirmTransfer(transferStore(await serverClient(), report), ids);
   // A transfer leaves Budget's totals, and a failure can leave a half pair.
-  refreshScreens();
+  refreshRowScreens();
   return result;
 }
 
@@ -175,7 +175,7 @@ export async function addRuleFromInboxAction(
 ): Promise<SaveRuleResult> {
   await requireSession();
   const result = await saveRuleFromInbox(await sortDeps(), form, sourceId, alsoSort);
-  refreshScreens();
+  refreshRowScreens();
   return result;
 }
 
@@ -186,7 +186,7 @@ export async function sortByRuleAction(
 ): Promise<SortNotice> {
   await requireSession();
   const notice = await sortByRule(await sortDeps(), ruleId, created);
-  refreshScreens();
+  refreshRowScreens();
   return notice;
 }
 
@@ -194,15 +194,6 @@ export async function sortByRuleAction(
 export async function undoRuleSortAction(undo: SortUndo): Promise<SortNotice> {
   await requireSession();
   const notice = await undoRuleSort(await sortDeps(), undo);
-  refreshScreens();
+  refreshRowScreens();
   return notice;
-}
-
-function refreshScreens(): void {
-  revalidatePath("/review");
-  revalidatePath("/transactions");
-  revalidatePath("/budget");
-  revalidatePath("/rules");
-  revalidatePath("/");
-  revalidatePath("/accounts");
 }

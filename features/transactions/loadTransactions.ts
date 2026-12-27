@@ -39,13 +39,15 @@ export function monthRange(month: string): { from: string; to: string } {
 }
 
 /** The stored columns the list shows. A row's fingerprint and the rest stay unread. */
-const LIST_COLUMNS =
+export const ROW_COLUMNS =
   "id, account_id, posted_on, amount_minor, currency, description, purpose, " +
   "original_amount_minor, original_currency, bank_type, bank_category, " +
   "base_amount_minor, base_currency, type, category_id, note, hidden, " +
-  `transfer_pair_id, ppd_id, ordering_party_id, ${PART_COLUMNS}`;
+  "transfer_pair_id, ppd_id, ordering_party_id";
 
-type ListRow = Pick<
+const LIST_COLUMNS = `${ROW_COLUMNS}, ${PART_COLUMNS}`;
+
+export type ListRow = Pick<
   StoredTransactionRow,
   | "id"
   | "account_id"
@@ -70,7 +72,7 @@ type ListRow = Pick<
 > & { parts: readonly StoredPart[] };
 
 /** As `toStoredTransaction` reads a stored row, for the columns the list shows. */
-function toListRow(row: ListRow): TransactionsRow {
+export function toListRow(row: ListRow): TransactionsRow {
   const { original_amount_minor: original, original_currency: currency } = row;
   return {
     id: row.id,

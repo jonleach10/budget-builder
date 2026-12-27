@@ -29,6 +29,8 @@ const TITLES: Record<string, string> = {
   "/setup/accounts": "Add Your Accounts · Budget Builder",
   "/test-error": "Test Error · Budget Builder",
   "/transactions": "Transactions · Budget Builder",
+  "/trips": "Trips · Budget Builder",
+  "/trips/[id]": "Trip · Budget Builder",
 };
 
 type PageModule = { metadata?: Metadata; generateMetadata?: unknown };

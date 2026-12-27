@@ -186,7 +186,7 @@ _In code_: a `chase-card` row whose bank type marks a payment, with the evidence
 
 ## Reimbursements and trips
 
-Every figure counts reimbursements and their links. The calculations for trips exist, and nothing uses them yet.
+Every figure counts reimbursements and their links. Trips add up the same counted amounts, whatever month and country a row is in.
 
 **Reimbursement**:
 The transaction type for money another person pays back. It's linked to the payments it covers, and it has no category. A link counts while the reimbursement keeps its type, the payment is Spending, and neither is hidden. Otherwise it's kept and ignored. Edit Row lists a payment's reimbursements under Paid Back, and a reimbursement's payments under Pays Back.
@@ -219,17 +219,22 @@ _Avoid_: Suggestion, which is a category
 _In code_: `suggestPayments`. `shareOut` works out the parts to start from once payments are chosen, by what's left to pay back on each.
 
 **Trip**:
-Spending rows the owner groups across months, accounts and both country budgets, with one total in USD. The rows still count in their months. A row is in one trip at most.
+Spending rows the owner groups across months, accounts and both country budgets, with one total in USD. The rows still count in their months. A row is in one trip at most, and a split row is in none itself: each part has its own. Deleting a trip keeps its rows, and they leave it. The app has no way to put a row in one yet.
 _Avoid_: event, project
-_In code_: `features/trips/`.
+_In code_: `features/trips/`, with `/trips` and `/trips/[id]`. `tripLedger` gives every line in a trip, and `buildTripPage` one trip's page.
 
 **Trip category**:
-One of a trip's own groups. It belongs to that trip alone and has nothing to do with the budget's categories. Rows without one are totalled together.
+One of a trip's own groups. It belongs to that trip alone and has nothing to do with the budget's categories. Rows without one are totalled together, under No Trip Category.
 _Avoid_: Category, which is the budget's
 _In code_: `tripCategoryId`, `TripCategory`. A null `tripCategoryId` is a row with no trip category.
 
+**Planned amount**:
+What the owner means to spend on a trip category, in USD. The trip's plan is the sum of the ones that are set, and Left is the plan less the trip total. None isn't the same as 0.00.
+_Avoid_: budget amount, which is a month's
+_In code_: `planned_minor`, `plannedMinor`, `planned`.
+
 **Trip total**:
-The sum of the trip's counted amounts, in USD, for its rows that are Spending, have a category and aren't hidden. Rows on accounts US Only hides aren't counted.
+The sum of the trip's counted amounts, in USD, for its rows and parts that are Spending, have a category and aren't hidden. Its page lists the ones that are in review or no longer Spending, and says how many aren't in the total. Rows on accounts US Only hides aren't counted.
 _Avoid_: trip cost, trip budget
 _In code_: `total` from `tripTotals`.
 

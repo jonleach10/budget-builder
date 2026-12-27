@@ -44,13 +44,15 @@ describe("server actions", () => {
     vi.mocked(serverClient).mockResolvedValue(replyingClient(REFUSED) as Client);
 
     expect(await saveReimbursementAction(ROW, { links: [] })).toMatchObject({ ok: false });
-    expect(vi.mocked(revalidatePath).mock.calls.flat().sort()).toEqual([
+    expect(vi.mocked(revalidatePath).mock.calls.map(([path]) => path).sort()).toEqual([
       "/",
       "/accounts",
       "/budget",
       "/review",
       "/rules",
       "/transactions",
+      "/trips",
+      "/trips/[id]",
     ]);
   });
 

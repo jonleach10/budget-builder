@@ -1,0 +1,302 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  addTripCategory,
+  createTrip,
+  deleteTrip,
+  deleteTripCategory,
+  orderTripCategories,
+  renameTrip,
+  renameTripCategory,
+  savePlannedAmounts,
+} from "./tripChanges";
+import type { TripCategoryRecord } from "./tripsList";
+import type { TripStore } from "./tripStore";
+
+const id = (last: number) => `11111111-2222-4333-8444-0000000000${last}`;
+const [LAKE, MARKET, GONE] = [id(10), id(20), id(99)];
+const [FLIGHTS, FOOD] = [id(11), id(12)];
+
+const category = (categoryId: string, name: string, position: number): TripCategoryRecord => ({
+  id: categoryId,
+  tripId: LAKE,
+  name,
+  position,
+  plannedMinor: null,
+});
+const CATEGORIES = [category(FLIGHTS, "Flights", 0), category(FOOD, "Food", 4)];
+
+function fakeStore(changes: Partial<TripStore> = {}) {
+  const store = {
+    trips: vi.fn<TripStore["trips"]>(async () => [
+      { id: LAKE, name: "Lake Weekend" },
+      { id: MARKET, name: "Winter Market" },
+    ]),
+    categories: vi.fn<TripStore["categories"]>(async () => CATEGORIES),
+    transactionsIn: vi.fn<TripStore["transactionsIn"]>(async () => 12),
+    addTrip: vi.fn<TripStore["addTrip"]>(async () => ({ id: id(30) })),
+    renameTrip: vi.fn<TripStore["renameTrip"]>(async () => "done"),
+    removeTrip: vi.fn<TripStore["removeTrip"]>(async () => "done"),
+    addCategory: vi.fn<TripStore["addCategory"]>(async () => "done"),
+    updateCategory: vi.fn<TripStore["updateCategory"]>(async () => "done"),
+    removeCategory: vi.fn<TripStore["removeCategory"]>(async () => "done"),
+  };
+  // What a test gives in place of one is only called, never looked into.
+  return { ...store, ...changes } as typeof store;
+}
+
+const refused = (message: string) => ({ ok: false, message: expect.stringContaining(message) });
+
+describe("creating a trip", () => {
+  it("stores the trimmed name, and gives the new trip's ID", async () => {
+    const store = fakeStore();
+
+    expect(await createTrip(store, "  Ski Week ")).toEqual({ ok: true, tripId: id(30) });
+    expect(store.addTrip).toHaveBeenCalledWith("Ski Week");
+  });
+
+  it.each([
+    ["no name", " ", "Enter a trip name."],
+    ["a name that only differs by case and spaces", "lake  weekend", "A trip with this name already exists. Enter a different name."],
+  ])("refuses %s without writing", async (_name, name, message) => {
+    const store = fakeStore();
+
+    expect(await createTrip(store, name)).toEqual({ ok: false, message });
+    expect(store.addTrip).not.toHaveBeenCalled();
+  });
+
+  it("gives the same message when the database catches the name", async () => {
+    const store = fakeStore({ addTrip: async () => "duplicate" });
+
+    expect(await createTrip(store, "Ski Week")).toEqual(refused("A trip with this name already exists."));
+  });
+
+  it("says so when it fails, or the trips can't be read", async () => {
+    const failure = { ok: false, message: "The trip wasn't saved. Try again." };
+
+    expect(await createTrip(fakeStore({ addTrip: async () => "failed" }), "Ski Week")).toEqual(failure);
+    expect(await createTrip(fakeStore({ trips: async () => null }), "Ski Week")).toEqual(failure);
+  });
+});
+
+describe("renaming a trip", () => {
+  it("can change only the case of its own name", async () => {
+    const store = fakeStore();
+
+    expect(await renameTrip(store, LAKE, "LAKE WEEKEND")).toEqual({ ok: true });
+    expect(store.renameTrip).toHaveBeenCalledWith(LAKE, "LAKE WEEKEND");
+  });
+
+  it("refuses another trip's name, and says when the trip is gone", async () => {
+    expect(await renameTrip(fakeStore(), LAKE, "Winter Market")).toEqual(refused("already exists"));
+    expect(await renameTrip(fakeStore(), GONE, "Ski Week")).toEqual(refused("This trip no longer exists."));
+  });
+});
+
+describe("deleting a trip", () => {
+  it("goes ahead when as many transactions are in it as the question said", async () => {
+    const store = fakeStore();
+
+    expect(await deleteTrip(store, LAKE, 12)).toEqual({ ok: true });
+    expect(store.transactionsIn).toHaveBeenCalledWith({ tripId: LAKE });
+    expect(store.removeTrip).toHaveBeenCalledWith(LAKE);
+  });
+
+  it("deletes nothing when another tab changed what's in it", async () => {
+    const store = fakeStore();
+
+    expect(await deleteTrip(store, LAKE, 11)).toEqual(
+      refused("Nothing was deleted, because the number of transactions in this trip has changed."),
+    );
+    expect(store.removeTrip).not.toHaveBeenCalled();
+  });
+
+  it("is done when it's gone already, as after a lost reply", async () => {
+    const store = fakeStore({ transactionsIn: async () => 0 });
+
+    expect(await deleteTrip(store, GONE, 12)).toEqual({ ok: true });
+    expect(store.removeTrip).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Partial<TripStore>]>([
+    ["the trips can't be read", { trips: async () => null }],
+    ["the transactions can't be counted", { transactionsIn: async () => null }],
+    ["the delete fails", { removeTrip: async () => "failed" }],
+  ])("says so when %s", async (_name, changes) => {
+    expect(await deleteTrip(fakeStore(changes), LAKE, 12)).toEqual({
+      ok: false,
+      message: "The trip wasn't deleted. Try again.",
+    });
+  });
+});
+
+describe("adding a trip category", () => {
+  it.each([
+    ["", null],
+    ["0", 0],
+    ["1,250.50", 125050],
+  ])("puts it last, with a planned amount of %j", async (planned, plannedMinor) => {
+    const store = fakeStore();
+
+    expect(await addTripCategory(store, LAKE, { name: " Activities ", planned })).toEqual({ ok: true });
+    expect(store.addCategory).toHaveBeenCalledWith({
+      tripId: LAKE,
+      name: "Activities",
+      position: 5,
+      plannedMinor,
+    });
+  });
+
+  it.each([
+    ["no name", { name: "", planned: "" }, "Enter a trip category name."],
+    ["a name it has", { name: "food", planned: "" }, "A trip category with this name already exists. Enter a different name."],
+    ["an amount that isn't one", { name: "Activities", planned: "twelve" }, "Enter an amount such as 450.00."],
+    ["an amount below zero", { name: "Activities", planned: "-5" }, "Enter an amount of 0.00 or more."],
+  ])("refuses %s without writing", async (_name, typed, message) => {
+    const store = fakeStore();
+
+    expect(await addTripCategory(store, LAKE, typed)).toEqual({ ok: false, message });
+    expect(store.addCategory).not.toHaveBeenCalled();
+  });
+
+  it("says when the trip is gone", async () => {
+    const store = fakeStore({ addCategory: async () => "missing" });
+
+    expect(await addTripCategory(store, LAKE, { name: "Activities", planned: "" })).toEqual(
+      refused("This trip no longer exists."),
+    );
+  });
+});
+
+describe("renaming a trip category", () => {
+  it("stores the name, and refuses one the trip has", async () => {
+    const store = fakeStore();
+
+    expect(await renameTripCategory(store, LAKE, { id: FOOD, name: "Meals" })).toEqual({ ok: true });
+    expect(store.updateCategory).toHaveBeenCalledWith(FOOD, { name: "Meals" });
+    expect(await renameTripCategory(store, LAKE, { id: FOOD, name: "flights" })).toEqual(
+      refused("A trip category with this name already exists."),
+    );
+    expect(await renameTripCategory(store, LAKE, { id: GONE, name: "Meals" })).toEqual(
+      refused("This trip category no longer exists."),
+    );
+  });
+});
+
+describe("ordering trip categories", () => {
+  it("numbers the whole list, so sending it twice moves nothing twice", async () => {
+    let stored = CATEGORIES;
+    const store = fakeStore({
+      categories: async () => stored,
+      updateCategory: vi.fn<TripStore["updateCategory"]>(async (categoryId, { position = 0 }) => {
+        stored = stored.map((one) => (one.id === categoryId ? { ...one, position } : one));
+        return "done";
+      }),
+    });
+
+    const save = () => orderTripCategories(store, LAKE, [FOOD, FLIGHTS]);
+    expect(await save()).toEqual({ ok: true });
+    expect(await save()).toEqual({ ok: true });
+    expect(store.updateCategory.mock.calls).toEqual([
+      [FOOD, { position: 0 }],
+      [FLIGHTS, { position: 1 }],
+    ]);
+  });
+
+  it("puts one the screen didn't have last, and ignores one that's gone", async () => {
+    const added = category(id(13), "Activities", 1);
+    const store = fakeStore({ categories: async () => [...CATEGORIES, added] });
+
+    await orderTripCategories(store, LAKE, [GONE, FOOD, FLIGHTS]);
+
+    expect(store.updateCategory.mock.calls).toEqual([
+      [FOOD, { position: 0 }],
+      [FLIGHTS, { position: 1 }],
+      [added.id, { position: 2 }],
+    ]);
+  });
+});
+
+describe("deleting a trip category", () => {
+  const target = { id: FOOD, shownTransactions: 12 };
+
+  it("counts its rows in that category alone, then deletes it", async () => {
+    const store = fakeStore();
+
+    expect(await deleteTripCategory(store, LAKE, target)).toEqual({
+      ok: true,
+      notice: "Trip category deleted.",
+    });
+    expect(store.transactionsIn).toHaveBeenCalledWith({ tripId: LAKE, tripCategoryId: FOOD });
+    expect(store.removeCategory).toHaveBeenCalledWith(FOOD);
+  });
+
+  it("deletes nothing when rows were added since, as one shown with none has no question", async () => {
+    const store = fakeStore();
+
+    expect(await deleteTripCategory(store, LAKE, { id: FOOD, shownTransactions: 0 })).toEqual(
+      refused("Nothing was deleted, because the number of transactions in this trip category has changed."),
+    );
+    expect(store.removeCategory).not.toHaveBeenCalled();
+  });
+
+  it("is done when it's gone already, as after a lost reply", async () => {
+    const store = fakeStore({ transactionsIn: async () => 0, categories: async () => [CATEGORIES[0]] });
+
+    expect(await deleteTripCategory(store, LAKE, target)).toMatchObject({ ok: true });
+    expect(store.removeCategory).not.toHaveBeenCalled();
+  });
+});
+
+describe("saving planned amounts", () => {
+  it("stores each amount that was typed, and a cleared one as no plan", async () => {
+    const store = fakeStore();
+
+    expect(await savePlannedAmounts(store, LAKE, { [FLIGHTS]: "700", [FOOD]: " " })).toEqual({
+      ok: true,
+      notice: "Planned amounts saved.",
+    });
+    expect(store.updateCategory.mock.calls).toEqual([
+      [FLIGHTS, { plannedMinor: 70000 }],
+      [FOOD, { plannedMinor: null }],
+    ]);
+  });
+
+  it("stores none of them when one isn't an amount", async () => {
+    const store = fakeStore();
+
+    expect(await savePlannedAmounts(store, LAKE, { [FLIGHTS]: "700", [FOOD]: "12,5" })).toEqual(
+      refused("Correct the highlighted amounts and try again."),
+    );
+    expect(store.updateCategory).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [["failed", "failed"], "The planned amounts weren't saved. Try again."],
+    [["done", "failed"], "Some planned amounts weren't saved. Try again."],
+    [["done", "missing"], "A trip category was deleted since this page loaded, so its planned amount wasn't saved. The others were."],
+    [["missing", "missing"], "A trip category was deleted since this page loaded, so its planned amount wasn't saved."],
+  ] as const)("says what was stored when the writes are %j", async (writes, message) => {
+    const store = fakeStore();
+    for (const write of writes) store.updateCategory.mockResolvedValueOnce(write);
+
+    expect(await savePlannedAmounts(store, LAKE, { [FLIGHTS]: "700", [FOOD]: "200" })).toEqual({
+      ok: false,
+      message,
+    });
+  });
+});
+
+it.each<[string, (store: TripStore) => Promise<{ ok: boolean }>]>([
+  ["a name that isn't text", (store) => createTrip(store, 5 as unknown as string)],
+  ["a trip ID that isn't one", (store) => renameTrip(store, "trip-1", "Ski Week")],
+  ["a delete of anything", (store) => deleteTrip(store, "trip-1", 0)],
+  ["a category that isn't one", (store) => addTripCategory(store, LAKE, { name: "Food", planned: 5 as unknown as string })],
+  ["an order that isn't a list", (store) => orderTripCategories(store, LAKE, "up" as unknown as string[])],
+  ["a category ID that isn't one", (store) => deleteTripCategory(store, LAKE, { id: "cat-1", shownTransactions: 0 })],
+  ["amounts by something else", (store) => savePlannedAmounts(store, LAKE, { "cat-1": "5" })],
+])("refuses %s before it asks for anything", async (_name, act) => {
+  const store = fakeStore();
+
+  expect(await act(store)).toMatchObject({ ok: false });
+  for (const ask of Object.values(store)) expect(ask).not.toHaveBeenCalled();
+});
