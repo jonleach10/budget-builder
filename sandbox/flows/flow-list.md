@@ -43,9 +43,11 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
 | `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04 |
+| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-07, EMPTY-01, CTY-06, RMB-02, SPL-01 |
+| `/trips/{trip}` | The trip's name | TRP-01 to TRP-07 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14 |
-| `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-10, SPL-08, SPL-12 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05 |
+| `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-10, SPL-08, SPL-12, TRP-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
 | `/settings` | Settings | AUTH-10, NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13, SPL-07 |
@@ -203,7 +205,7 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Start**: `/`.
 - **Automated in**: `screens.spec.ts` (each screen loads at both widths).
 
-1. Click each sidebar item in turn: Overview, Budget, Accounts, Transactions, Review Inbox, Import, Rules and Settings.
+1. Click each sidebar item in turn: Overview, Budget, Trips, Accounts, Transactions, Review Inbox, Import, Rules and Settings.
 2. On a phone, open the menu at the top left before each click.
 3. On a desktop, use Toggle Sidebar at the top of the sidebar to fold it to icons, then open it again.
 
@@ -1669,7 +1671,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 
 **Result**: the list holds rows on the three Chase accounts alone, and the Account filter offers All Accounts and those three. The checking account's foreign purchase still shows the euro amount the bank recorded under its USD amount, as TXN-01 does: a Chase card used abroad isn't a German account. On a phone, the rows are cards with the same facts, the euro amount included, and nothing scrolls sideways.
 
-### CTY-06 The Review Inbox and Rules with US Only
+### CTY-06 The Review Inbox, Rules and Trips with US Only
 
 - **Session**: US Only owner.
 - **Release**: Go-live.
@@ -1678,9 +1680,9 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 - **Automated in**: `countriesUsOnly.spec.ts`.
 
 1. Click each tab in turn.
-2. Open Rules.
+2. Open Rules, then Trips.
 
-**Result**: every tab and Rules show Chase rows alone, and no screen text names Germany. For an owner who switched to US Only with German rows still in review, those rows don't count in the rows left, and a rule added from the inbox never sorts them. On a phone, the same, and nothing scrolls sideways.
+**Result**: every tab, Rules and Trips show Chase rows alone, and no screen text names Germany. For an owner who switched to US Only with German rows still in review, those rows don't count in the rows left, and a rule added from the inbox never sorts them. On a phone, the same, and nothing scrolls sideways.
 
 ### CTY-07 Import a Commerzbank file with US Only
 
@@ -2464,6 +2466,109 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 
 **Result**: neither the row nor Edit Row offers a split. Edit Row says a reimbursement is linked to this payment, so it can't be split, and what to do first.
 
+## Trips
+
+TRP-01 makes its trip on the screens. The others put theirs straight into the sandbox's database, to check one thing at a time. Which trip a row is in goes there too, because no screen can choose it yet.
+
+### TRP-01 A trip across months and countries
+
+- **Session**: Fake owner, with five rows made for this check and TRP-02 to TRP-07, and taken out after each: a $600.00 flight in one month, then a €500.00 hotel at 1.08, a $200.00 dinner and a €40.00 train at 1.10 in the next, and $100.00 a friend paid back for the dinner a month later.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `trips.spec.ts`, at both widths.
+
+1. Click New Trip, type Sample Coast Trip and click Create Trip.
+2. Add three trip categories with a planned amount: Flights 700, Lodging 600 and Food 200.
+3. With the four payments in the trip, open it again from the list.
+4. Click Trips in the sidebar.
+5. Go to the address of a trip that doesn't exist.
+
+**Result**: the list first says "No Trips Yet". Step 1 opens the new trip, which has no transactions. After step 2 nothing is spent and $1,500.00 is left. In step 3 the trip shows $1,284.00 spent and $216.00 left. The train has no trip category, so its $44.00 is under No Trip Category, and a note says that the plan's Left includes it. The rows are under their two months, $684.00 and $600.00, with euros under the German ones. The dinner shows -$200.00, "Paid back $100.00 on ..." with the account, and counts $100.00. Step 4 lists the trip with the same total and what's left, its months, its newest row and 4 rows. Step 5 shows "Page Not Found". Nothing scrolls sideways.
+
+### TRP-02 Rename, reorder and delete
+
+- **Session**: Fake owner, with TRP-01's trip and a second trip with nothing in it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `trips.spec.ts`, at both widths.
+
+1. Open the trip and click Rename Trip. Type the second trip's name in lower case, and click Save. Type a new name and click Save.
+2. Under Trip Categories, move Food up. Rename it to Meals.
+3. Delete Meals.
+
+**Result**: in step 1 the taken name is refused in words, and the new one is the page's heading. In step 2 Food is second at once and stays there, and the dinner's row says Meals. Step 3 asks first: 1 transaction stays in the trip under No Trip Category, and the planned amount of $200.00 is deleted. After it, the dinner has no trip category, and the trip's total is the same with $200.00 less planned.
+
+### TRP-03 Delete a trip
+
+- **Session**: Fake owner, with a trip that holds the flight.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `trips.spec.ts`, at desktop width.
+
+1. Open the trip. Put the dinner in it in the sandbox's database, as another tab would. Click Delete Trip, then Delete Trip in the question.
+2. Click it again, and lose the reply.
+3. Click it once more.
+
+**Result**: the question first says that 1 transaction leaves the trip and stays in the budget. In step 1 nothing is deleted, because the number has changed, and the question now says 2. In step 2 the trip is deleted, and the question says the server can't be reached. Step 3 opens Trips, which says "No Trips Yet". Both rows are still Spending, in no trip.
+
+### TRP-04 A trip with US Only
+
+- **Session**: Fake owner, with TRP-01's trip, and Countries on US Only. It's switched back after the check.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `trips.spec.ts`, at both widths.
+
+1. Look at the list, then open the trip.
+
+**Result**: the list says that rows on hidden accounts aren't in its totals. The trip shows $700.00 spent and $800.00 left, from 2 rows, and says that 2 rows on hidden accounts aren't in the total or in Left. Nothing names a German row or account, and in production mode nothing of one is in the page's data.
+
+### TRP-05 Rows that don't count, and edits elsewhere
+
+- **Session**: Fake owner, with TRP-01's trip. The train is Personal, and the flight is split into $450.00 of seats and a $150.00 Personal snack box.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `trips.spec.ts`, at both widths.
+
+1. Open the trip.
+2. Click Edit on the train, select Spending and a category, and click Save Row.
+3. Click Edit on the dinner, then Show in ... under Paid Back. Click Edit on the friend's row, select Hide this row from totals, and click Save Row.
+4. Click Trips in the sidebar, and open the trip.
+
+**Result**: in step 1 the total is $1,090.00. The page says that 1 row and 1 part aren't in it, and lists both as Personal. Each part shows under its own name, with the bank text under it. Step 2 makes the total $1,134.00 at once. After step 3 the list and the trip both show $1,234.00, without a reload.
+
+### TRP-06 Money back for a whole trip
+
+- **Session**: Fake owner, with a trip that holds the flight and the dinner. The friend's $100.00 waits for a payment.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/review`, the Reimbursements tab.
+- **Automated in**: `trips.spec.ts`, at both widths.
+
+1. Click Choose Payment... on the friend's row, then Select a Trip's Payments...
+2. Click Select Payments.
+3. Click Save Payments, and open the trip.
+
+**Result**: step 1 opens a small dialog with the trip selected, and says what it does. Step 2 selects the flight and the dinner, and shares the $100.00 by what's left of each: $75.00 and $25.00. Nothing is saved before step 3. The trip then shows $700.00.
+
+### TRP-07 Planned amounts that can't be saved
+
+- **Session**: Fake owner, with TRP-01's trip and nothing in it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `trips.spec.ts`, at desktop width.
+
+1. Open the trip. Enter 750 for Flights and 2oo for Food, and click Save Planned Amounts.
+2. Clear Food. Click Save Planned Amounts, and lose the reply.
+3. Click it again.
+
+**Result**: step 1 saves neither amount, and says what's wrong under Food. In step 2 the page says the server can't be reached, and what was typed stays. Step 3 says "Planned amounts saved." Flights has $750.00, and Food has no plan, which isn't a plan of $0.00.
+
 ## A user with no rows
 
 ### EMPTY-01 Every screen, empty
@@ -2479,6 +2584,7 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 
 - Overview says "No Statements Imported Yet".
 - Budget says "No categories yet. Add one in Settings to set a budget."
+- Trips says "No Trips Yet", with New Trip.
 - Accounts says "Add Your First Account", with the Add Account form and no Account picker. Run it before the ACT flows, which add the second user's accounts.
 - Transactions says there are no rows in the month, with Go to Import.
 - Review Inbox says "Nothing to review yet", with Go to Import.

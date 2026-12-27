@@ -5,6 +5,7 @@ const LOCAL_HOST = "127.0.0.1:3100";
 const SCREENS = [
   ["Overview", "/"],
   ["Budget", "/budget"],
+  ["Trips", "/trips"],
   ["Accounts", "/accounts"],
   ["Transactions", "/transactions"],
   ["Review Inbox", "/review"],

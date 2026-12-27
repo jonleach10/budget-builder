@@ -75,6 +75,7 @@ for (const width of WIDTHS) {
           await expect(menu.getByRole("link")).toHaveText([
             "Overview",
             "Budget",
+            "Trips",
             "Accounts",
             "Transactions",
             "Review Inbox",
@@ -157,7 +158,7 @@ for (const width of WIDTHS) {
     });
 
     // CTY-06.
-    test(`the Review inbox and Rules show no trace of Germany`, async ({
+    test(`the Review inbox, Rules and Trips show no trace of Germany`, async ({
       page,
     }) => {
       for (const path of [
@@ -167,6 +168,7 @@ for (const width of WIDTHS) {
         "/review?section=duplicates",
         "/review?section=reimbursements",
         "/rules",
+        "/trips",
       ]) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

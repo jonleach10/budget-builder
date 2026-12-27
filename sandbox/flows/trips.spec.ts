@@ -1,0 +1,387 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { loseNextReply } from "./heldSaves.ts";
+import { addRows, choosePayments, monthsAgo, splitRow, sql, takeRowsOut, USER } from "./ownerRows.ts";
+import { expect, test, type Locator, type Page } from "./test.ts";
+import { DESKTOP, expectNoSidewaysScroll, openFromMenu, shotName, WIDTHS, type Width } from "./widths.ts";
+
+/**
+ * TRP-01 to TRP-07: the trips list and a trip's page. The rows are this file's own,
+ * long before the seed's: the spec's trip, across two months and both countries, with
+ * money that came back in a third month. Rows and trips go out after each test.
+ */
+
+const [FIRST, SECOND, BACK] = [monthsAgo(48), monthsAgo(47), monthsAgo(46)];
+
+const id = (last: number) => `00000000-0000-4000-8000-00000000f0${last}`;
+const [FLIGHTS, HOTEL, DINNER, TRAIN, FRIEND] = [id(91), id(92), id(93), id(94), id(95)];
+const ADDED = [FLIGHTS, HOTEL, DINNER, TRAIN, FRIEND];
+
+const TRIP = "Sample Coast Trip";
+const DINNER_NAME = "SAMPLE PIER GRILL";
+const FRIEND_NAME = "SAMPLE TRAVEL FRIEND";
+const NO_REPLY = "The server can't be reached. Check your connection and try again.";
+
+const setCountries = (countries: "us-only" | "us-and-germany") =>
+  sql(`update public.settings set countries = '${countries}' where user_id = ${USER}`);
+
+/** The seed has no trips, so every one is this file's. */
+function takeOut(): void {
+  setCountries("us-and-germany");
+  takeRowsOut(ADDED);
+  sql(`delete from public.trips where user_id = ${USER}`);
+}
+
+test.beforeEach(() => {
+  takeOut();
+  addRows([
+    { id: FLIGHTS, lastFour: "2222", postedOn: `${FIRST}-14`, minor: -60_000, description: "SAMPLE AIRLINE", category: "Entertainment" },
+    { id: HOTEL, lastFour: "3333", postedOn: `${SECOND}-03`, minor: -50_000, description: "MUSTER HOTEL", category: "Housing", euro: { rate: "1.08", baseMinor: -54_000 } },
+    { id: DINNER, lastFour: "2222", postedOn: `${SECOND}-04`, minor: -20_000, description: DINNER_NAME, category: "Dining" },
+    { id: TRAIN, lastFour: "3333", postedOn: `${SECOND}-05`, minor: -4_000, description: "MUSTER BAHN", category: "Gas", euro: { rate: "1.10", baseMinor: -4_400 } },
+    { id: FRIEND, lastFour: "4444", postedOn: `${BACK}-02`, minor: 10_000, description: FRIEND_NAME },
+  ]);
+  choosePayments(FRIEND, [{ payment: DINNER, amount: 10_000 }]);
+});
+
+test.afterEach(takeOut);
+
+/** Only on request, for a PR's Proof. */
+async function picture(page: Page, name: string): Promise<void> {
+  const folder = process.env.SANDBOX_SHOT_DIR;
+  if (!folder) return;
+  mkdirSync(folder, { recursive: true });
+  // Next's dev badge floats over the page, and it isn't part of the app.
+  await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
+  await page.screenshot({ path: join(folder, `${name}.png`), animations: "disabled", fullPage: true });
+}
+
+/** Waits for the page to go quiet, because a click before React attaches is lost. */
+async function open(page: Page, address: string, heading: string): Promise<void> {
+  await page.goto(address, { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+  // A screen keeps its heading when its rows can't be read.
+  await expect(page.getByText("can't be loaded"), address).toHaveCount(0);
+}
+
+/** Moves inside the app, so the pages it kept are the ones that show. */
+async function goToScreen(page: Page, name: string, width: Width): Promise<void> {
+  if (width.name === "phone") await openFromMenu(page, name);
+  else await page.getByRole("link", { name, exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+}
+
+const PLANS = [
+  ["Flights", 70_000],
+  ["Lodging", 60_000],
+  ["Food", 20_000],
+] as const;
+
+const tripId = `(select id from public.trips where user_id = ${USER} and name = '${TRIP}')`;
+
+/** Puts a row in the trip, for what Edit Row can't do yet. */
+const putIn = (row: string, category: string | null) =>
+  sql(`update public.transactions set trip_id = ${tripId}, trip_category_id = ${
+    category === null
+      ? "null"
+      : `(select id from public.trip_categories where trip_id = ${tripId} and name = '${category}')`
+  } where id = '${row}'`);
+
+/** The trip with its three categories and their plans, and no rows. */
+function addTrip(): void {
+  sql(`insert into public.trips (user_id, name) values (${USER}, '${TRIP}')`);
+  const values = PLANS.map(
+    ([name, planned], position) => `(${USER}, ${tripId}, '${name}', ${position}, ${planned})`,
+  );
+  sql(`insert into public.trip_categories (user_id, trip_id, name, position, planned_minor)
+    values ${values.join(", ")}`);
+}
+
+function putAllIn(): void {
+  putIn(FLIGHTS, "Flights");
+  putIn(HOTEL, "Lodging");
+  putIn(DINNER, "Food");
+  putIn(TRAIN, null);
+}
+
+/** Opens the trip from the list, by its link. */
+async function openTrip(page: Page): Promise<void> {
+  await open(page, "/trips", "Trips");
+  await page.getByRole("link", { name: TRIP }).click();
+  await expect(page.getByRole("heading", { level: 1, name: TRIP })).toBeVisible();
+  await expect(page.getByText("can't be loaded")).toHaveCount(0);
+}
+
+const total = (page: Page): Locator => page.getByRole("region", { name: "Trip total" });
+const rows = (page: Page): Locator => page.getByRole("region", { name: "Rows by month" });
+const categories = (page: Page): Locator => page.getByRole("region", { name: "Trip categories" });
+// A table on a laptop and cards on a phone. The other one is hidden.
+const lineOf = (inside: Locator, text: string): Locator =>
+  inside.locator("tr, li").filter({ hasText: text }).filter({ visible: true });
+const plannedFor = (page: Page, name: string): Locator =>
+  page.getByRole("textbox", { name: `Planned for ${name}` });
+const notice = (page: Page): Locator => page.getByRole("main").getByRole("status");
+
+/** What the database holds of the trip's plan, in order. */
+const storedPlans = () =>
+  sql(`select string_agg(name || ' ' || coalesce(planned_minor::text, 'none'), ', ' order by position)
+    from public.trip_categories where user_id = ${USER}`);
+
+for (const width of WIDTHS) {
+  test.describe(`on a ${width.name}`, () => {
+    test.use({ viewport: width.viewport });
+
+    test("TRP-01 a trip across two months and both countries adds up to $1,284.00", async ({ page }) => {
+      // An address with no trip is no page. Development also builds the page here, where
+      // the flow waits long enough for it.
+      await page.goto("/trips/00000000-0000-4000-8000-00000000f099");
+      await expect(page.getByRole("heading", { level: 1, name: "Page Not Found" })).toBeVisible();
+      await open(page, "/trips", "Trips");
+      await expect(page.getByText("No Trips Yet")).toBeVisible();
+      await picture(page, shotName("trp-01-none", width));
+      await page.getByRole("button", { name: "New Trip" }).click();
+      const dialog = page.getByRole("dialog", { name: "New Trip" });
+      await dialog.getByLabel("Name").fill(TRIP);
+      await dialog.getByRole("button", { name: "Create Trip" }).click();
+
+      // The new trip opens, ready for its first category.
+      await expect(page.getByRole("heading", { level: 1, name: TRIP })).toBeVisible();
+      await expect(page.getByText("No Transactions in This Trip")).toBeVisible();
+      const add = page.getByRole("form", { name: "Add trip category" });
+      for (const [name, planned] of [["Flights", "700"], ["Lodging", "600.00"], ["Food", "200"]] as const) {
+        await add.getByLabel("New Trip Category").fill(name);
+        await add.getByLabel("Planned Amount (optional)").fill(planned);
+        await add.getByRole("button", { name: "Add Trip Category" }).click();
+        await expect(add.getByLabel("New Trip Category")).toHaveValue("");
+        await expect(lineOf(categories(page), name)).toHaveCount(1);
+      }
+      await expect(total(page)).toContainText("$0.00 spent, $1,500.00 left.");
+      expect(storedPlans()).toBe("Flights 70000, Lodging 60000, Food 20000");
+
+      putAllIn();
+      await openTrip(page);
+      await expect(total(page)).toContainText("$1,284.00 spent, $216.00 left.");
+      await expect(page.getByText(/^4 rows across .+\.$/)).toBeVisible();
+      const plan = page.getByRole("region", { name: "By trip category" });
+      await expect(lineOf(plan, "Lodging")).toContainText("$540.00");
+      await expect(lineOf(plan, "No Trip Category")).toContainText("$44.00");
+      await expect(plan).toContainText("including $44.00 with no planned amount.");
+
+      const list = rows(page);
+      await expect(list.getByText("$684.00 counted").filter({ visible: true })).toHaveCount(1);
+      await expect(list.getByText("$600.00 counted").filter({ visible: true })).toHaveCount(1);
+      await expect(lineOf(list, "MUSTER HOTEL")).toContainText("-€500.00");
+      const dinner = lineOf(list, DINNER_NAME);
+      await expect(dinner).toContainText("-$200.00");
+      await expect(dinner).toContainText(/Paid back \$100\.00 on .+, Sandbox Savings/);
+      await expectNoSidewaysScroll(page);
+      await picture(page, shotName("trp-01-trip", width));
+
+      await goToScreen(page, "Trips", width);
+      const line = lineOf(page.getByRole("region", { name: "Trips" }), TRIP);
+      await expect(line).toContainText("$1,284.00");
+      await expect(line).toContainText("$216.00");
+      await expect(line).toContainText("4 rows");
+      await expectNoSidewaysScroll(page);
+      await picture(page, shotName("trp-01-list", width));
+    });
+
+    test("TRP-02 a trip and its categories are renamed, reordered and deleted", async ({ page }) => {
+      addTrip();
+      putAllIn();
+      sql(`insert into public.trips (user_id, name) values (${USER}, 'Sample City Trip')`);
+      await openTrip(page);
+
+      await page.getByRole("button", { name: "Rename Trip" }).click();
+      const rename = page.getByRole("dialog", { name: "Rename Trip" });
+      await rename.getByLabel("Name").fill("sample city trip");
+      await rename.getByRole("button", { name: "Save" }).click();
+      await expect(rename).toContainText("A trip with this name already exists. Enter a different name.");
+      await rename.getByLabel("Name").fill("Sample Shore Trip");
+      await rename.getByRole("button", { name: "Save" }).click();
+      await expect(rename).toHaveCount(0);
+      await expect(page.getByRole("heading", { level: 1, name: "Sample Shore Trip" })).toBeVisible();
+
+      const card = categories(page);
+      await card.getByRole("button", { name: "Move Food up" }).click();
+      await expect(card.getByRole("button", { name: "Move Lodging down" })).toBeDisabled();
+      await expect.poll(storedPlans).toBe("Flights 70000, Food 20000, Lodging 60000");
+
+      await lineOf(card, "Food").getByRole("button", { name: /^Rename/ }).click();
+      await card.getByRole("textbox", { name: "New name for Food" }).fill("Meals");
+      await card.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(lineOf(card, "Meals")).toHaveCount(1);
+      await expect(lineOf(rows(page), DINNER_NAME)).toContainText("Meals");
+
+      // One with a row in it asks first, and the row stays in the trip.
+      await card.getByRole("button", { name: "Delete Meals" }).click();
+      const question = page.getByRole("alertdialog", { name: "Delete Trip Category" });
+      await expect(question).toContainText(
+        "Meals: 1 transaction stays in Sample Shore Trip under No Trip Category. Its planned amount of $200.00 is deleted.",
+      );
+      await picture(page, shotName("trp-02-delete-category", width));
+      await question.getByRole("button", { name: "Delete Trip Category" }).click();
+      await expect(question).toHaveCount(0);
+      await expect(notice(page).filter({ hasText: "Trip category deleted." })).toBeVisible();
+      await expect(lineOf(rows(page), DINNER_NAME)).toContainText("No Trip Category");
+      await expect(total(page)).toContainText("$1,284.00 spent, $16.00 left.");
+      await expectNoSidewaysScroll(page);
+    });
+
+    test("TRP-04 US Only leaves German rows out of a trip, and says so", async ({ page }) => {
+      addTrip();
+      putAllIn();
+      setCountries("us-only");
+
+      await open(page, "/trips", "Trips");
+      await expect(page.getByText("Rows on hidden accounts aren't in these totals.")).toBeVisible();
+      await page.getByRole("link", { name: TRIP }).click();
+      await expect(total(page)).toContainText("$700.00 spent, $800.00 left.");
+      await expect(page.getByText("2 rows on hidden accounts aren't in the total or in Left.")).toBeVisible();
+      await expect(page.getByText(/^2 rows across .+\.$/)).toBeVisible();
+      await expectNoSidewaysScroll(page);
+      await picture(page, shotName("trp-04-us-only", width));
+
+      await expect(page.locator("body")).not.toContainText(/MUSTER|Girokonto|€/);
+      const reply = await page.reload({ waitUntil: "networkidle" });
+      await expect(total(page)).toContainText("$700.00");
+      // Development adds what the server read to its replies, for its own tools.
+      if (process.env.SANDBOX_MODE === "production") {
+        const sent = (await reply?.text()) ?? "";
+        expect(sent).toContain(DINNER_NAME);
+        for (const hidden of ["MUSTER", HOTEL]) {
+          expect(sent, "the page's data").not.toContain(hidden);
+        }
+      }
+    });
+
+    test("TRP-05 rows that don't count are listed, and an edit elsewhere changes the trip", async ({ page }) => {
+      addTrip();
+      putAllIn();
+      sql(`update public.transactions set type = 'personal', category_id = null where id = '${TRAIN}'`);
+      // Both parts get the trip the row was in.
+      splitRow(FLIGHTS, [["Seats", -45_000, "Entertainment"], ["Snack box", -15_000, null]]);
+      await openTrip(page);
+
+      // 450.00 of the flights, 540.00 and 100.00.
+      await expect(total(page)).toContainText("$1,090.00 spent, $410.00 left.");
+      await expect(
+        page.getByText("1 row and 1 part aren't in the total. Only Spending rows with a category count."),
+      ).toBeVisible();
+      await expect(lineOf(rows(page), "MUSTER BAHN")).toContainText("Personal");
+      await expect(lineOf(rows(page), "Snack box")).toContainText("SAMPLE AIRLINE");
+      await expectNoSidewaysScroll(page);
+      await picture(page, shotName("trp-05-not-counted", width));
+
+      // Its own Edit Row, and the total follows.
+      const editRow = page.getByRole("dialog", { name: "Edit Row" });
+      await page.getByRole("button", { name: "Edit MUSTER BAHN" }).click();
+      await editRow.getByLabel("Type", { exact: true }).selectOption({ label: "Spending" });
+      await editRow.getByLabel("Category", { exact: true }).selectOption({ label: "Gas" });
+      await editRow.getByRole("button", { name: "Save Row" }).click();
+      await expect(editRow).toHaveCount(0);
+      await expect(total(page)).toContainText("$1,134.00 spent, $366.00 left.");
+
+      // Then the money back is hidden on another screen, reached without a reload.
+      await page.getByRole("button", { name: `Edit ${DINNER_NAME}` }).click();
+      await editRow.getByRole("link", { name: /^Show in / }).click();
+      await expect(page.getByRole("heading", { level: 1, name: "Transactions" })).toBeVisible();
+      await page.getByRole("button", { name: `Edit ${FRIEND_NAME}` }).click();
+      await editRow.getByLabel("Hide this row from totals").check();
+      await editRow.getByRole("button", { name: "Save Row" }).click();
+      await expect(editRow).toHaveCount(0);
+      await goToScreen(page, "Trips", width);
+      await expect(lineOf(page.getByRole("region", { name: "Trips" }), TRIP)).toContainText("$1,234.00");
+      await page.getByRole("link", { name: TRIP }).click();
+      await expect(total(page)).toContainText("$1,234.00 spent, $266.00 left.");
+    });
+
+    test("TRP-06 money back for a whole trip selects its payments in one step", async ({ page }) => {
+      addTrip();
+      putIn(FLIGHTS, "Flights");
+      putIn(DINNER, "Food");
+      choosePayments(FRIEND, []);
+      await open(page, "/review?section=reimbursements", "Review Inbox");
+      await page.getByRole("button", { name: new RegExp(`^Choose Payment for ${FRIEND_NAME}`) }).click();
+      const dialog = page.getByRole("dialog", { name: "Choose Payment" });
+      await dialog.getByRole("button", { name: "Select a Trip's Payments..." }).click();
+      const step = page.getByRole("dialog", { name: "Select a Trip's Payments" });
+      await expect(step.getByLabel("Trip", { exact: true })).toHaveValue(/.+/);
+      await expect(step).toContainText("Every payment in the trip with something left to pay back is selected");
+      await picture(page, shotName("trp-06-trip", width));
+      await step.getByRole("button", { name: "Select Payments" }).click();
+      await expect(step).toHaveCount(0);
+
+      // $600.00 and $200.00 share $100.00 by what's left of each.
+      await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(2);
+      await expect(dialog.getByLabel(/^Part for SAMPLE AIRLINE/)).toHaveValue("75.00");
+      await expect(dialog.getByLabel(new RegExp(`^Part for ${DINNER_NAME}`))).toHaveValue("25.00");
+      await picture(page, shotName("trp-06-shared", width));
+      await dialog.getByRole("button", { name: "Save Payments" }).click();
+      await expect(dialog).toHaveCount(0);
+
+      await openTrip(page);
+      await expect(total(page)).toContainText("$700.00 spent");
+    });
+  });
+}
+
+test.describe("at desktop width", () => {
+  test.use({ viewport: DESKTOP });
+
+  test("TRP-03 a trip is deleted after a question that counts right, and its rows stay", async ({ page }) => {
+    addTrip();
+    putIn(FLIGHTS, "Flights");
+    await openTrip(page);
+    // As another tab would.
+    putIn(DINNER, "Food");
+    await page.getByRole("button", { name: "Delete Trip" }).click();
+    const question = page.getByRole("alertdialog", { name: "Delete Trip" });
+    const confirm = question.getByRole("button", { name: "Delete Trip" });
+    await expect(question).toContainText(`${TRIP}: 1 transaction leaves the trip and stays in the budget.`);
+    await confirm.click();
+    await expect(question).toContainText(
+      "Nothing was deleted, because the number of transactions in this trip has changed.",
+    );
+    await expect(question).toContainText(`${TRIP}: 2 transactions leave the trip and stay in the budget.`);
+    await picture(page, "trp-03-changed");
+
+    // Deleted this time, but its reply is lost.
+    const { lost } = await loseNextReply(page);
+    await confirm.click();
+    await lost;
+    await expect(question.getByText(NO_REPLY)).toBeVisible();
+    expect(sql(`select count(*) from public.trips where user_id = ${USER}`)).toBe("0");
+    await confirm.click();
+    await expect(page.getByRole("heading", { level: 1, name: "Trips" })).toBeVisible();
+    await expect(page.getByText("No Trips Yet")).toBeVisible();
+    expect(
+      sql(`select string_agg(type || ' ' || (trip_id is null), ', ') from public.transactions where id in ('${FLIGHTS}', '${DINNER}')`),
+    ).toBe("spending true, spending true");
+  });
+
+  test("TRP-07 a wrong planned amount saves none, and a lost reply is saved again", async ({ page }) => {
+    addTrip();
+    await openTrip(page);
+    const save = page.getByRole("button", { name: "Save Planned Amounts" });
+    await plannedFor(page, "Flights").fill("750");
+    await plannedFor(page, "Food").fill("2oo");
+    await save.click();
+    await expect(notice(page).filter({ hasText: "Correct the highlighted amounts and try again." })).toBeVisible();
+    await expect(page.getByText("Enter an amount such as 450.00.").filter({ visible: true })).toBeVisible();
+    expect(storedPlans()).toBe("Flights 70000, Lodging 60000, Food 20000");
+    await picture(page, "trp-07-wrong-amount");
+
+    // A cleared amount is no plan, which isn't a plan of zero.
+    await plannedFor(page, "Food").fill("");
+    const { lost } = await loseNextReply(page);
+    await save.click();
+    await lost;
+    await expect(notice(page).filter({ hasText: NO_REPLY })).toBeVisible();
+    await expect(plannedFor(page, "Flights")).toHaveValue("750");
+    await save.click();
+    await expect(notice(page).filter({ hasText: "Planned amounts saved." })).toBeVisible();
+    expect(storedPlans()).toBe("Flights 75000, Lodging 60000, Food none");
+    await expect(total(page)).toContainText("$0.00 spent, $1,350.00 left.");
+  });
+});
