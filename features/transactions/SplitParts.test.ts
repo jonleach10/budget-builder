@@ -154,7 +154,7 @@ describe("Edit Row on a split row", () => {
       }),
     );
 
-  it("offers no type or category, and says why", () => {
+  it("offers no type, category or trip, and says why", () => {
     const html = fields(SPLIT);
 
     expect(html).not.toContain("<select");
@@ -163,7 +163,7 @@ describe("Edit Row on a split row", () => {
     );
     expect(html).toContain(">Label</label>");
     expect(html).toContain("Hide this row from totals");
-    expect(fields(WHOLE).match(/<select/g)).toHaveLength(2);
+    expect(fields(WHOLE).match(/<select/g)).toHaveLength(4);
   });
 
   it("sends a label or hiding alone, on the row as shown", () => {
