@@ -1,6 +1,13 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
 import type { Reporter } from "@/features/monitoring/reporter";
+import { LOGGED_OUT_BACKUP } from "@/lib/loggedOut";
 import { makeBackup, type BackupResult } from "./makeBackup";
+
+/** Logged out for sure, such as from another tab, and not a login service that can't be reached. */
+async function hasNoSession(client: SupabaseClient): Promise<boolean> {
+  const { data, error } = await client.auth.getSession();
+  return data.session === null && !isAuthRetryableFetchError(error);
+}
 
 /**
  * Makes a backup with the tab's own Supabase client, and leaves the login
@@ -19,6 +26,7 @@ export async function makeBackupInTab(
   report: Reporter,
 ): Promise<BackupResult> {
   try {
+    if (await hasNoSession(client)) return LOGGED_OUT_BACKUP;
     return await makeBackup(client, madeAt, report);
   } finally {
     // The timer starts as the client does, so one still starting would outlive the stop.

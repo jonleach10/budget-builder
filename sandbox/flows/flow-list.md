@@ -35,20 +35,20 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 
 | Route | Screen | Flows |
 | --- | --- | --- |
-| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, NAV-03, ERR-14 |
-| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, NAV-03, ERR-14 |
+| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, AUTH-10, AUTH-11, NAV-03, ERR-14 |
+| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, AUTH-10, NAV-03, ERR-14 |
 | `/login/mfa/setup` | Set Up Authenticator | AUTH-05, AUTH-07, AUTH-08, NAV-03 |
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03 |
-| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 |
+| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
-| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13 |
+| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09 to LATE-11, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13 |
 | `/test-error` | Test Error, which no screen links to | ERR-03, ERR-05, ERR-09 |
 | Any other address | Page Not Found | NAV-02, ERR-09, SEC-01 |
 
@@ -175,6 +175,36 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 **Result**: in step 1, each address shows Login Unavailable within about 3 seconds, with "The login service can't be reached, so this page can't open. Try again in a few minutes." The address stays the same, and no figure or sidebar shows. Step 2 opens Budget, still logged in. Step 3 shows "The server can't be reached. Check your connection and try again.", the name stays in the field, and nothing is stored. Step 4 ends on Login Unavailable at `/rules`.
 
 With no saved session there's nothing to check, so Log In opens as usual. If a run is stopped halfway, the login service can stay paused: `docker unpause supabase_auth_budget-builder-sandbox` starts it again.
+
+### AUTH-10 A save after logging out in another tab
+
+- **Session**: Second fake user, in two tabs.
+- **Release**: Go-live.
+- **Changes**: Adds one category to the second user.
+- **Start**: `/settings` in both tabs.
+- **Automated in**: `loggedOutSave.spec.ts`.
+
+1. In the first tab, type a new category's name. In the second, click Log Out.
+2. In the first tab, click Add Category, then Back Up.
+3. Click Log In, and log in with the code in the tab it opens. An authenticator code works once, so wait for a new one.
+4. Go back to the first tab and click Add Category again.
+
+**Result**: step 2 stores nothing and says "This change wasn't saved, because you're logged out. Log in, then try again here.", with a Log In button. Back Up says "No file was made, because you're logged out. Log in, then try the backup again.", with the same button. The name stays in the field, and the address stays `/settings`. Step 4 adds the category.
+
+A lost connection still says "The server can't be reached. Check your connection and try again." (AUTH-09).
+
+### AUTH-11 Type before Log In has loaded
+
+- **Session**: Logged out.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/login`, on a connection slow enough that the page shows before its code has loaded.
+- **Automated in**: `earlyTyping.spec.ts`, which holds the code back.
+
+1. Type the email and the password straight away. Wait until the code has loaded, then click Log In.
+2. Open `/login` again. Type both, and press Return before the code has loaded.
+
+**Result**: in step 1 both stay, and Enter Code opens. In step 2 the page loads again, and neither the email nor the password is in the address.
 
 ## Moving around
 
@@ -388,13 +418,13 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 - **Automated in**: `budgetSaves.spec.ts`. The first step runs at phone width and the others at desktop width. Step 6's message is checked at both.
 
 1. On next month, copy the amounts in the second window. In the first, still blank, enter an amount for Dining and click Save Budget. Reload it.
-2. On another month with no budget, do the same, but first type a digit in Groceries in the first window and delete it.
+2. On another month with no budget, do the same, but first type a digit in Groceries in the first window and delete it. Press Enter in Dining to save. Then change Dining, press Enter, click back into it before the save is done, and once it is, type the first amount again and press Enter.
 3. On a month with a budget, change Groceries and save in the second window. In the first, change Dining and save. Reload it.
 4. On another month with a budget, change Groceries and save in the second window. In the first, change Groceries to a different amount and save. Reload it.
 5. On another month with a budget, clear Gas and save. Reload the page.
 6. Add a category, Pets, in Settings in the second window. In the first, open last month in the Germany view and enter 50 for Pets. Delete Pets in the second window. In the first, change Groceries and click Save Budget, then click it again. Reload the page.
 
-**Result**: a save changes only the amounts edited on that page. Steps 1 and 2 keep every copied amount and store the new one for Dining. Step 3 keeps both changes. Step 4 keeps the amount saved last, with no warning. Step 5 shows Gas as 0.00. In step 6, the first save says "The budget wasn't saved. Try again.", Pets leaves the page, and a message says "Pets was deleted, so the amount typed for it (50) isn't saved." The second save stores Groceries, and the message goes.
+**Result**: a save changes only the amounts edited on that page. Steps 1 and 2 keep every copied amount and store the new one for Dining. After the first Enter in step 2, the notice has focus, so it's in view. After the second, the field that was clicked keeps it, and takes what's typed. Step 3 keeps both changes. Step 4 keeps the amount saved last, with no warning. Step 5 shows Gas as 0.00. In step 6, the first save says "The budget wasn't saved. Try again.", Pets leaves the page, and a message says "Pets was deleted, so the amount typed for it (50) isn't saved." The second save stores Groceries, and the message goes.
 
 ### BUD-09 Type during a save or before a copy
 
@@ -411,7 +441,20 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 5. On a US month with no budget, enter an amount for Groceries and click Save Budget. While it saves, empty Groceries again, then cut the connection so the save fails. Reconnect. Copy the month's amounts in a second window. In the first, enter an amount for Dining and save. Reload it.
 6. On another US month with no budget, enter an amount for Dining and click Save Budget. While it saves, copy the month's amounts in a second window. In the first, type a digit in Groceries and delete it, and change Shopping. When the save is done, save again and reload.
 
-**Result**: after step 1's notice says "Budget saved.", Groceries and Dining still show what was typed last, Gas shows its saved amount, and the Total counts only what was saved. Step 2 stores the rest. After step 3, Groceries still shows the typed amount, and the other categories show the copied ones. Step 4 stores the typed amount. Steps 5 and 6 keep the copied Groceries amount and store Dining. Step 6 also stores the typed Shopping amount. In step 6, the Copy button is gone while the save runs.
+**Result**: after step 1's notice says "Budget saved.", Groceries and Dining still show what was typed last, Gas shows its saved amount, and the Total counts only what was saved. Step 2 stores the rest. After step 3, Groceries still shows the typed amount, and the other categories show the copied ones. Step 4 stores the typed amount. In step 5, the message about the lost connection has focus, though Groceries was being edited. Steps 5 and 6 keep the copied Groceries amount and store Dining. Step 6 also stores the typed Shopping amount. In step 6, the Copy button is gone while the save runs.
+
+### BUD-10 Type an amount before the page has loaded
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: One amount, and puts it back.
+- **Start**: `/budget`, on a connection slow enough that the page shows before its code has loaded.
+- **Automated in**: `earlyTyping.spec.ts`, which holds the code back.
+
+1. Change the amount for Groceries straight away. Wait until the code has loaded, then click Save Budget. Reload.
+2. Change it again without saving, and go to the previous month.
+
+**Result**: in step 1 the amount stays, and the reload shows it saved. In step 2 the other month shows its own amount.
 
 ## Accounts
 
@@ -1770,7 +1813,7 @@ What a save does to the form that sent it while it runs, and when its reply is l
 5. Do the same again, but in step 2 open Change on one of the other group's rows and start typing a label.
 6. On a phone, open Change on one of the other group's rows, let the accept fail behind it, then click Save Row. Do it again with Cancel.
 
-**Result**: in step 3 the notice says the rows were saved, and the other group stays open with its category. In step 4 the notice starts with the refused group's name, the group is back in the list, and the other one stays open with its category. In step 5 the notice shows behind the dialog, and typing goes on where it was. In step 6 the page shows the refused group's message once the dialog closes, not that the row was saved. The next row saved replaces it.
+**Result**: in step 3 the notice says the rows were saved and has focus, and the other group stays open with its category. In step 4 the notice starts with the refused group's name, the group is back in the list, and the other one stays open with its category. In step 5 the notice shows behind the dialog, and typing goes on where it was. In step 6 the page shows the refused group's message once the dialog closes, not that the row was saved. The next row saved replaces it.
 
 ### LATE-04 A category rename that's saving
 
@@ -1797,8 +1840,9 @@ What a save does to the form that sent it while it runs, and when its reply is l
 1. Type a name and click Add Category, with the connection held.
 2. Type another name, then let the reply arrive.
 3. Add a third name and leave the field alone.
+4. Delete the first and the third category, one at a time.
 
-**Result**: in step 2 the first category is listed and the field keeps the second name. In step 3 the field empties. ACT-02 checks the same on Add Your Accounts.
+**Result**: in step 2 the first category is listed and the field keeps the second name. In step 3 the field empties. In step 4 each notice has focus, because the owner hasn't gone on to a text field since the click. ACT-02 checks the same on Add Your Accounts.
 
 ### LATE-06 Saving again after a save with no answer
 
@@ -1876,6 +1920,32 @@ What a save does to the form that sent it while it runs, and when its reply is l
 5. On Settings, delete a category with the connection held. Open the menu, let the save fail, and close the menu.
 
 **Result**: once the menu closes in step 3, the notice says the server can't be reached, with Undo still beside it. After Undo works, the notice says the rule was deleted and the rows are back in review, and the failure is gone. In step 4 the notice says how many more rows were sorted, and Sort the Rest is gone. In step 5 the notice says the server can't be reached, in view and with focus.
+
+### LATE-11 The next category typed while one is deleted
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: adds one category, then deletes it.
+- **Start**: `/settings`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Add a category, then click its Delete, with the connection held.
+2. Start typing another name in New Category, let the reply arrive, and type on.
+
+**Result**: the notice says the category was deleted, and the field has everything that was typed. The notice takes focus only when the owner hasn't gone on to a text field since the click, as in LATE-05. A failure always takes it, as in BUD-09.
+
+### LATE-12 An edit taken back after its reply was lost
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, last month.
+- **Automated in**: `lostReplies.spec.ts`, at desktop width.
+
+1. Click Edit on the SAMPLE CINEMA row, enter a label, select Hide this row from totals, and click Save Row. Let the save be stored and lose its reply.
+2. In the same dialog, empty the label, clear Hide this row from totals, and click Save Row. Reload the page.
+
+**Result**: in step 1 the dialog stays open and says the server can't be reached. After step 2 the row is in the list, with no label. Both fields look as they did when the dialog opened, so the form sends them again only because it can't know what was stored.
 
 ## When something crashes
 
