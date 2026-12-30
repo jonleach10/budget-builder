@@ -5,9 +5,11 @@ import {
   droppedLinks,
   fieldsFor,
   linksShown,
+  needsReload,
   reimbursementFrom,
   rowForm,
   rowWarning,
+  sentAgain,
   shownRow,
   typeChoices,
   withFormType,
@@ -68,6 +70,44 @@ describe("shownRow", () => {
 
   it("sends the stored category even when the list can't name it", () => {
     expect(shownRow(line({ category: null })).categoryId).toBe("cat-groceries");
+  });
+});
+
+describe("needsReload, when the page can't show what was stored", () => {
+  const stored = rowForm(line({ type: "reimbursement", categoryId: null, category: null, moneyIn: true }));
+
+  it("is for a reimbursement that was sent as another type and is put back", () => {
+    expect(needsReload(stored, stored, { type: "income" })).toBe(true);
+    expect(needsReload(stored, stored, { type: null })).toBe(true);
+  });
+
+  it("isn't for a type that wasn't sent, another type now, or payments chosen since", () => {
+    expect(needsReload(stored, stored, { label: "Sam" })).toBe(false);
+    expect(needsReload(stored, stored, { type: "reimbursement" })).toBe(false);
+    expect(needsReload(stored, withFormType(stored, "income"), { type: "income" })).toBe(false);
+    expect(needsReload(stored, { ...stored, payments: PAYMENTS }, { type: "income" })).toBe(false);
+    expect(needsReload(rowForm(MONEY_IN), stored, { type: "income" })).toBe(false);
+  });
+});
+
+describe("sentAgain, when the page can't show what was stored", () => {
+  const form = rowForm(line());
+
+  it("sends every field sent before as it's now, though it looks as it did at first", () => {
+    expect(sentAgain({ label: "Refund", hidden: true }, form)).toEqual({ label: "", hidden: false });
+    expect(sentAgain({ type: "income", categoryId: null }, form)).toEqual({
+      type: "spending",
+      categoryId: "cat-groceries",
+    });
+    expect(sentAgain({ categoryId: "cat-dining" }, withFormType(form, ""))).toEqual({ type: null, categoryId: null });
+  });
+
+  it("sends nothing that wasn't sent before, and no type for a reimbursement", () => {
+    expect(sentAgain({}, form)).toEqual({});
+    const again = withFormType({ ...form, label: "Sam" }, "reimbursement");
+    expect(sentAgain({ type: "reimbursement", label: "Refund" }, again)).toEqual({ label: "Sam" });
+    // Split by another tab since, which no plain edit can write.
+    expect(sentAgain({ type: "income" }, { ...form, type: "split", categoryId: "" })).toEqual({});
   });
 });
 
