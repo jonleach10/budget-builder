@@ -1,5 +1,6 @@
 import { checkAmount } from "@/features/budget/amountInput";
 import { hasText } from "@/features/categorize/text";
+import type { RowTrip } from "@/features/trips/rowTrip";
 import { formatPlainAmount, type Money } from "@/lib/money";
 import { checkSplit, spreadLeft } from "./checkSplit";
 import {
@@ -12,6 +13,7 @@ import {
   type ShopHistory,
   type SuggestedPart,
 } from "./pastBills";
+import { shownTrip, type PartTrips } from "./partTrips";
 
 /** What a part's category menu holds for a part that stays out of the budget. */
 export const PERSONAL_CHOICE = "personal";
@@ -20,7 +22,7 @@ export const PERSONAL_CHOICE = "personal";
 export type DraftPart = {
   /** Stays the same while the form is open, so a field keeps its focus. */
   key: number;
-  /** The stored part it came from, whose trip it keeps. Null for a new one. */
+  /** The stored part it came from. Null for a new one. */
   storedId: string | null;
   name: string;
   /** As typed, with no sign. */
@@ -33,6 +35,8 @@ export type DraftPart = {
   suggestion: SuggestedPart | null;
   /** The earlier bills that suggestion was on, newest first. */
   seenOn: readonly string[];
+  /** The trip the owner chose, or null for none. Left out while the part has the one it came with. */
+  chosenTrip?: RowTrip | null;
 };
 
 /** Where focus goes when a button is replaced or its part is gone. A new object each time. */
@@ -49,6 +53,8 @@ export type SplitForm = {
   categoryIds: readonly string[];
   /** The shop's other bills. Null until they've loaded, or when they can't be. */
   history: ShopHistory | null;
+  /** Read with them. */
+  trips: PartTrips | null;
   parts: readonly DraftPart[];
   nextKey: number;
   /** The owner has changed something, so suggestions no longer fill themselves in. */
@@ -72,6 +78,7 @@ export type SplitFormAction =
   | { do: "name"; key: number; name: string }
   | { do: "amount"; key: number; amount: string }
   | { do: "choice"; key: number; choice: string }
+  | { do: "trip"; key: number; trip: RowTrip | null }
   | { do: "remove"; key: number }
   /** Puts what's left on this part. */
   | { do: "give"; key: number }
@@ -80,7 +87,7 @@ export type SplitFormAction =
   | { do: "addSuggested"; part: SuggestedPart }
   | { do: "spread" }
   | { do: "takeOff" }
-  | { do: "learn"; history: ShopHistory };
+  | { do: "learn"; history: ShopHistory; trips?: PartTrips };
 
 type Fields = Partial<Omit<DraftPart, "key">>;
 
@@ -138,6 +145,7 @@ export function openSplitForm(
     isNew: stored === null,
     categoryIds,
     history: null,
+    trips: null,
     parts,
     nextKey: parts.length + 1,
     isTouched: false,
@@ -387,8 +395,8 @@ function rename(form: SplitForm, key: number, name: string): SplitForm {
  * typed meanwhile stays, and then the parts are only offered. The first suggestion
  * takes the empty part's place, so a field that has focus keeps it.
  */
-function learn(form: SplitForm, history: ShopHistory): SplitForm {
-  const informed = { ...form, history };
+function learn(form: SplitForm, history: ShopHistory, trips: PartTrips | null): SplitForm {
+  const informed = { ...form, history, trips };
   const { filledIn } = suggestParts(form.bill, history);
   if (!form.isNew || form.isTouched || filledIn.length === 0) {
     return {
@@ -419,6 +427,8 @@ function changed(form: SplitForm, action: SplitFormAction): SplitForm {
       return change(form, action.key, { amount: action.amount });
     case "choice":
       return change(form, action.key, { choice: action.choice, isAutoChoice: false });
+    case "trip":
+      return change(form, action.key, { chosenTrip: action.trip });
     case "remove":
       return remove(form, action.key);
     case "give":
@@ -434,7 +444,7 @@ function changed(form: SplitForm, action: SplitFormAction): SplitForm {
     case "takeOff":
       return takeOff(form);
     case "learn":
-      return learn(form, action.history);
+      return learn(form, action.history, action.trips ?? null);
   }
 }
 
@@ -457,6 +467,8 @@ export type SplitView = {
     error: string | null;
     /** Add Here can be offered under it. */
     canTakeLeft: boolean;
+    /** The one a save sends. Null for none, and until the trips are read. */
+    trip: RowTrip | null;
   }[];
   /** Why it can't be saved yet, or null when it can. */
   hint: string | null;
@@ -522,6 +534,7 @@ export function viewSplitForm(form: SplitForm): SplitView {
     parts: form.parts.map((part, index) => ({
       error: typed[index].error,
       canTakeLeft: canGive(part, typed[index], left),
+      trip: shownTrip(part, form.trips),
     })),
     hint: hintFor(form, sums),
     overBy: partThatsOver(form, sums),
@@ -534,8 +547,14 @@ export function viewSplitForm(form: SplitForm): SplitView {
 
 /** A part as a save sends it. */
 export type PartToSave = {
-  /** The stored part it replaces, whose trip it keeps. Null for a new one. */
+  /** The stored part it replaces. Null for a new one. */
   storedId: string | null;
+  /**
+   * The trip the form shows, or null for none, whether the owner chose it or not. Left
+   * out only while the trips aren't read: a stored part then keeps its own, and a new
+   * one gets the row's or the shared one.
+   */
+  trip?: RowTrip | null;
   /** Signed as the bank's. */
   amountMinor: number;
   type: "spending" | "personal";
@@ -547,8 +566,9 @@ export type PartToSave = {
 export function partsToSave(form: SplitForm): PartToSave[] | null {
   const sums = sumsOf(form);
   if (!isReady(form, sums)) return null;
-  return form.parts.map(({ storedId, name, choice }, index) => ({
+  return form.parts.map(({ storedId, name, choice, chosenTrip }, index) => ({
     storedId,
+    ...(form.trips === null ? {} : { trip: shownTrip({ storedId, chosenTrip }, form.trips) }),
     amountMinor: sums.typed[index].minor ?? 0,
     type: choice === PERSONAL_CHOICE ? "personal" : "spending",
     categoryId: choice === PERSONAL_CHOICE ? null : choice,

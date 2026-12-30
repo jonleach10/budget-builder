@@ -219,6 +219,27 @@ describe("the form with what the shop's bills brought", () => {
     expect(html).toContain("Cloud Storage is $2.99. Remove it if it&#x27;s no longer on the bill.");
   });
 
+  it("has no trip fields without a trip, and names them by their part with one", () => {
+    const start = learnt(-798);
+    const [{ key }] = start.parts;
+    const choices = [
+      { id: "city", name: "City Trip", categories: [] },
+      { id: "lake", name: "Lake Weekend", categories: [{ id: "food", name: "Food" }] },
+    ];
+    const withTrips = { ...start, trips: { choices, stored: {}, forNew: null } };
+    const inTrip = (tripId: string, tripCategoryId: string | null) =>
+      renderState(changeSplitForm(withTrips, { do: "trip", key, trip: { tripId, tripCategoryId } }));
+
+    expect(renderState(start)).not.toContain("Trip of");
+    expect(renderState(withTrips)).toMatch(/aria-label="Trip of part 1, Cloud Storage"[^>]*><option value="" selected="">No Trip</);
+
+    const food = inTrip("lake", "food");
+    expect(food).toContain('<option value="lake" selected="">Lake Weekend</option>');
+    expect(food).toMatch(/aria-label="Trip category of part 1, Cloud Storage"[\s\S]*<option value="food" selected="">Food</);
+    // A trip with no categories has none to choose.
+    expect(inTrip("city", null)).not.toContain("Trip category of");
+  });
+
   it("ties a wrong amount to its own message", () => {
     const start = learnt(-798);
     const [{ key }] = start.parts;

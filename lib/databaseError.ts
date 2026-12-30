@@ -5,6 +5,7 @@ export type DatabaseOperation =
   | "add-rule"
   | "add-trip"
   | "add-trip-category"
+  | "add-trip-rows"
   | "change-category"
   | "change-review-rows"
   | "change-row"

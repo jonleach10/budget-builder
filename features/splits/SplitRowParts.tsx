@@ -8,6 +8,7 @@ import { FieldError } from "@/components/ui/notice";
 import { LABEL_LIMIT } from "@/features/transactions/rowEdits";
 import { useSettledError } from "@/hooks/use-settled-error";
 import { cn } from "@/lib/utils";
+import { PartTripFields } from "./PartTripFields";
 import { namesUsed } from "./pastBills";
 import {
   PERSONAL_CHOICE,
@@ -118,13 +119,13 @@ function PartNotes({
   );
 }
 
-/** One part's fields. Each is named by its part, because every part has the same three. */
+/** One part's fields. Each is named by its part, because every part has the same ones. */
 function PartFields({
   part,
   index,
   ...props
 }: PartProps & { part: DraftPart; index: number }) {
-  const { view, categories, ids, namesId, change } = props;
+  const { form, view, categories, ids, namesId, change } = props;
   const { key } = part;
   const title = partTitle(part, index);
   const labelId = ids.label(key);
@@ -168,7 +169,13 @@ function PartFields({
         ))}
         <option value={PERSONAL_CHOICE}>Personal, not in the budget</option>
       </NativeSelect>
-      {/* Beside the label on a phone, and reached after the category everywhere. */}
+      <PartTripFields
+        title={title}
+        trip={view.parts[index].trip}
+        choices={form.trips?.choices ?? []}
+        onChange={(trip) => change({ do: "trip", key, trip })}
+      />
+      {/* Beside the label on a phone, and reached after the part's fields everywhere. */}
       <IconButton
         label={`Remove ${title}`}
         icon={X}

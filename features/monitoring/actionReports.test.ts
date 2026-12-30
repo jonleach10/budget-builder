@@ -11,6 +11,7 @@ import * as countriesActions from "@/features/settings/countriesActions";
 import * as splitActions from "@/features/splits/actions";
 import * as transactionActions from "@/features/transactions/actions";
 import * as tripActions from "@/features/trips/actions";
+import * as bulkTripActions from "@/features/trips/bulkTripActions";
 import type { RowEdit } from "@/features/transactions/rowEdits";
 import { REFUSED, replyingClient, type CannedReply } from "@/lib/__fixtures__/replyingClient";
 import { expectReports } from "./__fixtures__/expectReports";
@@ -32,6 +33,7 @@ vi.mock("@/features/monitoring/report", () => import("@/features/monitoring/__fi
 const ACTIONS = {
   ...accountActions,
   ...budgetActions,
+  ...bulkTripActions,
   ...categoryActions,
   ...countriesActions,
   ...reimbursementActions,
@@ -92,6 +94,9 @@ const REFUSALS: Case[] = [
   ["orderTripCategoriesAction", () => ACTIONS.orderTripCategoriesAction(ROW, [OTHER_ROW]), "/trips/[id]", ["read-trip-categories"]],
   ["deleteTripCategoryAction", () => ACTIONS.deleteTripCategoryAction(ROW, { id: OTHER_ROW, shownTransactions: 0, shownPlannedMinor: null }), "/trips/[id]", ["read-trip-categories", "read-trip-rows"]],
   ["savePlannedAmountsAction", () => ACTIONS.savePlannedAmountsAction(ROW, { [OTHER_ROW]: "12.50" }), "/trips/[id]", ["change-trip-category"]],
+  // It reads seven things at once, and the first to fail is named.
+  ["loadRowsForTripAction", () => ACTIONS.loadRowsForTripAction([ROW]), "/transactions", ["read-accounts"]],
+  ["addRowsToTripAction", () => ACTIONS.addRowsToTripAction([{ id: ROW, trip: null }], { tripId: OTHER_ROW, tripCategoryId: null }), "/transactions", ["add-trip-rows"]],
   // The rules are read beside the write, for the offer.
   ["acceptGroupAction", () => ACTIONS.acceptGroupAction([ROW], { type: "income" }), "/review", ["read-rules", "change-review-rows"]],
   ["labelGroupAction", () => ACTIONS.labelGroupAction([ROW], "SAMPLE REWE"), "/review", ["change-review-rows"]],

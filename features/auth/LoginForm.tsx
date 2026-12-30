@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthError } from "./AuthCard";
+import { useEarlyText } from "@/hooks/use-early-text";
 import { signIn } from "./browserAuth";
 import { HOME_PATH } from "./routeFor";
 
 export function LoginForm() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState(useEarlyText("#email"));
+  const [password, setPassword] = useState(useEarlyText("#password"));
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
