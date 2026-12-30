@@ -143,6 +143,7 @@ export function SplitRowForm({
           open={removing}
           rowId={line.id}
           shown={shown}
+          trips={form.trips}
           onClose={() => setRemoving(false)}
           onRemoved={() => onDone(splitRemovedNotice(line.date))}
         />

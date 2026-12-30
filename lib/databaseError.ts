@@ -6,6 +6,7 @@ export type DatabaseOperation =
   | "add-savings-balance"
   | "add-trip"
   | "add-trip-category"
+  | "add-trip-rows"
   | "change-category"
   | "change-review-rows"
   | "change-row"
