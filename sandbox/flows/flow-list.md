@@ -204,7 +204,7 @@ A lost connection still says "The server can't be reached. Check your connection
 1. Type the email and the password straight away. Wait until the code has loaded, then click Log In.
 2. Open `/login` again. Type both, and press Return before the code has loaded.
 
-**Result**: in step 1 both stay, and Enter Code opens. In step 2 the page loads again, and neither the email nor the password is in the address.
+**Result**: in step 1 both stay, and Enter Code opens. Neither is in the browser's console. In step 2 the page loads again, and neither the email nor the password is in the address.
 
 ## Moving around
 
