@@ -347,7 +347,7 @@ const INTERACTIONS: Interaction[] = [
       await row.getByRole("button", { name: /^Edit / }).click();
       const dialog = page.getByRole("dialog");
       await expect(dialog).toBeVisible();
-      await dialog.getByLabel("Category").selectOption({ label: "Dining" });
+      await dialog.getByLabel("Category", { exact: true }).selectOption({ label: "Dining" });
       // A dialog counts as visible while it's still fading in.
       await page.waitForTimeout(300);
       return handleOf(dialog.getByRole("button", { name: "Save Row" }));
@@ -366,7 +366,7 @@ const INTERACTIONS: Interaction[] = [
       const dialog = page.getByRole("dialog", { name: "Add Rule" });
       await dialog.getByLabel("Value").fill("SAMPLE DELI");
       await dialog.getByLabel("Type").selectOption("spending");
-      await dialog.getByLabel("Category").selectOption({ label: "Dining" });
+      await dialog.getByLabel("Category", { exact: true }).selectOption({ label: "Dining" });
       await page.waitForTimeout(300);
       return handleOf(dialog.getByRole("button", { name: "Save Rule" }));
     },

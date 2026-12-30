@@ -473,6 +473,8 @@ describe("MonthRows", () => {
       onChange,
       onEdit: () => {},
       onSplit: () => {},
+      selectedIds: new Set<string>(),
+      onSelect: () => {},
     });
 
     const [clear] = buttonsNamed(rows, "Clear Filters");

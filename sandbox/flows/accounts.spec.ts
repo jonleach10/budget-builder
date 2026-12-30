@@ -371,9 +371,16 @@ test("ACC-06: the page opens on the account viewed last", async ({ page, context
 
   await page.goto("/");
   await expect(sidebarAccounts(page)).toHaveAttribute("href", `/accounts?account=${girokonto}`);
+  // The page writes the same value again just after it shows the account, which could
+  // undo the next cookie set here. This one ends with the browser and the page's own
+  // doesn't, so an end date says that the page has written it.
+  await setLastAccount(context, girokonto, "/");
   await sidebarAccounts(page).click();
   await expect(page).toHaveURL(new RegExp(`/accounts\\?account=${girokonto}$`));
   await expect(picker(page).locator("option:checked")).toHaveText(GIROKONTO);
+  await expect
+    .poll(async () => (await context.cookies()).find(({ name }) => name === "last-account")?.expires)
+    .toBeGreaterThan(0);
 
   // An account that no longer exists opens the first account, by address and from the sidebar.
   const missing = "00000000-0000-4000-8000-000000000000";
