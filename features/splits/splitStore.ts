@@ -30,7 +30,8 @@ export type SplitRefusal =
   | "paid-back"
   | "doesnt-add-up"
   | "trips-changed"
-  | "category-gone";
+  | "category-gone"
+  | "trip-gone";
 
 export type SplitStore = {
   read(id: string): Promise<SplitRow | "missing" | "failed">;
@@ -38,7 +39,10 @@ export type SplitStore = {
   set(id: string, parts: readonly PartToStore[]): Promise<"done" | "failed" | SplitRefusal>;
 };
 
-/** The function's own messages, and the category's foreign key. They hold no row data. */
+const missingKey = (key: string) =>
+  `insert or update on table "transaction_parts" violates foreign key constraint "${key}"`;
+
+/** The function's own messages, and the foreign keys a deleted choice breaks. They hold no row data. */
 const REFUSALS: ReadonlyMap<unknown, SplitRefusal> = new Map<unknown, SplitRefusal>([
   ["This session can't use that row.", "row-gone"],
   ["That row can't be split.", "row-unfit"],
@@ -50,10 +54,9 @@ const REFUSALS: ReadonlyMap<unknown, SplitRefusal> = new Map<unknown, SplitRefus
     "The parts differ in trip or trip category, so each one has to name its own.",
     "trips-changed",
   ],
-  [
-    'insert or update on table "transaction_parts" violates foreign key constraint "parts_category_fkey"',
-    "category-gone",
-  ],
+  [missingKey("parts_category_fkey"), "category-gone"],
+  [missingKey("parts_trip_fkey"), "trip-gone"],
+  [missingKey("parts_trip_category_fkey"), "trip-gone"],
 ]);
 
 /**

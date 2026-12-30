@@ -74,7 +74,7 @@ test("Edit Row stays closed until a row's Edit is used", async ({ page }) => {
 test("choosing a category clears Needs Review, and it stays", async ({ page }) => {
   const dialog = await openEdit(rows(page, "SAMPLE TAQUERIA", "Needs Review"));
 
-  await dialog.getByLabel("Category").selectOption({ label: "Dining" });
+  await dialog.getByLabel("Category", { exact: true }).selectOption({ label: "Dining" });
   await saveRow(dialog);
 
   await page.reload();
@@ -85,7 +85,7 @@ test("moving a row away from spending clears its category", async ({ page }) => 
   const dialog = await openEdit(rows(page, "SAMPLE TAQUERIA", "Dining"));
 
   await dialog.getByLabel("Type").selectOption({ label: "Income" });
-  await expect(dialog.getByLabel("Category")).toBeDisabled();
+  await expect(dialog.getByLabel("Category", { exact: true })).toBeDisabled();
   await saveRow(dialog);
 
   await page.reload();

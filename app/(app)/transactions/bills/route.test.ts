@@ -59,7 +59,7 @@ describe("the address of a shop's bills", () => {
 
     expect(reply.status).toBe(200);
     expect(reply.headers.get("cache-control")).toBe("no-store");
-    expect(await reply.json()).toEqual({ rows: [], parts: [] });
+    expect(await reply.json()).toMatchObject({ rows: [], parts: [], trips: { stored: {}, forNew: null } });
     expectReports(takeReports().reported, []);
   });
 
