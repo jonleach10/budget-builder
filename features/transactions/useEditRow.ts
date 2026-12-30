@@ -19,7 +19,7 @@ import type { RowEdit } from "./rowEdits";
 import type { TransactionLine } from "./transactionsScreenData";
 
 const RELOAD_TO_CHECK =
-  "This row wasn't saved, because an earlier save may have changed its type. Reload the page, then open the row again.";
+  "This row wasn't saved, because an earlier save may have changed its type or payments. Reload the page, then open the row on Transactions.";
 
 export type EditRowEvents = {
   onClose: () => void;

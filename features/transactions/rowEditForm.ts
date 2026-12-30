@@ -167,7 +167,7 @@ export function isUnsaved(line: TransactionLine, opened: RowForm, form: RowForm)
 }
 
 /**
- * Whether the form is back at a stored reimbursement after it sent another type, when
+ * Whether the form is back at a stored reimbursement after it sent a type or payments, when
  * the page can't show what that save stored. Making the row one again would replace its
  * payments, and the form doesn't have them, so only a reload can tell.
  */
@@ -176,8 +176,7 @@ export function needsReload(start: RowForm, form: RowForm, sent: RowEdit): boole
     form.type === "reimbursement" &&
     form.payments === undefined &&
     start.type === "reimbursement" &&
-    sent.type !== undefined &&
-    sent.type !== "reimbursement"
+    sent.type !== undefined
   );
 }
 
