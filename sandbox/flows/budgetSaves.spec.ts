@@ -36,7 +36,7 @@ async function picture(page: Page, name: string): Promise<void> {
   });
 }
 
-/** Waits for the page to go quiet, because text typed before React attaches is lost. */
+/** Waits for the page to go quiet, because a click before React attaches is lost. */
 async function open(page: Page, address: string): Promise<void> {
   await page.goto(address, { waitUntil: "networkidle" });
 }
@@ -109,7 +109,29 @@ test("an amount typed and deleted again isn't saved over another device's", asyn
   await amountFor(page, "Groceries").pressSequentially("1");
   await amountFor(page, "Groceries").press("Backspace");
   await amountFor(page, "Dining").fill("100");
-  await save(page);
+  await amountFor(page, "Dining").press("Enter");
+  // Enter is done with the field, so the notice comes into view, as after a click.
+  const saved = page.getByRole("main").getByRole("status").filter({ hasText: "Budget saved." });
+  await expect(saved).toBeFocused();
+
+  // Clicked again before the reply, the same field keeps the keyboard. Enter does
+  // nothing until the save before it is over, which is when the button is back.
+  const ready = page.getByRole("button", { name: "Save Budget" });
+  await expect(ready).toBeEnabled();
+  const dining = amountFor(page, "Dining");
+  const { sent, letGo } = await holdSave(page);
+  await dining.fill("110");
+  await dining.press("Enter");
+  await sent;
+  await dining.click();
+  letGo();
+  await expect(dining).toHaveValue("110.00");
+  await expect(ready).toBeEnabled();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("100");
+  await expect(dining).toHaveValue("100");
+  await dining.press("Enter");
+  await expect(dining).toHaveValue("100.00");
 
   await page.reload();
   await expect(amountFor(page, "Dining")).toHaveValue("100.00");
@@ -271,6 +293,9 @@ test("a blank field emptied again during a save that fails isn't saved as 0 late
   await amountFor(page, "Groceries").fill("");
   letGo();
   await expect(page.getByText(/^The server can't be reached\./)).toBeVisible();
+  // A failure has to be seen, so it takes the keyboard from the field.
+  const failed = page.getByRole("main").getByRole("status").filter({ hasText: "The server can't be reached." });
+  await expect(failed).toBeFocused();
   await expect(amountFor(page, "Groceries")).toHaveValue("");
   await page.unroute("**/budget?*");
 

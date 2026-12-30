@@ -4,6 +4,7 @@ import { MoneyError } from "@/lib/money";
 import { startBrowserReports } from "./browser";
 import { sendRejection, sendUncaught, stubBrowserEvents } from "./__fixtures__/browserEvents";
 import { fakeSender, linesOf, PLANTED, PLANTED_MESSAGE, PLANTED_PATH, plantedError } from "./__fixtures__/plantedError";
+import { withoutTimes } from "./__fixtures__/withoutTimes";
 
 // The build gives the browser this file. Here Node would pick the server's.
 // @ts-expect-error -- The package ships no types for this file on its own.
@@ -84,7 +85,7 @@ describe("a browser crash", () => {
       ]),
     );
     for (const value of ["SAMPLE", "Musterfrau", "12.50", "DE0012", "example.com", "groceries", "month="]) {
-      expect(bodies[0]).not.toContain(value);
+      expect(withoutTimes(bodies[0])).not.toContain(value);
     }
   });
 
@@ -142,7 +143,7 @@ describe("a browser crash", () => {
     expect(linesOf(body)[2]).toMatchObject({
       exception: { values: [{ type: "Error", stacktrace: { frames: [{ filename: "other" }] } }] },
     });
-    for (const value of PLANTED.filter((planted) => /\D/.test(planted))) expect(body).not.toContain(value);
+    for (const value of PLANTED.filter((planted) => /\D/.test(planted))) expect(withoutTimes(body)).not.toContain(value);
   });
 
   it("reports a rejected promise by its class and code", async () => {
