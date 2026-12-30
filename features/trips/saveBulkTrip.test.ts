@@ -65,7 +65,7 @@ describe("adding rows to a trip", () => {
     expect(sent).toHaveLength(2);
     expect(await addRowsToTrip(fakeStore(["failed"]).store, inNone(A), IN_CITY)).toEqual({
       ok: false,
-      message: "These rows weren't saved. Try again.",
+      message: "This row wasn't saved. Try again.",
     });
   });
 
