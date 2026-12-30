@@ -64,8 +64,11 @@ export function useSplitRow(
     const parts = partsToSave(form);
     if (parts === null) return;
     setSaveError(null);
+    const { isNew, trips } = form;
+    // A new part gets the row's own trip, so that's the one the form read.
+    const rowTrip = isNew && trips !== null ? trips.forNew : undefined;
     run(
-      () => saveSplitAction(line.id, { parts, shown }),
+      () => saveSplitAction(line.id, { parts, shown, rowTrip }),
       (result) => {
         if (result.ok) onSaved(splitSavedNotice(line.date, parts.length, shown !== null));
         else setSaveError(result.message);

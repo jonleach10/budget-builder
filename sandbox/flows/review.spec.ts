@@ -85,7 +85,7 @@ test("a row changed on its own teaches a suggestion, which only Use fills in", a
 
   await page.getByRole("button", { name: /^Change SAMPLE TRANSIT from/ }).first().click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Category").selectOption({ label: "Gas" });
+  await dialog.getByLabel("Category", { exact: true }).selectOption({ label: "Gas" });
   await dialog.getByRole("button", { name: "Save Row" }).click();
   await expect(dialog).toBeHidden();
 

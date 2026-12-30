@@ -173,8 +173,8 @@ export function databaseClient(
         return builder;
       },
       /**
-       * Takes the forms the app sends: `column.eq.value`, `column.is.null`,
-       * `column.not.is.null`, and `and(...)` around a list of those.
+       * Takes the forms the app sends: `column.eq.value`, `column.neq.value`,
+       * `column.is.null`, `column.not.is.null`, and `and(...)` around a list of those.
        */
       or(filters: string) {
         function one(filter: string): string {
@@ -182,9 +182,11 @@ export function databaseClient(
           const value = rest.join(".");
           if (operator === "is" && value === "null") return `${column} is null`;
           if (operator === "not" && value === "is.null") return `${column} is not null`;
-          if (operator !== "eq") throw new Error(`Unsupported filter: ${operator}`);
+          if (operator !== "eq" && operator !== "neq") {
+            throw new Error(`Unsupported filter: ${operator}`);
+          }
           values.push(value);
-          return `${column}::text = $${values.length}`;
+          return `${column}::text ${operator === "eq" ? "=" : "<>"} $${values.length}`;
         }
         // Splits at commas outside parentheses, as Supabase's API reads the list.
         function parts(list: string): string[] {
