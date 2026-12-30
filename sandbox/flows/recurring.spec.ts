@@ -23,6 +23,7 @@ const DOMAINS = "SAMPLE FLOW DOMAINS";
 const GYM = "SAMPLE FLOW GYM";
 const MEALS = "SAMPLE FLOW MEALS";
 const CLOUD = "SAMPLE FLOW CLOUD";
+const GARAGE = "SAMPLE FLOW GARAGE";
 const MOBILE = "MUSTER FLOW MOBILFUNK";
 const CLUB = "MUSTER FLOW VEREIN";
 
@@ -237,6 +238,8 @@ for (const width of WIDTHS) {
       addCharges(GYM, [[105, 4200], [75, 4200], [45, 4200]], { category: "Health" });
       addCharges(MEALS, [[160, 6400], [130, 6400], [100, 6400]], { category: "Groceries" });
       addCharges(CLOUD, [[70, 300], [40, 300], [10, 300]]);
+      // It missed the payment 40 days ago, and came again after it.
+      addCharges(GARAGE, [[131, 2500], [101, 2500], [71, 2500], [10, 2500]], { category: "Housing" });
       await open(page);
 
       await expect(lineOf(group(page, "Needs a Look", width), GYM)).toContainText(/Expected .+, not charged/);
@@ -246,8 +249,9 @@ for (const width of WIDTHS) {
       await expect(cloud).toContainText("Not in the total");
       await expect(summary(page)).toContainText(/no type yet, so (it isn't|they aren't) counted\./);
       await expect(summary(page)).toContainText(/stopped charges? (isn't|aren't) counted\./);
-      // The gym's $504.00 alone.
-      expect(await readTotal(page)).toEqual({ charges: before.charges + 1, minor: before.minor + 50_400 });
+      await expect(lineOf(group(page, "Recurring", width), GARAGE)).toContainText("$300.00");
+      // The gym's $504.00 and the garage's $300.00.
+      expect(await readTotal(page)).toEqual({ charges: before.charges + 2, minor: before.minor + 80_400 });
       await expectNoSidewaysScroll(page);
       await picture(page, shotName("rec-05-missed", width));
     });

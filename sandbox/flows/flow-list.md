@@ -2834,7 +2834,7 @@ What the page says of a charge depends on the day, so these flows put rows of th
 
 ### REC-05 A missed charge, one that stopped, and one with no type
 
-- **Session**: Fake owner, with a $42.00 gym last charged 45 days ago, a $64.00 meal kit last charged 100 days ago, and $3.00 of storage that has no type yet, all monthly.
+- **Session**: Fake owner, with a $42.00 gym last charged 45 days ago, a $64.00 meal kit last charged 100 days ago, $3.00 of storage that has no type yet, and a $25.00 garage that missed one payment and came again 10 days ago, all monthly.
 - **Release**: Go-live.
 - **Changes**: Nothing, once it's done.
 - **Start**: `/recurring`.
@@ -2842,7 +2842,7 @@ What the page says of a charge depends on the day, so these flows put rows of th
 
 1. Read the summary, then the list.
 
-**Result**: the gym is under Needs a Look, with "Expected ..., not charged" and the date. The meal kit is muted under Stopped at the end, with "No charge since ..." and no yearly cost. The storage is under Recurring, says "Needs Review", which opens the Review Inbox, and "Not in the total". Only the gym's $504.00 is added to the total. The summary says that a stopped charge, and one with no type yet, aren't counted.
+**Result**: the gym is under Needs a Look, with "Expected ..., not charged" and the date. The meal kit is muted under Stopped at the end, with "No charge since ..." and no yearly cost. The storage is under Recurring, says "Needs Review", which opens the Review Inbox, and "Not in the total". The garage is under Recurring at $300.00 a year, as if it had missed nothing. Only the gym's $504.00 and the garage's $300.00 are added to the total. The summary says that a stopped charge, and one with no type yet, aren't counted.
 
 ### REC-06 A charge's rows in Transactions
 
