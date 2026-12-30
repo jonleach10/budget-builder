@@ -44,7 +44,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01 |
 | `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09 |
 | `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
@@ -1893,6 +1893,19 @@ What a save does to the form that sent it while it runs, and when its reply is l
 5. On Settings, delete a category with the connection held. Open the menu, let the save fail, and close the menu.
 
 **Result**: once the menu closes in step 3, the notice says the server can't be reached, with Undo still beside it. After Undo works, the notice says the rule was deleted and the rows are back in review, and the failure is gone. In step 4 the notice says how many more rows were sorted, and Sort the Rest is gone. In step 5 the notice says the server can't be reached, in view and with focus.
+
+### LATE-12 An edit taken back after its reply was lost
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, last month.
+- **Automated in**: `lostReplies.spec.ts`, at desktop width.
+
+1. Click Edit on the SAMPLE CINEMA row, enter a label, select Hide this row from totals, and click Save Row. Let the save be stored and lose its reply.
+2. In the same dialog, empty the label, clear Hide this row from totals, and click Save Row. Reload the page.
+
+**Result**: in step 1 the dialog stays open and says the server can't be reached. After step 2 the row is in the list, with no label. Both fields look as they did when the dialog opened, so the form sends them again only because it can't know what was stored.
 
 ## When something crashes
 
