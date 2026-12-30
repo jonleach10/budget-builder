@@ -135,6 +135,10 @@ export function EnterBalanceDialog({
             onChange={change}
             className="md:grid-cols-2"
           />
+          <p className="text-caption text-muted-foreground">
+            Import the latest statement first, or earlier month-ends can be wrong. A balance for
+            today counts as the one at the end of the day.
+          </p>
           <div role="status" className="empty:absolute">
             {replaced !== undefined && (
               <p className="flex items-start gap-2 text-caption text-foreground">
