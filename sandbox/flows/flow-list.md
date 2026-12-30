@@ -454,7 +454,7 @@ A lost connection still says "The server can't be reached. Check your connection
 1. Change the amount for Groceries straight away. Wait until the code has loaded, then click Save Budget. Reload.
 2. Change it again without saving, and go to the previous month.
 
-**Result**: in step 1 the amount stays, and the reload shows it saved. In step 2 the other month shows its own amount.
+**Result**: in step 1 the amount stays, the save sends it and no other, and the reload shows it saved. In step 2 the other month shows its own amount.
 
 ## Accounts
 

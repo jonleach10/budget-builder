@@ -55,7 +55,11 @@ for (const width of WIDTHS) {
 
       await loadTheCode();
       await expect(amount).toHaveValue(typed);
+      const save = page.waitForRequest((request) => request.method() === "POST");
       await page.getByRole("button", { name: "Save Budget" }).filter({ visible: true }).click();
+      // The other amounts stay out of the save, which could undo another device's change.
+      const amounts: unknown = JSON.parse((await save).postData() ?? "[]").at(-1);
+      expect(Object.values(amounts as object)).toEqual([typed]);
       await expect(page.getByText("Budget saved.")).toBeVisible();
       await picture(page, shotName("bud-10-saved", width));
       await page.reload({ waitUntil: "networkidle" });
