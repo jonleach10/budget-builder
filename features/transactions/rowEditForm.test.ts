@@ -77,11 +77,13 @@ describe("needsReload, when the page can't show what was stored", () => {
   it("is for a reimbursement that was sent as another type and is put back", () => {
     expect(needsReload(stored, stored, { type: "income" })).toBe(true);
     expect(needsReload(stored, stored, { type: null })).toBe(true);
+    // Other payments were sent, and the form shows the first ones again.
+    expect(needsReload(stored, stored, { type: "reimbursement" })).toBe(true);
   });
 
   it("isn't for a type that wasn't sent, another type now, or payments chosen since", () => {
     expect(needsReload(stored, stored, { label: "Sam" })).toBe(false);
-    expect(needsReload(stored, stored, { type: "reimbursement" })).toBe(false);
+    expect(needsReload(stored, withFormType(stored, ""), { type: "income" })).toBe(false);
     expect(needsReload(stored, withFormType(stored, "income"), { type: "income" })).toBe(false);
     expect(needsReload(stored, { ...stored, payments: PAYMENTS }, { type: "income" })).toBe(false);
     expect(needsReload(rowForm(MONEY_IN), stored, { type: "income" })).toBe(false);
