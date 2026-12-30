@@ -1,10 +1,18 @@
 import { isStoredId } from "@/features/import/storedTransactions";
 import { cleanLabel } from "@/features/transactions/rowEdits";
+import {
+  isRowTrip,
+  isSameTrip,
+  toRowTrip,
+  toStoredTrip,
+  type RowTrip,
+} from "@/features/trips/rowTrip";
 import type { ActionResult } from "@/lib/actionResult";
 import { inPositionOrder } from "@/lib/ordering";
 import { checkSplit } from "./checkSplit";
 import type { PartToSave } from "./splitForm";
 import type { PartToStore, SplitRefusal, SplitRow, SplitStore, Trip } from "./splitStore";
+import { tripForNewPart } from "./storedTrips";
 
 /**
  * Which split the form opened with: its parts' IDs in order, or null for a row
@@ -12,7 +20,15 @@ import type { PartToStore, SplitRefusal, SplitRow, SplitStore, Trip } from "./sp
  */
 export type ShownSplit = readonly string[] | null;
 
-export type SplitSave = { parts: readonly PartToSave[]; shown: ShownSplit };
+export type SplitSave = {
+  parts: readonly PartToSave[];
+  shown: ShownSplit;
+  /**
+   * The trip the row itself was in when a first split's form read it, null for none.
+   * Left out for a row that's split, and until the trips are read.
+   */
+  rowTrip?: RowTrip | null;
+};
 
 type Failure = Extract<ActionResult, { ok: false }>;
 
@@ -23,6 +39,9 @@ const NOT_REMOVED = failure("The split wasn't removed. Try again.");
 const ROW_GONE = failure("This row no longer exists. Reload the page to see the current rows.");
 const CHANGED = failure(
   "Nothing was saved, because this row's split has changed since you opened it. Open the row on Transactions to see it.",
+);
+const ROW_TRIP_CHANGED = failure(
+  "Nothing was saved, because this row's trip has changed since you opened it. Open the row on Transactions to see its trip.",
 );
 
 const REFUSED: Record<Exclude<SplitRefusal, "row-gone">, Failure> = {
@@ -40,6 +59,9 @@ const REFUSED: Record<Exclude<SplitRefusal, "row-gone">, Failure> = {
   "category-gone": failure(
     "The split wasn't saved, because a category you selected no longer exists. Reload the page, then try again.",
   ),
+  "trip-gone": failure(
+    "The split wasn't saved, because the trip or trip category of a part no longer exists. Reload the page, then try again.",
+  ),
 };
 
 /** More than any bill has, so a request can't store a list without end. */
@@ -49,9 +71,10 @@ const isIdOrNull = (value: unknown) => value === null || isStoredId(value);
 
 function isAcceptedPart(part: PartToSave): boolean {
   if (typeof part !== "object" || part === null) return false;
-  const { storedId, amountMinor, type, categoryId, name } = part;
+  const { storedId, amountMinor, type, categoryId, name, trip } = part;
   return (
     isIdOrNull(storedId) &&
+    (trip === undefined || isRowTrip(trip)) &&
     Number.isSafeInteger(amountMinor) &&
     typeof name === "string" &&
     (type === "spending" ? isStoredId(categoryId) : type === "personal" && categoryId === null)
@@ -65,8 +88,9 @@ function isAcceptedShown(shown: unknown): shown is ShownSplit {
 /** A server action can be sent anything, so this checks more than the types do. */
 function isAcceptedSave(id: string, save: SplitSave): boolean {
   if (!isStoredId(id) || typeof save !== "object" || save === null) return false;
-  const { parts, shown } = save;
+  const { parts, shown, rowTrip } = save;
   if (!isAcceptedShown(shown) || !Array.isArray(parts)) return false;
+  if (rowTrip !== undefined && !isRowTrip(rowTrip)) return false;
   if (parts.length > MOST_PARTS || !parts.every(isAcceptedPart)) return false;
 
   // Two parts can't both be the stored one, or its trip would count twice.
@@ -93,50 +117,42 @@ function contentOf({ amountMinor, type, categoryId, name }: PartToSave): PartCon
   };
 }
 
+/** Whether a stored part is what this one asks for. One sent without a trip asks for none in particular. */
+function isStoredAs(wanted: PartToSave, part: SplitRow["parts"][number]): boolean {
+  const { amount_minor, type, category_id, note } = contentOf(wanted);
+  return (
+    part.amount_minor === amount_minor &&
+    part.type === type &&
+    part.category_id === category_id &&
+    (part.note ?? null) === note &&
+    (wanted.trip === undefined || isSameTrip(wanted.trip, toRowTrip(part)))
+  );
+}
+
 /** Whether the row already holds these parts, as it does when a save's reply was lost. */
-function holds({ type, parts }: SplitRow, wanted: readonly PartContent[]): boolean {
+function holds({ type, parts }: SplitRow, wanted: readonly PartToSave[]): boolean {
   const stored = inPositionOrder(parts);
   return (
     type === "split" &&
     stored.length === wanted.length &&
-    wanted.every(({ amount_minor, type: partType, category_id, note }, index) => {
-      const part = stored[index];
-      return (
-        part.amount_minor === amount_minor &&
-        part.type === partType &&
-        part.category_id === category_id &&
-        (part.note ?? null) === note
-      );
-    })
+    wanted.every((part, index) => isStoredAs(part, stored[index]))
   );
 }
 
-function sharedBy<Key extends keyof Trip>(parts: readonly Trip[], key: Key): string | null {
-  const [first] = parts;
-  return first !== undefined && parts.every((part) => part[key] === first[key])
-    ? first[key]
-    : null;
-}
-
-/** The trip a new part gets: the row's own, or the one its parts share. */
-function tripForNew(row: SplitRow): Trip {
-  const holders: readonly Trip[] = row.type === "split" ? row.parts : [row];
-  const trip_id = sharedBy(holders, "trip_id");
-  return {
-    trip_id,
-    trip_category_id: trip_id === null ? null : sharedBy(holders, "trip_category_id"),
-  };
-}
-
-/** Every part with its trip: a stored one keeps its own, whatever else changed about it. */
+/**
+ * Every part with both its trip fields: the trip the form showed. A save made before
+ * the form knew the trips names none, and then a stored part keeps its own, whatever
+ * else changed about it, and a new one gets `tripForNewPart`.
+ */
 function withTrips(row: SplitRow, parts: readonly PartToSave[]): PartToStore[] {
   const stored = new Map<string, Trip>(
     row.type === "split" ? row.parts.map((part) => [part.id, part]) : [],
   );
-  const fallback = tripForNew(row);
+  const fallback = toStoredTrip(tripForNewPart(row));
   return parts.map((part) => {
     const own = part.storedId === null ? undefined : stored.get(part.storedId);
-    const { trip_id, trip_category_id } = own ?? fallback;
+    const { trip_id, trip_category_id } =
+      part.trip === undefined ? (own ?? fallback) : toStoredTrip(part.trip);
     return { ...contentOf(part), trip_id, trip_category_id };
   });
 }
@@ -165,8 +181,12 @@ export async function saveSplit(
   if (row === "failed") return NOT_SAVED;
   if (row === "missing") return ROW_GONE;
 
-  if (holds(row, save.parts.map(contentOf))) return { ok: true };
+  if (holds(row, save.parts)) return { ok: true };
   if (!isSameSplit(shownNow(row), save.shown)) return CHANGED;
+  // The parts name the trip the form showed, which would undo another tab's choice.
+  if (save.rowTrip !== undefined && !isSameTrip(save.rowTrip, toRowTrip(row))) {
+    return ROW_TRIP_CHANGED;
+  }
 
   const { currency } = row;
   const { problem } = checkSplit(

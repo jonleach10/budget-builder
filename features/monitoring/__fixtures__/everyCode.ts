@@ -80,6 +80,7 @@ const DATABASE = {
   "add-rule": true,
   "add-trip": true,
   "add-trip-category": true,
+  "add-trip-rows": true,
   "change-category": true,
   "change-review-rows": true,
   "change-row": true,

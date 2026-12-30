@@ -35,22 +35,22 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 
 | Route | Screen | Flows |
 | --- | --- | --- |
-| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, AUTH-10, NAV-03, ERR-14 |
+| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, AUTH-10, AUTH-11, NAV-03, ERR-14 |
 | `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, AUTH-10, NAV-03, ERR-14 |
 | `/login/mfa/setup` | Set Up Authenticator | AUTH-05, AUTH-07, AUTH-08, NAV-03 |
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-06, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
-| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04 |
-| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-08, EMPTY-01, CTY-06, RMB-02, SPL-01 |
-| `/trips/{trip}` | The trip's name | TRP-01 to TRP-07 |
+| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09 to TRP-11 |
+| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-11, EMPTY-01, CTY-06, RMB-02, SPL-01 |
+| `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05, TRP-09 to TRP-11 |
 | `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-10, SPL-08, SPL-12, TRP-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
-| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, OVR-05, SET-01 to SET-10, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13, SPL-07 |
+| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, OVR-05, SET-01 to SET-10, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09 to LATE-11, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13, SPL-07 |
 | `/test-error` | Test Error, which no screen links to | ERR-03, ERR-05, ERR-09 |
 | Any other address | Page Not Found | NAV-02, ERR-09, SEC-01 |
 
@@ -194,6 +194,19 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 **Result**: step 2 stores nothing and says "This change wasn't saved, because you're logged out. Log in, then try again here.", with a Log In button. Back Up says "No file was made, because you're logged out. Log in, then try the backup again.", with the same button. The name stays in the field, and the address stays `/settings`. Step 4 adds the category.
 
 A lost connection still says "The server can't be reached. Check your connection and try again." (AUTH-09).
+
+### AUTH-11 Type before Log In has loaded
+
+- **Session**: Logged out.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/login`, on a connection slow enough that the page shows before its code has loaded.
+- **Automated in**: `earlyTyping.spec.ts`, which holds the code back.
+
+1. Type the email and the password straight away. Wait until the code has loaded, then click Log In.
+2. Open `/login` again. Type both, and press Return before the code has loaded.
+
+**Result**: in step 1 both stay, and Enter Code opens. In step 2 the page loads again, and neither the email nor the password is in the address.
 
 ## Moving around
 
@@ -437,13 +450,13 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Automated in**: `budgetSaves.spec.ts`. The first step runs at phone width and the others at desktop width. Step 6's message is checked at both.
 
 1. On next month, copy the amounts in the second window. In the first, still blank, enter an amount for Dining and click Save Budget. Reload it.
-2. On another month with no budget, do the same, but first type a digit in Groceries in the first window and delete it.
+2. On another month with no budget, do the same, but first type a digit in Groceries in the first window and delete it. Press Enter in Dining to save. Then change Dining, press Enter, click back into it before the save is done, and once it is, type the first amount again and press Enter.
 3. On a month with a budget, change Groceries and save in the second window. In the first, change Dining and save. Reload it.
 4. On another month with a budget, change Groceries and save in the second window. In the first, change Groceries to a different amount and save. Reload it.
 5. On another month with a budget, clear Gas and save. Reload the page.
 6. Add a category, Pets, in Settings in the second window. In the first, open last month in the Germany view and enter 50 for Pets. Delete Pets in the second window. In the first, change Groceries and click Save Budget, then click it again. Reload the page.
 
-**Result**: a save changes only the amounts edited on that page. Steps 1 and 2 keep every copied amount and store the new one for Dining. Step 3 keeps both changes. Step 4 keeps the amount saved last, with no warning. Step 5 shows Gas as 0.00. In step 6, the first save says "The budget wasn't saved. Try again.", Pets leaves the page, and a message says "Pets was deleted, so the amount typed for it (50) isn't saved." The second save stores Groceries, and the message goes.
+**Result**: a save changes only the amounts edited on that page. Steps 1 and 2 keep every copied amount and store the new one for Dining. After the first Enter in step 2, the notice has focus, so it's in view. After the second, the field that was clicked keeps it, and takes what's typed. Step 3 keeps both changes. Step 4 keeps the amount saved last, with no warning. Step 5 shows Gas as 0.00. In step 6, the first save says "The budget wasn't saved. Try again.", Pets leaves the page, and a message says "Pets was deleted, so the amount typed for it (50) isn't saved." The second save stores Groceries, and the message goes.
 
 ### BUD-09 Type during a save or before a copy
 
@@ -460,7 +473,20 @@ A lost connection still says "The server can't be reached. Check your connection
 5. On a US month with no budget, enter an amount for Groceries and click Save Budget. While it saves, empty Groceries again, then cut the connection so the save fails. Reconnect. Copy the month's amounts in a second window. In the first, enter an amount for Dining and save. Reload it.
 6. On another US month with no budget, enter an amount for Dining and click Save Budget. While it saves, copy the month's amounts in a second window. In the first, type a digit in Groceries and delete it, and change Shopping. When the save is done, save again and reload.
 
-**Result**: after step 1's notice says "Budget saved.", Groceries and Dining still show what was typed last, Gas shows its saved amount, and the Total counts only what was saved. Step 2 stores the rest. After step 3, Groceries still shows the typed amount, and the other categories show the copied ones. Step 4 stores the typed amount. Steps 5 and 6 keep the copied Groceries amount and store Dining. Step 6 also stores the typed Shopping amount. In step 6, the Copy button is gone while the save runs.
+**Result**: after step 1's notice says "Budget saved.", Groceries and Dining still show what was typed last, Gas shows its saved amount, and the Total counts only what was saved. Step 2 stores the rest. After step 3, Groceries still shows the typed amount, and the other categories show the copied ones. Step 4 stores the typed amount. In step 5, the message about the lost connection has focus, though Groceries was being edited. Steps 5 and 6 keep the copied Groceries amount and store Dining. Step 6 also stores the typed Shopping amount. In step 6, the Copy button is gone while the save runs.
+
+### BUD-10 Type an amount before the page has loaded
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: One amount, and puts it back.
+- **Start**: `/budget`, on a connection slow enough that the page shows before its code has loaded.
+- **Automated in**: `earlyTyping.spec.ts`, which holds the code back.
+
+1. Change the amount for Groceries straight away. Wait until the code has loaded, then click Save Budget. Reload.
+2. Change it again without saving, and go to the previous month.
+
+**Result**: in step 1 the amount stays, and the reload shows it saved. In step 2 the other month shows its own amount.
 
 ## Accounts
 
@@ -987,7 +1013,7 @@ These flows run as the second user, in this order, because each builds on the ac
 1. Look at the list.
 2. Click Previous month, then Next month.
 
-**Result**: the subtitle says how many rows are in the month. Rows are newest first, with Date, Description, Account, Type, Category and Amount, and an Edit button. A row that needs review shows Needs Review. A paired transfer shows Paired. A foreign purchase shows the amount charged with the original amount under it. On a phone, rows are cards with the same facts.
+**Result**: the subtitle says how many rows are in the month. Rows are newest first, with Date, Description, Account, Type, Category and Amount, and an Edit button. A row that needs review shows Needs Review. A paired transfer shows Paired. A foreign purchase shows the amount charged with the original amount under it. Beside Edit is a checkbox, which TRP-11 uses. On a phone, rows are cards with the same facts.
 
 ### TXN-02 Filter a month
 
@@ -1834,7 +1860,7 @@ What a save does to the form that sent it while it runs, and when its reply is l
 5. Do the same again, but in step 2 open Change on one of the other group's rows and start typing a label.
 6. On a phone, open Change on one of the other group's rows, let the accept fail behind it, then click Save Row. Do it again with Cancel.
 
-**Result**: in step 3 the notice says the rows were saved, and the other group stays open with its category. In step 4 the notice starts with the refused group's name, the group is back in the list, and the other one stays open with its category. In step 5 the notice shows behind the dialog, and typing goes on where it was. In step 6 the page shows the refused group's message once the dialog closes, not that the row was saved. The next row saved replaces it.
+**Result**: in step 3 the notice says the rows were saved and has focus, and the other group stays open with its category. In step 4 the notice starts with the refused group's name, the group is back in the list, and the other one stays open with its category. In step 5 the notice shows behind the dialog, and typing goes on where it was. In step 6 the page shows the refused group's message once the dialog closes, not that the row was saved. The next row saved replaces it.
 
 ### LATE-04 A category rename that's saving
 
@@ -1861,8 +1887,9 @@ What a save does to the form that sent it while it runs, and when its reply is l
 1. Type a name and click Add Category, with the connection held.
 2. Type another name, then let the reply arrive.
 3. Add a third name and leave the field alone.
+4. Delete the first and the third category, one at a time.
 
-**Result**: in step 2 the first category is listed and the field keeps the second name. In step 3 the field empties. ACT-02 checks the same on Add Your Accounts.
+**Result**: in step 2 the first category is listed and the field keeps the second name. In step 3 the field empties. In step 4 each notice has focus, because the owner hasn't gone on to a text field since the click. ACT-02 checks the same on Add Your Accounts.
 
 ### LATE-06 Saving again after a save with no answer
 
@@ -1940,6 +1967,32 @@ What a save does to the form that sent it while it runs, and when its reply is l
 5. On Settings, delete a category with the connection held. Open the menu, let the save fail, and close the menu.
 
 **Result**: once the menu closes in step 3, the notice says the server can't be reached, with Undo still beside it. After Undo works, the notice says the rule was deleted and the rows are back in review, and the failure is gone. In step 4 the notice says how many more rows were sorted, and Sort the Rest is gone. In step 5 the notice says the server can't be reached, in view and with focus.
+
+### LATE-11 The next category typed while one is deleted
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: adds one category, then deletes it.
+- **Start**: `/settings`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Add a category, then click its Delete, with the connection held.
+2. Start typing another name in New Category, let the reply arrive, and type on.
+
+**Result**: the notice says the category was deleted, and the field has everything that was typed. The notice takes focus only when the owner hasn't gone on to a text field since the click, as in LATE-05. A failure always takes it, as in BUD-09.
+
+### LATE-12 An edit taken back after its reply was lost
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, last month.
+- **Automated in**: `lostReplies.spec.ts`, at desktop width.
+
+1. Click Edit on the SAMPLE CINEMA row, enter a label, select Hide this row from totals, and click Save Row. Let the save be stored and lose its reply.
+2. In the same dialog, empty the label, clear Hide this row from totals, and click Save Row. Reload the page.
+
+**Result**: in step 1 the dialog stays open and says the server can't be reached. After step 2 the row is in the list, with no label. Both fields look as they did when the dialog opened, so the form sends them again only because it can't know what was stored.
 
 ## When something crashes
 
@@ -2468,7 +2521,7 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 2. Rename its second part and lower its amount to 14.99. Click Add What's Left and type Musicbox Family. Click Save Split.
 3. Click Edit Split... on the row, then Remove Split... and Remove Split.
 
-**Result**: in step 1 the form opens with the stored parts and suggests none, with focus on Cancel. In step 2 the typed name brings its category from the other bill. Both dialogs close, and a notice says the split was saved. The renamed part is still in its trip, and no other part is in one. In step 3 a question says that the 4 parts go, with their labels and categories, and that the row goes back to the Review Inbox. The row is then Spending with no category.
+**Result**: in step 1 the form opens with the stored parts and suggests none, with focus on Cancel. The second part shows its trip, and the others show No Trip. In step 2 the typed name brings its category from the other bill. Both dialogs close, and a notice says the split was saved. The renamed part is still in its trip, and no other part is in one. In step 3 a question says that the 4 parts go, with their labels and categories, and that the row goes back to the Review Inbox. It also says that the row won't be in a trip, because the parts aren't all in the same one. The row is then Spending with no category.
 
 ### SPL-12 Split a row in the Review Inbox
 
@@ -2496,7 +2549,7 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 3. With the row not split again, fill in the form, lose the reply to Save Split, and click it again.
 4. With the row not split again, fill in the form. Split the row in the sandbox's database, as another tab would, and click Save Split twice.
 
-**Result**: in step 1 the form can be used while it says it's looking at earlier bills. What was typed stays and gets its category, and the other purchases are only offered. In step 2 the form says that earlier bills can't be loaded and that the row can still be split by hand, and the split is saved. In step 3 the form stays open and says the server can't be reached. The second click closes it, and the parts are the ones stored the first time. In step 4 the save is refused both times, because the split has changed since the form opened. The other tab's parts are untouched, and opening the form again shows them.
+**Result**: in step 1 the form can be used while it says it's looking at earlier bills, and that every part gets the row's trip. What was typed stays and gets its category, and the other purchases are only offered. In step 2 the form says that earlier bills and trips can't be loaded, that the row can still be split by hand, and that every part gets the row's trip. The split is saved. In step 3 the form stays open and says the server can't be reached. The second click closes it, and the parts are the ones stored the first time. In step 4 the save is refused both times, because the split has changed since the form opened. The other tab's parts are untouched, and opening the form again shows them.
 
 ### SPL-14 A payment that was paid back
 
@@ -2512,11 +2565,11 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 
 ## Trips
 
-TRP-01 makes its trip on the screens. The others put theirs straight into the sandbox's database, to check one thing at a time. Which trip a row is in goes there too, because no screen can choose it yet.
+TRP-01 makes its trip on the screens. The others put theirs straight into the sandbox's database, to check one thing at a time, and the rows that are in them too. TRP-09 chooses the trips of a split row's parts on the screen, TRP-10 a whole row's, and TRP-11 several rows' at once.
 
 ### TRP-01 A trip across months and countries
 
-- **Session**: Fake owner, with five rows made for this check and TRP-02 to TRP-08, and taken out after each: a $600.00 flight in one month, then a €500.00 hotel at 1.08, a $200.00 dinner and a €40.00 train at 1.10 in the next, and $100.00 a friend paid back for the dinner a month later.
+- **Session**: Fake owner, with five rows made for this check and TRP-02 to TRP-10, and taken out after each: a $600.00 flight in one month, then a €500.00 hotel at 1.08, a $200.00 dinner and a €40.00 train at 1.10 in the next, and $100.00 a friend paid back for the dinner a month later.
 - **Release**: Go-live.
 - **Changes**: Nothing, once it's done.
 - **Start**: `/trips`.
@@ -2628,6 +2681,52 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 3. Open Trips.
 
 **Result**: in step 2 Budget stays open, and the reply doesn't bring the new trip's page. Step 3 lists the trip once.
+
+### TRP-09 Put the parts of a split in trips
+
+- **Session**: Fake owner, with TRP-01's trip and a second trip, Sample City Trip, both with nothing in them.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/budget`, 48 months ago.
+- **Automated in**: `trips.spec.ts`, at both widths.
+
+1. Look at the month's total on Budget. On Transactions, click Edit on the $600.00 flight, then Split... Enter Seats and 450, and select a category, the trip and its category Flights. Click Add What's Left, select a category, and click Save Split.
+2. Open the trip. Click Edit on Seats, then Edit Split... Select the second trip for Seats, then the first one again. Select the first trip for the other part too, and click Save Split.
+3. In the same way, move the other part to the second trip.
+4. In the same way, select No Trip for the other part. Look at Budget again.
+
+**Result**: in step 1 the new part shows No Trip, because the row is in none, and it's saved in none. In step 2 the trip category goes when the trip changes, and is No Trip Category when the first trip is selected again. The trips spent $450.00 and $0.00 after step 1, $600.00 and $0.00 after step 2, $450.00 and $150.00 after step 3, and $450.00 and $0.00 after step 4. The trip's own page follows each save at once. Budget shows $600.00 for the month before step 1 and after step 4. Nothing scrolls sideways.
+
+### TRP-10 Put a whole row in a trip
+
+- **Session**: Fake owner, with TRP-01's trip and a second trip, Sample City Trip, which has no trip categories. Both have nothing in them.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/budget`, 48 months ago.
+- **Automated in**: `trips.spec.ts`, at both widths.
+
+1. Look at the month's total on Budget. On Transactions, click Edit on the $600.00 flight. Select the trip and its category Flights, and click Save Row.
+2. Open the trip. Click Edit on the flight, select the second trip, and click Save Row.
+3. Open the second trip and click Edit on the flight. Put it back in the first trip in the sandbox's database, as another tab would. Select No Trip and click Save Row, then Cancel.
+4. Open the first trip. Click Edit on the flight, select No Trip, and click Save Row. Look at Budget again.
+
+**Result**: in step 1 Trip Category can't be used until a trip is selected. In step 2 the form opens with the trip and Flights. It then says that saving moves the row out of the first trip, and that the second has no trip categories. The first trip is empty as soon as it's saved. In step 3 nothing is saved, and the form stays open and says that the row's trip has changed. The trips spent $600.00 and $0.00 after step 1, $0.00 and $600.00 after step 2, $600.00 and $0.00 after step 3, and $0.00 each after step 4. Budget shows $600.00 for the month before step 1 and after step 4. Nothing scrolls sideways.
+
+### TRP-11 Put several rows in a trip at once
+
+- **Session**: Fake owner, with four rows made for this check and taken out after it: $58.40, $41.20 and $52.00 of Spending, and $30.00 split into $20.00 of snacks and $10.00 that's Personal. Sample Coast Trip holds the $58.40. Sample City Trip has one trip category, Errands, and no rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/budget`, 45 months ago.
+- **Automated in**: `tripBulk.spec.ts`, at both widths.
+
+1. Look at the month's total on Budget and at the trips' totals. On Transactions, select the $52.00 row's checkbox, then click Clear. Select it again, click Previous month, then Next month.
+2. Select the checkboxes of the three rows that aren't split, and scroll to the end.
+3. Type part of one row's name in Search this month, then clear the search.
+4. Click Add to Trip... Select the second trip and its category Errands, and click Add to Trip. Look at the trips and at Budget again.
+5. On Transactions, select the $41.20 and the $52.00 row, and click Add to Trip... Take the $41.20 row out of its trip in the sandbox's database, as another tab would. Select the first trip and click Add to Trip. Look at the trips and at Budget again.
+
+**Result**: the split row's checkbox can't be used. In step 1 a bar at the foot of the screen says "1 row selected", and it goes both times. In step 2 it says "3 rows selected", and it's below the last row. In step 3 it says "1 row selected" while the search hides the other two, then 3 again. In step 4 the dialog lists the three rows, says that one is in the first trip now and that adding moves it, and counts $151.60. It can't be saved until a trip is selected. After it, Transactions says "3 rows added to Sample City Trip." and nothing is selected. In step 5 one row is added, and the notice says that the other wasn't, because its trip has changed. The trips spent $58.40 and $0.00 before step 1, $0.00 and $151.60 after step 4, and $52.00 and $58.40 after step 5. Budget shows $171.60 for the month each time. Nothing scrolls sideways.
 
 ## A user with no rows
 

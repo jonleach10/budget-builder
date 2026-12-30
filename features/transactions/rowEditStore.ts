@@ -2,7 +2,30 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Reporter } from "@/features/monitoring/reporter";
 import { changedRows } from "@/lib/actionResult";
 import { DatabaseError, type DatabaseOperation } from "@/lib/databaseError";
-import type { RowEditStore, RowState } from "./rowEdits";
+import type { RowEditStore, RowState, RowWrite } from "./rowEdits";
+
+const missingKey = (key: string) =>
+  `insert or update on table "transactions" violates foreign key constraint "${key}"`;
+
+/** What the database says when the chosen trip, or its category, was deleted. It holds no row data. */
+const TRIP_GONE: readonly unknown[] = [
+  missingKey("transactions_trip_fkey"),
+  missingKey("transactions_trip_category_fkey"),
+];
+
+/** A trip that's gone is the owner's to put right, so a store that sees this doesn't report it. */
+export function isTripGone(error: { message: string } | null): boolean {
+  return error !== null && TRIP_GONE.includes(error.message);
+}
+
+function rowWrite(
+  reply: { data: readonly unknown[] | null; error: { message: string } | null },
+  report: Reporter,
+): RowWrite {
+  return isTripGone(reply.error)
+    ? "trip-gone"
+    : changedRows(reply, "change-row", report);
+}
 
 /**
  * Asks the writes to rows in review to give back the rows they changed, in these
@@ -25,7 +48,7 @@ export function rowEditStore(
     async read(id) {
       const { data, error } = await client
         .from("transactions")
-        .select("type, category_id, transfer_pair_id")
+        .select("type, category_id, transfer_pair_id, trip_id, trip_category_id")
         .eq("id", id);
       if (error || data === null) {
         report(new DatabaseError("read-row"));
@@ -55,7 +78,7 @@ export function rowEditStore(
           ? row.is("transfer_pair_id", null)
           : row.eq("transfer_pair_id", pairId)
       ).select("id");
-      return changedRows({ data, error }, "change-row", report);
+      return rowWrite({ data, error }, report);
     },
 
     async updateAsShown(id, shown, changes) {
@@ -66,12 +89,19 @@ export function rowEditStore(
           : row.eq("transfer_pair_id", shown.transfer_pair_id);
       const typed =
         shown.type === null ? paired.is("type", null) : paired.eq("type", shown.type);
-      const { data, error } = await (
+      const sorted =
         shown.category_id === null
           ? typed.is("category_id", null)
-          : typed.eq("category_id", shown.category_id)
-      ).select("id");
-      return changedRows({ data, error }, "change-row", report);
+          : typed.eq("category_id", shown.category_id);
+      // Any trip will do when the edit doesn't name one.
+      const inTrip =
+        shown.trip_id === undefined
+          ? sorted
+          : shown.trip_id === null
+            ? sorted.is("trip_id", null)
+            : sorted.eq("trip_id", shown.trip_id);
+      const { data, error } = await inTrip.select("id");
+      return rowWrite({ data, error }, report);
     },
 
     /**
