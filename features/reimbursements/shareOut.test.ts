@@ -150,6 +150,21 @@ describe("shareOut", () => {
     });
   });
 
+  it("shares euros back at their own rate, over dollars and euros", () => {
+    // 250.00 USD at 1.25 needs 200.00 EUR, the same as the euro payment.
+    const dollars = payment("dollars", { postedOn: "2026-10-05", minor: -25000 });
+    const euros = payment("euros", { postedOn: "2026-10-06", minor: -20000, currency: "EUR", rate: "1.25" });
+    const friend = reimbursement("friend", { postedOn: "2026-10-20", minor: 10000, currency: "EUR", rate: "1.25" });
+
+    expect(shared(friend, [dollars, euros])).toEqual({
+      parts: [5000, 5000],
+      countedOff: [6250, 5000],
+      left: { minor: 0, currency: "EUR" },
+      counted: [-18750, -15000],
+      combined: -37500,
+    });
+  });
+
   type Side = [minor: number, currency: "USD" | "EUR", rate: string];
 
   it.each<[string, Side, Side, number, number, number]>([
@@ -248,18 +263,26 @@ describe("shareOut", () => {
   });
 
   it("shares amounts whose product is past what a number holds exactly", () => {
-    const payments = ["a", "b"].map((id) => ({
+    // The payments add up to 2^52, and 9/16 of that came back. The shares are
+    // 896.6875 at the end of the large one, then 0.5625 and 6.75. The two cents
+    // still to give go to 0.75 and 0.6875. In plain numbers the large product
+    // loses its last digits, its 0.6875 reads as 0.5, and 0.5625 gets the cent.
+    const payments = (
+      [["large", 4_503_599_627_370_483], ["one", 1], ["twelve", 12]] as const
+    ).map(([id, minor]) => ({
       id,
       postedOn: "2026-10-05",
-      room: usd(4_000_000_000_000_001),
+      room: usd(minor),
       rate: "1",
     }));
 
-    expect(
-      shareOut(usd(4_000_000_000_000_001), "1", payments).links.map(
-        ({ amountMinor }) => amountMinor,
-      ),
-    ).toEqual([2_000_000_000_000_001, 2_000_000_000_000_000]);
+    expect(shareOut(usd(2_533_274_790_395_904), "1", payments)).toEqual({
+      links: [
+        { paymentId: "large", amountMinor: 2_533_274_790_395_897, countedMinor: 2_533_274_790_395_897 },
+        { paymentId: "twelve", amountMinor: 7, countedMinor: 7 },
+      ],
+      leftOver: usd(0),
+    });
   });
 
   it.each([

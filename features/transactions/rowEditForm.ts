@@ -109,6 +109,22 @@ export function editFrom(start: RowForm, form: RowForm): RowEdit {
 }
 
 /**
+ * Every field this dialog has `sent`, as it's now, for when a reply was lost and the
+ * page can't show what those saves stored. A field that was put back then has to go
+ * again.
+ */
+export function sentAgain(sent: RowEdit, { label, hidden, type, categoryId }: RowForm): RowEdit {
+  const isSorted = "type" in sent || "categoryId" in sent;
+  return {
+    ...("label" in sent ? { label } : {}),
+    ...("hidden" in sent ? { hidden } : {}),
+    ...(isSorted && type !== "reimbursement"
+      ? { type: type === "" ? null : type, categoryId: categoryId === "" ? null : categoryId }
+      : {}),
+  };
+}
+
+/**
  * What to save the row with as a reimbursement, or null when it isn't one or
  * nothing about that changed. Its links are null when the form holds no payments,
  * which isn't the same as payments the owner cleared.
@@ -123,6 +139,21 @@ export function reimbursementFrom(
     links: form.payments?.links ?? null,
     edit: { ...editFrom(start, form), ...(form.hidden ? { hidden: true } : {}) },
   };
+}
+
+/**
+ * Whether the form is back at a stored reimbursement after it sent another type, when
+ * the page can't show what that save stored. Making the row one again would replace its
+ * payments, and the form doesn't have them, so only a reload can tell.
+ */
+export function needsReload(start: RowForm, form: RowForm, sent: RowEdit): boolean {
+  return (
+    form.type === "reimbursement" &&
+    form.payments === undefined &&
+    start.type === "reimbursement" &&
+    sent.type !== undefined &&
+    sent.type !== "reimbursement"
+  );
 }
 
 /**
