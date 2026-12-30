@@ -177,6 +177,11 @@ for (const width of WIDTHS) {
 
       // A day to come is refused beside the date, and nothing is stored.
       await enter.click();
+      await expect(dialog).toContainText(
+        "Import the latest statement first, or earlier month-ends can be wrong. A balance for today counts as the one at the end of the day.",
+      );
+      // A phone's number keypad can't type a balance below zero, so it isn't asked for.
+      await expect(dialog.getByLabel("Amount")).not.toHaveAttribute("inputmode");
       await fillBalance(dialog, dayAfterTomorrow(), "9700");
       await dialog.getByRole("button", { name: "Save Balance" }).click();
       await expect(dialog).toContainText("That date is after today. Enter today or an earlier date.");

@@ -1729,7 +1729,7 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 5. Open the Overview in Germany for last month.
 6. Back on Settings, click Delete on the entry, then Cancel. Tab to it, press Enter, and press Enter on Delete Balance.
 
-**Result**: step 1 says beside the date "That date is after today. Enter today or an earlier date." and stores nothing. In step 2 that goes as the date changes, and after it a message in the section says the balance is saved, and the account shows it as today's. In step 3 the dialog says the day already has a balance of €9,700.00 and that saving replaces it, before it does, and the message after names both amounts. In step 4 the keyboard is in Date, and the 10th is refused beside the date, because it has a balance. Correct Balance shows the old day and amount beside the new ones, and the message says what changed. Step 5 shows €9,720.00, dated the 21st. The question in step 6 names the balance and the entry that takes over, Cancel deletes nothing, and after the delete the account shows what it did before step 1, with the keyboard on the message. On a phone, Edit is a pencil. Nothing scrolls sideways.
+**Result**: the dialog in step 1 says to import the latest statement first, and that a balance for today counts as the one at the end of the day. On a phone, Amount opens the full keyboard, which has a minus sign. Step 1 says beside the date "That date is after today. Enter today or an earlier date." and stores nothing. In step 2 that goes as the date changes, and after it a message in the section says the balance is saved, and the account shows it as today's. In step 3 the dialog says the day already has a balance of €9,700.00 and that saving replaces it, before it does, and the message after names both amounts. In step 4 the keyboard is in Date, and the 10th is refused beside the date, because it has a balance. Correct Balance shows the old day and amount beside the new ones, and the message says what changed. Step 5 shows €9,720.00, dated the 21st. The question in step 6 names the balance and the entry that takes over, Cancel deletes nothing, and after the delete the account shows what it did before step 1, with the keyboard on the message. On a phone, Edit is a pencil. Nothing scrolls sideways.
 
 ### SET-12 A balance that changed elsewhere
 
@@ -2863,7 +2863,7 @@ What the page says of a charge depends on the day, so these flows put rows of th
 
 ### REC-05 A missed charge, one that stopped, and one with no type
 
-- **Session**: Fake owner, with a $42.00 gym last charged 45 days ago, a $64.00 meal kit last charged 100 days ago, and $3.00 of storage that has no type yet, all monthly.
+- **Session**: Fake owner, with a $42.00 gym last charged 45 days ago, a $64.00 meal kit last charged 100 days ago, $3.00 of storage that has no type yet, and a $25.00 garage that missed one payment and came again 10 days ago, all monthly.
 - **Release**: Go-live.
 - **Changes**: Nothing, once it's done.
 - **Start**: `/recurring`.
@@ -2871,7 +2871,7 @@ What the page says of a charge depends on the day, so these flows put rows of th
 
 1. Read the summary, then the list.
 
-**Result**: the gym is under Needs a Look, with "Expected ..., not charged" and the date. The meal kit is muted under Stopped at the end, with "No charge since ..." and no yearly cost. The storage is under Recurring, says "Needs Review", which opens the Review Inbox, and "Not in the total". Only the gym's $504.00 is added to the total. The summary says that a stopped charge, and one with no type yet, aren't counted.
+**Result**: the gym is under Needs a Look, with "Expected ..., not charged" and the date. The meal kit is muted under Stopped at the end, with "No charge since ..." and no yearly cost. The storage is under Recurring, says "Needs Review", which opens the Review Inbox, and "Not in the total". The garage is under Recurring at $300.00 a year, as if it had missed nothing. Only the gym's $504.00 and the garage's $300.00 are added to the total. The summary says that a stopped charge, and one with no type yet, aren't counted.
 
 ### REC-06 A charge's rows in Transactions
 

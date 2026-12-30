@@ -157,17 +157,40 @@ function inOrder(charges: readonly RecurringRow[]): RecurringRow[] {
     });
 }
 
-/**
- * The charges up to the latest with only allowed gaps between them. Two charges in one
- * cycle end it, so a shop visited often is never monthly. What came before a longer
- * break is left out, so a restarted charge goes by its new run.
- */
-function runOf(charges: readonly RecurringRow[], rule: CadenceRule): RecurringRow[] {
-  let start = charges.length - 1;
+/** The days from the charge before this one. */
+function gapTo(charges: readonly RecurringRow[], index: number): number {
+  return daysBetween(charges[index - 1].posted_on, charges[index].posted_on);
+}
+
+/** Where the charges with only allowed gaps between them start, going back from `end`. */
+function startOfRow(charges: readonly RecurringRow[], end: number, rule: CadenceRule): number {
+  let start = end;
   while (start > 0) {
-    const gap = daysBetween(charges[start - 1].posted_on, charges[start].posted_on);
+    const gap = gapTo(charges, start);
     if (gap < rule.shortest || gap > rule.longest) break;
     start -= 1;
+  }
+  return start;
+}
+
+/** Whether the gap is what one missed payment leaves, twice the usual one. */
+function isOneMissed(gap: number, { cadence, shortest, longest }: CadenceRule): boolean {
+  return cadence === "monthly" && gap >= 2 * shortest && gap <= 2 * longest;
+}
+
+/**
+ * The charges up to the latest with only allowed gaps between them. Two charges in one
+ * cycle end it, so a shop visited often is never monthly. A monthly charge carries on over
+ * one missed payment when enough came in a row before it, which one that comes every two
+ * months never has. What came before a longer break is left out, so a restarted charge
+ * goes by its new run.
+ */
+function runOf(charges: readonly RecurringRow[], rule: CadenceRule): RecurringRow[] {
+  let start = startOfRow(charges, charges.length - 1, rule);
+  while (start > 0 && isOneMissed(gapTo(charges, start), rule)) {
+    const earlier = startOfRow(charges, start - 1, rule);
+    if (start - earlier < rule.fewestCharges) break;
+    start = earlier;
   }
   return charges.slice(start);
 }

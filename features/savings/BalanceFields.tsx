@@ -57,9 +57,9 @@ export function BalanceFields({
             className="pointer-events-none absolute inset-y-0 left-2.5 flex items-center text-body-sm text-moon-mist">
             {symbol}
           </span>
+          {/* No number keypad: an iPhone's has no minus sign for an overdrawn account. */}
           <Input
             id={`${id}-amount`}
-            inputMode="decimal"
             autoComplete="off"
             placeholder="9,850.00"
             className={cn(
