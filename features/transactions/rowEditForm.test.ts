@@ -4,6 +4,7 @@ import {
   editFrom,
   pairWarning,
   rowForm,
+  sentAgain,
   shownRow,
   withFormType,
   type RowForm,
@@ -165,6 +166,26 @@ describe("editFrom", () => {
     expect(edited(open, { type: "spending", categoryId: "cat-dining" })).toEqual(
       { type: "spending", categoryId: "cat-dining" },
     );
+  });
+});
+
+describe("sentAgain, when the page can't show what was stored", () => {
+  const form = rowForm(line());
+
+  it("sends every field sent before as it's now, though it looks as it did at first", () => {
+    expect(sentAgain({ label: "Refund", hidden: true }, form)).toEqual({ label: "", hidden: false });
+    expect(sentAgain({ type: "income", categoryId: null }, form)).toEqual({
+      type: "spending",
+      categoryId: "cat-groceries",
+    });
+    expect(sentAgain({ categoryId: "cat-dining" }, withFormType(form, ""))).toEqual({
+      type: null,
+      categoryId: null,
+    });
+  });
+
+  it("sends nothing that wasn't sent before", () => {
+    expect(sentAgain({}, form)).toEqual({});
   });
 });
 
