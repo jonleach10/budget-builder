@@ -1,5 +1,5 @@
 import { isStoredId } from "@/features/import/storedTransactions";
-import { BATCH_SIZE } from "@/features/transactions/rowEdits";
+import { BATCH_SIZE, noneSaved } from "@/features/transactions/rowEdits";
 import { isThere, ROW_LIMIT, type AddRowsResult, type LeftRows, type RowInTrip } from "./bulkTrip";
 import type { BulkTripStore, RowNow } from "./bulkTripStore";
 import { leftTexts } from "./bulkTripTexts";
@@ -70,16 +70,16 @@ async function writeBatches(
 function stoppedText(stopped: "trip-gone" | "failed", saved: number, total: number): string {
   if (stopped === "trip-gone") {
     return saved === 0
-      ? `These rows weren't saved, ${GONE} ${START_AGAIN}`
+      ? `${total === 1 ? "This row wasn't" : "These rows weren't"} saved, ${GONE} ${START_AGAIN}`
       : `Some rows weren't saved, ${GONE} ${START_AGAIN}`;
   }
-  return saved === 0 ? NOT_SAVED : `${saved} of ${total} rows were saved. Try again to save the rest.`;
+  return saved === 0 ? noneSaved(total).message : `${saved} of ${total} rows were saved. Try again to save the rest.`;
 }
 
 /** After a lost reply the save sent again writes none, so these can all be there. */
 function uncheckedText(saved: number, total: number): string {
   return saved === 0
-    ? "These rows can't be checked, and may be in the trip already. Try again."
+    ? `${total === 1 ? "This row" : "These rows"} can't be checked, and may be in the trip already. Try again.`
     : `${saved} of ${total} rows were saved. The others can't be checked, and may be in the trip already. Try again.`;
 }
 
