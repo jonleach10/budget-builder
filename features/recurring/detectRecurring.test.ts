@@ -103,6 +103,35 @@ describe("a cadence", () => {
     expect(detect([...old, ...monthly([1199, 1199])])).toEqual([]);
   });
 
+  it.each([
+    ["one missed payment after three in a row", [30, 30, 61], 4],
+    ["the shortest gap that leaves", [30, 30, 50], 4],
+    ["the longest gap that leaves", [30, 30, 70], 4],
+    ["another one, after three more in a row", [30, 30, 61, 30, 30, 61], 7],
+  ])("carries on over %s", (_name, gaps, charges) => {
+    const rows = apart(...gaps);
+    // Every price differs, so the yearly cost shows which charges are in it.
+    const prices = rows.map((row, index) => ({ ...row, amount_minor: -(1000 + index * 100) }));
+    const mean = 1000 + ((charges - 1) * 100) / 2;
+
+    expect(only(prices)).toMatchObject({ cadence: "monthly", varies: true, yearly: usd(12 * mean) });
+  });
+
+  it.each([
+    ["after two charges", [30, 61]],
+    ["again after two more", [30, 30, 61, 30, 61]],
+    ["for a charge that comes every two months", [61, 61, 61]],
+    ["of two payments", [30, 30, 91]],
+    ["shorter than one missed payment leaves", [30, 30, 49]],
+    ["longer than one missed payment leaves", [30, 30, 71]],
+  ])("ends at a break %s", (_name, gaps) => {
+    expect(detect(apart(...gaps))).toEqual([]);
+  });
+
+  it("doesn't carry a yearly charge over a missed year", () => {
+    expect(detect(apart(365, 730))).toEqual([]);
+  });
+
   it("doesn't depend on the order the rows were read in", () => {
     expect(only(monthly([1199, 1199, 1399]).reverse()).latest.amount).toEqual(usd(1399));
   });
