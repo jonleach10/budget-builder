@@ -2707,10 +2707,10 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 
 1. Click New Trip, type Taken Trip and click Create Trip.
 2. Type another name, click Create Trip, and lose the reply after the trip is stored.
-3. Click Create Trip again.
+3. Type Taken Trip and click Create Trip. Then type the name from step 2 in capitals, and click Create Trip.
 4. Open Trips, click New Trip, and type that name once more.
 
-**Result**: step 1 says "A trip with this name already exists." In step 2 the dialog says the server can't be reached. Step 3 opens the trip made in step 2, which is stored once. Step 4 says again that the name exists.
+**Result**: step 1 says "A trip with this name already exists." In step 2 the dialog says the server can't be reached. In step 3 Taken Trip is refused again, and the other name opens the trip made in step 2, which is stored once. Step 4 says again that the name exists.
 
 ## A user with no rows
 
