@@ -181,6 +181,8 @@ for (const width of WIDTHS) {
 
       await expect(dialog).toHaveCount(0);
       await expect(notice(page).filter({ hasText: `3 rows added to ${CITY}.` })).toBeVisible();
+      // The notice takes the keyboard, and the empty bar doesn't take it back.
+      await expect(notice(page).filter({ hasText: `3 rows added to ${CITY}.` })).toBeFocused();
       await expect(bar(page)).toHaveCount(0);
       await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
       await picture(page, shotName("trp-11-added", width));
