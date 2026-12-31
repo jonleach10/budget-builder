@@ -277,6 +277,9 @@ async function main(): Promise<void> {
     const appEnv = {
       NEXT_PUBLIC_SUPABASE_URL: serverUrl,
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishableKey,
+      // As in sandbox/cli.ts, so a real key or token in the shell is never used.
+      NEXT_PUBLIC_SENTRY_DSN: "",
+      SENTRY_AUTH_TOKEN: "",
     };
 
     let buildOutput = "";

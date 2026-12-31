@@ -4,9 +4,6 @@ import { ARGS, CHECKOUT, COMMIT, finding, FOUND, launchCheck } from "./launchChe
 
 /** What the launch check tells its agents. It shows the words, not what a real agent does with them. */
 
-/** Built by tickets that hadn't merged when this was written. The texts say to look first. */
-const NOT_BUILT_YET = ["sandbox:restore"];
-
 const everyCall = async () => [
   ...(await launchCheck(ARGS)).calls,
   ...(await launchCheck({ ...ARGS, dryRun: true })).calls,
@@ -17,6 +14,8 @@ const promptsFor = async (line: string, dryRun = false) =>
 describe("every agent, in a full run and a dry run", () => {
   it.each([
     ["the guard", "Run `npm run sandbox:guard` first"],
+    ["to stop at a failed guard, or another commit or folder", "return guardPassed false and stop. Don't fix it"],
+    ["what counts as built", "Built means that a screen, a command or a flow file has it"],
     ["the commit", COMMIT],
     ["the folder", CHECKOUT],
     ["the three addresses", "only `http://127.0.0.1:3100`, `http://127.0.0.1:3101` and `http://127.0.0.1:54321`"],
@@ -55,17 +54,18 @@ describe("every agent, in a full run and a dry run", () => {
     }
   });
 
-  it("gets only commands and files that exist, apart from the ones it's told to look for", async () => {
+  it("gets only commands and files that exist", async () => {
     const { scripts } = JSON.parse(readFileSync("package.json", "utf8")) as { scripts: Record<string, string> };
     const calls = await everyCall();
     for (const { prompt, label } of calls) {
       const named = [...prompt.matchAll(/npm run ([\w:]+)/g)].map(([, name]) => name);
-      expect([...Object.keys(scripts), ...NOT_BUILT_YET], label).toEqual(expect.arrayContaining(named));
+      expect(Object.keys(scripts), label).toEqual(expect.arrayContaining(named));
     }
     for (const file of [
       "bench/results/q-compare-base-scale10-to-head-scale10.md",
       "sandbox/flows/flow-list.md",
       "features/import/uploadLimit.ts",
+      "sandbox/flows/databaseFaults.ts",
     ]) {
       expect(calls.some(({ prompt }) => prompt.includes(file)), file).toBe(true);
       expect(existsSync(file), file).toBe(true);
@@ -100,19 +100,20 @@ describe("the verifier", () => {
 });
 
 describe("a line's own work", () => {
-  it("lets only the full security line leave this Mac, with four exact lookups that rule 3 allows", async () => {
+  it("lets only the full security line leave this Mac, with five exact lookups that rule 3 allows", async () => {
     for (const { prompt, label } of await everyCall()) expect(prompt, label).not.toMatch(/exception/i);
 
     const lookups = [
       "They're allowed, although rule 3 names three addresses only",
       "`npm audit --omit=dev`",
       "`npm audit`",
+      "`npm outdated`",
       `\`gh run list --workflow CI --commit ${COMMIT} --json databaseId,conclusion\``,
       "`gh run view <id> --json jobs`",
     ];
     for (const prompt of await promptsFor("security")) for (const lookup of lookups) expect(prompt).toContain(lookup);
     const others = [...(await promptsFor("bugs")), ...(await promptsFor("security", true))];
-    for (const prompt of others) expect(prompt).not.toMatch(/npm audit`|gh run|although rule 3/);
+    for (const prompt of others) expect(prompt).not.toMatch(/npm audit`|npm outdated|gh run|although rule 3/);
   });
 
   it("looks at stored odd rows without a flows run", async () => {
