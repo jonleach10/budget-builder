@@ -114,6 +114,10 @@ describe("a cadence", () => {
     ["one 49 days after, and the next on its usual day", [30, 30, 49, 11], 5],
     ["one 50 days after, and the next on its usual day", [30, 30, 50, 10], 5],
     ["one the day before the next", [30, 30, 59, 1], 5],
+    // The last usual one and the next are three months apart, or a little less.
+    ["a missed payment and then a late one, and the next on its usual day", [30, 30, 66, 24], 5],
+    ["the longest gap, and the next on its usual day", [30, 30, 70, 20, 30], 6],
+    ["the shortest time from the last usual one to the next", [30, 30, 36, 14], 5],
     ["a late payment that moved the usual day", [30, 30, 45, 30, 30], 6],
     ["a late payment, for as long as the next ones come", [30, 30, 45, 15, 30, 30, 30], 8],
     ["another late one, after three more in a row", [30, 30, 45, 15, 30, 30, 45, 15], 9],
@@ -139,7 +143,9 @@ describe("a cadence", () => {
     ["of a second late payment soon after the first", [30, 30, 45, 15, 45]],
     ["of a payment that came early", [30, 30, 15]],
     ["of a late payment and two more in the next month", [30, 30, 45, 15, 12]],
-    ["of a late payment, when the next isn't on the usual day either", [30, 30, 36, 10]],
+    ["of a late payment, when the next comes before two months are over", [30, 30, 36, 13]],
+    ["of a second charge in the month, after one that wasn't late", [30, 30, 35, 15]],
+    ["of a late payment and then a long break", [30, 30, 45, 200]],
   ])("ends at a break %s", (_name, gaps) => {
     expect(detect(apart(...gaps))).toEqual([]);
   });
@@ -342,6 +348,8 @@ describe("the next expected date", () => {
     // 36 and 49 days after 16 December. Both were for 16 January.
     ["the usual day, after a payment 5 days late", ["2026-10-16", "2026-11-16", "2026-12-16", "2027-01-21"], "2027-02-16"],
     ["the usual day, after a payment 18 days late", ["2026-10-16", "2026-11-16", "2026-12-16", "2027-02-03"], "2027-02-16"],
+    // From 50 days on it reads as February's, come early, so the date skips a month.
+    ["a month further on, after a payment 50 days after the last", ["2026-10-16", "2026-11-16", "2026-12-16", "2027-02-04"], "2027-03-16"],
     // 62 days after, it was for 16 February, and January's was missed.
     ["a month on, after a missed payment", ["2026-10-16", "2026-11-16", "2026-12-16", "2027-02-16"], "2027-03-16"],
     ["the usual day, once a late payment is followed by one on time", ["2026-10-16", "2026-11-16", "2026-12-16", "2027-01-30", "2027-02-16"], "2027-03-16"],

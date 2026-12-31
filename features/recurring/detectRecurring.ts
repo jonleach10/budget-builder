@@ -178,21 +178,18 @@ function isOneLate(gap: number, { cadence, longest }: CadenceRule): boolean {
   return cadence === "monthly" && gap > longest && gap <= 2 * longest;
 }
 
-/** Whether the gap is two usual ones, as one missed payment leaves. */
-function isTwoCycles(gap: number, { shortest, longest }: CadenceRule): boolean {
-  return gap >= 2 * shortest && gap <= 2 * longest;
-}
-
 /**
  * The last charge before a break at `start` that one late or missed payment explains, or
  * null. The late one can be the charge at `start`, or the one before it: the next one on
- * its usual day then comes too soon after it, and two cycles after the last usual one.
+ * its usual day then comes too soon after it, and two cycles or more after the last usual
+ * one. It's three when a payment was missed and the one after it was late.
  */
 function lastBefore(charges: readonly RecurringRow[], start: number, rule: CadenceRule): number | null {
-  if (isOneLate(gapTo(charges, start), rule)) return start - 1;
-  if (start < 2 || !isOneLate(gapTo(charges, start - 1), rule)) return null;
+  const gap = gapTo(charges, start);
+  if (isOneLate(gap, rule)) return start - 1;
+  if (start < 2 || gap >= rule.shortest || !isOneLate(gapTo(charges, start - 1), rule)) return null;
   const overTheLateOne = daysBetween(charges[start - 2].posted_on, charges[start].posted_on);
-  return isTwoCycles(overTheLateOne, rule) ? start - 2 : null;
+  return overTheLateOne >= 2 * rule.shortest ? start - 2 : null;
 }
 
 /**
@@ -265,7 +262,7 @@ type Dates = { next: string; stoppedAfter: string };
 function paidFor(dates: readonly string[], usualDay: number, rule: CadenceRule): string {
   const [before, latest] = dates.slice(-2);
   const gap = daysBetween(before, latest);
-  return isOneLate(gap, rule) && !isTwoCycles(gap, rule) ? nextMonthly(before, usualDay) : latest;
+  return isOneLate(gap, rule) && gap < 2 * rule.shortest ? nextMonthly(before, usualDay) : latest;
 }
 
 function datesOf(run: readonly RecurringRow[], rule: CadenceRule): Dates {
