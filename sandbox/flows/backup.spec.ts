@@ -15,14 +15,26 @@ import {
 /** Every table the backup holds, each as one CSV beside data.json. */
 const TABLES = [
   "accounts",
+  "savings_balances",
   "categories",
+  "trips",
+  "trip_categories",
   "transactions",
   "reimbursement_links",
+  "transaction_parts",
   "rules",
   "budget_amounts",
   "fx_rates",
   "settings",
 ] as const;
+
+/** The seed has no entered balance, trip or split yet. */
+const EMPTY_TABLES: readonly string[] = [
+  "savings_balances",
+  "trips",
+  "trip_categories",
+  "transaction_parts",
+];
 
 /** The seed's merchants, US and German, so a match is bank text. */
 const BANK_TEXT = /SAMPLE|Muster|Beispiel/;
@@ -142,11 +154,11 @@ for (const width of WIDTHS) {
 
       const data = JSON.parse(files["data.json"]) as Data;
       const reads = requests.filter((request) => request.url().includes("/rest/v1/"));
-      expect(data.formatVersion).toBe(2);
+      expect(data.formatVersion).toBe(6);
       expect(Object.keys(data.rows).sort()).toEqual([...TABLES].sort());
       for (const table of TABLES) {
         const stored = await countStored(page, reads[0], table);
-        expect(stored, table).toBeGreaterThan(0);
+        if (!EMPTY_TABLES.includes(table)) expect(stored, table).toBeGreaterThan(0);
         expect(data.rows[table].length, table).toBe(stored);
         expect(data.counts[table], table).toBe(stored);
         expect(csvRows(files[`${table}.csv`]).length, table).toBe(stored);

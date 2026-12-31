@@ -2343,6 +2343,39 @@ The owner marks one in Edit Row, and chooses its payments there or under Reimbur
 
 **Result**: after step 2 the dialog stays open and says that the reimbursement was saved, but the row wasn't hidden, so it's showing now. The payment is stored. Behind the dialog the inbox says that all rows are reviewed. In step 3 the row is hidden and the dialog closes, and the page shows "All rows are reviewed", with no tabs.
 
+## Splits
+
+No screen makes a split yet. The ticket that adds the form adds its flows here.
+
+### SPL-01 A split through the API
+
+- **Session**: Owner.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: The sandbox's database, through its API.
+- **Automated in**: `splitRow.spec.ts`, at desktop width.
+
+1. Split a payment into two parts that are one cent off.
+2. Split it into two parts that add up, and read the row back with its parts.
+3. Change the row's type by itself.
+4. Open every screen in the sidebar, then Transactions for the row's month.
+5. Take the split away.
+
+**Result**: steps 1 and 3 are refused, and nothing changes. In step 2 the row is Split, has no category, and has both parts in order. In step 4 every screen opens and none says that something can't be loaded, and the row is listed.
+
+### SPL-02 A split and a reimbursement at the same moment
+
+- **Session**: Second user, with rows made for this check and taken out after it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: The sandbox's database. There's no screen.
+- **Automated in**: `reimbursementLocks.spec.ts`.
+
+1. Link $100.00 back to a payment, and hold that save open for 2 seconds.
+2. Meanwhile, split the same payment.
+
+**Result**: the split waits for the link, then is refused, because the payment was paid back.
+
 ## A user with no rows
 
 ### EMPTY-01 Every screen, empty

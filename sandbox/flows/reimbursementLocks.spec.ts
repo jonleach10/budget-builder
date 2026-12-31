@@ -3,7 +3,7 @@ import { SECOND_USER } from "../users.ts";
 import { expect, test } from "./test.ts";
 
 /**
- * RMB-01: two saves at the same moment, on the sandbox's own Postgres. The
+ * RMB-01 and SPL-02: two saves at the same moment, on the sandbox's own Postgres. The
  * database tests run in one session, so they can't see one save wait for
  * another. Each save here is a session of its own, with the rights the app has.
  */
@@ -34,19 +34,23 @@ function run(sql: string): Promise<Reply> {
 
 type Part = { payment: string; cents: number };
 
+/** SQL as the app's own request runs it: the user's session, in one transaction. */
+function asUser(sql: string): string {
+  return `
+    begin;
+    select set_config('request.jwt.claims',
+      json_build_object('sub', ${USER}, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+    set local role authenticated;
+    ${sql}
+    commit;`;
+}
+
 /** One save as the app sends it, which can hold its locks a while before it ends. */
 function save(moneyIn: string, parts: readonly Part[], holds = 0): Promise<Reply> {
   const links = JSON.stringify(
     parts.map(({ payment, cents }) => ({ payment_id: payment, amount_minor: cents, counted_minor: cents })),
   );
-  return run(`
-    begin;
-    select set_config('request.jwt.claims',
-      json_build_object('sub', ${USER}, 'role', 'authenticated', 'aal', 'aal2')::text, true);
-    set local role authenticated;
-    select public.set_reimbursement('${moneyIn}', '${links}');
-    select pg_sleep(${holds});
-    commit;`);
+  return run(asUser(`select public.set_reimbursement('${moneyIn}', '${links}'); select pg_sleep(${holds});`));
 }
 
 async function mustRun(sql: string): Promise<string> {
@@ -103,4 +107,16 @@ test("RMB-01 two saves that name the same payments in opposite orders both go in
     const replies = await Promise.all([save(FRIEND, forward), save(SECOND_FRIEND, forward.toReversed())]);
     for (const { ok, said } of replies) expect(ok, `round ${round}: ${said}`).toBe(true);
   }
+});
+
+test("SPL-02 a split waits for a reimbursement of the same payment, and is then refused", async () => {
+  const linking = save(FRIEND, [{ payment: DINNER, cents: 10000 }], HOLDS_FOR_SECONDS);
+  await new Promise((resolve) => setTimeout(resolve, (HOLDS_FOR_SECONDS * 1000) / 3));
+  const half = { amount_minor: -5000, type: "personal" };
+  const splitting = await run(asUser(`select public.set_split('${DINNER}', '${JSON.stringify([half, half])}');`));
+
+  expect((await linking).said).not.toContain("ERROR");
+  expect(splitting.ok).toBe(false);
+  expect(splitting.said).toContain("That row has a reimbursement linked.");
+  expect(await mustRun(`select type from public.transactions where id = '${DINNER}'`)).toBe("spending");
 });

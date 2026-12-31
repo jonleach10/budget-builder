@@ -10,16 +10,28 @@ const NOT_IN_FILE = "00000000-0000-4000-8000-0000000000ff";
 
 const DAMAGED = "This backup file is damaged or incomplete, so nothing was restored. Try another backup.";
 
+const SETTINGS = {
+  user_id: USER,
+  base_currency: "USD",
+  countries: null,
+  backup_attempted_at: null,
+  backup_succeeded_at: null,
+};
+
 /** A whole backup with one category and one settings row. Synthetic, as is every value here. */
 function backup() {
   return {
-    formatVersion: 2 as unknown,
+    formatVersion: 6 as unknown,
     madeAt: "2026-12-24T08:15:30.000Z" as unknown,
     counts: {
       accounts: 0,
+      savings_balances: 0,
       categories: 1,
+      trips: 0,
+      trip_categories: 0,
       transactions: 0,
       reimbursement_links: 0,
+      transaction_parts: 0,
       rules: 0,
       budget_amounts: 0,
       fx_rates: 0,
@@ -27,13 +39,17 @@ function backup() {
     } as Record<string, unknown>,
     rows: {
       accounts: [],
+      savings_balances: [],
       categories: [{ id: CATEGORY, user_id: USER, name: "Groceries", position: 0 }],
+      trips: [],
+      trip_categories: [],
       transactions: [],
       reimbursement_links: [],
+      transaction_parts: [],
       rules: [],
       budget_amounts: [],
       fx_rates: [],
-      settings: [{ user_id: USER, base_currency: "USD", countries: null }],
+      settings: [SETTINGS],
     } as Record<string, unknown>,
   };
 }
@@ -104,18 +120,18 @@ describe("reading a backup to restore", () => {
   });
 
   it("refuses an older format, naming both numbers and where the steps for it are", () => {
-    expect(readBackup(zip(changed((data) => (data.formatVersion = 1))))).toEqual({
+    expect(readBackup(zip(changed((data) => (data.formatVersion = 5))))).toEqual({
       ok: false,
       message:
-        "This backup is in format 1 and this script restores format 2, so nothing was restored. Follow \"Restore an older backup\" in docs/restore.md.",
+        "This backup is in format 5 and this script restores format 6, so nothing was restored. Follow \"Restore an older backup\" in docs/restore.md.",
     });
   });
 
   it("refuses a newer format, and says to update the code", () => {
-    expect(readBackup(zip(changed((data) => (data.formatVersion = 3))))).toEqual({
+    expect(readBackup(zip(changed((data) => (data.formatVersion = 7))))).toEqual({
       ok: false,
       message:
-        "This backup is in format 3 and this script restores format 2, so nothing was restored. Get the newest code with step 3 in docs/restore.md, then run the restore again.",
+        "This backup is in format 7 and this script restores format 6, so nothing was restored. Get the newest code with step 3 in docs/restore.md, then run the restore again.",
     });
   });
 
@@ -130,20 +146,20 @@ describe("reading a backup to restore", () => {
     ["a table the format doesn't have", (data) => (data.rows.extra = [])],
     ["a table that isn't a list", (data) => (data.rows.rules = {})],
     ["a row that isn't a row", (data) => (data.rows.categories = [null])],
-    ["a row with a column missing", (data) => (data.rows.settings = [{ user_id: USER, base_currency: "USD" }])],
+    ["a row with a column missing", (data) => (data.rows.settings = [{ ...SETTINGS, countries: undefined }])],
     [
       "a row with a column the table doesn't have",
       (data) =>
-        (data.rows.settings = [{ user_id: USER, base_currency: "USD", countries: null, extra: 1 }]),
+        (data.rows.settings = [{ ...SETTINGS, extra: 1 }]),
     ],
     [
       "a value that isn't one stored value",
-      (data) => (data.rows.settings = [{ user_id: USER, base_currency: ["USD"], countries: null }]),
+      (data) => (data.rows.settings = [{ ...SETTINGS, base_currency: ["USD"] }]),
     ],
     [
       "rows of two owners",
       (data) =>
-        (data.rows.settings = [{ user_id: CATEGORY, base_currency: "USD", countries: null }]),
+        (data.rows.settings = [{ ...SETTINGS, user_id: CATEGORY }]),
     ],
   ] satisfies [string, (data: ReturnType<typeof backup>) => unknown][])(
     "refuses a file with %s",
@@ -157,10 +173,17 @@ describe("reading a backup to restore", () => {
     ["transactions", { account_id: NOT_IN_FILE }],
     ["transactions", { account_id: ACCOUNT, category_id: NOT_IN_FILE }],
     ["transactions", { account_id: ACCOUNT, suggested_category_id: NOT_IN_FILE }],
+    ["transactions", { account_id: ACCOUNT, trip_id: NOT_IN_FILE }],
+    ["transactions", { account_id: ACCOUNT, trip_category_id: NOT_IN_FILE }],
+    ["trip_categories", { trip_id: NOT_IN_FILE }],
+    ["savings_balances", { account_id: NOT_IN_FILE }],
     ["rules", { category_id: NOT_IN_FILE }],
     ["budget_amounts", { category_id: NOT_IN_FILE }],
     ["reimbursement_links", { payment_id: NOT_IN_FILE }],
     ["reimbursement_links", { reimbursement_id: NOT_IN_FILE }],
+    ["transaction_parts", { transaction_id: NOT_IN_FILE }],
+    ["transaction_parts", { category_id: NOT_IN_FILE }],
+    ["transaction_parts", { trip_id: NOT_IN_FILE }],
     // An ID that's in the file, but as another kind of thing.
     ["rules", { category_id: ACCOUNT }],
   ])("refuses a row in %s whose %j isn't in the file", (table, values) => {
@@ -180,6 +203,27 @@ describe("reading a backup to restore", () => {
       }),
     ];
     expect(readBackup(json(withRows("transactions", transactions)))).toMatchObject({ ok: true });
+  });
+
+  const SPLIT = "00000000-0000-4000-8000-0000000000d1";
+  it.each<[string, boolean, string, readonly number[]]>([
+    ["two parts that add up", true, "split", [-3000, -796]],
+    ["a cent too much", false, "split", [-3000, -797]],
+    ["one part", false, "split", [-3796]],
+    ["no parts", false, "split", []],
+    ["a part with the other sign", false, "split", [-3896, 100]],
+    ["a part of zero", false, "split", [-3796, 0]],
+    ["parts on a row that isn't split", false, "spending", [-3000, -796]],
+  ])("a row with %s is taken: %s", (_name, taken, type, amounts) => {
+    const split = row("transactions", { id: SPLIT, account_id: ACCOUNT, type, amount_minor: -3796 });
+    const file = withRows("transactions", [split]);
+    const parts: Record<string, unknown>[] = amounts.map((amount_minor) =>
+      row("transaction_parts", { transaction_id: SPLIT, amount_minor }),
+    );
+    Object.assign(file.rows, { transaction_parts: parts });
+    file.counts.transaction_parts = parts.length;
+
+    expect(readBackup(json(file)).ok).toBe(taken);
   });
 
   it("takes half a transfer pair, because the app can store one", () => {
