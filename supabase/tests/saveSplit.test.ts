@@ -447,8 +447,8 @@ describe("the shop's bills", () => {
     const [first, second] = await idsOf();
 
     const { trips } = await historyIn();
-    expect(trips.stored).toEqual({ [first]: SHORT, [second]: SHORT });
-    expect(trips.forNew).toEqual(SHORT);
+    expect(trips?.stored).toEqual({ [first]: SHORT, [second]: SHORT });
+    expect(trips?.forNew).toEqual(SHORT);
   });
 
   it("are none for text that names no merchant", async () => {
