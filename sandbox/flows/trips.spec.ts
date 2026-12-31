@@ -415,7 +415,7 @@ for (const width of WIDTHS) {
       await page.getByRole("button", { name: "Edit SAMPLE AIRLINE", exact: true }).click();
       await editRow.getByRole("button", { name: "Split...", exact: true }).click();
       await form.getByLabel("Label of part 1").fill("Seats");
-      await form.getByLabel("Amount of part 1, Seats").fill("450");
+      await fillIn(form.getByLabel("Amount of part 1, Seats"), "450");
       await form.getByLabel("Category of part 1, Seats").selectOption({ label: "Entertainment" });
       await form.getByLabel("Trip of part 1, Seats").selectOption({ label: TRIP });
       await form.getByLabel("Trip category of part 1, Seats").selectOption({ label: "Flights" });
