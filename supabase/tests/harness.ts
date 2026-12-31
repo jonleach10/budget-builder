@@ -71,6 +71,29 @@ export function insertTransaction(
     values (${Object.values(values).join(", ")})`;
 }
 
+/** The IDs of a payment, the money that came back for it, and a second payment. */
+export function linkedIds(user: TestUser) {
+  const id = (last: string) => `${user.accountId.slice(0, -1)}${last}`;
+  return { payment: id("4"), reimbursement: id("5"), otherPayment: id("6") };
+}
+
+/** A $12.50 payment with $5.00 paid back and linked, and a payment with no link. */
+export function insertLinkedRows(user: TestUser): string {
+  const { payment, reimbursement, otherPayment } = linkedIds(user);
+  return `
+    ${insertTransaction(user, "payment", { id: `'${payment}'`, type: "'spending'" })};
+    ${insertTransaction(user, "other-payment", { id: `'${otherPayment}'`, type: "'spending'" })};
+    ${insertTransaction(user, "reimbursement", {
+      id: `'${reimbursement}'`,
+      type: "'reimbursement'",
+      amount_minor: "500",
+      base_amount_minor: "500",
+    })};
+    insert into public.reimbursement_links
+      (user_id, reimbursement_id, payment_id, amount_minor, currency, counted_minor, counted_currency)
+      values ('${user.id}', '${reimbursement}', '${payment}', 500, 'USD', 500, 'USD')`;
+}
+
 function seedUser(user: TestUser): string {
   return `
     insert into auth.users (id) values ('${user.id}');

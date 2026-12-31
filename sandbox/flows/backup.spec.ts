@@ -17,11 +17,15 @@ const TABLES = [
   "accounts",
   "categories",
   "transactions",
+  "reimbursement_links",
   "rules",
   "budget_amounts",
   "fx_rates",
   "settings",
 ] as const;
+
+/** No seeded row is a reimbursement yet. */
+const EMPTY_TABLES: readonly string[] = ["reimbursement_links"];
 
 /** The seed's merchants, US and German, so a match is bank text. */
 const BANK_TEXT = /SAMPLE|Muster|Beispiel/;
@@ -77,7 +81,7 @@ async function oneDownload(downloads: Download[]): Promise<void> {
 }
 
 function csvRows(text: string): Record<string, string>[] {
-  return Papa.parse<Record<string, string>>(text, { header: true }).data;
+  return Papa.parse<Record<string, string>>(text, { header: true, skipEmptyLines: true }).data;
 }
 
 /** Asks the database itself how many rows a table has, as the same session. */
@@ -141,11 +145,11 @@ for (const width of WIDTHS) {
 
       const data = JSON.parse(files["data.json"]) as Data;
       const reads = requests.filter((request) => request.url().includes("/rest/v1/"));
-      expect(data.formatVersion).toBe(1);
+      expect(data.formatVersion).toBe(2);
       expect(Object.keys(data.rows).sort()).toEqual([...TABLES].sort());
       for (const table of TABLES) {
         const stored = await countStored(page, reads[0], table);
-        expect(stored, table).toBeGreaterThan(0);
+        if (!EMPTY_TABLES.includes(table)) expect(stored, table).toBeGreaterThan(0);
         expect(data.rows[table].length, table).toBe(stored);
         expect(data.counts[table], table).toBe(stored);
         expect(csvRows(files[`${table}.csv`]).length, table).toBe(stored);

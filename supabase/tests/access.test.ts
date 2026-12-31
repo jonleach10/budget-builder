@@ -4,7 +4,9 @@ import {
   applyMigration,
   createDatabaseBefore,
   createTestDatabase,
+  insertLinkedRows,
   insertTransaction,
+  linkedIds,
   LOGGED_OUT,
   OTHER,
   OWNER,
@@ -17,12 +19,16 @@ import {
 type TableCase = {
   name: string;
   insert: (user: TestUser) => string;
-  /** A SET clause that session users are allowed to run. */
+  /** A SET clause that session users are allowed to run, unless `locked`. */
   change: string;
   /** Clears what would stop a new row going in. */
   beforeInsert?: string;
   /** Clears what would stop the row being deleted. */
   beforeDelete?: string;
+  /** No session may update a row, not even its owner's. */
+  locked?: true;
+  /** How many rows each user has here. One, unless it says otherwise. */
+  rows?: number;
 };
 
 const TABLES: readonly TableCase[] = [
@@ -44,6 +50,18 @@ const TABLES: readonly TableCase[] = [
     name: "transactions",
     insert: (user) => insertTransaction(user, "new-row"),
     change: "note = 'Changed'",
+    rows: 4,
+  },
+  {
+    name: "reimbursement_links",
+    insert: (user) => {
+      const { reimbursement, otherPayment } = linkedIds(user);
+      return `insert into public.reimbursement_links
+        (user_id, reimbursement_id, payment_id, amount_minor, currency, counted_minor, counted_currency)
+        values ('${user.id}', '${reimbursement}', '${otherPayment}', 100, 'USD', 100, 'USD')`;
+    },
+    change: "amount_minor = 1, counted_minor = 1",
+    locked: true,
   },
   {
     name: "rules",
@@ -79,6 +97,8 @@ let db: PGlite;
 
 beforeAll(async () => {
   db = await createTestDatabase();
+  await db.exec(insertLinkedRows(OWNER));
+  await db.exec(insertLinkedRows(OTHER));
 }, 60_000);
 
 describe("every table", () => {
@@ -118,6 +138,7 @@ describe("every table", () => {
 });
 
 describe.each(TABLES)("$name", (table) => {
+  const rowsEach = table.rows ?? 1;
   const selectAll = `select user_id from public.${table.name}`;
   const updateAll = `update public.${table.name} set ${table.change}`;
   const deleteAll = `delete from public.${table.name}`;
@@ -140,7 +161,7 @@ describe.each(TABLES)("$name", (table) => {
       const { rows } = await runAs(db, withMfa(OTHER), (tx) =>
         tx.query<{ user_id: string }>(selectAll),
       );
-      expect(rows).toEqual([{ user_id: OTHER.id }]);
+      expect(rows).toEqual(Array(rowsEach).fill({ user_id: OTHER.id }));
     });
 
     it("can't be inserted", async () => {
@@ -149,7 +170,7 @@ describe.each(TABLES)("$name", (table) => {
       ).rejects.toThrow(/row-level security/);
     });
 
-    it("can't be changed", async () => {
+    it.skipIf(table.locked)("can't be changed", async () => {
       const { affectedRows } = await runAs(db, withMfa(OTHER), (tx) =>
         tx.query(`${updateAll} where user_id = '${OWNER.id}'`),
       );
@@ -178,7 +199,7 @@ describe.each(TABLES)("$name", (table) => {
       ).rejects.toThrow(/row-level security/);
     });
 
-    it("changes nothing", async () => {
+    it.skipIf(table.locked)("changes nothing", async () => {
       const { affectedRows } = await runAs(db, passwordOnly(OWNER), (tx) =>
         tx.query(updateAll),
       );
@@ -198,7 +219,7 @@ describe.each(TABLES)("$name", (table) => {
       const { rows } = await runAs(db, withMfa(OWNER), (tx) =>
         tx.query<{ user_id: string }>(selectAll),
       );
-      expect(rows).toEqual([{ user_id: OWNER.id }]);
+      expect(rows).toEqual(Array(rowsEach).fill({ user_id: OWNER.id }));
     });
 
     it("inserts", async () => {
@@ -211,11 +232,17 @@ describe.each(TABLES)("$name", (table) => {
       expect(count).toBeGreaterThan(0);
     });
 
-    it("changes their own row", async () => {
+    it.runIf(table.locked)("can't change a row, and neither can anyone else", async () => {
+      for (const session of [withMfa(OWNER), withMfa(OTHER), passwordOnly(OWNER)]) {
+        await expect(runAs(db, session, (tx) => tx.query(updateAll))).rejects.toThrow(/permission denied/);
+      }
+    });
+
+    it.skipIf(table.locked)("changes their own row", async () => {
       const { affectedRows } = await runAs(db, withMfa(OWNER), (tx) =>
         tx.query(updateAll),
       );
-      expect(affectedRows).toBe(1);
+      expect(affectedRows).toBe(rowsEach);
     });
 
     it("deletes their own row", async () => {
@@ -224,7 +251,7 @@ describe.each(TABLES)("$name", (table) => {
         const { affectedRows } = await tx.query(deleteAll);
         return affectedRows;
       });
-      expect(affected).toBe(1);
+      expect(affected).toBe(rowsEach);
     });
   });
 });
@@ -239,8 +266,8 @@ describe("user_id", () => {
     expect(rows).toEqual([{ user_id: OWNER.id }]);
   });
 
-  // On the other two, the owner can't update this column at all.
-  it.each(TABLES.filter(({ name }) => name !== "transactions" && name !== "accounts"))(
+  // On the others, the owner can't update this column at all.
+  it.each(TABLES.filter(({ name, locked }) => name !== "transactions" && name !== "accounts" && !locked))(
     "can't be moved to another user on $name",
     async (table) => {
       await expect(
