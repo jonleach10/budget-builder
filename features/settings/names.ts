@@ -7,7 +7,7 @@ type NameCheck =
 type Named = { id: string; name: string };
 
 /** Equal for names that a list would show as the same one. */
-function nameKey(name: string): string {
+export function nameKey(name: string): string {
   return ignoreCase(name.trim().replace(/\s+/g, " "));
 }
 
