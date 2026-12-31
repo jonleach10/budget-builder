@@ -6,12 +6,14 @@ import {
   createTestDatabase,
   insertLinkedRows,
   insertTransaction,
+  insertTrip,
   linkedIds,
   LOGGED_OUT,
   OTHER,
   OWNER,
   passwordOnly,
   runAs,
+  tripIds,
   withMfa,
   type TestUser,
 } from "./harness";
@@ -50,7 +52,7 @@ const TABLES: readonly TableCase[] = [
     name: "transactions",
     insert: (user) => insertTransaction(user, "new-row"),
     change: "note = 'Changed'",
-    rows: 4,
+    rows: 5,
   },
   {
     name: "reimbursement_links",
@@ -62,6 +64,18 @@ const TABLES: readonly TableCase[] = [
     },
     change: "amount_minor = 1, counted_minor = 1",
     locked: true,
+  },
+  {
+    name: "trips",
+    insert: (user) => `insert into public.trips (user_id, name)
+      values ('${user.id}', 'Synthetic Trip Two')`,
+    change: "name = 'Changed'",
+  },
+  {
+    name: "trip_categories",
+    insert: (user) => `insert into public.trip_categories (user_id, trip_id, name)
+      values ('${user.id}', '${tripIds(user).trip}', 'Food')`,
+    change: "position = 9",
   },
   {
     name: "rules",
@@ -98,7 +112,9 @@ let db: PGlite;
 beforeAll(async () => {
   db = await createTestDatabase();
   await db.exec(insertLinkedRows(OWNER));
+  await db.exec(insertTrip(OWNER));
   await db.exec(insertLinkedRows(OTHER));
+  await db.exec(insertTrip(OTHER));
 }, 60_000);
 
 describe("every table", () => {

@@ -26,6 +26,8 @@ type Rows = Record<BackupTableName, BackupRow[]>;
 const TABLE_NAMES: Record<BackupTableName, string> = {
   accounts: "accounts",
   categories: "categories",
+  trips: "trips",
+  trip_categories: "trip categories",
   transactions: "transactions",
   reimbursement_links: "reimbursement links",
   rules: "rules",
