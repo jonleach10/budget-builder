@@ -13,7 +13,7 @@ import type { TripCategoryRecord } from "./tripsList";
 import type { TripStore } from "./tripStore";
 
 const id = (last: number) => `11111111-2222-4333-8444-0000000000${last}`;
-const [LAKE, MARKET, GONE] = [id(10), id(20), id(99)];
+const [LAKE, MARKET, GONE, NEW] = [id(10), id(20), id(99), id(30)];
 const [FLIGHTS, FOOD] = [id(11), id(12)];
 
 const category = (categoryId: string, name: string, position: number): TripCategoryRecord => ({
@@ -33,7 +33,7 @@ function fakeStore(changes: Partial<TripStore> = {}) {
     ]),
     categories: vi.fn<TripStore["categories"]>(async () => CATEGORIES),
     transactionsIn: vi.fn<TripStore["transactionsIn"]>(async () => 12),
-    addTrip: vi.fn<TripStore["addTrip"]>(async () => ({ id: id(30) })),
+    addTrip: vi.fn<TripStore["addTrip"]>(async () => "done"),
     renameTrip: vi.fn<TripStore["renameTrip"]>(async () => "done"),
     removeTrip: vi.fn<TripStore["removeTrip"]>(async () => "done"),
     addCategory: vi.fn<TripStore["addCategory"]>(async () => "done"),
@@ -50,8 +50,8 @@ describe("creating a trip", () => {
   it("stores the trimmed name, and gives the new trip's ID", async () => {
     const store = fakeStore();
 
-    expect(await createTrip(store, "  Ski Week ")).toEqual({ ok: true, tripId: id(30) });
-    expect(store.addTrip).toHaveBeenCalledWith("Ski Week");
+    expect(await createTrip(store, NEW, "  Ski Week ")).toEqual({ ok: true, tripId: NEW });
+    expect(store.addTrip).toHaveBeenCalledWith(NEW, "Ski Week");
   });
 
   it.each([
@@ -60,21 +60,50 @@ describe("creating a trip", () => {
   ])("refuses %s without writing", async (_name, name, message) => {
     const store = fakeStore();
 
-    expect(await createTrip(store, name)).toEqual({ ok: false, message });
+    expect(await createTrip(store, NEW, name)).toEqual({ ok: false, message });
     expect(store.addTrip).not.toHaveBeenCalled();
   });
 
   it("gives the same message when the database catches the name", async () => {
     const store = fakeStore({ addTrip: async () => "duplicate" });
 
-    expect(await createTrip(store, "Ski Week")).toEqual(refused("A trip with this name already exists."));
+    expect(await createTrip(store, NEW, "Ski Week")).toEqual(refused("A trip with this name already exists."));
+  });
+
+  it("gives the trip it made already when it's sent again after a lost reply", async () => {
+    const made = [{ id: NEW, name: "Ski Week" }];
+    const store = fakeStore({ trips: async () => made });
+
+    expect(await createTrip(store, NEW, "Ski Week")).toEqual({ ok: true, tripId: NEW });
+    expect(store.addTrip).not.toHaveBeenCalled();
+  });
+
+  it("gives it too when the first try is stored while the second is on its way", async () => {
+    const reads = [[], [{ id: NEW, name: "Ski Week" }]];
+    const store = fakeStore({ trips: async () => reads.shift() ?? null, addTrip: async () => "duplicate" });
+
+    expect(await createTrip(store, NEW, "Ski Week")).toEqual({ ok: true, tripId: NEW });
+  });
+
+  it("still refuses a name that another trip has", async () => {
+    const store = fakeStore({ trips: async () => [{ id: LAKE, name: "Ski Week" }] });
+
+    expect(await createTrip(store, NEW, "Ski Week")).toEqual(refused("A trip with this name already exists."));
+    expect(store.addTrip).not.toHaveBeenCalled();
+  });
+
+  it("refuses an ID that isn't one", async () => {
+    const store = fakeStore();
+
+    expect(await createTrip(store, "lake", "Ski Week")).toEqual(refused("The trip wasn't saved."));
+    expect(store.trips).not.toHaveBeenCalled();
   });
 
   it("says so when it fails, or the trips can't be read", async () => {
     const failure = { ok: false, message: "The trip wasn't saved. Try again." };
 
-    expect(await createTrip(fakeStore({ addTrip: async () => "failed" }), "Ski Week")).toEqual(failure);
-    expect(await createTrip(fakeStore({ trips: async () => null }), "Ski Week")).toEqual(failure);
+    expect(await createTrip(fakeStore({ addTrip: async () => "failed" }), NEW, "Ski Week")).toEqual(failure);
+    expect(await createTrip(fakeStore({ trips: async () => null }), NEW, "Ski Week")).toEqual(failure);
   });
 });
 
@@ -323,7 +352,7 @@ describe("saving planned amounts", () => {
 });
 
 it.each<[string, (store: TripStore) => Promise<{ ok: boolean }>]>([
-  ["a name that isn't text", (store) => createTrip(store, 5 as unknown as string)],
+  ["a name that isn't text", (store) => createTrip(store, NEW, 5 as unknown as string)],
   ["a trip ID that isn't one", (store) => renameTrip(store, "trip-1", "Ski Week")],
   ["a delete of anything", (store) => deleteTrip(store, "trip-1", 0)],
   ["a category that isn't one", (store) => addTripCategory(store, LAKE, { name: "Food", planned: 5 as unknown as string })],

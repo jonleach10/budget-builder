@@ -85,7 +85,7 @@ const REFUSALS: Case[] = [
   ["saveReimbursementAction", () => ACTIONS.saveReimbursementAction(ROW, { links: [] }), "/transactions", ["set-reimbursement"]],
   ["saveSplitAction", () => ACTIONS.saveSplitAction(ROW, { parts: [PART, PART], shown: null }), "/transactions", ["read-row"]],
   ["removeSplitAction", () => ACTIONS.removeSplitAction(ROW, [OTHER_ROW]), "/transactions", ["read-row"]],
-  ["createTripAction", () => ACTIONS.createTripAction("SAMPLE REWE"), "/trips", ["read-trips"]],
+  ["createTripAction", () => ACTIONS.createTripAction(ROW, "SAMPLE REWE"), "/trips", ["read-trips"]],
   ["renameTripAction", () => ACTIONS.renameTripAction(ROW, "SAMPLE REWE"), "/trips/[id]", ["read-trips"]],
   // It counts the rows that would leave the trip beside reading the trips.
   ["deleteTripAction", () => ACTIONS.deleteTripAction(ROW, 0), "/trips/[id]", ["read-trips", "read-trip-rows"]],
