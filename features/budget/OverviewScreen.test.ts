@@ -9,7 +9,7 @@ import type {
   ReadyOverview,
 } from "./overviewScreenData";
 import { type BudgetView, VIEWS, viewsFor } from "./screenParams";
-import { TrendCard, TrendTable } from "./TrendCard";
+import { TrendCard, TrendMonths, TrendTable } from "./TrendCard";
 
 vi.mock("@/features/auth/requireSession", () => ({
   requireSession: vi.fn(),
@@ -321,6 +321,27 @@ describe("TrendTable with savings", () => {
       ["September 2026", "$9,000.00", "$7,200.00", "$7,100.00", "+$1,000.00"],
       ["October 2026", "$9,850.00", "$3,000.00", "$8,200.00", "+$2,000.00"],
     ]);
+  });
+});
+
+describe("TrendMonths", () => {
+  it("holds the same figures on a phone, each beside its line's name", () => {
+    const html = renderToStaticMarkup(
+      createElement(TrendMonths, {
+        layout: sideBySide(TREND, SAVINGS_TREND.layout),
+        caption: "Income, Spending, Savings and Brokerage by month",
+      }),
+    );
+    const texts = html
+      .split("<li")
+      .slice(1)
+      .map((month) => [...month.matchAll(/>([^<]+)</g)].map(([, text]) => text));
+
+    expect(texts).toEqual([
+      ["September 2026", "Income", "$9,000.00", "Spending", "$7,200.00", "Savings", "$7,100.00", "Brokerage", "+$1,000.00"],
+      ["October 2026", "Income", "$9,850.00", "Spending", "$3,000.00", "Savings", "$8,200.00", "Brokerage", "+$2,000.00"],
+    ]);
+    expect(html).toContain('aria-label="Income, Spending, Savings and Brokerage by month"');
   });
 });
 
