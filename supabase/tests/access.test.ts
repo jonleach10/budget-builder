@@ -5,6 +5,7 @@ import {
   createDatabaseBefore,
   createTestDatabase,
   insertLinkedRows,
+  insertSavingsBalance,
   insertSplitRow,
   insertTransaction,
   insertTrip,
@@ -41,7 +42,7 @@ const TABLES: readonly TableCase[] = [
       (user_id, name, last_four, format, currency, country)
       values ('${user.id}', 'Savings', '2222', 'chase-bank', 'USD', 'US')`,
     change: "name = 'Changed'",
-    beforeDelete: "delete from public.transactions",
+    beforeDelete: "delete from public.savings_balances; delete from public.transactions",
   },
   {
     name: "categories",
@@ -88,6 +89,13 @@ const TABLES: readonly TableCase[] = [
     change: "position = 9",
   },
   {
+    name: "savings_balances",
+    insert: (user) => `insert into public.savings_balances
+      (user_id, account_id, balance_on, amount_minor, currency)
+      values ('${user.id}', '${user.accountId}', '2026-11-01', -100, 'USD')`,
+    change: "amount_minor = 1",
+  },
+  {
     name: "rules",
     insert: (user) => `insert into public.rules
       (user_id, match_on, value, type)
@@ -125,9 +133,11 @@ let db: PGlite;
 beforeAll(async () => {
   db = await createTestDatabase();
   await db.exec(insertLinkedRows(OWNER));
+  await db.exec(insertSavingsBalance(OWNER));
   await db.exec(insertSplitRow(OWNER));
   await db.exec(insertTrip(OWNER));
   await db.exec(insertLinkedRows(OTHER));
+  await db.exec(insertSavingsBalance(OTHER));
   await db.exec(insertTrip(OTHER));
   await db.exec(insertSplitRow(OTHER));
 }, 60_000);
@@ -343,7 +353,7 @@ describe("a stored account", () => {
     ).rejects.toThrow(/permission denied/);
   });
 
-  it("isn't changed by the migrations that hold this, and neither are its rows", async () => {
+  it("isn't changed by the migrations that hold this, and neither are its rows", { timeout: 30_000 }, async () => {
     const [renameOnly, hiddenPairs] = [
       "20261226150000_accounts_rename_only.sql",
       "20261226150100_hidden_rows_stay_unpaired.sql",

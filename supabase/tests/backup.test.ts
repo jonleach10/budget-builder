@@ -16,6 +16,7 @@ import { apiReads, type ApiReadOptions } from "./apiReads";
 import {
   createTestDatabase,
   insertLinkedRows,
+  insertSavingsBalance,
   insertSplitRow,
   insertTransaction,
   insertTrip,
@@ -62,6 +63,7 @@ async function seededDatabase(): Promise<PGlite> {
     })};
     ${insertTransaction(OWNER, "hidden-row", { hidden: "true", note: "'Not ours'" })};
     ${insertLinkedRows(OWNER)};
+    ${insertSavingsBalance(OWNER)};
     ${insertSplitRow(OWNER)};
     ${insertTrip(OWNER)};
     ${Array.from({ length: EXTRA_ROWS }, (_, index) =>
@@ -128,6 +130,7 @@ describe("a backup", () => {
       "fx_rates.csv",
       "reimbursement_links.csv",
       "rules.csv",
+      "savings_balances.csv",
       "settings.csv",
       "transaction_parts.csv",
       "transactions.csv",
@@ -139,7 +142,7 @@ describe("a backup", () => {
   it("keeps every stored value of every row in data.json, hidden rows and labels included", async () => {
     const data = dataIn(await backUp());
 
-    expect(data.formatVersion).toBe(4);
+    expect(data.formatVersion).toBe(5);
     expect(data.madeAt).toBe("2026-12-24T08:15:30.000Z");
     for (const { name } of BACKUP_TABLES) {
       const stored = await storedRows(db, name, OWNER.id);

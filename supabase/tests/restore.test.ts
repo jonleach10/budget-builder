@@ -13,6 +13,7 @@ import {
   createEmptyDatabase,
   createTestDatabase,
   insertLinkedRows,
+  insertSavingsBalance,
   insertSplitRow,
   insertTransaction,
   insertTrip,
@@ -150,6 +151,7 @@ beforeAll(async () => {
     })};
     ${insertTransaction(OWNER, "hidden-row", { hidden: "true", note: "'Not ours'" })};
     ${insertLinkedRows(OWNER)};
+    ${insertSavingsBalance(OWNER)};
     ${insertSplitRow(OWNER)};
     ${insertTrip(OWNER)};
     ${insertTransaction(OWNER, "pair-out", { type: "'transfer'", transfer_pair_id: `'${PAIR}'` })};

@@ -15,6 +15,7 @@ import {
 /** Every table the backup holds, each as one CSV beside data.json. */
 const TABLES = [
   "accounts",
+  "savings_balances",
   "categories",
   "trips",
   "trip_categories",
@@ -27,8 +28,9 @@ const TABLES = [
   "settings",
 ] as const;
 
-/** The seed has no trip, reimbursement or split yet. */
+/** The seed has no entered balance, trip, reimbursement or split yet. */
 const EMPTY_TABLES: readonly string[] = [
+  "savings_balances",
   "trips",
   "trip_categories",
   "reimbursement_links",
@@ -153,7 +155,7 @@ for (const width of WIDTHS) {
 
       const data = JSON.parse(files["data.json"]) as Data;
       const reads = requests.filter((request) => request.url().includes("/rest/v1/"));
-      expect(data.formatVersion).toBe(4);
+      expect(data.formatVersion).toBe(5);
       expect(Object.keys(data.rows).sort()).toEqual([...TABLES].sort());
       for (const table of TABLES) {
         const stored = await countStored(page, reads[0], table);
