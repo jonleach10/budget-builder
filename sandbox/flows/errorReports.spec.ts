@@ -8,6 +8,7 @@ import { weirdStatements } from "../weird.ts";
 import { crashInTheBrowser } from "./browserCrashes.ts";
 import { allowAll, refuse } from "./databaseFaults.ts";
 import { WIDTHS } from "./widths.ts";
+import { withoutTimes } from "../../features/monitoring/__fixtures__/withoutTimes.ts";
 
 /**
  * ERR-01 to ERR-03, and ERR-09 to ERR-14: what leaves the app when something
@@ -84,7 +85,7 @@ async function reportsAfter(crash: () => Promise<void>): Promise<SentEvent[]> {
     expect(FIELDS).toEqual(expect.arrayContaining(Object.keys(event)));
     expect(event.environment).toBe("production");
     expect(event.sdk).toMatchObject({ name: "sentry.javascript.nextjs", settings: { infer_ip: "never" } });
-    for (const text of NEVER_SENT) expect(report.body, `holds ${text}`).not.toContain(text);
+    for (const text of NEVER_SENT) expect(withoutTimes(report.body), `holds ${text}`).not.toContain(text);
     expect(report.headers.referer).toBeUndefined();
     expect(report.headers.cookie).toBeUndefined();
     expect(`${report.path} ${JSON.stringify(report.headers)}`).not.toContain("month=");
@@ -199,7 +200,7 @@ async function picture(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: join(folder, `${name}.png`), animations: "disabled" });
 }
 
-/** The one report an act sent, checked as every report is, and its body. */
+/** The one report an act sent, checked as every report is, and its body without its times. */
 async function onlyReportAfter(page: Page, act: () => Promise<void>): Promise<{ event: SentEvent; body: string }> {
   await reportsAfter(act);
   // Time for a second one to arrive, if there were one.
@@ -207,7 +208,7 @@ async function onlyReportAfter(page: Page, act: () => Promise<void>): Promise<{ 
   await page.waitForTimeout(3_000);
   const all = await collected();
   expect(all).toHaveLength(1);
-  return { event: eventIn(all[0]), body: all[0].body };
+  return { event: eventIn(all[0]), body: withoutTimes(all[0].body) };
 }
 
 test.afterEach(() => {
@@ -239,7 +240,7 @@ for (const width of WIDTHS) {
       expect(all).toHaveLength(1);
       // The files' names, and what the database said.
       for (const text of ["Chase", "DE3333", "FRESH", "permission denied", "42501"]) {
-        expect(all[0].body, `holds ${text}`).not.toContain(text);
+        expect(withoutTimes(all[0].body), `holds ${text}`).not.toContain(text);
       }
     });
 
