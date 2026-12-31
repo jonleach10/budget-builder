@@ -64,11 +64,20 @@ export const RULE_TYPE_OPTIONS: readonly TypeOption[] = [
   { value: "personal", label: "Personal" },
 ];
 
-/** Every type a row can have, for its label and the Transactions filter. */
+/**
+ * Every type a row or a part of one can count as, for the Transactions filter.
+ * Not Split: a filter finds a split row by its parts.
+ */
 export const TYPE_OPTIONS: readonly TypeOption[] = [
   ...RULE_TYPE_OPTIONS,
   { value: "reimbursement", label: "Reimbursement" },
 ];
+
+/** What a row's type is called, Split too, which no list offers. */
+export const TYPE_LABELS: ReadonlyMap<string, string> = new Map([
+  ...TYPE_OPTIONS.map(({ value, label }): [string, string] => [value, label]),
+  ["split", "Split"],
+]);
 
 export const EMPTY_RULE_FORM: RuleForm = {
   matchOn: "descriptionStartsWith",
@@ -81,6 +90,7 @@ function isMatchOn(value: string): value is MatchOn {
   return MATCH_OPTIONS.some((option) => option.value === value);
 }
 
+/** Whether it's a type a list offers, so never Split. */
 export function isTransactionType(value: unknown): value is TransactionType {
   return TYPE_OPTIONS.some((option) => option.value === value);
 }

@@ -41,14 +41,14 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
-| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04 |
-| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06 |
-| `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07 |
-| `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-11 |
+| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
+| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04 |
+| `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 |
+| `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-11, SPL-08 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
-| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09 to LATE-11, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13 |
+| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09 to LATE-11, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13, SPL-07 |
 | `/test-error` | Test Error, which no screen links to | ERR-03, ERR-05, ERR-09 |
 | Any other address | Page Not Found | NAV-02, ERR-09, SEC-01 |
 
@@ -1568,7 +1568,7 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 3. Add another category and save an amount for it in the Germany view. Switch to US Only, then click its delete button. Switch back.
 4. Add a new category, then click its delete button.
 
-**Result**: step 1 says the category can't be deleted, how many transactions and rules it has, and to change those first. Step 2 says "This category can't be deleted because it's been used in a budget. Budgets keep every category they've used, even at 0.00. You can rename it instead." A category with rows, rules and a budget amount says the same. Step 3 says the same too, and nothing on the screen but the switch button names Germany. Nothing is deleted in steps 1 to 3. Step 4 says the category was deleted, and it leaves the list.
+**Result**: step 1 says the category can't be deleted, how many transactions and rules it has, and to change those first. When a split part uses it, it counts those too, as SPL-07 checks. Step 2 says "This category can't be deleted because it's been used in a budget. Budgets keep every category they've used, even at 0.00. You can rename it instead." A category with rows, rules and a budget amount says the same. Step 3 says the same too, and nothing on the screen but the switch button names Germany. Nothing is deleted in steps 1 to 3. Step 4 says the category was deleted, and it leaves the list.
 
 ### SET-05 Base currency
 
@@ -2345,7 +2345,7 @@ The owner marks one in Edit Row, and chooses its payments there or under Reimbur
 
 ## Splits
 
-No screen makes a split yet. The ticket that adds the form adds its flows here.
+No screen makes a split yet, so these put theirs straight into the sandbox's database. The ticket that adds the form adds its flows here.
 
 ### SPL-01 A split through the API
 
@@ -2375,6 +2375,92 @@ No screen makes a split yet. The ticket that adds the form adds its flows here.
 2. Meanwhile, split the same payment.
 
 **Result**: the split waits for the link, then is refused, because the payment was paid back.
+
+### SPL-03 Open a split row, and find it by its parts
+
+- **Session**: Fake owner, with three rows made for this check and SPL-04 to SPL-08, and taken out after each: a $37.96 app store charge split into four parts, one of them Personal and with no name, a $6.50 coffee, and a €30.00 German charge split into three.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 38 months ago.
+- **Automated in**: `splitScreens.spec.ts`, at both widths.
+
+1. Read the app store's row.
+2. Click Show 4 Parts, then Hide 4 Parts.
+3. Select Spending in Type, then Entertainment, which one part has.
+4. Select All Types, and search for part of another part's name.
+
+**Result**: in step 1 it's one row with the bank's -$37.96, a Split badge and 4 Parts, and the subtitle counts 3 rows. In step 2 the parts show in order, each with its name, category and amount. The Personal one says "No Label" and "Personal, not in the budget". The subtitle still counts 3 rows. In steps 3 and 4 only this row is left, and it's open. The parts that don't fit are dimmed, and a screen reader says which one matches the filters.
+
+### SPL-04 A split charge in every figure
+
+- **Session**: Fake owner, with SPL-03's rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/budget`, US view, 38 months ago.
+- **Automated in**: `splitScreens.spec.ts`, at both widths.
+
+1. Open Entertainment.
+2. Open Overview for the month.
+3. Open Accounts for Checking, with From and To at the month.
+
+**Result**: in step 1 Entertainment has $16.99 spent, and lists the part's name and amount with the bank text under it. In step 2 Spent is $39.47: the coffee, and the charge without its Personal part. In step 3 the donut's middle figure is $39.47, Personal is $4.99, and Top Merchants lists the app store with $32.97 and one visit.
+
+### SPL-05 A split German charge, and US Only
+
+- **Session**: Fake owner, with SPL-03's rows and an exchange rate made for this check and taken out after it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done. Countries is set to US Only and back in the sandbox's database.
+- **Start**: `/transactions`, 38 months ago.
+- **Automated in**: `splitScreens.spec.ts`, at both widths.
+
+1. Click Show 3 Parts on the German row.
+2. Open Overview for the month in Germany, then in Combined.
+3. Change to US Only, and open Transactions and Overview again.
+
+**Result**: in step 1 the row shows -$32.51 and -€30.00. Its parts are -€10.00 each, and -$10.84, -$10.83 and -$10.84, which add up to the row's dollars. In step 2 Spent is €20.00 in Germany and $61.14 in Combined. In step 3 the subtitle counts 2 rows, nothing on the page is German, and Spent is $39.47. In production mode, the page's data doesn't hold the German row's text, parts or ID either.
+
+### SPL-06 Edit a split row
+
+- **Session**: Fake owner, with SPL-03's rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 38 months ago.
+- **Automated in**: `splitScreens.spec.ts`, at both widths.
+
+1. Click Edit on the app store's row, enter a label and click Save Row.
+2. Click Edit again, select Hide this row from totals and click Save Row.
+3. Open Overview for the month, then Transactions with Show Hidden.
+4. At desktop width, with the row not split yet, open Edit Row, enter a label and select Income. Split the row in the sandbox's database, as another tab would. Click Save Row twice.
+
+**Result**: in step 1 Edit Row says the row is split into 4 parts, and has no Type or Category. The label shows with the bank text under it, and all four parts are still there. In step 2 the row leaves the list. In step 3 Spent is $6.50, and the hidden row still has its parts. In step 4 the first click is refused because the row is split, and Edit Row then has no Type or Category. The second click saves the label alone, and the row stays split.
+
+### SPL-07 Delete a category that a part uses
+
+- **Session**: Fake owner, with SPL-03's rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done. It adds a category and deletes it.
+- **Start**: `/settings`.
+- **Automated in**: `splitScreens.spec.ts`, at desktop width.
+
+1. Add a category. In the sandbox's database, give it to a part of the app store's row. Click its delete button.
+2. Take the row out of the sandbox's database, and click the delete button again.
+
+**Result**: step 1 says the category can't be deleted because it has 0 transactions, 1 split part and 0 rules, and to change those first. Step 2 deletes it.
+
+### SPL-08 A split row in the Review Inbox
+
+- **Session**: Fake owner, with SPL-03's rows. The app store's row is marked as a possible duplicate in the sandbox's database.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/review`.
+- **Automated in**: `splitScreens.spec.ts`, at desktop width.
+
+1. Look for the row under Merchants, No Merchant and Possible Transfers.
+2. Open Possible Duplicates, and click Dismiss on it.
+3. Open Transactions for its month.
+4. Open No Merchant with a row whose text is only a removed number, and select a category for it. Split the row in the sandbox's database, as another tab would. Click Save Row.
+
+**Result**: in step 1 it's in none of them, because a split row is decided. In step 2 it's listed with the bank's amount, and leaves. In step 3 it's still split into its 4 parts. In step 4 the row's card leaves, and a notice above the list names the row and says it wasn't saved, because it's split into parts.
 
 ## A user with no rows
 

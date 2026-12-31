@@ -12,6 +12,8 @@ export type CategorizedRow = {
   transaction: Pick<Transaction, "ppdId" | "orderingPartyId" | "description">;
   category?: string | null;
   source?: CategorySource;
+  /** The owner divided it into parts, so one category doesn't fit its merchant. */
+  isSplit?: boolean;
 };
 
 /** Plain data: one category per merchant, under the key from `merchantKey`. */
@@ -65,20 +67,26 @@ function confirmedCategories(
   return confirmed;
 }
 
-/** A merchant with more than one confirmed category gets no entry. */
+/** A merchant with more than one confirmed category, or a split row, gets no entry. */
 export function pastCategories(rows: readonly CategorizedRow[]): PastCategories {
+  const mixed = new Set(mixedMerchants(rows));
   const entries = [...confirmedCategories(rows)]
-    .filter(([, categories]) => categories.size === 1)
+    .filter(([key]) => !mixed.has(key))
     .map(([key, [category]]): [string, string] => [key, category]);
   return Object.fromEntries(entries);
 }
 
 /**
- * The merchants with more than one confirmed category, by `merchantKey`. A
- * missing lookup entry can't tell one of these from a merchant never seen.
+ * The merchants with more than one confirmed category, or with a row the owner
+ * split, by `merchantKey`. A missing lookup entry can't tell one of these from a
+ * merchant never seen.
  */
 export function mixedMerchants(rows: readonly CategorizedRow[]): string[] {
-  return [...confirmedCategories(rows)]
+  const severalCategories = [...confirmedCategories(rows)]
     .filter(([, categories]) => categories.size > 1)
     .map(([key]) => key);
+  const wasSplit = rows
+    .filter(({ isSplit }) => isSplit)
+    .flatMap(({ transaction }) => merchantKey(transaction) ?? []);
+  return [...new Set([...severalCategories, ...wasSplit])];
 }

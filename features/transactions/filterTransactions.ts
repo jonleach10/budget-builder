@@ -39,30 +39,57 @@ export function clearFilters(filters: TransactionFilters): TransactionFilters {
   return { ...NO_FILTERS, showHidden: filters.showHidden };
 }
 
+function holds(text: string | null, term: string): boolean {
+  return term === "" || (text !== null && forTextMatch(text).includes(term));
+}
+
 /** The title and bank text hold the label and description between them. */
 function matchesSearch(line: TransactionLine, term: string): boolean {
-  return [line.title, line.bankText, line.purpose].some(
-    (text) => text !== null && forTextMatch(text).includes(term),
-  );
+  return [line.title, line.bankText, line.purpose].some((text) => holds(text, term));
+}
+
+/** What the search, Type and Category look for. Blank looks for nothing. */
+type Wanted = Pick<TransactionFilters, "type" | "categoryId"> & { term: string };
+
+/**
+ * The line if it fits, or null. A split row fits when one of its parts fits all
+ * three at once, and it says which ones did, so the screen opens it there. Its own
+ * text stands for every part's. Found by that alone, no part was looked for.
+ */
+function fitting(line: TransactionLine, { type, categoryId, term }: Wanted): TransactionLine | null {
+  const hasText = matchesSearch(line, term);
+  const isSorted = (row: { type: string | null; categoryId: string | null }) =>
+    (type === "" || row.type === type) &&
+    (categoryId === "" || row.categoryId === categoryId);
+
+  if (line.split === undefined) return hasText && isSorted(line) ? line : null;
+  if (hasText && type === "" && categoryId === "") return line;
+
+  const found = line.split.parts
+    .filter((part) => isSorted(part) && (hasText || holds(part.name, term)))
+    .map(({ id }) => id);
+  return found.length === 0 ? null : { ...line, split: { ...line.split, found } };
 }
 
 export function filterLines(
   lines: readonly TransactionLine[],
   filters: TransactionFilters,
 ): TransactionLine[] {
-  const { accountId, type, categoryId, needsReview, showHidden } = filters;
-  const term = forTextMatch(filters.search.trim());
-  const category = showsCategoryFilter(filters) ? categoryId : "";
+  const { accountId, type, needsReview, showHidden } = filters;
+  const wanted: Wanted = {
+    type,
+    categoryId: showsCategoryFilter(filters) ? filters.categoryId : "",
+    term: forTextMatch(filters.search.trim()),
+  };
 
-  return lines.filter(
-    (line) =>
-      (showHidden || !line.hidden) &&
-      (accountId === "" || line.accountId === accountId) &&
-      (type === "" || line.type === type) &&
-      (category === "" || line.categoryId === category) &&
-      (!needsReview || line.needsReview) &&
-      (term === "" || matchesSearch(line, term)),
-  );
+  return lines
+    .filter(
+      (line) =>
+        (showHidden || !line.hidden) &&
+        (accountId === "" || line.accountId === accountId) &&
+        (!needsReview || line.needsReview),
+    )
+    .flatMap((line) => fitting(line, wanted) ?? []);
 }
 
 export type EmptyState =

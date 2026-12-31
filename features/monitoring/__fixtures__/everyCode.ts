@@ -4,6 +4,7 @@ import { BackupError, type BackupErrorCode } from "@/features/data/backupError";
 import { FxError, type FxErrorReason } from "@/features/fx/errors";
 import { StatementError, type StatementErrorCode } from "@/features/import/errors";
 import { ReimbursementError, type ReimbursementErrorCode } from "@/features/reimbursements/errors";
+import { SplitError, type SplitErrorCode } from "@/features/splits/errors";
 import { DatabaseError, type DatabaseOperation } from "@/lib/databaseError";
 import { MoneyError, type MoneyErrorReason } from "@/lib/money";
 import { ReadRowsError } from "@/lib/readAllRows";
@@ -46,6 +47,12 @@ const REIMBURSEMENT = {
   "negative-side": true,
   "currency-mismatch": true,
 } satisfies Record<ReimbursementErrorCode, boolean>;
+
+const SPLIT = {
+  "bad-split": true,
+  "currency-mismatch": true,
+  "cannot-spread": true,
+} satisfies Record<SplitErrorCode, boolean>;
 
 const STATEMENT = {
   "unknown-format": false,
@@ -144,6 +151,7 @@ export const EVERY_CODE = [
   ...cases(MONEY, (code) => new MoneyError(code)),
   ...cases(BUDGET, (code) => new BudgetError(code)),
   ...cases(REIMBURSEMENT, (code) => new ReimbursementError(code)),
+  ...cases(SPLIT, (code) => new SplitError(code)),
   ...cases(STATEMENT, (code) => new StatementError(code)),
   ...cases(DATABASE, (code) => new DatabaseError(code)),
   ...cases(DATABASE, (code) => new ReadRowsError(code)),

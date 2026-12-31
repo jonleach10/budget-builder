@@ -194,9 +194,13 @@ describe("a reimbursement saved by set_reimbursement", () => {
   });
 });
 
-describe("a database without the links table", () => {
-  it("shows no Overview, Budget or Transactions, and says which read failed", async () => {
-    const older = await createDatabaseBefore("20261227100000_reimbursement_links.sql");
+describe("a database that's behind the app", () => {
+  // The rows bring their parts with them, so without that table their read is the one that fails.
+  it.each([
+    ["the links table", "20261227100000_reimbursement_links.sql"],
+    ["the table for a split row's parts", "20261227110000_transaction_parts.sql"],
+  ])("shows no Overview, Budget or Transactions without %s, and says which read failed", async (_table, migration) => {
+    const older = await createDatabaseBefore(migration);
     await older.exec(`insert into auth.users (id) values ('${OWNER.id}')`);
     session.client = databaseClient(older);
 
@@ -206,10 +210,6 @@ describe("a database without the links table", () => {
     const none = { us: null, germany: null, combined: null };
     expect([overviewViews.screens, budgetViews.screens]).toEqual([none, none]);
     expect(await loadTransactionsScreen("2026-10", "us-and-germany")).toBeNull();
-    expectReports(takeReports().reported, [
-      "read-reimbursement-links",
-      "read-reimbursement-links",
-      "read-reimbursement-links",
-    ]);
+    expectReports(takeReports().reported, ["read-month-rows", "read-month-rows", "read-month-rows"]);
   });
 });

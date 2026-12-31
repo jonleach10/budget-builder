@@ -5,8 +5,8 @@ import { expect, test } from "./test.ts";
 /**
  * SPL-01: a split through the database's real API. The check that parts add up
  * runs as the request ends, which the database tests can only stand in for. The
- * screens are opened too, because an app that doesn't know splits has to work
- * with one stored: before the form is in, and after a rollback.
+ * screens are opened too, because each reads the parts through the same API. What
+ * they show is splitScreens.spec.ts's to check.
  */
 
 type Row = {

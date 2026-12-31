@@ -95,7 +95,7 @@ describe("validateCategoryName", () => {
 });
 
 describe("deleteRefusal", () => {
-  const UNUSED = { transactions: 0, rules: 0, budgetAmounts: 0 };
+  const UNUSED = { transactions: 0, splitParts: 0, rules: 0, budgetAmounts: 0 };
 
   it("allows a category nothing uses", () => {
     expect(deleteRefusal(UNUSED)).toBeNull();
@@ -114,7 +114,7 @@ describe("deleteRefusal", () => {
   // German amounts that US Only hides, so the message names no amount or count.
   it.each([
     ["alone", { ...UNUSED, budgetAmounts: 1 }],
-    ["with rows and rules", { transactions: 214, rules: 2, budgetAmounts: 8 }],
+    ["with rows and rules", { transactions: 214, splitParts: 3, rules: 2, budgetAmounts: 8 }],
   ])("asks for no change when a budget amount is stored, %s", (_use, usage) => {
     expect(deleteRefusal(usage)).toBe(
       "This category can't be deleted because it's been used in a budget. Budgets keep every category they've used, even at 0.00. You can rename it instead.",
@@ -124,6 +124,7 @@ describe("deleteRefusal", () => {
   it.each([
     ["a transaction", { ...UNUSED, transactions: 1 }, "1 transaction and 0 rules"],
     ["a rule", { ...UNUSED, rules: 1 }, "0 transactions and 1 rule"],
+    ["a split part", { ...UNUSED, splitParts: 1 }, "0 transactions, 1 split part and 0 rules"],
   ])("refuses when the only use is %s", (_use, usage, counts) => {
     expect(deleteRefusal(usage)).toContain(counts);
   });

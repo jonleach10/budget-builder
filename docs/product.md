@@ -38,6 +38,7 @@ Screens: Overview, Budget, Transactions, Review Inbox, Import, Rules and Setting
 - Income is tracked and shown with net saved, but not budgeted.
 - Refunds reduce their category in the month they post.
 - A reimbursement is money another person pays back. The part linked to a payment comes off that payment, in the payment's month. The part not linked counts as income in the month it posts.
+- A charge can be split into parts, each with its own category or Personal. The parts count in its place, in its month, and it stays one row with the amount the bank charged. No screen can split a row yet.
 - Months are calendar months by posting date. Pending rows are ignored.
 
 The budget covers joint money only. Personal accounts are never imported, so income shows only what reaches joint money.

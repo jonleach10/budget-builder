@@ -1,9 +1,10 @@
 import { needsReview } from "@/features/categorize/needsReview";
-import { TYPE_OPTIONS } from "@/features/rules/rules";
+import { TYPE_LABELS } from "@/features/rules/rules";
 import {
   changesFor,
   IN_REVIEW,
   isAcceptedEdit,
+  overridesParts,
   typeAfter,
   type RowEdit,
   type RowState,
@@ -16,7 +17,10 @@ export type RowEditChange = { id: string; edit: RowEdit; reimbursement?: boolean
 
 type Named = readonly { id: string; name: string }[];
 
-const TYPE_LABELS = new Map(TYPE_OPTIONS.map(({ value, label }) => [value, label]));
+/** The owner's label, which is the title when the bank text is under it. */
+function labelOf({ title, bankText }: TransactionLine): string | null {
+  return bankText === null ? null : title;
+}
 
 /**
  * The line as `editRow` will leave it, worked out with the same change logic:
@@ -33,7 +37,7 @@ export function editedLine(
   edit: RowEdit,
   categories: Named,
 ): TransactionLine {
-  if (!isAcceptedEdit(edit)) return line;
+  if (!isAcceptedEdit(edit) || overridesParts(line, edit)) return line;
 
   // Only whether there's a pair matters here, not which one.
   const row: RowState = {
@@ -53,12 +57,7 @@ export function editedLine(
       ? null
       : (categories.find(({ id }) => id === categoryId)?.name ?? null);
   const hidden = changes.hidden ?? line.hidden;
-  const note =
-    changes.note === undefined
-      ? line.bankText === null
-        ? null
-        : line.title
-      : changes.note;
+  const note = changes.note === undefined ? labelOf(line) : changes.note;
 
   return {
     ...line,

@@ -3,6 +3,7 @@ import {
   comparedWith,
   editFrom,
   droppedLinks,
+  fieldsFor,
   linksShown,
   needsReload,
   reimbursementFrom,
@@ -14,6 +15,7 @@ import {
   withFormType,
   type RowForm,
 } from "./rowEditForm";
+import type { RowEdit } from "./rowEdits";
 import type { TransactionLine } from "./transactionsScreenData";
 
 function line(extra: Partial<TransactionLine> = {}): TransactionLine {
@@ -106,6 +108,8 @@ describe("sentAgain, when the page can't show what was stored", () => {
     expect(sentAgain({}, form)).toEqual({});
     const again = withFormType({ ...form, label: "Sam" }, "reimbursement");
     expect(sentAgain({ type: "reimbursement", label: "Refund" }, again)).toEqual({ label: "Sam" });
+    // Split by another tab since, which no plain edit can write.
+    expect(sentAgain({ type: "income" }, { ...form, type: "split", categoryId: "" })).toEqual({});
   });
 });
 
@@ -255,6 +259,37 @@ describe("what Edit Row compares with", () => {
     const start = comparedWith(rowForm(PAIRED), inReview, { type: "income", categoryId: null });
 
     expect(editFrom(start, rowForm(PAIRED))).toEqual({ type: "transfer" });
+  });
+
+  describe("on a row that was split since the dialog opened", () => {
+    const now = line({ type: "split", typeLabel: "Split", categoryId: null, category: null });
+    /** What Save Row sends, with the fields as this row can still take them. */
+    function sent(form: RowForm, before: RowEdit) {
+      const start = comparedWith(opened, now, before);
+      const fields = fieldsFor(now, form);
+      return { edit: editFrom(start, fields), reimbursement: reimbursementFrom(start, fields) };
+    }
+    const labelled = { ...opened, label: "App bill", hidden: true };
+
+    it("sends the label and hiding alone, after a refused type or category", () => {
+      const only = { edit: { label: "App bill", hidden: true }, reimbursement: null };
+
+      expect(sent({ ...labelled, type: "income", categoryId: "" }, { type: "income", categoryId: null })).toEqual(only);
+      expect(sent({ ...labelled, categoryId: "cat-dining" }, { categoryId: "cat-dining" })).toEqual(only);
+      // Nothing was sent before: the row was split while the dialog was open.
+      expect(sent(labelled, {})).toEqual(only);
+    });
+
+    it("drops the payments chosen for a reimbursement, and shows none", () => {
+      const form: RowForm = { ...labelled, type: "reimbursement", categoryId: "", payments: PAYMENTS };
+
+      expect(sent(form, { type: "reimbursement" }).reimbursement).toBeNull();
+      expect(linksShown(now, fieldsFor(now, form))).toBeNull();
+    });
+
+    it("leaves the fields of any other row as they are", () => {
+      expect(fieldsFor(line(), labelled)).toBe(labelled);
+    });
   });
 });
 

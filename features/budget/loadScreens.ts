@@ -14,6 +14,8 @@ import {
   readReimbursementLinks,
   type DatedLink,
 } from "@/features/reimbursements/readLinks";
+import { SplitError } from "@/features/splits/errors";
+import { PART_COLUMNS, PART_FIGURE_COLUMNS } from "@/features/splits/readParts";
 import type { DatabaseOperation } from "@/lib/databaseError";
 import { MoneyError } from "@/lib/money";
 import { inPositionOrder } from "@/lib/ordering";
@@ -46,10 +48,10 @@ import { TREND_MONTHS } from "./viewFigures";
 const reportBudget = reportFrom("/budget");
 const reportOverview = reportFrom("/");
 
-/** The columns a `TransactionRow` holds. */
+/** The columns a `TransactionRow` holds, with a split row's parts. */
 export const TRANSACTION_COLUMNS =
   "id, account_id, posted_on, amount_minor, currency, description, note, " +
-  "base_amount_minor, base_currency, type, category_id, hidden";
+  `base_amount_minor, base_currency, type, category_id, hidden, ${PART_COLUMNS}`;
 
 /** A row as Overview reads it: its figures, and none of its text. */
 type FigureRow = Omit<TransactionRow, "description" | "note" | "hidden">;
@@ -57,7 +59,7 @@ type FigureRow = Omit<TransactionRow, "description" | "note" | "hidden">;
 /** The columns a `FigureRow` holds. Overview shows no row's text, so it doesn't read it. */
 const FIGURE_COLUMNS =
   "id, account_id, posted_on, amount_minor, currency, " +
-  "base_amount_minor, base_currency, type, category_id";
+  `base_amount_minor, base_currency, type, category_id, ${PART_FIGURE_COLUMNS}`;
 
 const AMOUNT_COLUMNS = "month, country, category_id, amount_minor";
 
@@ -278,6 +280,7 @@ export async function orNull<Screen>(
       error instanceof ReadRowsError ||
       error instanceof BudgetError ||
       error instanceof ReimbursementError ||
+      error instanceof SplitError ||
       error instanceof MoneyError ||
       error instanceof FxError;
     if (!known) throw error;

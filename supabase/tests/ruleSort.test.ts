@@ -146,6 +146,29 @@ describe("a rule from the inbox", () => {
     expect(await decisionsOn(idFor(1))).toMatchObject({ category_source: "manual" });
   });
 
+  it("never touches a split row, though its text matches and it's a possible duplicate", async () => {
+    await addSource();
+    const waiting = await addRow(2);
+    const bill = await addRow(3, { possible_duplicate: "true" });
+    const { error } = await databaseClient(db).rpc("set_split", {
+      p_transaction_id: bill,
+      p_parts: [
+        { amount_minor: -1000, type: "spending", category_id: OWNER.categoryId },
+        { amount_minor: -250, type: "personal" },
+      ],
+    });
+    expect(error).toBeNull();
+    const split = { type: "split", category_id: null, category_source: null };
+
+    const undo = await saveAndSort();
+    expect(undo).toMatchObject({ fromNoType: [waiting], fromSpending: [] });
+    expect(await decisionsOn(bill)).toEqual(split);
+
+    await undoRuleSort(deps(), { ...undo, fromNoType: [waiting, bill] });
+    expect(await decisionsOn(waiting)).toEqual(IN_REVIEW);
+    expect(await decisionsOn(bill)).toEqual(split);
+  });
+
   it("leaves rows changed since the sort when Undo runs", async () => {
     await addSource();
     const confirmed = await addRow(2);

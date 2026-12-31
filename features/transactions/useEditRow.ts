@@ -7,6 +7,7 @@ import type { RowEditChange } from "./optimisticRows";
 import {
   comparedWith,
   editFrom,
+  fieldsFor,
   needsReload,
   reimbursementFrom,
   rowForm,
@@ -40,7 +41,8 @@ export function useEditRow(
   { onClose, onSaved, onSaving }: EditRowEvents,
 ) {
   const [opened] = useState(() => rowForm(line));
-  const [form, setForm] = useState(opened);
+  const [typed, setForm] = useState(opened);
+  const form = fieldsFor(line, typed);
   // Every field a save from this dialog has sent, stored or not.
   const sentRef = useRef<RowEdit>({});
   // The page comes with a save's reply, so after a lost one it still shows the old row.

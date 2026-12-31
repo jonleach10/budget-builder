@@ -8,10 +8,7 @@ import { checkSplit } from "./checkSplit";
 import { SplitError } from "./errors";
 import { runningShares } from "./runningShares";
 
-/**
- * What a split row was divided into. The type is text, because the app has no
- * Split type until the database allows one.
- */
+/** One of the pieces a split row was divided into. The type is text, as it's stored. */
 export type SplitPart = {
   id: string;
   /** The bank row it's a part of. */
@@ -30,10 +27,11 @@ type SplittableRow = CountedRow<CountableRow & { category: string | null }>;
 /** Null on a row that isn't a part. */
 type PartFields = { partId: string | null; partName: string | null };
 
-function rowsFor<Row extends SplittableRow>(
-  row: Row,
+/** A split row's parts in their order, each with its share of the row's saved USD amount. */
+export function sharedParts(
+  row: { amount: Money; base: Money },
   parts: readonly SplitPart[],
-): (Row & PartFields)[] {
+): (SplitPart & { base: Money })[] {
   const ordered = inPositionOrder(parts);
   const amounts = ordered.map(({ amount }) => amount);
   // A split that's stored wrong would otherwise make the month wrong unseen.
@@ -45,20 +43,27 @@ function rowsFor<Row extends SplittableRow>(
     row.base.minor,
     amounts.map(({ minor }) => minor),
   );
-  return ordered.map(({ id, amount, type, category, name }, index) => {
-    const base = { minor: shares[index], currency: row.base.currency };
-    return {
-      ...row,
-      type,
-      category,
-      amount,
-      base,
-      counted: amount,
-      countedBase: base,
-      partId: id,
-      partName: name,
-    };
-  });
+  return ordered.map((part, index) => ({
+    ...part,
+    base: { minor: shares[index], currency: row.base.currency },
+  }));
+}
+
+function rowsFor<Row extends SplittableRow>(
+  row: Row,
+  parts: readonly SplitPart[],
+): (Row & PartFields)[] {
+  return sharedParts(row, parts).map(({ id, type, category, amount, base, name }) => ({
+    ...row,
+    type,
+    category,
+    amount,
+    base,
+    counted: amount,
+    countedBase: base,
+    partId: id,
+    partName: name,
+  }));
 }
 
 /**

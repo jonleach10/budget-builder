@@ -92,6 +92,7 @@ describe("autoShare", () => {
         // Not Spending, so never counted, whatever gave the type.
         ...rows(1, { type: "income", category_source: null }),
         ...rows(1, { type: "transfer", category_source: null }),
+        ...rows(1, { type: "split", category_source: "manual" }),
       ],
       "2026-11",
     );

@@ -330,6 +330,8 @@ const NO_MERCHANT = "No Merchant";
 type MerchantGroup = {
   key: string;
   outflows: number[];
+  /** Its bank rows by ID, because the parts of a split one are one visit. */
+  visits: Set<string>;
   /** The latest row so far, which names the merchant. */
   latest: LedgerRow;
 };
@@ -341,8 +343,9 @@ function isLater(row: LedgerRow, than: LedgerRow): boolean {
 
 /**
  * The period's decided Spending grouped by merchant key, which is worked out from
- * the stored fields and never stored. Each row is a visit, refunds too, and rows
- * with no key are grouped as No Merchant, which ranks like any merchant. Only a
+ * the stored fields and never stored. Each bank row is a visit, refunds too, and a
+ * split one is a single visit whose Spending parts add up here. Rows with no key
+ * are grouped as No Merchant, which ranks like any merchant. Only a
  * merchant with Spending above zero is listed, as only those get a slice.
  */
 function topMerchants(
@@ -355,18 +358,19 @@ function topMerchants(
   for (const row of spending) {
     const merchant = keysById.get(row.id);
     const key = merchant === undefined ? "no-merchant" : `merchant:${merchant}`;
-    const group = groups.get(key) ?? { key, outflows: [], latest: row };
+    const group = groups.get(key) ?? { key, outflows: [], visits: new Set(), latest: row };
     group.outflows.push(outflow(row, currency));
+    group.visits.add(row.id);
     if (isLater(row, group.latest)) group.latest = row;
     groups.set(key, group);
   }
 
   const ranked = [...groups.values()]
-    .map(({ key, outflows, latest }) => ({
+    .map(({ key, outflows, visits, latest }) => ({
       key,
       noMerchant: key === "no-merchant",
       name: key === "no-merchant" ? NO_MERCHANT : latest.description,
-      visits: outflows.length,
+      visits: visits.size,
       total: sumMinor(outflows),
     }))
     .filter(({ total }) => total > 0)

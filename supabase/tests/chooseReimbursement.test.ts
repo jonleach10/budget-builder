@@ -274,6 +274,21 @@ describe("a save the database refuses", () => {
     expectReports(takeReports().reported, []);
   });
 
+  it("says so for a row split since, and its parts stay", async () => {
+    const half = { amount_minor: 5000, type: "personal" };
+    const split = await app.client.rpc("set_split", { p_transaction_id: FRIEND, p_parts: [half, half] });
+    expect(split.error).toBeNull();
+
+    expect(await saveReimbursementAction(FRIEND, { links: [link(DINNER)] })).toEqual({
+      ok: false,
+      message:
+        "This row wasn't saved as a reimbursement, because it's split into parts. You can see them on Transactions.",
+    });
+    expect((await stored(FRIEND)).type).toBe("split");
+    expect(await storedLinks()).toEqual([]);
+    expectReports(takeReports().reported, []);
+  });
+
   it("refuses another user's payment, and more than the reimbursement", async () => {
     for (const links of [[link(NOT_MINE, 1250)], [link(DINNER, 10001)]]) {
       expect(await saveReimbursementAction(FRIEND, { links })).toMatchObject({ ok: false });

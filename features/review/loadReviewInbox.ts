@@ -100,6 +100,7 @@ function asConfirmed(row: StoredTransaction): ConfirmedRow {
     ppdId: row.ppdId,
     orderingPartyId: row.orderingPartyId,
     categoryId: row.categoryId,
+    type: row.type,
   };
 }
 

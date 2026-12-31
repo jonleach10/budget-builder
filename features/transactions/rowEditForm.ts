@@ -47,6 +47,12 @@ export function typeChoices(line: TransactionLine, form: RowForm) {
   );
 }
 
+/** Takes the place of a split row's type and category, which only its parts have. */
+export function splitNote({ split }: TransactionLine): string {
+  const parts = split === undefined ? "parts" : `${split.parts.length} parts`;
+  return `This row is split into ${parts}. Each part has its own type and category, so the row has none to change.`;
+}
+
 /**
  * A category only means something under Spending, so changing type clears it.
  * Payments only mean something under Reimbursement, which starts with the ones a
@@ -63,6 +69,17 @@ export function withFormType(
 }
 
 /**
+ * The fields as they can be saved on this row. One that was split since the dialog
+ * opened has no type, category or payments to choose, so a choice made before that
+ * is dropped, and the label and hiding can still be saved.
+ */
+export function fieldsFor(line: TransactionLine, form: RowForm): RowForm {
+  return line.type === "split"
+    ? { ...form, type: "split", categoryId: "", payments: undefined }
+    : form;
+}
+
+/**
  * What to compare the fields with when saving: `opened`, what they showed when
  * the dialog opened. A late reply can change `line` since, and a field the owner
  * left alone must not undo that. A field this dialog has already `sent` may be
@@ -74,12 +91,12 @@ export function comparedWith(
   sent: RowEdit,
 ): RowForm {
   const now = rowForm(line);
-  return {
+  return fieldsFor(line, {
     label: "label" in sent ? now.label : opened.label,
     type: "type" in sent ? now.type : opened.type,
     categoryId: "categoryId" in sent ? now.categoryId : opened.categoryId,
     hidden: "hidden" in sent ? now.hidden : opened.hidden,
-  };
+  });
 }
 
 /** `reimbursementFrom` saves this type, and the function it goes through clears the category. */
@@ -115,10 +132,12 @@ export function editFrom(start: RowForm, form: RowForm): RowEdit {
  */
 export function sentAgain(sent: RowEdit, { label, hidden, type, categoryId }: RowForm): RowEdit {
   const isSorted = "type" in sent || "categoryId" in sent;
+  // A plain edit can't write either of these.
+  const isPlain = type !== "reimbursement" && type !== "split";
   return {
     ...("label" in sent ? { label } : {}),
     ...("hidden" in sent ? { hidden } : {}),
-    ...(isSorted && type !== "reimbursement"
+    ...(isSorted && isPlain
       ? { type: type === "" ? null : type, categoryId: categoryId === "" ? null : categoryId }
       : {}),
   };

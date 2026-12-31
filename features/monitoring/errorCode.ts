@@ -4,6 +4,7 @@ import type { BackupErrorCode } from "@/features/data/backupError";
 import type { FxErrorReason } from "@/features/fx/errors";
 import type { StatementErrorCode } from "@/features/import/errors";
 import type { ReimbursementErrorCode } from "@/features/reimbursements/errors";
+import type { SplitErrorCode } from "@/features/splits/errors";
 import type { DatabaseOperation } from "@/lib/databaseError";
 import type { MoneyErrorReason } from "@/lib/money";
 import type { TestErrorCode } from "./testError";
@@ -53,6 +54,13 @@ const REIMBURSEMENT: Record<ReimbursementErrorCode, boolean> = {
   "reimbursement-overused": true,
   "negative-side": true,
   "currency-mismatch": true,
+};
+
+/** Stored parts that don't add up, which the database refuses, or the app's own arithmetic. */
+const SPLIT: Record<SplitErrorCode, boolean> = {
+  "bad-split": true,
+  "currency-mismatch": true,
+  "cannot-spread": true,
 };
 
 /** The statement or its account's setup, which the message explains. */
@@ -151,6 +159,7 @@ const TABLES = new Map<unknown, Readonly<Record<string, boolean>>>([
   ["MoneyError", MONEY],
   ["BudgetError", BUDGET],
   ["ReimbursementError", REIMBURSEMENT],
+  ["SplitError", SPLIT],
   ["StatementError", STATEMENT],
   ["DatabaseError", DATABASE],
   ["ReadRowsError", DATABASE],

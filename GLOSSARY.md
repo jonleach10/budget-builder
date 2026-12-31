@@ -7,9 +7,9 @@ Each term is the word the screens show. Where the code or the database uses anot
 ## Rows
 
 **Transaction type**:
-What a row is: Spending, Income, Transfer, Saved, Personal or Reimbursement. Only Spending counts against a budget, and only Spending holds a category. A rule or a group accept can give any of them but Reimbursement, which only Edit Row and Choose Payment give, to money in.
+What a row is: Spending, Income, Transfer, Saved, Personal, Reimbursement or Split. Only Spending counts against a budget, and only Spending holds a category. A rule or a group accept can give any of them but the last two. Only Edit Row and Choose Payment give Reimbursement, to money in. No screen gives Split yet, and the Type filter doesn't list it: it finds a split row by its parts' types.
 _Avoid_: kind, class
-_In code_: `type` in the database and `TransactionType`, with the values `spending`, `income`, `transfer`, `saved`, `personal` and `reimbursement`. `TYPE_OPTIONS` lists all six, and `RULE_TYPE_OPTIONS` and `EDIT_TYPE_OPTIONS` the ones a rule and a plain edit can give. `set_reimbursement` gives the sixth. The database also allows `split`, which no screen offers yet.
+_In code_: `type` in the database and `TransactionType`, with the values `spending`, `income`, `transfer`, `saved`, `personal`, `reimbursement` and `split`. `TYPE_OPTIONS` lists all but `split`, `TYPE_LABELS` names all seven, and `RULE_TYPE_OPTIONS` and `EDIT_TYPE_OPTIONS` are the ones a rule and a plain edit can give. `set_reimbursement` gives the sixth, and `set_split` the seventh.
 
 **Personal**:
 The transaction type for a personal purchase made from joint money. Personal rows sit in one bucket and never count against a budget.
@@ -87,7 +87,7 @@ _Avoid_: miscellaneous, the rest
 _In code_: the `other` key and `members` on `CategoryLine`.
 
 **Visits**:
-One Spending row at a merchant. The Account page's Top Merchants gives each merchant's visits in the period beside its total, so a few large payments can be told from many small ones. A refund is a Spending row, so it's a visit too.
+One Spending row at a merchant. The Account page's Top Merchants gives each merchant's visits in the period beside its total, so a few large payments can be told from many small ones. A refund is a Spending row, so it's a visit too. A split row with a Spending part is one visit, however many parts it has.
 _Avoid_: purchases, transactions
 _In code_: `visits` and `visitsText` on `MerchantLine`.
 
@@ -154,7 +154,7 @@ An owner-made match that gives a row a transaction type or a category at import.
 _In code_: the `rules` table, with `match_on` values `ppdId`, `orderingPartyId`, `descriptionStartsWith` and `descriptionContains`.
 
 **Merchant key**:
-What a merchant's rows share: the PPD ID, else the Ordering Party ID, else the bank text ignoring case. Past categories and the Review inbox's merchant groups go by it. A row with no key is listed under No Merchant.
+What a merchant's rows share: the PPD ID, else the Ordering Party ID, else the bank text ignoring case. Past categories and the Review inbox's merchant groups go by it. A merchant with two confirmed categories, or with a row that was split, is a mixed one: it has no past category and no suggestion, so its new rows wait in review unless a rule decides them. A row with no key is listed under No Merchant.
 _Avoid_: merchant ID, payee
 _In code_: `merchantKey`, with `ppdId:`, `orderingPartyId:` and `description:` prefixes. It's worked out from stored fields and never stored.
 
@@ -235,17 +235,17 @@ _In code_: `total` from `tripTotals`.
 
 ## Splits
 
-The calculations for these exist, but no screen, figure or stored row uses them yet.
+Every figure uses a split row's parts, and so do the lists that say what was spent. The Review inbox shows such a row with the bank's amount alone. No screen can make, change or remove a split yet, and nothing uses the suggestions under Due.
 
 **Split**:
-One bank row divided into parts, such as an app store bill with four purchases. The parts have the row's sign and add up to it to the cent, and there are at least two. They count in the row's place, in its month. The bank's amount never changes, and it's still one visit.
+One bank row divided into parts, such as an app store bill with four purchases. The parts have the row's sign and add up to it to the cent, and there are at least two. They count in the row's place, in its month. The bank's amount never changes, and it's still one row and one visit. A split row is decided, so it never needs review, and its own type and category can't be changed. Hiding it hides every part.
 _Avoid_: itemized, divided
-_In code_: the type value `split`, `checkSplit` and `partsInPlace`, in `features/splits/`. `TransactionType` doesn't have the value yet.
+_In code_: the type value `split`, `checkSplit`, `partsInPlace` and `partsOfRows`, in `features/splits/`. `toLedger` puts the parts in the row's place for every figure, and `RowSplit` is what a row on Transactions shows.
 
 **Part**:
 One piece of a split, with its own amount, its own name if the owner gives it one, and either a category or Personal. A part in euros gets its USD amount from the row's locked amount by a running total, so the parts add up to that too.
 _Avoid_: line item, child row, the part of a reimbursement that a link uses
-_In code_: `SplitPart`, and `partId` and `partName` on a row that is a part.
+_In code_: `SplitPart`, the `transaction_parts` table, and `partId` on a `LedgerRow` that is a part. Deleting a category counts them as `splitParts`.
 
 **Left to split**:
 The charge less its parts. Below zero, the parts are over the charge. Spreading it shares it over the parts by size, such as for tax.

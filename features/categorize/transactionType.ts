@@ -4,7 +4,9 @@ export type TransactionType =
   | "transfer"
   | "saved"
   | "personal"
-  | "reimbursement";
+  | "reimbursement"
+  /** Its parts have the types and categories that count. */
+  | "split";
 
 export function countsAgainstBudget(type: TransactionType): boolean {
   return type === "spending";
