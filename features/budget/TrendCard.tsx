@@ -56,7 +56,10 @@ export function TrendTable({
   );
 }
 
-/** The same figures on a phone, where a month and four amounts don't fit side by side. */
+/**
+ * The same figures on a phone, where a month and four amounts don't fit side by side. An
+ * amount too long for its half goes under its name, whole.
+ */
 export function TrendMonths({ layout, caption }: { layout: ChartFigures; caption: string }) {
   return (
     <ul aria-label={caption} className="divide-y divide-border border-t border-border">
@@ -65,9 +68,9 @@ export function TrendMonths({ layout, caption }: { layout: ChartFigures; caption
           <p className="text-body-sm text-foreground">{name}</p>
           <dl className="mt-1.5 grid grid-cols-2 gap-x-6 gap-y-1">
             {readouts.map(({ key, label, value }) => (
-              <div key={key} className="flex items-baseline justify-between gap-2">
+              <div key={key} className="flex flex-wrap items-baseline justify-between gap-x-2">
                 <dt className="text-caption text-muted-foreground">{label}</dt>
-                <dd className="text-right text-body-sm tabular-nums">{value}</dd>
+                <dd className="ml-auto text-right text-body-sm tabular-nums">{value}</dd>
               </div>
             ))}
           </dl>
