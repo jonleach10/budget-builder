@@ -119,9 +119,11 @@ async function expectFigures(trend: Locator, width: Width): Promise<Locator> {
     await expect(month.getByRole("cell").nth(2)).toHaveText("$8,009.36");
     await expect(month.getByRole("cell").nth(3)).toHaveText("+$500.00");
   }
-  // The card would hide a column that doesn't fit, and the page wouldn't scroll for it.
+  // Only one of the two shows. The card hides what goes past its edge, and the page doesn't scroll for it.
+  await expect(trend.getByRole(width.name === "phone" ? "table" : "list", { name, exact: true })).toHaveCount(0);
+  const edge = await trend.evaluate((node) => node.getBoundingClientRect().right);
   const right = await month.getByText("+$500.00").evaluate((node) => node.getBoundingClientRect().right);
-  expect(right, "Brokerage is off the screen").toBeLessThanOrEqual(width.viewport.width);
+  expect(Math.round(right), "Brokerage is outside the card").toBeLessThanOrEqual(Math.round(edge));
   return month;
 }
 
