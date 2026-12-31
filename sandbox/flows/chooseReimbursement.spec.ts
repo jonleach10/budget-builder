@@ -1,12 +1,12 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { holdNextSave, letReplySettle, loseNextReply } from "./heldSaves.ts";
-import { addRows, choosePayments, monthsAgo, sql, takeRowsOut } from "./ownerRows.ts";
+import { addRows, choosePayments, monthsAgo, sql, takeRowsOut, USER } from "./ownerRows.ts";
 import { expect, test, type Locator, type Page } from "./test.ts";
 import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
 /**
- * RMB-06 to RMB-10: the owner marks a reimbursement and chooses its payments, in
+ * RMB-06 to RMB-11: the owner marks a reimbursement and chooses its payments, in
  * Review and in Edit Row, and what a refused, failed or late reply does. The rows are
  * this file's own, long before the seed's, and go out again after each test.
  */
@@ -315,4 +315,57 @@ test("RMB-10 payments with no answer say to reload, and claim nothing about a ch
   await expect(dialog).not.toContainText("may still be saved");
   await expect(dialog.getByRole("button", { name: "Reload" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Save Payments" })).toBeDisabled();
+});
+
+test.describe("the last row of the inbox", () => {
+  const HIDING = "flow_refuses_hiding";
+  const allowHiding = () => sql(`alter table public.transactions drop constraint if exists ${HIDING}`);
+  const setHidden = (ids: string, hidden: boolean) => {
+    if (ids !== "") sql(`update public.transactions set hidden = ${hidden} where id in (${ids})`);
+  };
+  /** The seed's rows that the inbox shows, hidden for this test and shown again after it. */
+  let others = "";
+
+  test.beforeEach(() => {
+    others = sql(`select coalesce(string_agg(quote_literal(id), ','), '') from public.transactions
+      where user_id = ${USER} and not hidden and id <> '${FRIEND}' and (type is null or possible_duplicate
+        or type = 'reimbursement' or (type = 'spending' and category_id is null))`);
+    setHidden(others, true);
+  });
+
+  test.afterEach(() => {
+    allowHiding();
+    setHidden(others, false);
+  });
+
+  test("RMB-11 a save that couldn't hide the last row says so, though the inbox is done", async ({ page }) => {
+    await open(page, "/review");
+    // The only group there is opens by itself.
+    await page.getByRole("button", { name: new RegExp(`^Change ${FRIEND_NAME}`) }).click();
+    await setType(page, "Reimbursement");
+    await editRow(page).getByRole("button", { name: "Choose Payment..." }).click();
+    await pick(page, DINNER_NAME).check();
+    await choosePayment(page).getByRole("button", { name: "Done" }).click();
+    await editRow(page).getByLabel("Hide this row from totals").check();
+
+    // The payment is stored first, and hiding comes last. Only that is refused.
+    sql(`alter table public.transactions add constraint ${HIDING} check (not hidden or id <> '${FRIEND}') not valid`);
+    await editRow(page).getByRole("button", { name: "Save Row" }).click();
+    const failure = editRow(page).getByText(
+      "The reimbursement was saved, but the row wasn't hidden, so it's showing now. Try again.",
+    );
+    await expect(failure).toBeVisible();
+    // The list behind the dialog has caught up by then, and the row has left it.
+    await expect(page.getByText("All rows are reviewed")).toHaveCount(1);
+    await letReplySettle(page);
+    await expect(failure).toBeVisible();
+    expect(storedLinks()).toBe("10000 10000");
+    await picture(page, "rmb-11-not-hidden");
+
+    allowHiding();
+    await saveRow(page);
+    await expect(page.getByRole("heading", { name: "All rows are reviewed" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Review sections" })).toHaveCount(0);
+    expect(sql(`select hidden from public.transactions where id = '${FRIEND}'`)).toBe("t");
+  });
 });
