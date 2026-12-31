@@ -94,6 +94,19 @@ export function insertLinkedRows(user: TestUser): string {
       values ('${user.id}', '${reimbursement}', '${payment}', 500, 'USD', 500, 'USD')`;
 }
 
+export const splitIdOf = (user: TestUser) => `${user.accountId.slice(0, -1)}7`;
+
+/** A $12.50 payment split into $10.00 of the seeded category and $2.50 Personal. */
+export function insertSplitRow(user: TestUser): string {
+  const splitId = splitIdOf(user);
+  return `
+    ${insertTransaction(user, "split", { id: `'${splitId}'`, type: "'split'" })};
+    insert into public.transaction_parts
+      (user_id, transaction_id, position, amount_minor, currency, type, category_id, note)
+      values
+        ('${user.id}', '${splitId}', 0, -1000, 'USD', 'spending', '${user.categoryId}', 'Dish soap'),
+        ('${user.id}', '${splitId}', 1, -250, 'USD', 'personal', null, null)`;
+}
 
 /** The IDs of a trip, its one category and a row in it. */
 export function tripIds(user: TestUser) {

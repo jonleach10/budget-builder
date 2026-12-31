@@ -10,7 +10,7 @@ const USER = "00000000-0000-4000-8000-00000000000a";
 
 const DATA_JSON = strToU8(
   JSON.stringify({
-    formatVersion: 3,
+    formatVersion: 4,
     madeAt: "2026-12-24T08:15:30.000Z",
     counts: {
       accounts: 0,
@@ -19,6 +19,7 @@ const DATA_JSON = strToU8(
       trip_categories: 0,
       transactions: 0,
       reimbursement_links: 0,
+      transaction_parts: 0,
       rules: 0,
       budget_amounts: 0,
       fx_rates: 0,
@@ -31,6 +32,7 @@ const DATA_JSON = strToU8(
       trip_categories: [],
       transactions: [],
       reimbursement_links: [],
+      transaction_parts: [],
       rules: [],
       budget_amounts: [],
       fx_rates: [],
@@ -93,6 +95,7 @@ describe("the restore command", () => {
         "  trip_categories      0",
         "  transactions         0",
         "  reimbursement_links  0",
+        "  transaction_parts    0",
         "  rules                0",
         "  budget_amounts       0",
         "  fx_rates             0",
@@ -108,6 +111,7 @@ describe("the restore command", () => {
         "  trip_categories      0",
         "  transactions         0",
         "  reimbursement_links  0",
+        "  transaction_parts    0",
         "  rules                0",
         "  budget_amounts       0",
         "  fx_rates             0",

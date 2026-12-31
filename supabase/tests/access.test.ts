@@ -5,6 +5,7 @@ import {
   createDatabaseBefore,
   createTestDatabase,
   insertLinkedRows,
+  insertSplitRow,
   insertTransaction,
   insertTrip,
   linkedIds,
@@ -47,12 +48,13 @@ const TABLES: readonly TableCase[] = [
     insert: (user) => `insert into public.categories (user_id, name)
       values ('${user.id}', 'Dining')`,
     change: "position = 9",
+    beforeDelete: "delete from public.transaction_parts",
   },
   {
     name: "transactions",
     insert: (user) => insertTransaction(user, "new-row"),
     change: "note = 'Changed'",
-    rows: 5,
+    rows: 6,
   },
   {
     name: "reimbursement_links",
@@ -64,6 +66,14 @@ const TABLES: readonly TableCase[] = [
     },
     change: "amount_minor = 1, counted_minor = 1",
     locked: true,
+  },
+  {
+    name: "transaction_parts",
+    insert: (user) => `insert into public.transaction_parts
+      (user_id, transaction_id, position, amount_minor, currency, type)
+      values ('${user.id}', '${linkedIds(user).otherPayment}', 0, -100, 'USD', 'personal')`,
+    change: "trip_category_id = null",
+    rows: 2,
   },
   {
     name: "trips",
@@ -107,14 +117,19 @@ const TABLES: readonly TableCase[] = [
   },
 ];
 
+/** Tables where only some columns can be updated, and user_id isn't one. */
+const OWNER_FIXED = ["accounts", "transactions", "transaction_parts"];
+
 let db: PGlite;
 
 beforeAll(async () => {
   db = await createTestDatabase();
   await db.exec(insertLinkedRows(OWNER));
+  await db.exec(insertSplitRow(OWNER));
   await db.exec(insertTrip(OWNER));
   await db.exec(insertLinkedRows(OTHER));
   await db.exec(insertTrip(OTHER));
+  await db.exec(insertSplitRow(OTHER));
 }, 60_000);
 
 describe("every table", () => {
@@ -283,7 +298,7 @@ describe("user_id", () => {
   });
 
   // On the others, the owner can't update this column at all.
-  it.each(TABLES.filter(({ name, locked }) => name !== "transactions" && name !== "accounts" && !locked))(
+  it.each(TABLES.filter(({ name, locked }) => !locked && !OWNER_FIXED.includes(name)))(
     "can't be moved to another user on $name",
     async (table) => {
       await expect(

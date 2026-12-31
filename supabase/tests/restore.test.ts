@@ -13,6 +13,7 @@ import {
   createEmptyDatabase,
   createTestDatabase,
   insertLinkedRows,
+  insertSplitRow,
   insertTransaction,
   insertTrip,
   OWNER,
@@ -149,6 +150,7 @@ beforeAll(async () => {
     })};
     ${insertTransaction(OWNER, "hidden-row", { hidden: "true", note: "'Not ours'" })};
     ${insertLinkedRows(OWNER)};
+    ${insertSplitRow(OWNER)};
     ${insertTrip(OWNER)};
     ${insertTransaction(OWNER, "pair-out", { type: "'transfer'", transfer_pair_id: `'${PAIR}'` })};
     ${insertTransaction(OWNER, "pair-in", { type: "'transfer'", transfer_pair_id: `'${PAIR}'` })};
@@ -158,7 +160,7 @@ beforeAll(async () => {
     )
     select '${OWNER.id}', '${OWNER.accountId}', 'many-' || row, date '2025-01-01' + row, row, 'USD',
       'SYNTHETIC SHOP', row, 'USD', '1'
-    from generate_series(1, ${ROW_COUNT - 9}) as row;
+    from generate_series(1, ${ROW_COUNT - 10}) as row;
     update public.settings set countries = 'us-and-germany' where user_id = '${OWNER.id}';
   `);
   data = await backUp(source, OWNER);
