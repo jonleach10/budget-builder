@@ -55,7 +55,11 @@ for (const width of WIDTHS) {
 
       await loadTheCode();
       await expect(amount).toHaveValue(typed);
+      const save = page.waitForRequest((request) => request.method() === "POST");
       await page.getByRole("button", { name: "Save Budget" }).filter({ visible: true }).click();
+      // The other amounts stay out of the save, which could undo another device's change.
+      const amounts: unknown = JSON.parse((await save).postData() ?? "[]").at(-1);
+      expect(Object.values(amounts as object)).toEqual([typed]);
       await expect(page.getByText("Budget saved.")).toBeVisible();
       await picture(page, shotName("bud-10-saved", width));
       await page.reload({ waitUntil: "networkidle" });
@@ -81,6 +85,10 @@ for (const width of WIDTHS) {
       test("AUTH-11 an email and password typed before Log In's code loads stay, and work", async ({
         page,
       }) => {
+        // React can name a field's text when it isn't what the server drew.
+        const logged: string[] = [];
+        page.on("console", (message) => logged.push(message.text()));
+        page.on("pageerror", (error) => logged.push(error.message));
         const loadTheCode = await openWithoutItsCode(page, "/login");
         await page.getByLabel("Email").fill(SECOND_USER.email);
         await page.getByLabel("Password").fill(SECOND_USER.password);
@@ -92,6 +100,8 @@ for (const width of WIDTHS) {
         await page.getByRole("button", { name: "Log In" }).click();
         await page.waitForURL("**/login/mfa");
         await expect(page.getByRole("heading", { name: "Enter Code" })).toBeVisible();
+        expect(logged.join("\n")).not.toContain(SECOND_USER.email);
+        expect(logged.join("\n")).not.toContain(SECOND_USER.password);
       });
 
       // Without its code, a form is sent as an address. A name would put the text in it.
