@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { paramsOf } from "@/features/transactions/transactionsParams";
@@ -62,12 +62,19 @@ function SectionTabs({
  * One load builds every section, so a tab shows its section in place and pushes
  * its address, with no request. Back, a reload or a shared link shows the section
  * the address names.
+ *
+ * Once everything is reviewed, `empty` takes the place of what they show. The section
+ * stays behind it, hidden, because a save that took the last row off the list can still
+ * have failed in part, and its open dialog says so.
  */
 export function ReviewSections({
+  empty = null,
   section,
   counts,
   slots,
 }: {
+  /** What shows in place of the sections when nothing is left in any of them. */
+  empty?: ReactNode;
   /** The section the server read from the address. */
   section: ReviewSection;
   counts: Record<ReviewSection, number>;
@@ -80,10 +87,20 @@ export function ReviewSections({
     hrefOf: sectionHref,
   });
 
+  // A page that opens with nothing to review has no dialog to keep.
+  const isEmpty = empty !== null;
+  const [hadRows, setHadRows] = useState(!isEmpty);
+  if (!isEmpty && !hadRows) setHadRows(true);
+
   return (
     <>
-      <SectionTabs section={shown} counts={counts} onChoose={chooseSection} />
-      {slots[shown]}
+      {isEmpty ? (
+        empty
+      ) : (
+        <SectionTabs section={shown} counts={counts} onChoose={chooseSection} />
+      )}
+      {/* Hidden, not taken out, and always in this place, so React keeps what's open. */}
+      {hadRows && <div className={isEmpty ? "hidden" : "contents"}>{slots[shown]}</div>}
     </>
   );
 }
