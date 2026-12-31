@@ -19,7 +19,7 @@ describe("tripStore", () => {
     ["reading the trips", (store) => store.trips(), null, "read-trips"],
     ["reading a trip's categories", (store) => store.categories("trip-1"), null, "read-trip-categories"],
     ["counting a trip's transactions", (store) => store.transactionsIn({ tripId: "trip-1" }), null, "read-trip-rows"],
-    ["adding a trip", (store) => store.addTrip("SAMPLE REWE"), "failed", "add-trip"],
+    ["adding a trip", (store) => store.addTrip("trip-1", "SAMPLE REWE"), "failed", "add-trip"],
     ["renaming a trip", (store) => store.renameTrip("trip-1", "SAMPLE REWE"), "failed", "change-trip"],
     ["deleting a trip", (store) => store.removeTrip("trip-1"), "failed", "delete-trip"],
     ["adding a trip category", (store) => store.addCategory(NEW_CATEGORY), "failed", "add-trip-category"],
@@ -33,7 +33,7 @@ describe("tripStore", () => {
   });
 
   it.each<[string, (store: TripStore) => Promise<unknown>]>([
-    ["a new trip", (store) => store.addTrip("SAMPLE REWE")],
+    ["a new trip", (store) => store.addTrip("trip-1", "SAMPLE REWE")],
     ["a renamed trip", (store) => store.renameTrip("trip-1", "SAMPLE REWE")],
     ["a new trip category", (store) => store.addCategory(NEW_CATEGORY)],
     ["a renamed trip category", (store) => store.updateCategory("cat-1", { name: "SAMPLE REWE" })],
