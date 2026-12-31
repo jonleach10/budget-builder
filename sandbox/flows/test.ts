@@ -22,12 +22,16 @@ export async function watchPolicy(context: BrowserContext): Promise<string[]> {
 }
 
 /**
- * Fills a field and sees that it took. On GitHub an amount typed on a trip has been lost
- * now and then, and nothing was found in the app that takes it. LATE-11 is the flow for
- * typing that a notice would interrupt.
+ * Fills a field and sees that it took. An amount typed right after another field has been
+ * lost now and then, in the split form and on a trip. The cause isn't known, so typing it
+ * again leaves a line in the log. LATE-11 is the flow for typing that a notice would
+ * interrupt.
  */
 export function fillIn(field: Locator, text: string): Promise<void> {
+  let tries = 0;
   return expect(async () => {
+    tries += 1;
+    if (tries > 1) console.log(`Typed again, because the field didn't take it: ${field}`);
     await field.fill(text);
     await expect(field).toHaveValue(text, { timeout: 500 });
   }).toPass({ timeout: 10_000 });
