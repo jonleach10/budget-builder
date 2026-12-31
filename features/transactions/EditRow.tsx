@@ -17,6 +17,7 @@ import { glassField, NativeSelect } from "@/components/ui/native-select";
 import { FieldError } from "@/components/ui/notice";
 import { TYPE_OPTIONS } from "@/features/rules/rules";
 import { useSave } from "@/hooks/use-save";
+import { NO_REPLY } from "@/hooks/use-server-action";
 import { cn } from "@/lib/utils";
 import { editRowAction } from "./actions";
 import { CheckField } from "./CheckField";
@@ -26,6 +27,7 @@ import {
   editFrom,
   pairWarning,
   rowForm,
+  sentAgain,
   shownRow,
   withFormType,
   type PairWarningText,
@@ -227,6 +229,8 @@ export function EditRowForm({
   const [form, setForm] = useState(opened);
   // Every field a save from this dialog has sent, stored or not.
   const sentRef = useRef<RowEdit>({});
+  // The page comes with a save's reply, so after a lost one it still shows the old row.
+  const lostReply = useRef(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const { saving, run } = useSave();
   const fieldId = useId();
@@ -234,7 +238,11 @@ export function EditRowForm({
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaveError(null);
-    const edit = editFrom(comparedWith(opened, line, sentRef.current), form);
+    const sent = sentRef.current;
+    const edit = {
+      ...(lostReply.current ? sentAgain(sent, form) : {}),
+      ...editFrom(comparedWith(opened, line, sent), form),
+    };
 
     run(
       () => {
@@ -243,6 +251,7 @@ export function EditRowForm({
       },
       (result) => {
         if (!result.ok) {
+          if (result === NO_REPLY) lostReply.current = true;
           setSaveError(result.message);
           return;
         }
