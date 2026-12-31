@@ -64,17 +64,31 @@ const isText = (value: unknown): value is string => typeof value === "string";
 
 export type CreateTripResult = { ok: true; tripId: string } | Failure;
 
-export async function createTrip(store: TripStore, name: string): Promise<CreateTripResult> {
-  if (!isText(name)) return TRIP_NOT_SAVED;
+/**
+ * The form gives the new trip its ID, and the same one when it sends it again after a
+ * lost reply. So a trip with that ID is the one it made, and not another with its name.
+ */
+export async function createTrip(
+  store: TripStore,
+  id: string,
+  name: string,
+): Promise<CreateTripResult> {
+  if (!isStoredId(id) || !isText(name)) return TRIP_NOT_SAVED;
+  const made: CreateTripResult = { ok: true, tripId: id };
+  const isMade = (trips: readonly { id: string }[]) => trips.some((trip) => trip.id === id);
+
   const trips = await store.trips();
   if (trips === null) return TRIP_NOT_SAVED;
+  if (isMade(trips)) return made;
 
   const check = checkName(name, trips, { noun: TRIP });
   if (!check.ok) return check;
 
-  const added = await store.addTrip(check.name);
-  if (added === "duplicate") return failure(duplicateName(TRIP));
-  return added === "failed" ? TRIP_NOT_SAVED : { ok: true, tripId: added.id };
+  const added = await store.addTrip(id, check.name);
+  if (added === "done") return made;
+  if (added === "failed") return TRIP_NOT_SAVED;
+  // The first try can have been stored since the names were read.
+  return isMade((await store.trips()) ?? []) ? made : failure(duplicateName(TRIP));
 }
 
 export async function renameTrip(

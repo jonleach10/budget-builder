@@ -98,6 +98,23 @@ describe("the reads of a shop's bills", () => {
     expect(recording.serialRoundTrips()).toBe(1);
   });
 
+  it.each([
+    ["trips", "read-trips"],
+    ["trip_categories", "read-trip-categories"],
+  ])("keep the bills when %s can't be read, and report that", async (failingTable, code) => {
+    const texts = { description: "SAMPLE STORE" };
+    const reported: unknown[] = [];
+    const { client } = recordingClient(
+      { ...linkedTables([], []), transactions: [row(0, texts, "2026-12-16"), row(1, texts)] },
+      { failingTable },
+    );
+
+    const bills = await loadShopBills(client, CHARGE, "us-and-germany", (failure) => reported.push(failure));
+
+    expect(bills).toMatchObject({ rows: [{ id: uuid(0) }, { id: uuid(1) }], trips: null });
+    expectReports(reported, [code]);
+  });
+
   it("give null when one fails, and report it by name", async () => {
     const reported: unknown[] = [];
     const { client } = recordingClient(

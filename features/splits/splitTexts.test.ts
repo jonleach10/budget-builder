@@ -59,8 +59,9 @@ describe("what names a part", () => {
 });
 
 describe("what the form says about the earlier bills", () => {
-  const form = openSplitForm(BILL, null, []);
-  const edit = openSplitForm(BILL, [], []);
+  const trips = { choices: [], stored: {}, forNew: null };
+  const form = { ...openSplitForm(BILL, null, []), trips };
+  const edit = { ...openSplitForm(BILL, [], []), trips };
 
   it("tells reading from failing from having filled something in", () => {
     expect(billsText(form, "loading")).toBe(
@@ -72,6 +73,20 @@ describe("what the form says about the earlier bills", () => {
     expect(billsText(form, "ready")).toBeNull();
     expect(billsText({ ...form, filledIn: 1 }, "ready")).toContain("Filled in 1 part from");
     expect(billsText({ ...form, filledIn: 2 }, "ready")).toContain("Filled in 2 parts from");
+  });
+
+  it("says that trips can't be loaded when only the bills could be", () => {
+    const [noTrips, editNoTrips] = [{ ...form, trips: null }, { ...edit, trips: null }];
+
+    expect(billsText({ ...noTrips, filledIn: 2 }, "ready")).toBe(
+      "Filled in 2 parts from earlier bills. Check before you save. Trips can't be loaded. Every part gets the row's trip, if it has one.",
+    );
+    expect(billsText(noTrips, "ready")).toBe(
+      "Trips can't be loaded. Every part gets the row's trip, if it has one.",
+    );
+    expect(billsText(editNoTrips, "ready")).toBe(
+      "Trips can't be loaded. Each part keeps its trip, and a new part gets the one that all of them share.",
+    );
   });
 
   it("says less on a row that's split already, where nothing is suggested", () => {

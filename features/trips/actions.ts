@@ -35,9 +35,9 @@ async function changeTrip<Result extends ActionResult>(
   return result;
 }
 
-export async function createTripAction(name: string): Promise<CreateTripResult> {
+export async function createTripAction(id: string, name: string): Promise<CreateTripResult> {
   await requireSession();
-  const result = await createTrip(tripStore(await serverClient(), reportList), name);
+  const result = await createTrip(tripStore(await serverClient(), reportList), id, name);
   refreshRowScreens();
   return result;
 }
