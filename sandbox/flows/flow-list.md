@@ -2529,7 +2529,7 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 - **Start**: `/transactions`, 41 months ago.
 - **Automated in**: `splitForm.spec.ts`, at desktop width.
 
-1. Hold the read of the earlier bills. Click Split... on the third bill, type Musicbox Family, and let the read through. Click Cancel. Click Split... again with only the trips missing from the read, then Cancel.
+1. Hold the read of the earlier bills. Click Split... on the third bill, type Musicbox Family, and let the read through. Click Cancel. Refuse the read of the trips in the sandbox's database, click Split... again, then Cancel, and allow it again.
 2. Lose that read. Click Split... again, fill in two parts by hand, and click Save Split.
 3. With the row not split again, fill in the form, lose the reply to Save Split, and click it again.
 4. With the row not split again, fill in the form. Split the row in the sandbox's database, as another tab would, and click Save Split twice.
@@ -2724,10 +2724,10 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 
 1. Click New Trip, type Taken Trip and click Create Trip.
 2. Type another name, click Create Trip, and lose the reply after the trip is stored.
-3. Click Create Trip again.
+3. Type Taken Trip and click Create Trip. Then type the name from step 2 in capitals, and click Create Trip.
 4. Open Trips, click New Trip, and type that name once more.
 
-**Result**: step 1 says "A trip with this name already exists." In step 2 the dialog says the server can't be reached. Step 3 opens the trip made in step 2, which is stored once. Step 4 says again that the name exists.
+**Result**: step 1 says "A trip with this name already exists." In step 2 the dialog says the server can't be reached. In step 3 Taken Trip is refused again, and the other name opens the trip made in step 2, which is stored once. Step 4 says again that the name exists.
 
 ## A user with no rows
 
