@@ -2623,7 +2623,7 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 - **Automated in**: `splitForm.spec.ts`, at desktop width.
 
 1. Hold the read of the earlier bills. Click Split... on the third bill, type Musicbox Family, and let the read through. Click Cancel. Refuse the read of the trips in the sandbox's database, click Split... again, then Cancel, and allow it again.
-2. Lose that read. Click Split... again, fill in two parts by hand, and click Save Split.
+2. Lose the read of the earlier bills. Click Split... again, fill in two parts by hand, and click Save Split.
 3. With the row not split again, fill in the form, lose the reply to Save Split, and click it again.
 4. With the row not split again, fill in the form. Split the row in the sandbox's database, as another tab would, and click Save Split twice.
 
