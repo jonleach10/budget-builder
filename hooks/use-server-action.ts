@@ -1,6 +1,7 @@
 import { useTransition, type TransitionStartFunction } from "react";
 import { unstable_rethrow } from "next/navigation";
 import type { ActionResult } from "@/lib/actionResult";
+import { isLoggedOut, LOGGED_OUT } from "@/lib/loggedOut";
 import { isOutOfStep, RELOAD_FIRST } from "@/lib/outOfStep";
 
 export const NO_REPLY = {
@@ -8,8 +9,8 @@ export const NO_REPLY = {
   message: "The server can't be reached. Check your connection and try again.",
 } as const;
 
-/** The results that don't come from the server. */
-export type NotAnswered = typeof NO_REPLY | typeof RELOAD_FIRST;
+/** The results that don't come from the action itself. */
+export type NotAnswered = typeof NO_REPLY | typeof RELOAD_FIRST | typeof LOGGED_OUT;
 
 /**
  * Runs a server action in a transition, and always ends with a result the
@@ -36,10 +37,11 @@ export function runServerAction<Result extends ActionResult>(
     try {
       onResult(await action());
     } catch (error) {
-      // An expired session arrives here as a redirect, which Next has to
-      // handle. Anything else means the action never answered.
+      // A session that ends inside the action arrives as a redirect, which Next has to
+      // handle. One that had ended before it is refused by the proxy. Anything else
+      // means the action never answered.
       unstable_rethrow(error);
-      onResult(NO_REPLY);
+      onResult(isLoggedOut(error) ? LOGGED_OUT : NO_REPLY);
     }
   });
   return true;

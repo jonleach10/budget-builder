@@ -45,8 +45,9 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     // the test that nothing is sent without a key skips there, and it runs in development.
     "flows/errorReports.spec.ts": { tests: 25, skips: { development: 24, production: 1 } },
     "flows/hiddenPairs.spec.ts": { tests: 1 },
-    "flows/lateReplies.spec.ts": { tests: 29 },
-    "flows/lostReplies.spec.ts": { tests: 8 },
+    "flows/lateReplies.spec.ts": { tests: 31 },
+    "flows/loggedOutSave.spec.ts": { tests: 1 },
+    "flows/lostReplies.spec.ts": { tests: 9 },
     "flows/reimbursementLocks.spec.ts": { tests: 3 },
     "flows/reimbursementRow.spec.ts": { tests: 1 },
     "flows/splitRow.spec.ts": { tests: 1 },
@@ -54,6 +55,8 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
   screens: {
     "flows/countriesSetup.spec.ts": { tests: 1 },
     "flows/countriesUsOnly.spec.ts": { tests: 15 },
+    "flows/earlyTyping.spec.ts": { tests: 6 },
+    "flows/quickBack.spec.ts": { tests: 4 },
     "flows/ratesStandIn.spec.ts": { tests: 1 },
     "flows/review.spec.ts": { tests: 15 },
     "flows/reviewGroupEdits.spec.ts": { tests: 3 },
