@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { useSearchParams } from "next/navigation";
-import { Link as ChainLink, List } from "lucide-react";
+import { List } from "lucide-react";
 import { IntentLink } from "@/components/intent-link";
 import { PageFrame } from "@/components/page-frame";
 import { OutlineButton } from "@/components/ui/action-buttons";
@@ -34,6 +34,7 @@ import {
   type EmptyState,
   type TransactionFilters,
 } from "./filterTransactions";
+import { LinkNotes, LinkTag, ReimbursementTag } from "./LinkTags";
 import { withRowEdit, type RowEditChange } from "./optimisticRows";
 import type {
   TransactionLine,
@@ -143,13 +144,8 @@ function Muted({ text }: { text: string }) {
   return <span className="text-muted-foreground">{text}</span>;
 }
 
-function PairedTag() {
-  return (
-    <span className="inline-flex items-center gap-1 text-caption text-muted-foreground">
-      <ChainLink className="size-3" strokeWidth={1.5} aria-hidden="true" />
-      Paired
-    </span>
-  );
+function countedOf({ links }: TransactionLine): string | null {
+  return links?.kind === "payment" ? links.counted : null;
 }
 
 function RowTitle({ line }: { line: TransactionLine }) {
@@ -161,6 +157,7 @@ function RowTitle({ line }: { line: TransactionLine }) {
           {line.bankText}
         </div>
       )}
+      <LinkNotes links={line.links} />
       {line.hidden && (
         <div className="text-caption text-muted-foreground">Hidden</div>
       )}
@@ -173,13 +170,30 @@ function TypeCell({ line }: { line: TransactionLine }) {
   return line.needsReview ? <Badge>Needs Review</Badge> : <Muted text="-" />;
 }
 
-function CategoryCell({ line }: { line: TransactionLine }) {
+function CategoryText({ line }: { line: TransactionLine }) {
   if (line.type === "spending" && line.needsReview) {
     return <Badge>Needs Review</Badge>;
   }
-  if (line.paired) return <PairedTag />;
+  if (line.paired) return <LinkTag text="Paired" />;
   if (line.type === null) return null;
   return line.category === null ? <Muted text="-" /> : line.category;
+}
+
+/** A payment's tag goes under its category. A reimbursement has none, so its tag takes the place. */
+function CategoryCell({ line }: { line: TransactionLine }) {
+  const { links } = line;
+  if (links?.kind === "reimbursement" && links.paysBack.length > 0) {
+    return <ReimbursementTag links={links} />;
+  }
+  if (links?.kind !== "payment") return <CategoryText line={line} />;
+  return (
+    <>
+      <div>
+        <CategoryText line={line} />
+      </div>
+      <ReimbursementTag links={links} />
+    </>
+  );
 }
 
 type EditRow = (id: string) => void;
@@ -262,7 +276,7 @@ function TransactionTable({
               <th scope="col" className="w-32 px-2 py-2.5 text-left font-medium">
                 Account
               </th>
-              <th scope="col" className="w-28 px-2 py-2.5 text-left font-medium">
+              <th scope="col" className="w-32 px-2 py-2.5 text-left font-medium">
                 Type
               </th>
               <th scope="col" className="w-36 px-2 py-2.5 text-left font-medium">
@@ -300,7 +314,7 @@ function TransactionTable({
                   <CategoryCell line={line} />
                 </td>
                 <td className="px-2 py-2.5 text-right">
-                  <AmountWithOriginal line={line} />
+                  <AmountWithOriginal line={line} counted={countedOf(line)} />
                 </td>
                 <td className="py-1.5 pr-6 pl-2 text-right">
                   <EditButton line={line} onEdit={onEdit} />
@@ -342,7 +356,7 @@ function TransactionCards({
             <div className="flex items-start justify-between gap-3">
               <RowTitle line={line} />
               <div className="shrink-0 text-right">
-                <AmountWithOriginal line={line} />
+                <AmountWithOriginal line={line} counted={countedOf(line)} />
               </div>
             </div>
             <div className="flex items-center justify-between gap-3">
@@ -362,6 +376,7 @@ function TransactionCards({
                 </Badge>
               )}
               {line.paired && <Badge quiet>Paired</Badge>}
+              <ReimbursementTag links={line.links} />
             </div>
           </li>
         ))}
@@ -523,6 +538,13 @@ function ReadyTransactions({
       window.history.replaceState(null, "", href);
     }
   }
+
+  /** A linked row's month opens for that one row, so no filter may leave it out. */
+  function showOtherMonth() {
+    setEditingId(null);
+    setHeld((current) => ({ ...current, filters: clearFilters(current.filters) }));
+  }
+
   // The controls follow each keystroke at once. The rows follow the deferred
   // filters, which React lets a newer keystroke interrupt, so typing on a phone
   // doesn't wait for a long month's rows.
@@ -566,6 +588,7 @@ function ReadyTransactions({
             line={editing}
             categories={screen.categories}
             onClose={() => setEditingId(null)}
+            onLeave={showOtherMonth}
             onSaving={showEdit}
           />
         </>

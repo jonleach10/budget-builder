@@ -13,6 +13,7 @@ import {
 } from "./screenText";
 import {
   compareView,
+  leftOverInView,
   monthFlows,
   trendPoints,
   usedPercent,
@@ -39,6 +40,8 @@ export type ReadyOverview = {
   budgetStatus: string | null;
   used: { percent: number; label: string };
   income: string;
+  /** Only in a month whose income holds money left over from reimbursements. */
+  incomeHint: string | null;
   netSaved: string;
   moneySaved: string;
   trend: ChartLayout;
@@ -52,6 +55,10 @@ export type OverviewScreenData =
 function budgetStatus(remaining: number): string | null {
   if (remaining === 0) return null;
   return remaining < 0 ? "Over budget" : "Under budget";
+}
+
+function leftOverHint(minor: number, money: (minor: number) => string): string | null {
+  return minor > 0 ? `Includes ${money(minor)} left over from reimbursements` : null;
 }
 
 /**
@@ -115,6 +122,7 @@ export function buildOverviewScreen(
       label: `${percent}% of the budget used`,
     },
     income: money(flows.income),
+    incomeHint: leftOverHint(leftOverInView(data.ledger, view, month), money),
     netSaved: money(sumMinor([flows.income, -flows.spending])),
     moneySaved: money(flows.saved),
     trend: layoutLineChart({

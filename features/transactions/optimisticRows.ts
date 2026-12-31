@@ -24,7 +24,9 @@ const TYPE_LABELS = new Map(TYPE_OPTIONS.map(({ value, label }) => [value, label
  * category, a label lives beside the bank text, and a type change on a paired
  * row first sends it back to review with no pair. An edit `editRow` would
  * refuse changes nothing. The other row of a broken pair isn't on the line,
- * so it changes when the server's rows arrive.
+ * so it changes when the server's rows arrive. So do links that a new type or
+ * unhiding brings back: a link stops counting at once, and the server knows
+ * which ones count again.
  */
 export function editedLine(
   line: TransactionLine,
@@ -68,6 +70,7 @@ export function editedLine(
     needsReview: needsReview({ hidden, type, category }),
     paired: breaksPair ? false : line.paired,
     pairedWith: breaksPair ? null : line.pairedWith,
+    links: type === line.type && hidden === line.hidden ? line.links : null,
     hidden,
   };
 }

@@ -278,7 +278,8 @@ export function buildReviewInbox({
   // A match can hold a stored transfer row that isn't in review.
   const shown = [...new Set([...inReview, ...candidates, ...duplicates])];
   const linesById = new Map(
-    buildTransactionsScreen({ rows: shown, accounts, categories }).lines.map(
+    // The inbox says nothing about reimbursements, so it doesn't read the links.
+    buildTransactionsScreen({ rows: shown, links: [], accounts, categories }).lines.map(
       (line) => [line.id, line],
     ),
   );

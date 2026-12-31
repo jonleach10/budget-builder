@@ -1,8 +1,10 @@
+import type { DatedLink } from "@/features/reimbursements/readLinks";
 import { rowTitle, type RowTitle } from "@/features/transactions/rowTitle";
 import { formatMoney, formatPlainAmount, sumMinor } from "@/lib/money";
 import type { Country } from "./budget";
 import type { CategoryComparison } from "./compareBudget";
 import { monthName, nearestMonth, shortDate } from "./months";
+import { paidBackFrom, type PaidBack } from "./paidBack";
 import type { BudgetAmountRow, LedgerRow } from "./rows";
 import { countryOf, type BudgetView, type ScreenParams } from "./screenParams";
 import {
@@ -30,6 +32,12 @@ export type TransactionLine = RowTitle & {
   amount: string;
   /** The EUR amount under a USD base amount, in Combined. */
   original: string | null;
+  paidBack: PaidBack | null;
+};
+
+export type BudgetData = ViewData & {
+  /** Every link. The money back can be in another month. */
+  links: readonly DatedLink[];
 };
 
 export type BudgetLine = {
@@ -127,8 +135,8 @@ function monthSetup(
 function transactionLines(
   category: string,
   ledger: readonly LedgerRow[],
-  view: BudgetView,
-  month: string,
+  { view, month }: ScreenParams,
+  paidBackOf: (row: LedgerRow) => PaidBack | null,
 ): TransactionLine[] {
   return ledger
     .filter(
@@ -152,6 +160,7 @@ function transactionLines(
         view === "combined" && row.country === "DE"
           ? formatMoney(row.amount)
           : null,
+      paidBack: paidBackOf(row),
     }));
 }
 
@@ -163,9 +172,11 @@ const NOTHING: Omit<CategoryComparison, "category"> = {
 
 /** Every category gets a line, so an amount can be entered for any of them. */
 export function buildBudgetScreen(
-  { month, view }: ScreenParams,
-  data: ViewData,
+  params: ScreenParams,
+  data: BudgetData,
 ): BudgetScreenData {
+  const { month, view } = params;
+  const paidBackOf = paidBackFrom(data.links, params);
   const compared = compareView(view, month, data);
   if (compared.status === "no-rate") {
     return {
@@ -207,7 +218,7 @@ export function buildBudgetScreen(
       over: remaining < 0,
       used: { percent: Math.min(percent, 100), label: `${percent}% used` },
       figures: { budgeted, spent },
-      transactions: transactionLines(name, data.ledger, view, month),
+      transactions: transactionLines(name, data.ledger, params, paidBackOf),
     };
   });
 

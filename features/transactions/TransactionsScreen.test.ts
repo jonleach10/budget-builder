@@ -53,6 +53,7 @@ function line(extra: Partial<TransactionLine> = {}): TransactionLine {
     needsReview: false,
     paired: false,
     pairedWith: null,
+    links: null,
     hidden: false,
     ...extra,
   };
@@ -266,6 +267,74 @@ describe("TransactionsScreen", () => {
 
   it("says nothing about pairs on a row with no pair", () => {
     expect(render(data([line()]))).not.toContain("Paired");
+  });
+
+  describe("reimbursements", () => {
+    const friend = {
+      title: "SAMPLE FRIEND",
+      detail: "Nov 3 · Savings",
+      amount: "$100.00",
+      original: null,
+      part: "Part used",
+      month: null,
+    };
+    const moneyIn = (links: TransactionLine["links"]) =>
+      line({
+        type: "reimbursement",
+        typeLabel: "Reimbursement",
+        categoryId: null,
+        category: null,
+        amount: "$100.00",
+        links,
+      });
+
+    it("tag a payment that was paid back, under its category, with what counts", () => {
+      const html = render(
+        data([
+          line({
+            amount: "-$216.00",
+            original: "-€200.00",
+            links: { kind: "payment", counted: "$116.00", paidBack: [friend] },
+          }),
+        ]),
+      );
+
+      // Once in the table and once in the cards.
+      expect(html.match(/Paid back<\/span>/g)).toHaveLength(2);
+      expect(html).toMatch(/Groceries<\/div><span[^>]*><svg[\s\S]*?<\/svg>Paid back/);
+      expect(html).toMatch(/-\$216\.00<\/div><div[^>]*>-€200\.00<\/div><div[^>]*>\$116\.00 counted</);
+    });
+
+    it("tag the money back, and say what's left over", () => {
+      const text = "$40.00 left over, counted as income";
+      const html = render(
+        data([moneyIn({ kind: "reimbursement", paysBack: [friend], leftOver: text, notes: [text] })]),
+      );
+
+      expect(html.match(/Pays back<\/span>/g)).toHaveLength(2);
+      expect(html.split(text)).toHaveLength(3);
+      expect(html).not.toContain(" counted<");
+    });
+
+    it("say when one waits for its payment, with no tag", () => {
+      const html = render(
+        data([
+          moneyIn({
+            kind: "reimbursement",
+            paysBack: [],
+            leftOver: null,
+            notes: ["Waiting for a payment"],
+          }),
+        ]),
+      );
+
+      expect(html).toContain("Waiting for a payment");
+      expect(html).not.toContain("Pays back");
+    });
+
+    it("aren't mentioned on any other row", () => {
+      expect(render(data([line()]))).not.toMatch(/Paid back|Pays back|counted/);
+    });
   });
 
   it("leaves hidden rows out to start with", () => {

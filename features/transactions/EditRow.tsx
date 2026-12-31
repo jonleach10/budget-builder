@@ -20,6 +20,7 @@ import { NO_REPLY } from "@/hooks/use-server-action";
 import { cn } from "@/lib/utils";
 import { editRowAction } from "./actions";
 import { CheckField } from "./CheckField";
+import { LinkedRows } from "./LinkedRows";
 import type { RowEditChange } from "./optimisticRows";
 import {
   comparedWith,
@@ -112,13 +113,18 @@ export function EditRowFields({
   form,
   categories,
   fieldId,
+  saving,
   onChange,
+  onLeave,
 }: {
   line: TransactionLine;
   form: RowForm;
   categories: TransactionsScreenData["categories"];
   fieldId: string;
+  saving: boolean;
   onChange: (form: RowForm) => void;
+  /** Called as the owner goes to a linked row's month. */
+  onLeave: () => void;
 }) {
   return (
     <>
@@ -190,6 +196,8 @@ export function EditRowFields({
 
       <PairWarning text={pairWarning(line, form)} />
 
+      <LinkedRows links={line.links} saving={saving} onLeave={onLeave} />
+
       <CheckField
         id={`${fieldId}-hidden`}
         label="Hide this row from totals"
@@ -204,6 +212,8 @@ type EditRowProps = {
   line: TransactionLine;
   categories: TransactionsScreenData["categories"];
   onClose: () => void;
+  /** Called instead of `onClose` as the owner goes to a linked row's month. */
+  onLeave?: () => void;
   /** Called with the row after it saved, before the dialog closes. */
   onSaved?: (line: TransactionLine) => void;
   /**
@@ -222,6 +232,7 @@ export function EditRowForm({
   line,
   categories,
   onClose,
+  onLeave = onClose,
   onSaved,
   onSaving,
 }: EditRowProps) {
@@ -280,7 +291,9 @@ export function EditRowForm({
           form={form}
           categories={categories}
           fieldId={fieldId}
+          saving={saving}
           onChange={setForm}
+          onLeave={onLeave}
         />
 
         <FieldError message={saveError} />
@@ -304,6 +317,7 @@ export function EditRowDialog({
   line,
   categories,
   onClose,
+  onLeave,
   onSaved,
   onSaving,
 }: Omit<EditRowProps, "line"> & { line: TransactionLine | null }) {
@@ -322,6 +336,7 @@ export function EditRowDialog({
             line={line}
             categories={categories}
             onClose={onClose}
+            onLeave={onLeave}
             onSaved={onSaved}
             onSaving={onSaving}
           />

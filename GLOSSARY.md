@@ -186,12 +186,12 @@ _In code_: a `chase-card` row whose bank type marks a payment, with the evidence
 
 ## Reimbursements and trips
 
-Every figure counts reimbursements and their links, but no screen makes one yet. The calculations for trips exist, and nothing uses them yet.
+Every figure counts reimbursements and their links, and Transactions and Budget show them, but no screen makes one yet. The calculations for trips exist, and nothing uses them yet.
 
 **Reimbursement**:
-The transaction type for money another person pays back. It's linked to the payments it covers, and it has no category. A link counts while the reimbursement keeps its type, the payment is Spending, and neither is hidden. Otherwise it's kept and ignored.
+The transaction type for money another person pays back. It's linked to the payments it covers, and it has no category. A link counts while the reimbursement keeps its type, the payment is Spending, and neither is hidden. Otherwise it's kept and ignored. Edit Row lists a payment's reimbursements under Paid Back, and a reimbursement's payments under Pays Back.
 _Avoid_: refund (a shop undoing its own charge, which is a Spending row), repayment
-_In code_: the type value `reimbursement`, and in `features/reimbursements/`, `ReimbursementLink`, `linkCounts` and `readReimbursementLinks`.
+_In code_: the type value `reimbursement`, and in `features/reimbursements/`, `ReimbursementLink`, `linkCounts` and `readReimbursementLinks`. `readNamedLinks` also reads what names both rows, and `RowLinks` is what a row on Transactions says.
 
 **Waiting reimbursement**:
 A reimbursement that isn't hidden and has no link that counts, such as one with no payment chosen or one whose payment is hidden. All of it counts as Income meanwhile.

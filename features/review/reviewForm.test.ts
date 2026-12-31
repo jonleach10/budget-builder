@@ -33,6 +33,7 @@ function line(extra: Partial<TransactionLine> = {}): TransactionLine {
     needsReview: true,
     paired: false,
     pairedWith: null,
+    links: null,
     hidden: false,
     ...extra,
   };

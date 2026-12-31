@@ -28,12 +28,11 @@ const TABLES = [
   "settings",
 ] as const;
 
-/** The seed has no entered balance, trip, reimbursement or split yet. */
+/** The seed has no entered balance, trip or split yet. */
 const EMPTY_TABLES: readonly string[] = [
   "savings_balances",
   "trips",
   "trip_categories",
-  "reimbursement_links",
   "transaction_parts",
 ];
 

@@ -42,6 +42,7 @@ function line(extra: Partial<TransactionLine> = {}): TransactionLine {
     needsReview: false,
     paired: false,
     pairedWith: null,
+    links: null,
     hidden: false,
     ...extra,
   };
@@ -62,7 +63,9 @@ function fieldsProps(row: TransactionLine, form: RowForm = rowForm(row)) {
     form,
     categories: CATEGORIES,
     fieldId: "edit",
+    saving: false,
     onChange: () => {},
+    onLeave: () => {},
   };
 }
 
@@ -175,6 +178,87 @@ describe("the bank's fields", () => {
 
     expect(html).toContain("-$13.14");
     expect(html).toContain("-€12.00");
+  });
+});
+
+describe("the linked rows", () => {
+  const other = {
+    title: "SAMPLE OTHER",
+    detail: "Nov 3 · Savings",
+    amount: "$108.00",
+    original: "€100.00",
+    part: "Part used",
+    month: { href: "/transactions?month=2026-11", text: "Show in November 2026" },
+  };
+
+  it("list what paid a payment back, and what counts of it", () => {
+    const html = renderFields(
+      line({ links: { kind: "payment", counted: "$60.00", paidBack: [other] } }),
+    );
+
+    expect(html).toMatch(/<section aria-label="Paid Back"/);
+    for (const text of ["SAMPLE OTHER", "Nov 3 · Savings", ">Counted<", ">$60.00<"]) {
+      expect(html).toContain(text);
+    }
+    expect(html).toMatch(/>\$108\.00<\/div><div[^>]*>€100\.00<\/div><div[^>]*>Part used</);
+    expect(html).toMatch(/<a[^>]*href="\/transactions\?month=2026-11"[^>]*>Show in November 2026</);
+    expect(html).not.toContain("aria-disabled");
+  });
+
+  it("say their link is unavailable while the row saves", () => {
+    const row = line({ links: { kind: "payment", counted: "$60.00", paidBack: [other] } });
+    const html = renderToStaticMarkup(
+      createElement(EditRowFields, { ...fieldsProps(row), saving: true }),
+    );
+
+    const [link] = html.match(/<a[^>]*>Show in November 2026</) ?? [];
+    expect(link).toContain('aria-disabled="true"');
+  });
+
+  it("list what a reimbursement pays back, with the part it uses", () => {
+    const html = renderFields(
+      line({
+        links: {
+          kind: "reimbursement",
+          paysBack: [{ ...other, amount: "-$200.00", part: "Part $100.00", month: null }],
+          leftOver: null,
+          notes: [],
+        },
+      }),
+    );
+
+    expect(html).toMatch(/<section aria-label="Pays Back"/);
+    expect(html).toContain("-$200.00");
+    expect(html).toContain("Part $100.00");
+    expect(html).toContain("Nothing left over.");
+    expect(html).not.toContain("Show in");
+  });
+
+  it("say what's left over", () => {
+    const leftOver = "$40.00 left over, counted as income";
+    const html = renderFields(
+      line({
+        links: { kind: "reimbursement", paysBack: [other], leftOver, notes: [leftOver] },
+      }),
+    );
+
+    expect(html).toContain(`${leftOver}.`);
+    expect(html).not.toContain("Nothing left over.");
+  });
+
+  it("show no row that isn't there", () => {
+    const waiting = line({
+      links: {
+        kind: "reimbursement",
+        paysBack: [],
+        leftOver: null,
+        notes: ["Waiting for a payment"],
+      },
+    });
+
+    for (const row of [line(), waiting]) {
+      expect(renderFields(row)).not.toMatch(/Paid Back|Pays Back/);
+    }
   });
 });
 

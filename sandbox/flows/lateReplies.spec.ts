@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./test.ts";
 import { holdNextSave, letReplySettle } from "./heldSaves.ts";
+import { monthsAgo } from "./ownerRows.ts";
 import { PHONE, shotName, WIDTHS } from "./widths.ts";
 
 /**
@@ -101,6 +102,14 @@ const DIALOGS: readonly DialogCase[] = [
     shot: "late-edit-row",
   },
   {
+    // Its Paid Back section links to another month.
+    name: "Edit Row on a payment that was paid back",
+    path: `/transactions?month=${monthsAgo(14)}`,
+    open: press("Edit SAMPLE HARBOR GRILL"),
+    submit: "Save Row",
+    fill: fillField("Label"),
+  },
+  {
     name: "Label All Rows",
     path: "/review",
     open: press("Change All"),
@@ -136,6 +145,14 @@ async function expectLocked(page: Page, dialog: Locator): Promise<void> {
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
   for (const control of await dialog.locator("input, select, button").all()) {
     await expect(control).toBeDisabled();
+  }
+  const address = page.url();
+  for (const link of await dialog.getByRole("link").all()) {
+    // Forced, because the browser waits for a link that says it's unavailable.
+    await link.click({ force: true });
+    await letReplySettle(page);
+    await expect(dialog).toBeVisible();
+    expect(page.url(), "a link in the dialog leads nowhere").toBe(address);
   }
   await page.keyboard.press("Escape");
   await expect(dialog).toBeVisible();

@@ -48,6 +48,19 @@ export function linkCounts({
   );
 }
 
+/** The links that count, under the ID of each row they join. */
+export function countingLinksByRow<Link extends ReimbursementLink>(
+  links: readonly Link[],
+): ReadonlyMap<string, readonly Link[]> {
+  const found = new Map<string, Link[]>();
+  for (const link of links.filter(linkCounts)) {
+    for (const id of [link.paymentId, link.reimbursementId]) {
+      found.set(id, [...(found.get(id) ?? []), link]);
+    }
+  }
+  return found;
+}
+
 /**
  * A row's amount with each change added, and its USD amount at the row's own
  * locked rate. With no change the stored USD amount stays, as import rounded it.

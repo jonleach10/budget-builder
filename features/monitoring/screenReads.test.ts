@@ -75,6 +75,7 @@ describe("Transactions", () => {
     [{ failingTable: "accounts" }, "read-accounts"],
     [{ failingTable: "categories" }, "read-categories"],
     [{ failingTable: "transactions" }, "read-month-rows"],
+    [{ failingTable: "reimbursement_links" }, "read-reimbursement-links"],
   ])("reports once, by name, with %j", async (failing, code) => {
     clientFailing(failing);
 

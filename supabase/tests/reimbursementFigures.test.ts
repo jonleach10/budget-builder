@@ -97,6 +97,7 @@ describe("a reimbursement saved by set_reimbursement", () => {
     const reimbursement = {
       type: "reimbursement",
       hidden: false,
+      postedOn: "2026-11-03",
       amount: { minor: 15400, currency: "USD" },
       base: { minor: 15400, currency: "USD" },
       baseRate: "1",
@@ -114,6 +115,7 @@ describe("a reimbursement saved by set_reimbursement", () => {
           payment: {
             type: "spending",
             hidden: false,
+            postedOn: "2026-10-28",
             amount: { minor: -20000, currency: "USD" },
             base: { minor: -20000, currency: "USD" },
             baseRate: "1",
@@ -128,6 +130,7 @@ describe("a reimbursement saved by set_reimbursement", () => {
           payment: {
             type: "spending",
             hidden: false,
+            postedOn: "2026-10-10",
             amount: { minor: -10000, currency: "EUR" },
             base: { minor: -10800, currency: "USD" },
             baseRate: "1.08",
@@ -147,6 +150,37 @@ describe("a reimbursement saved by set_reimbursement", () => {
     expect(await overview("2026-11")).toEqual({ spent: "$0.00", income: "$0.00" });
   });
 
+  it("names its payments on Transactions, and they name it", async () => {
+    await connect();
+    await linkBoth();
+    const linksOn = async (month: string, countries: "us-only" | "us-and-germany") => {
+      const screen = await loadTransactionsScreen(month, countries);
+      if (screen === null) throw new Error("Expected a screen.");
+      return new Map(screen.lines.map(({ id: row, links }) => [row, links] as const));
+    };
+
+    const october = await linksOn("2026-10", "us-and-germany");
+    expect(october.get(DINNER)).toMatchObject({
+      counted: "$100.00",
+      paidBack: [{ detail: "Nov 3 · Checking", amount: "$100.00", original: null }],
+    });
+    expect(october.get(HOTEL)).toMatchObject({
+      counted: "$54.00",
+      paidBack: [{ detail: "Nov 3 · Checking", amount: "$54.00", original: "€50.00" }],
+    });
+    expect((await linksOn("2026-11", "us-and-germany")).get(FRIEND)).toMatchObject({
+      paysBack: [
+        { detail: "Oct 10 · Girokonto", amount: "-$108.00", original: "-€100.00", part: "Part $54.00" },
+        { detail: "Oct 28 · Checking", amount: "-$200.00", part: "Part $100.00" },
+      ],
+      leftOver: null,
+    });
+
+    const usOnly = JSON.stringify((await linksOn("2026-11", "us-only")).get(FRIEND));
+    expect(usOnly).toContain("Pays back a payment that isn't shown");
+    expect(usOnly).not.toContain("Girokonto");
+  });
+
   it("is income while no payment is chosen, or while its payment is hidden", async () => {
     const db = await connect();
     await session.client.rpc("set_reimbursement", { p_reimbursement_id: FRIEND, p_links: [] });
@@ -161,7 +195,7 @@ describe("a reimbursement saved by set_reimbursement", () => {
 });
 
 describe("a database without the links table", () => {
-  it("shows no Overview or Budget, says which read failed, and still lists transactions", async () => {
+  it("shows no Overview, Budget or Transactions, and says which read failed", async () => {
     const older = await createDatabaseBefore("20261227100000_reimbursement_links.sql");
     await older.exec(`insert into auth.users (id) values ('${OWNER.id}')`);
     session.client = databaseClient(older);
@@ -171,10 +205,11 @@ describe("a database without the links table", () => {
 
     const none = { us: null, germany: null, combined: null };
     expect([overviewViews.screens, budgetViews.screens]).toEqual([none, none]);
+    expect(await loadTransactionsScreen("2026-10", "us-and-germany")).toBeNull();
     expectReports(takeReports().reported, [
       "read-reimbursement-links",
       "read-reimbursement-links",
+      "read-reimbursement-links",
     ]);
-    expect(await loadTransactionsScreen("2026-10", "us-and-germany")).toMatchObject({ lines: [] });
   });
 });
