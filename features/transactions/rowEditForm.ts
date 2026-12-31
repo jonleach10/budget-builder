@@ -1,5 +1,11 @@
 import type { TransactionType } from "@/features/categorize/transactionType";
-import { cleanLabel, type RowEdit, type ShownRow } from "./rowEdits";
+import { TYPE_OPTIONS } from "@/features/rules/rules";
+import {
+  cleanLabel,
+  EDIT_TYPE_OPTIONS,
+  type RowEdit,
+  type ShownRow,
+} from "./rowEdits";
 import type { TransactionLine } from "./transactionsScreenData";
 
 /** Edit Row's fields. A blank type or category means the row has none. */
@@ -17,6 +23,17 @@ export function rowForm(line: TransactionLine): RowForm {
     categoryId: line.category === null ? "" : (line.categoryId ?? ""),
     hidden: line.hidden,
   };
+}
+
+/**
+ * What an edit can write, and the row's own type when that's another one, so the
+ * form shows it as it is. Leaving it chosen sends no type.
+ */
+export function typeChoices(line: TransactionLine, form: RowForm) {
+  const own: readonly RowForm["type"][] = [line.type ?? "", form.type];
+  return TYPE_OPTIONS.filter(
+    (option) => EDIT_TYPE_OPTIONS.includes(option) || own.includes(option.value),
+  );
 }
 
 /** A category only means something under Spending, so changing type clears it. */

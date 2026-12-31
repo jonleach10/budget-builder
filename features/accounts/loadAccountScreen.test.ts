@@ -125,6 +125,7 @@ function before(
       accounts,
       accountId,
       rows,
+      links: [],
       categories: inPositionOrder(tables.categories),
       period,
       today: SCREEN_TODAY,

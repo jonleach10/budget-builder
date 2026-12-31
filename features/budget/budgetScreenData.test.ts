@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { unlinked } from "./__fixtures__/unlinked";
 import { checkAmount } from "./amountInput";
 import { buildBudgetScreen, type ReadyBudgetScreen } from "./budgetScreenData";
 import type { BudgetAmountRow, CategoryRow, LedgerRow } from "./rows";
@@ -20,7 +21,7 @@ function amount(
 }
 
 function ledgerRow(extra: Partial<LedgerRow> = {}): LedgerRow {
-  return {
+  return unlinked({
     id: "t1",
     postedOn: "2026-10-03",
     country: "US",
@@ -32,7 +33,7 @@ function ledgerRow(extra: Partial<LedgerRow> = {}): LedgerRow {
     type: "spending",
     category: "Groceries",
     ...extra,
-  };
+  });
 }
 
 function germanRow(extra: Partial<LedgerRow> = {}): LedgerRow {

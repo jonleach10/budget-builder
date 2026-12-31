@@ -9,6 +9,7 @@ import {
 } from "@/features/budget/loadScreens";
 import { addMonths } from "@/features/budget/months";
 import { reportFrom } from "@/features/monitoring/report";
+import { readReimbursementLinks } from "@/features/reimbursements/readLinks";
 import { shownAccounts } from "@/features/settings/shownCountries";
 import {
   LONG_READ,
@@ -146,13 +147,14 @@ export async function loadAccountScreen(
       Promise.all([
         readAccountRecords(client),
         readCategories(client),
+        readReimbursementLinks(client),
         accountId === null
           ? null
           : settle(readAccountData(client, accountId, period)),
       ]),
     );
     const shown = unsettle(await countries);
-    const [allAccounts, categories, guessed] = unsettle(await reads);
+    const [allAccounts, categories, links, guessed] = unsettle(await reads);
     const accounts = shownAccounts(allAccounts, shown);
     const account = chooseAccount(accounts, accountId);
 
@@ -168,6 +170,7 @@ export async function loadAccountScreen(
       accounts,
       accountId,
       ...data,
+      links,
       categories,
       period,
       today,

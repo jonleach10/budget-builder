@@ -6,8 +6,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Notice, type NoticeMessage } from "@/components/ui/notice";
 import { AmountWithOriginal } from "@/features/budget/ScreenParts";
 import type { TransactionType } from "@/features/categorize/transactionType";
-import { TYPE_OPTIONS } from "@/features/rules/rules";
 import { editRowAction } from "@/features/transactions/actions";
+import { EDIT_TYPE_OPTIONS } from "@/features/transactions/rowEdits";
 import type { ShownLine, ShownMatch } from "./shownLines";
 import { useServerAction } from "@/hooks/use-server-action";
 import type { ActionResult } from "@/lib/actionResult";
@@ -15,7 +15,7 @@ import { confirmTransferAction } from "./actions";
 import { withLeaving } from "./optimisticInbox";
 
 /** Giving a row Transfer would keep it in the match, so it isn't offered here. */
-const TYPES_OUT_OF_A_MATCH = TYPE_OPTIONS.filter(({ value }) => value !== "transfer");
+const TYPES_OUT_OF_A_MATCH = EDIT_TYPE_OPTIONS.filter(({ value }) => value !== "transfer");
 
 type Report = (result: ActionResult) => void;
 

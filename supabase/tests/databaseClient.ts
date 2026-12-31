@@ -7,8 +7,44 @@ const DATE_TYPE = 1082;
 
 type Reply = { data: unknown; error: unknown };
 
+/** `name:table!foreign_key(columns)`: how the API is asked for the row a key points at. */
+const JOINED_ROW = /(\w+):(\w+)!(\w+)\(([^)]*)\)/g;
+
 /**
- * Answers the calls the app makes from the real tables and function, as this
+ * Turns each joined row in a select list into a subquery on the columns its
+ * foreign key has in the real schema, so a key that isn't there fails the read.
+ */
+async function withJoinedRows(
+  tx: Transaction,
+  table: string,
+  columns: string,
+): Promise<string> {
+  let list = columns;
+  for (const [asked, name, other, key, wanted] of columns.matchAll(JOINED_ROW)) {
+    const { rows } = await tx.query<{ same: string | null }>(
+      `select string_agg(format('joined.%I = %I.%I', far.attname, $2::text, near.attname), ' and ') as same
+       from pg_constraint
+       cross join lateral unnest(conkey, confkey) as pair (near_column, far_column)
+       join pg_attribute as near on near.attrelid = conrelid and near.attnum = pair.near_column
+       join pg_attribute as far on far.attrelid = confrelid and far.attnum = pair.far_column
+       where contype = 'f' and conname = $1
+         and conrelid = ('public.' || $2::text)::regclass
+         and confrelid = ('public.' || $3::text)::regclass`,
+      [key, table, other],
+    );
+    if (rows[0].same === null) throw new Error("No such foreign key");
+    list = list.replace(
+      asked,
+      `(select to_jsonb(found) from (
+         select ${wanted} from public.${other} as joined where ${rows[0].same}
+       ) as found) as ${name}`,
+    );
+  }
+  return list;
+}
+
+/**
+ * Answers the calls the app makes from the real tables and functions, as this
  * session. Each call is its own transaction, as each API request is, and a
  * failed one comes back as a reply. An update sets only the columns it's given,
  * as Supabase's API does, so column grants and triggers see what the app sends.
@@ -144,6 +180,7 @@ export function databaseClient(
       range: () => builder,
       then(onDone: (reply: Reply) => unknown) {
         return ask(async (tx) => {
+          columns = await withJoinedRows(tx, table, columns);
           const read = await tx.query(statement(), values, {
             parsers: { [DATE_TYPE]: (value) => value },
           });
@@ -158,17 +195,17 @@ export function databaseClient(
 
   return {
     from,
-    rpc: (_name: string, args: Record<string, unknown>) =>
+    /** Text goes as it is, such as an ID. Anything else goes as JSON. */
+    rpc: (name: string, args: Record<string, unknown>) =>
       ask(async (tx) => {
-        const { rows: reply } = await tx.query<{ counts: unknown }>(
-          `select public.import_transactions($1::jsonb, $2::jsonb, $3::jsonb) as counts`,
-          [
-            JSON.stringify(args.p_rows),
-            JSON.stringify(args.p_rates),
-            JSON.stringify(args.p_pairs),
-          ],
+        const named = Object.keys(args).map((arg, index) => `${arg} => $${index + 1}`);
+        const { rows } = await tx.query<{ reply: unknown }>(
+          `select public.${name}(${named.join(", ")}) as reply`,
+          Object.values(args).map((value) =>
+            typeof value === "string" ? value : JSON.stringify(value),
+          ),
         );
-        return reply[0].counts;
+        return rows[0].reply;
       }),
   } as unknown as SupabaseClient;
 }

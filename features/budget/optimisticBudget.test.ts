@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { unlinked } from "./__fixtures__/unlinked";
 import { saveBudget, type BudgetStore, type BudgetWrite } from "./budgetChanges";
 import { buildBudgetScreen, type ReadyBudgetScreen } from "./budgetScreenData";
 import { withSavedAmounts } from "./optimisticBudget";
@@ -16,7 +17,7 @@ const CATEGORIES: CategoryRow[] = [
 ];
 
 function ledgerRow(id: string, extra: Partial<LedgerRow> = {}): LedgerRow {
-  return {
+  return unlinked({
     id,
     postedOn: "2026-10-03",
     country: "US",
@@ -28,7 +29,7 @@ function ledgerRow(id: string, extra: Partial<LedgerRow> = {}): LedgerRow {
     type: "spending",
     category: "Groceries",
     ...extra,
-  };
+  });
 }
 
 const LEDGER: LedgerRow[] = [

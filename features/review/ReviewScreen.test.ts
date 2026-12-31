@@ -316,6 +316,16 @@ describe("ReviewScreen", () => {
       expect(picker).not.toContain(">Transfer</option>");
     });
 
+    it.each(["merchants", "no-merchant", "transfers"] as const)(
+      "doesn't offer Reimbursement under %s, which a plain edit can't save",
+      (section) => {
+        const page = render(inbox([...ROWS, ...MATCH_ROWS]), section);
+
+        expect(page).toContain(">Personal</option>");
+        expect(page).not.toContain("Reimbursement");
+      },
+    );
+
     it("shows each row's account and amount", () => {
       expect(html).toContain("US Savings");
       expect(html).toContain("$500.00");

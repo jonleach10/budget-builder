@@ -756,6 +756,15 @@ describe("an edit that can't be saved", () => {
     await expect(everythingBut("note", ROW)).resolves.toEqual(before);
   });
 
+  // The database would take it on money in, so only the app can refuse it here.
+  it("refuses Reimbursement, which only set_reimbursement gives", async () => {
+    await addRow(ROW, { amount_minor: "1250", base_amount_minor: "1250" });
+
+    await expect(save(ROW, { type: "reimbursement" })).resolves.toEqual(NOT_SAVED);
+
+    await expect(decisionsOn(ROW)).resolves.toMatchObject({ type: null });
+  });
+
   it("refuses another user's category, and changes nothing", async () => {
     await addRow(ROW);
 
@@ -928,6 +937,27 @@ describe("Save Row with the row as the screen showed it", () => {
       type: "spending",
       category_id: OWNER.categoryId,
       category_source: "manual",
+    });
+  });
+
+  it("writes a label on a reimbursement once too, with no read", async () => {
+    await addRow(ROW, {
+      type: "'reimbursement'",
+      amount_minor: "1250",
+      base_amount_minor: "1250",
+    });
+    const recorder = recordingClient(databaseClient(db));
+
+    await editRow(rowEditStore(recorder.client, ignoreReports), ROW, { label: "Sam's half" }, {
+      type: "reimbursement",
+      categoryId: null,
+      paired: false,
+    });
+
+    expect(recorder.requests.map(({ calls }) => calls[0].split("(")[0])).toEqual(["update"]);
+    await expect(decisionsOn(ROW)).resolves.toMatchObject({
+      type: "reimbursement",
+      note: "Sam's half",
     });
   });
 

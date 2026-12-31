@@ -15,7 +15,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { glassField, NativeSelect } from "@/components/ui/native-select";
 import { FieldError } from "@/components/ui/notice";
-import { TYPE_OPTIONS } from "@/features/rules/rules";
 import { useSave } from "@/hooks/use-save";
 import { NO_REPLY } from "@/hooks/use-server-action";
 import { cn } from "@/lib/utils";
@@ -29,6 +28,7 @@ import {
   rowForm,
   sentAgain,
   shownRow,
+  typeChoices,
   withFormType,
   type PairWarningText,
   type RowForm,
@@ -159,7 +159,7 @@ export function EditRowFields({
               )
             }>
             <option value="">No Type</option>
-            {TYPE_OPTIONS.map(({ value, label }) => (
+            {typeChoices(line, form).map(({ value, label }) => (
               <option key={value} value={value}>
                 {label}
               </option>

@@ -3,6 +3,7 @@ import { expectReports } from "@/features/monitoring/__fixtures__/expectReports"
 import { fakeReporter } from "@/features/monitoring/__fixtures__/fakeReporter";
 import { takeReports } from "@/features/monitoring/__fixtures__/reportsByRoute";
 import { recordingClient, type RecordingOptions, type Tables } from "@/lib/__fixtures__/recordingClient";
+import { ReimbursementError } from "@/features/reimbursements/errors";
 import { DatabaseError } from "@/lib/databaseError";
 import { MoneyError } from "@/lib/money";
 import { ReadRowsError } from "@/lib/readAllRows";
@@ -32,6 +33,7 @@ describe("orNull", () => {
     ["a failed read", new ReadRowsError("read-rules")],
     ["a budget that can't be worked out", new BudgetError("invalid-month")],
     ["an amount out of range", new MoneyError("out-of-range")],
+    ["links that add up to more than a payment", new ReimbursementError("payment-overfilled")],
   ])("reports %s, and gives null", async (_what, failure) => {
     const { report, reported } = fakeReporter();
 
@@ -56,6 +58,8 @@ describe("Overview", () => {
     [{ failingTable: "categories" }, "read-categories"],
     [{ failingTable: "budget_amounts" }, "read-budget-amounts"],
     [{ failingTable: "transactions" }, "read-month-rows"],
+    // As it fails where the table isn't there yet, or was taken out again.
+    [{ failingTable: "reimbursement_links" }, "read-reimbursement-links"],
     // Combined can't be shown, and the other views are.
     [{ failingTable: "fx_rates" }, "read-rates"],
   ])("reports once, by name, with %j", async (failing, code) => {
@@ -86,6 +90,7 @@ describe("Budget", () => {
     [{ failingFilter: `month=eq.${CURRENT}` }, "read-budget-amounts"],
     [{ failingFilter: "country=eq.DE" }, "read-nearest-budget-amounts"],
     [{ failingTable: "transactions" }, "read-month-rows"],
+    [{ failingTable: "reimbursement_links" }, "read-reimbursement-links"],
     [{ failingTable: "fx_rates" }, "read-rates"],
   ])("reports once, by name, with %j", async (failing, code) => {
     failOn(failing);

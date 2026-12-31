@@ -5,10 +5,7 @@ import { convertMoney } from "@/features/fx/convertMoney";
 import { sumMinor, type Money } from "@/lib/money";
 import { ReimbursementError } from "./errors";
 
-/**
- * What a figure needs from either row of a link. The type is text, because the
- * app's TransactionType has no reimbursement until the database allows one.
- */
+/** What a figure needs from either row of a link. The type is text, as it's stored. */
 type LinkedRow = {
   type: string | null;
   hidden: boolean;
@@ -173,7 +170,10 @@ export type IncomeAmounts =
 
 /** What's left over on the month's reimbursements, which counts as Income. */
 export function leftOverIncome(
-  rows: readonly CountedRow<CountableRow & { postedOn: string }>[],
+  rows: readonly Pick<
+    CountedRow<CountableRow & { postedOn: string }>,
+    "type" | "hidden" | "postedOn" | "counted" | "countedBase"
+  >[],
   month: string,
   shown: IncomeAmounts,
 ): Money {

@@ -4,7 +4,7 @@ import {
   MATCH_OPTIONS,
   ruleFromForm,
   rulesScreen,
-  TYPE_OPTIONS,
+  RULE_TYPE_OPTIONS,
   validateRule,
   type RuleForm,
   type RuleItem,
@@ -160,7 +160,7 @@ export function ruleDialogView(
       ruleId: rule.id,
       matchLabel: labelOf(MATCH_OPTIONS, rule.match_on),
       value: rule.value,
-      typeLabel: labelOf(TYPE_OPTIONS, rule.category_id === null ? (rule.type ?? "spending") : "spending"),
+      typeLabel: labelOf(RULE_TYPE_OPTIONS, rule.category_id === null ? (rule.type ?? "spending") : "spending"),
       category:
         rule.category_id === null
           ? null

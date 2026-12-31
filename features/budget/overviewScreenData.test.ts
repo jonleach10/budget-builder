@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { unlinked } from "./__fixtures__/unlinked";
 import {
   buildOverviewScreen,
   type OverviewData,
@@ -8,7 +9,7 @@ import type { LedgerRow } from "./rows";
 import type { BudgetView } from "./screenParams";
 
 function usRow(extra: Partial<LedgerRow> = {}): LedgerRow {
-  return {
+  return unlinked({
     id: "t1",
     postedOn: "2026-10-03",
     country: "US",
@@ -20,7 +21,7 @@ function usRow(extra: Partial<LedgerRow> = {}): LedgerRow {
     type: "spending",
     category: "Groceries",
     ...extra,
-  };
+  });
 }
 
 function money(minor: number, currency = "USD") {

@@ -31,7 +31,7 @@ import {
   EMPTY_RULE_FORM,
   MATCH_OPTIONS,
   ruleFromForm,
-  TYPE_OPTIONS,
+  RULE_TYPE_OPTIONS,
   validateRule,
   type RuleForm,
   type RuleItem,
@@ -91,7 +91,7 @@ function OutcomeFields({
           id={`${fieldId}-type`}
           value={form.type}
           onChange={(event) => handleTypeChange(event.target.value)}>
-          {TYPE_OPTIONS.map(({ value, label }) => (
+          {RULE_TYPE_OPTIONS.map(({ value, label }) => (
             <option key={value} value={value}>
               {label}
             </option>

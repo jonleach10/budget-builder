@@ -367,6 +367,8 @@ describe("a group that can't be accepted", () => {
     ["IDs that aren't a list", "row", { categoryId: OWNER.categoryId }],
     ["an ID that isn't text", [1], { categoryId: OWNER.categoryId }],
     ["an unknown type", [idFor(100)], { type: "refund" }],
+    // One money-out row in the group would fail the whole write.
+    ["Reimbursement", [idFor(100)], { type: "reimbursement" }],
     ["a type and a category that disagree", [idFor(100)], {
       type: "income",
       categoryId: OWNER.categoryId,

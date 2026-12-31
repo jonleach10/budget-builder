@@ -1,8 +1,15 @@
 import type { TransactionType } from "@/features/categorize/transactionType";
-import { isTransactionType } from "@/features/rules/rules";
+import { isTransactionType, RULE_TYPE_OPTIONS } from "@/features/rules/rules";
 import type { ActionResult, WriteResult } from "@/lib/actionResult";
 
 export const LABEL_LIMIT = 100;
+
+/**
+ * What an edit here can write, for one row or a group: the types a rule can
+ * give. Only `set_reimbursement` makes a row a reimbursement, because it checks
+ * the row and its links.
+ */
+export const EDIT_TYPE_OPTIONS = RULE_TYPE_OPTIONS;
 
 /**
  * What the owner decided about a row. A field left out stays as it is, so a
@@ -186,6 +193,10 @@ export function cleanLabel(text: string): string | null {
   return capped === "" ? null : capped;
 }
 
+function isEditType(value: unknown): value is TransactionType {
+  return EDIT_TYPE_OPTIONS.some((option) => option.value === value);
+}
+
 /** A server action can be sent anything, so this checks more than the types do. */
 function isValidEdit({
   type,
@@ -196,7 +207,7 @@ function isValidEdit({
 }: RowEdit): boolean {
   const hasCategory = typeof categoryId === "string";
   return (
-    (type === undefined || type === null || isTransactionType(type)) &&
+    (type === undefined || type === null || isEditType(type)) &&
     (categoryId === undefined ||
       categoryId === null ||
       (hasCategory && categoryId !== "")) &&

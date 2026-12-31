@@ -13,9 +13,9 @@ import { hasText } from "@/features/categorize/text";
 import type { TransactionType } from "@/features/categorize/transactionType";
 import { positionFor } from "@/features/rules/ruleChanges";
 import {
-  isTransactionType,
+  isRuleType,
   sameRule,
-  TYPE_OPTIONS,
+  RULE_TYPE_OPTIONS,
   type RuleForm,
   type RuleRow,
   type ValidRule,
@@ -51,7 +51,7 @@ function outcomeOf(
   if (typeof edit.categoryId === "string" && edit.categoryId !== "") {
     return { type: "spending", categoryId: edit.categoryId };
   }
-  if (isTransactionType(edit.type) && edit.type !== "spending") {
+  if (isRuleType(edit.type) && edit.type !== "spending") {
     return { type: edit.type, categoryId: "" };
   }
   return null;
@@ -314,7 +314,7 @@ export function inboxRuleOffer(
     name: description,
     count: ids.size,
     gives: {
-      typeLabel: TYPE_OPTIONS.find(({ value }) => value === type)?.label ?? type,
+      typeLabel: RULE_TYPE_OPTIONS.find(({ value }) => value === type)?.label ?? type,
       category: names.get(offer.form.categoryId) ?? null,
     },
     rules: [...rules],

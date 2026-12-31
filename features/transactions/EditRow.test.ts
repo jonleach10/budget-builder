@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Dialog } from "@/components/ui/dialog";
 import { EditRowDialog, EditRowFields, EditRowForm } from "./EditRow";
-import { rowForm, type RowForm } from "./rowEditForm";
+import { editFrom, rowForm, withFormType, type RowForm } from "./rowEditForm";
 import type { TransactionLine } from "./transactionsScreenData";
 
 vi.mock("@/features/auth/requireSession", () => ({
@@ -198,7 +198,44 @@ describe("the editable fields", () => {
     expect(html).toContain('value="Corner shop"');
   });
 
-  it("offer every type and No Type", () => {
+  it("don't offer Reimbursement, which a plain edit can't save", () => {
+    expect(renderFields(line())).not.toContain("Reimbursement");
+  });
+
+  describe("on a stored reimbursement", () => {
+    const row = line({
+      type: "reimbursement",
+      typeLabel: "Reimbursement",
+      categoryId: null,
+      category: null,
+    });
+    const chosen = (html: string) => html.match(/<option[^>]*selected=""[^>]*>([^<]*)</)?.[1];
+
+    it("show its type, not No Type", () => {
+      expect(chosen(renderFields(row))).toBe("Reimbursement");
+    });
+
+    it("keep its type to go back to, and going back saves nothing", () => {
+      const changed = withFormType(rowForm(row), "spending");
+      expect(renderFields(row, changed)).toContain(">Reimbursement</option>");
+
+      const onChange = vi.fn();
+      const fields = EditRowFields({ ...fieldsProps(row, changed), onChange });
+      controlById(fields, "edit-type")?.props.onChange({ target: { value: "reimbursement" } });
+      const [[back]] = onChange.mock.calls as [[RowForm]];
+
+      expect(chosen(renderFields(row, back))).toBe("Reimbursement");
+      expect(editFrom(rowForm(row), back)).toEqual({});
+    });
+
+    it("still show it when the row behind the form has changed since", () => {
+      const now = line({ type: "income", typeLabel: "Income", categoryId: null, category: null });
+
+      expect(chosen(renderFields(now, rowForm(row)))).toBe("Reimbursement");
+    });
+  });
+
+  it("offer every other type and No Type", () => {
     const html = renderFields(line());
 
     for (const option of [

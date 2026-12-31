@@ -45,7 +45,7 @@ describe("readTransactionFilters", () => {
     ).toEqual({ accountId: "acc-giro", type: "", categoryId: "" });
   });
 
-  it.each(["income", "transfer", "saved", "personal"])(
+  it.each(["income", "transfer", "saved", "personal", "reimbursement"])(
     "reads the type %j",
     (type) => {
       expect(readTransactionFilters({ type }, KNOWN).type).toBe(type);

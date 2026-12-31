@@ -435,6 +435,7 @@ describe("TransactionFiltersBar", () => {
       "Transfer",
       "Saved",
       "Personal",
+      "Reimbursement",
     ]) {
       expect(html).toContain(`>${option}</option>`);
     }
