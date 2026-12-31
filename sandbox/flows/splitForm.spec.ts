@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { holdNextSave, loseNextReply } from "./heldSaves.ts";
 import { addRows, choosePayments, monthsAgo, splitRow, sql, takeRowsOut, USER } from "./ownerRows.ts";
-import { expect, test, type Locator, type Page } from "./test.ts";
+import { expect, fillIn, test, type Locator, type Page } from "./test.ts";
 import { DESKTOP, expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
 /**
@@ -135,7 +135,7 @@ for (const width of WIDTHS) {
       await hand.click(button("Add Part"));
       await expect(dialog.getByLabel("Label of part 3")).toBeFocused();
       await page.keyboard.type("Language Lessons");
-      await dialog.getByLabel("Amount of part 3, Language Lessons").fill("12.99");
+      await fillIn(dialog.getByLabel("Amount of part 3, Language Lessons"), "12.99");
       await hand.choose(dialog.getByLabel("Category of part 3, Language Lessons"), "Health");
       await expect(dialog).toContainText("Left to split$4.99");
 
@@ -186,7 +186,7 @@ for (const width of WIDTHS) {
       await expect(dialog.getByLabel("Trip of part 2, Musicbox Family")).toHaveValue(TRIP);
       await expect(dialog.getByLabel("Trip of part 1, Cloud Storage 200 GB")).toHaveValue("");
       await dialog.getByLabel("Label of part 2").fill("Musicbox Duo");
-      await dialog.getByLabel("Amount of part 2, Musicbox Duo").fill("14.99");
+      await fillIn(dialog.getByLabel("Amount of part 2, Musicbox Duo"), "14.99");
       await dialog.getByRole("button", { name: "Add What's Left" }).click();
       // The name was on another bill, so its category comes with it.
       await page.keyboard.type("Musicbox Family");
@@ -239,7 +239,7 @@ for (const width of WIDTHS) {
       await expect(page.getByRole("button", { name: new RegExp(`^Split ${other}`) })).toHaveCount(0);
       await page.getByRole("button", { name: new RegExp(`^Change ${other}`) }).click();
       await page.getByRole("dialog", { name: "Edit Row" }).getByRole("button", { name: "Split..." }).click();
-      await dialog.getByLabel("Amount of part 1").fill("15");
+      await fillIn(dialog.getByLabel("Amount of part 1"), "15");
       await dialog.getByLabel("Category of part 1").selectOption({ label: "Dining" });
       await dialog.getByRole("button", { name: "Add What's Left" }).click();
       await dialog.getByLabel("Category of part 2").selectOption({ label: "Personal, not in the budget" });
@@ -341,7 +341,7 @@ test.describe("at desktop width", () => {
       "Earlier bills can't be loaded, so nothing is suggested. You can still split this row by hand. Trips can't be loaded either. Every part gets the row's trip, if it has one.",
     );
     await picture(page, "spl-13-by-hand");
-    await dialog.getByLabel("Amount of part 1").fill("30.00");
+    await fillIn(dialog.getByLabel("Amount of part 1"), "30.00");
     await dialog.getByLabel("Category of part 1").selectOption({ label: "Shopping" });
     await dialog.getByRole("button", { name: "Add What's Left" }).click();
     await dialog.getByLabel("Category of part 2").selectOption({ label: "Health" });
