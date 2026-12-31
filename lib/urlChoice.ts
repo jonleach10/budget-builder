@@ -16,9 +16,15 @@ export function heldChoice<Choice>(
   return held.fromUrl === fromUrl ? held : { fromUrl, chosen: fromUrl };
 }
 
-/** After Back or Forward, the address alone says what to show, once the router has it. */
-export function asAddressed<Choice>(held: HeldChoice<Choice>): HeldChoice<Choice> {
-  return held.chosen === held.fromUrl ? held : { ...held, chosen: held.fromUrl };
+/**
+ * After Back or Forward, what the browser's address names, whatever the router's copy
+ * still says. `fromUrl` stays that copy, so a change of it is seen when it comes.
+ */
+export function asAddressed<Choice>(
+  held: HeldChoice<Choice>,
+  addressed: Choice,
+): HeldChoice<Choice> {
+  return held.chosen === addressed ? held : { ...held, chosen: addressed };
 }
 
 type ChoiceHistory = Pick<History, "pushState">;

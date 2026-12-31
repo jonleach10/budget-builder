@@ -45,13 +45,22 @@ describe("asAddressed", () => {
   it("drops a choice whose address the router hadn't taken in when Back came", () => {
     const pushed: HeldChoice<View> = { fromUrl: "germany", chosen: "combined" };
 
-    expect(asAddressed(pushed)).toEqual({ fromUrl: "germany", chosen: "germany" });
+    expect(asAddressed(pushed, "germany")).toEqual({ fromUrl: "germany", chosen: "germany" });
   });
 
-  it("changes nothing when the router had it, so the address's own change decides", () => {
+  it("goes by the browser's address, whatever the router's copy still says", () => {
+    const behind: HeldChoice<View> = { fromUrl: "germany", chosen: "us" };
+    const back = asAddressed(behind, "combined");
+
+    expect(back).toEqual({ fromUrl: "germany", chosen: "combined" });
+    // The router's copy hasn't changed yet, so it doesn't take the choice back.
+    expect(heldChoice(back, "germany")).toBe(back);
+  });
+
+  it("changes nothing when the address names what's shown", () => {
     const held: HeldChoice<View> = { fromUrl: "combined", chosen: "combined" };
 
-    expect(asAddressed(held)).toBe(held);
+    expect(asAddressed(held, "combined")).toBe(held);
   });
 });
 

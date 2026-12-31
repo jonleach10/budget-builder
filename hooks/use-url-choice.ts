@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { asAddressed, choose, heldChoice, type HeldChoice } from "@/lib/urlChoice";
 
 /**
@@ -8,7 +8,8 @@ import { asAddressed, choose, heldChoice, type HeldChoice } from "@/lib/urlChoic
  */
 export function useUrlChoice<Choice extends string>(
   fromUrl: Choice,
-  hrefOf: (choice: Choice) => string,
+  /** The choice an address names, and the address of a choice. */
+  { read, hrefOf }: { read: (search: URLSearchParams) => Choice; hrefOf: (choice: Choice) => string },
 ): readonly [Choice, (next: Choice) => void] {
   const [held, setHeld] = useState<HeldChoice<Choice>>({
     fromUrl,
@@ -17,12 +18,20 @@ export function useUrlChoice<Choice extends string>(
   const shown = heldChoice(held, fromUrl);
   if (shown !== held) setHeld(shown);
 
-  // Back can come before the router has taken in the choice's address. It then goes
-  // from the address before to the same one, and `fromUrl` never changes.
+  // The router can be behind when Back comes: by a moment after a click, and until the
+  // save ends while one runs. The browser's own address is right at once.
+  const goByAddress = useEffectEvent(() => {
+    const addressed = read(new URLSearchParams(window.location.search));
+    setHeld((current) => asAddressed(current, addressed));
+  });
   useEffect(() => {
-    const goByAddress = () => setHeld(asAddressed);
-    window.addEventListener("popstate", goByAddress);
-    return () => window.removeEventListener("popstate", goByAddress);
+    const { pathname } = window.location;
+    const onPopState = () => {
+      // Back to another page leaves this one as it is until it goes.
+      if (window.location.pathname === pathname) goByAddress();
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
   }, []);
 
   return [
