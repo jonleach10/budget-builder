@@ -124,6 +124,17 @@ const plannedFor = (page: Page, name: string): Locator =>
   page.getByRole("textbox", { name: `Planned for ${name}` });
 const notice = (page: Page): Locator => page.getByRole("main").getByRole("status");
 
+/**
+ * Fills a field and sees that it took. On GitHub an amount typed here has been lost now
+ * and then, and nothing was found in the app that takes it. LATE-11 is the flow for typing
+ * that a notice would interrupt.
+ */
+const fillIn = (field: Locator, text: string) =>
+  expect(async () => {
+    await field.fill(text);
+    await expect(field).toHaveValue(text, { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+
 /** What the database holds of the trip's plan, in order. */
 const storedPlans = () =>
   sql(`select string_agg(name || ' ' || coalesce(planned_minor::text, 'none'), ', ' order by position)
@@ -152,7 +163,7 @@ for (const width of WIDTHS) {
       const add = page.getByRole("form", { name: "Add trip category" });
       for (const [name, planned] of [["Flights", "700"], ["Lodging", "600.00"], ["Food", "200"]] as const) {
         await add.getByLabel("New Trip Category").fill(name);
-        await add.getByLabel("Planned Amount (optional)").fill(planned);
+        await fillIn(add.getByLabel("Planned Amount (optional)"), planned);
         await add.getByRole("button", { name: "Add Trip Category" }).click();
         await expect(add.getByLabel("New Trip Category")).toHaveValue("");
         await expect(lineOf(categories(page), name)).toHaveCount(1);
@@ -238,7 +249,7 @@ for (const width of WIDTHS) {
       const add = page.getByRole("form", { name: "Add trip category" });
       for (const planned of ["", "50"]) {
         await add.getByLabel("New Trip Category").fill("Extras");
-        await add.getByLabel("Planned Amount (optional)").fill(planned);
+        await fillIn(add.getByLabel("Planned Amount (optional)"), planned);
         await add.getByRole("button", { name: "Add Trip Category" }).click();
         await expect(add.getByLabel("New Trip Category")).toHaveValue("");
         await card.getByRole("button", { name: "Delete Extras" }).click();
