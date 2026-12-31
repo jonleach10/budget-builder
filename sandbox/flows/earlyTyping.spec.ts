@@ -148,7 +148,7 @@ for (const width of WIDTHS) {
         await expect(field).toHaveValue(code);
         await picture(page, shotName("auth-12-kept", width));
         await page.getByRole("button", { name: "Verify Code" }).click();
-        await page.waitForURL(({ pathname }) => pathname === "/");
+        await page.waitForURL(({ pathname }) => pathname === "/", { timeout: 15_000 });
         expect(logged.join("\n")).not.toContain(code);
       });
     });
