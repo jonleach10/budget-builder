@@ -98,7 +98,7 @@ const box = (page: Page, title: string): Locator =>
 const bar = (page: Page): Locator => page.getByRole("region", { name: "Selection" });
 const notice = (page: Page): Locator => page.getByRole("main").getByRole("status");
 
-/** At the end of the page, the bar is under the last row, not over it. */
+/** At the end of the page, the bar is under the last row, not over it, and fits the screen. */
 async function expectClearOfLastRow(page: Page): Promise<void> {
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const last = page
@@ -108,6 +108,10 @@ async function expectClearOfLastRow(page: Page): Promise<void> {
     .filter({ visible: true });
   const [row, foot] = [await last.boundingBox(), await bar(page).boundingBox()];
   if (row === null || foot === null) throw new Error("Expected the last row and the bar.");
+  // The page doesn't scroll for a bar that's fixed, so its own edges are what show it fits.
+  const [left, right] = [Math.round(foot.x), Math.round(foot.x + foot.width)];
+  expect(left, "the bar starts off the screen").toBeGreaterThanOrEqual(0);
+  expect(right, "the bar ends off the screen").toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
   expect(row.y + row.height, "the bar covers the last row").toBeLessThanOrEqual(foot.y);
 }
 

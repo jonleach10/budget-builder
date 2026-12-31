@@ -131,7 +131,7 @@ function PartFields({
   const labelId = ids.label(key);
   const { error, typing } = useSettledError(view.parts[index].error);
   return (
-    <li className="grid grid-cols-[112px_minmax(0,1fr)_44px] gap-2 border-t border-border py-3 first:border-t-0 md:grid-cols-[minmax(0,1fr)_112px_224px_32px]">
+    <li className="grid grid-cols-[96px_minmax(0,1fr)_44px] gap-2 border-t border-border py-3 first:border-t-0 md:grid-cols-[minmax(0,1fr)_112px_224px_32px]">
       <Input
         id={labelId}
         aria-label={`Label of part ${index + 1}`}
