@@ -30,6 +30,7 @@ import {
   buildTransactionsScreen,
   type TransactionLine,
 } from "@/features/transactions/transactionsScreenData";
+import { splitShopsIn } from "@/features/splits/splitShops";
 import { formatMoney, sumMinor } from "@/lib/money";
 
 /** A category the owner can confirm with one tap. It's never stored by itself. */
@@ -301,11 +302,12 @@ export function buildReviewInbox({
     .filter((stored) => stored.possibleDuplicate && !stored.hidden)
     .sort(byNewest);
   const waiting = reimbursements.filter((stored) => isWaiting(stored, links)).sort(byNewest);
+  const splitShops = splitShopsIn(confirmed);
   // A match can hold a stored transfer row that isn't in review.
   const shown = [...new Set([...inReview, ...candidates, ...duplicates, ...waiting])];
   const linesById = new Map(
     // A payment in review can be paid back already, which its Edit Row has to say.
-    buildTransactionsScreen({ rows: shown, links, accounts, categories }).lines.map(
+    buildTransactionsScreen({ rows: shown, links, accounts, categories, splitShops }).lines.map(
       (line) => [line.id, line],
     ),
   );

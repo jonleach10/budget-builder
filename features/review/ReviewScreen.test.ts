@@ -194,6 +194,15 @@ describe("ReviewScreen", () => {
       expect(changeAll).not.toMatch(/(?<![:\w-])bg-primary(?![/\w-])/);
     });
 
+    it("offers to split a row on the row itself once its shop was split before", () => {
+      const split = row({ type: "split", postedOn: "2026-09-28" });
+
+      expect(render()).not.toContain("Split...");
+      const html = render(inbox([...ROWS, split]));
+      // Two rows, each in the table and in the list for a phone.
+      expect(html.match(/aria-label="Split CORNER MARKET from Oct 28"/g)).toHaveLength(4);
+    });
+
     it("offers the suggestion without filling it in", () => {
       const html = render();
 
@@ -226,7 +235,7 @@ describe("ReviewScreen", () => {
     });
 
     it("keeps wide tables inside their card, so the page can't scroll sideways", () => {
-      expect(render()).toMatch(/overflow-x-auto[\s\S]*min-w-\[880px\]/);
+      expect(render()).toMatch(/overflow-x-auto[\s\S]*min-w-\[896px\]/);
     });
 
     it("says when every merchant is reviewed but No Merchant rows are left", () => {

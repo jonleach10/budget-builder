@@ -80,10 +80,10 @@ describe("a split row", () => {
     });
     expect(line.split).toEqual({
       parts: [
-        { id: "bill-part-0", name: "Cloud Storage", type: "spending", categoryId: "cat-housing", detail: "Housing", amount: "-$2.99", original: null },
-        { id: "bill-part-1", name: "Family Music", type: "spending", categoryId: "cat-entertainment", detail: "Entertainment", amount: "-$16.99", original: null },
-        { id: "bill-part-2", name: "Language Lessons", type: "spending", categoryId: "cat-health", detail: "Health", amount: "-$12.99", original: null },
-        { id: "bill-part-3", name: null, type: "personal", categoryId: null, detail: "Personal, not in the budget", amount: "-$4.99", original: null },
+        { id: "bill-part-0", name: "Cloud Storage", type: "spending", categoryId: "cat-housing", detail: "Housing", minor: -299, amount: "-$2.99", original: null },
+        { id: "bill-part-1", name: "Family Music", type: "spending", categoryId: "cat-entertainment", detail: "Entertainment", minor: -1699, amount: "-$16.99", original: null },
+        { id: "bill-part-2", name: "Language Lessons", type: "spending", categoryId: "cat-health", detail: "Health", minor: -1299, amount: "-$12.99", original: null },
+        { id: "bill-part-3", name: null, type: "personal", categoryId: null, detail: "Personal, not in the budget", minor: -499, amount: "-$4.99", original: null },
       ],
     });
   });

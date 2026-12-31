@@ -15,6 +15,7 @@ import { readNamedLinks } from "@/features/reimbursements/readLinks";
 import { withShownAccounts } from "@/features/settings/shownCountries";
 import { SplitError } from "@/features/splits/errors";
 import { PART_COLUMNS, type StoredPart } from "@/features/splits/readParts";
+import { readSplitShops } from "@/features/splits/splitShops";
 import {
   readAllRows,
   type CountOption,
@@ -42,7 +43,7 @@ const LIST_COLUMNS =
   "id, account_id, posted_on, amount_minor, currency, description, purpose, " +
   "original_amount_minor, original_currency, bank_type, bank_category, " +
   "base_amount_minor, base_currency, type, category_id, note, hidden, " +
-  `transfer_pair_id, ${PART_COLUMNS}`;
+  `transfer_pair_id, ppd_id, ordering_party_id, ${PART_COLUMNS}`;
 
 type ListRow = Pick<
   StoredTransactionRow,
@@ -64,6 +65,8 @@ type ListRow = Pick<
   | "note"
   | "hidden"
   | "transfer_pair_id"
+  | "ppd_id"
+  | "ordering_party_id"
 > & { parts: readonly StoredPart[] };
 
 /** As `toStoredTransaction` reads a stored row, for the columns the list shows. */
@@ -88,6 +91,8 @@ function toListRow(row: ListRow): TransactionsRow {
     categoryId: row.category_id,
     hidden: row.hidden,
     transferPairId: row.transfer_pair_id,
+    ppdId: row.ppd_id ?? undefined,
+    orderingPartyId: row.ordering_party_id ?? undefined,
     parts: row.parts,
   };
 }
@@ -130,12 +135,13 @@ export async function loadTransactionsScreen(
         readAccounts(client),
         readCategories(client),
         readNamedLinks(client),
+        readSplitShops(client),
       ]),
     );
     const shown = unsettle(await countries);
-    const [rows, accounts, categories, links] = unsettle(await reads);
+    const [rows, accounts, categories, links, splitShops] = unsettle(await reads);
     const screen = buildTransactionsScreen(
-      withShownAccounts({ rows, accounts, categories, links }, shown),
+      withShownAccounts({ rows, accounts, categories, links, splitShops }, shown),
     );
     if (screen.lines.some(({ split }) => split?.doesntAddUp)) {
       report(new SplitError("bad-split"));

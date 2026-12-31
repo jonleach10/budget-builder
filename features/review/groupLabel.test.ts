@@ -160,6 +160,7 @@ function line(label: string | null = null): TransactionLine {
     paired: false,
     pairedWith: null,
     moneyIn: false,
+    charge: { postedOn: "2026-10-03", amount: { minor: -1800, currency: "USD" } },
     links: null,
     hidden: false,
   };

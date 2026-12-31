@@ -235,12 +235,12 @@ _In code_: `total` from `tripTotals`.
 
 ## Splits
 
-Every figure uses a split row's parts, and so do the lists that say what was spent. The Review inbox shows such a row with the bank's amount alone. No screen can make, change or remove a split yet, and nothing uses the suggestions under Due.
+Every figure uses a split row's parts, and so do the lists that say what was spent. The Review inbox shows such a row with the bank's amount alone. The Split form makes a split, changes it and takes it away. It opens from Edit Row, and from the row itself once its shop was split before.
 
 **Split**:
 One bank row divided into parts, such as an app store bill with four purchases. The parts have the row's sign and add up to it to the cent, and there are at least two. They count in the row's place, in its month. The bank's amount never changes, and it's still one row and one visit. A split row is decided, so it never needs review, and its own type and category can't be changed. Hiding it hides every part.
 _Avoid_: itemized, divided
-_In code_: the type value `split`, `checkSplit`, `partsInPlace` and `partsOfRows`, in `features/splits/`. `toLedger` puts the parts in the row's place for every figure, and `RowSplit` is what a row on Transactions shows.
+_In code_: the type value `split`, `checkSplit`, `partsInPlace` and `partsOfRows`, in `features/splits/`. `openSplitForm`, `changeSplitForm` and `viewSplitForm` are the form without its screen, and `saveSplit` and `removeSplit` store what it gives. `toLedger` puts the parts in the row's place for every figure, and `RowSplit` is what a row on Transactions shows.
 
 **Part**:
 One piece of a split, with its own amount, its own name if the owner gives it one, and either a category or Personal. A part in euros gets its USD amount from the row's locked amount by a running total, so the parts add up to that too.
@@ -250,12 +250,12 @@ _In code_: `SplitPart`, the `transaction_parts` table, and `partId` on a `Ledger
 **Left to split**:
 The charge less its parts. Below zero, the parts are over the charge. Spreading it shares it over the parts by size, such as for tax.
 _Avoid_: left over (that's a reimbursement's), remainder
-_In code_: `left` from `checkSplit`, `spreadLeft`.
+_In code_: `left` from `checkSplit` and from `viewSplitForm`, `spreadLeft`.
 
 **Due**:
-Said of a purchase last seen on an earlier bill from the same shop 25 to 35 days ago, or 350 to 380 days for a yearly one. A due purchase is filled in if it was on last month's bill and on one a month before that. Otherwise it's only offered, as a yearly one and a whole bill with no name always are. One as large as the charge is never suggested, because a split needs two parts. The same purchase means the same name, ignoring capitals and extra spaces. With no name, it means the same amount and category.
+Said of a purchase last seen on an earlier bill from the same shop 25 to 35 days ago, or 350 to 380 days for a yearly one. A due purchase is filled in if it was on last month's bill and on one a month before that. Otherwise it's only offered, as a yearly one always is. Three are never suggested: one that's also on a bill up to 24 days later, because this month's is there, one as large as the charge, because a split needs two parts, and a whole bill with no label, because it can hold several purchases. The same purchase means the same name, ignoring capitals and extra spaces. With no name, it means the same amount and category.
 _Avoid_: recurring, expected
-_In code_: `suggestParts`, with `filledIn` and `offered`. `choiceForName` gives the category a typed name had on any of the shop's bills, due or not.
+_In code_: `suggestParts`, with `filledIn` and `offered`. `loadShopBills` reads the bills it goes by. `choiceForName` gives the category a typed name had on any of the shop's bills, due or not.
 
 ## Budgets and money
 

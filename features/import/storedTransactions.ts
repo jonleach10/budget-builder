@@ -11,6 +11,7 @@ import {
   type ReadOptions,
   type RowQuery,
 } from "@/lib/readAllRows";
+import { readByIds } from "@/lib/readByIds";
 import type { OriginalAmount, Transaction } from "./types";
 
 export const STORED_COLUMNS =
@@ -225,9 +226,6 @@ export async function readReimbursementRows(
   return rows.map(fromReviewRow);
 }
 
-/** IDs per request, so the request's address stays short. */
-const IDS_PER_READ = 100;
-
 /** How Postgres writes a UUID, the only form a stored row's ID comes in. */
 const STORED_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -245,25 +243,16 @@ export async function readReviewRowsById(
   client: SupabaseClient,
   ids: readonly string[],
 ): Promise<StoredTransaction[]> {
-  const wanted = [...new Set(ids.filter(isStoredId))];
-  const batches: string[][] = [];
-  for (let start = 0; start < wanted.length; start += IDS_PER_READ) {
-    batches.push(wanted.slice(start, start + IDS_PER_READ));
-  }
-  const pages = await Promise.all(
-    batches.map((batch) =>
-      readAllRows(
-        () =>
-          client
-            .from("transactions")
-            .select(REVIEW_COLUMNS)
-            .in("id", batch) as unknown as RowQuery<ReviewRow>,
-        ["id"],
-        { operation: "read-rows-by-id" },
-      ),
-    ),
+  const rows = await readByIds(
+    ids.filter(isStoredId),
+    (batch) =>
+      client
+        .from("transactions")
+        .select(REVIEW_COLUMNS)
+        .in("id", batch) as unknown as RowQuery<ReviewRow>,
+    "read-rows-by-id",
   );
-  return pages.flat().map(fromReviewRow);
+  return rows.map(fromReviewRow);
 }
 
 /**

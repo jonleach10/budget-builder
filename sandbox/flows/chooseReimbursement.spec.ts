@@ -204,6 +204,14 @@ test("RMB-08 parts that add up to too much can't be saved, and a payment used me
   const save = dialog.getByRole("button", { name: "Save Payments" });
   const part = dialog.getByLabel(DINNER_PART);
   await pick(page, DINNER_NAME).check();
+  // "15.50" passes through "15.", which is only wrong once the owner stops there.
+  const notAnAmount = dialog.getByText("Enter an amount such as 450.00.");
+  await part.fill("");
+  await part.pressSequentially("15.");
+  await expect(save).toBeDisabled();
+  await expect(notAnAmount).toHaveCount(0);
+  await part.blur();
+  await expect(notAnAmount).toBeVisible();
   await part.fill("150");
   await expect(dialog).toContainText(
     "The parts add up to $50.00 more than the reimbursement. Lower a part.",

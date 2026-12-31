@@ -13,6 +13,7 @@ import { checkSplit } from "@/features/splits/checkSplit";
 import { partsOfRows, type StoredPart } from "@/features/splits/readParts";
 import { sharedParts } from "@/features/splits/splitRows";
 import { rowLinksFrom, type RowLinks } from "./rowLinks";
+import { splitFactsFrom, type SplitFacts } from "./rowSplitting";
 import { rowTitle, type RowTitle } from "./rowTitle";
 
 /** One part of a split row, as the list shows it under the row. */
@@ -24,6 +25,8 @@ type PartLine = {
   categoryId: string | null;
   /** Its category, or that it's Personal. */
   detail: string;
+  /** Its own amount, in the row's currency. */
+  minor: number;
   /** Shown as the row's amounts are, and adding up to them. */
   amount: string;
   original: string | null;
@@ -41,7 +44,7 @@ export type RowSplit = {
   doesntAddUp?: true;
 };
 
-export type TransactionLine = RowTitle & KeptPayments & {
+export type TransactionLine = RowTitle & KeptPayments & SplitFacts & {
   id: string;
   date: string;
   purpose: string | null;
@@ -97,6 +100,8 @@ export type TransactionsRow = Pick<
   | "categoryId"
   | "hidden"
   | "transferPairId"
+  | "ppdId"
+  | "orderingPartyId"
 > & {
   /** What a split row was divided into. Review shows no parts, so it leaves them out. */
   parts?: readonly StoredPart[];
@@ -108,6 +113,8 @@ export type TransactionsSource = {
   links: readonly NamedLink[];
   accounts: readonly AccountRow[];
   categories: readonly CategoryRow[];
+  /** The merchant keys of the shops with a row that was split. */
+  splitShops: ReadonlySet<string>;
 };
 
 function toOption({ id, name }: FilterOption): FilterOption {
@@ -170,6 +177,7 @@ function splitOf(
         name: part.name,
         type: part.type,
         categoryId: part.category,
+        minor: part.amount.minor,
         detail:
           part.category === null
             ? PERSONAL_PART
@@ -185,11 +193,13 @@ export function buildTransactionsScreen({
   links,
   accounts,
   categories,
+  splitShops,
 }: TransactionsSource): TransactionsScreenData {
   const accountsById = new Map(accounts.map((row) => [row.id, row]));
   const namesById = new Map(categories.map((row) => [row.id, row.name]));
   const linksOf = rowLinksFrom(links, accounts);
   const keptPaymentsOf = keptPaymentsFrom(links, accounts);
+  const splitFactsOf = splitFactsFrom(links, splitShops);
 
   function accountOf({ accountId }: TransactionsRow): AccountRow {
     const account = accountsById.get(accountId);
@@ -237,6 +247,7 @@ export function buildTransactionsScreen({
       moneyIn: row.amount.minor > 0,
       links: linksOf(row),
       ...keptPaymentsOf(row),
+      ...splitFactsOf(row),
       ...splitOf(row, namesById),
       hidden: row.hidden,
     };

@@ -48,11 +48,12 @@ const SPLIT: TransactionLine = {
   paired: false,
   pairedWith: null,
   moneyIn: false,
+  charge: { postedOn: "2026-10-16", amount: { minor: -798, currency: "USD" } },
   links: null,
   split: {
     parts: [
-      { id: "p1", name: "Cloud Storage", type: "spending", categoryId: "cat-housing", detail: "Housing", amount: "-$2.99", original: null },
-      { id: "p2", name: null, type: "personal", categoryId: null, detail: "Personal, not in the budget", amount: "-$4.99", original: null },
+      { id: "p1", name: "Cloud Storage", type: "spending", categoryId: "cat-housing", detail: "Housing", minor: -299, amount: "-$2.99", original: null },
+      { id: "p2", name: null, type: "personal", categoryId: null, detail: "Personal, not in the budget", minor: -499, amount: "-$4.99", original: null },
     ],
   },
   hidden: false,
@@ -144,6 +145,8 @@ describe("Edit Row on a split row", () => {
         categories: CATEGORIES,
         fieldId: "edit",
         saving: false,
+        unsaved: false,
+        onSplit: () => {},
         onChange: () => {},
         onChoose: () => {},
         onLeave: () => {},

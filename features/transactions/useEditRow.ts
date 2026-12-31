@@ -8,6 +8,7 @@ import {
   comparedWith,
   editFrom,
   fieldsFor,
+  isUnsaved,
   needsReload,
   reimbursementFrom,
   rowForm,
@@ -90,5 +91,5 @@ export function useEditRow(
     );
   }
 
-  return { form, setForm, saveError, saving, save };
+  return { form, setForm, unsaved: isUnsaved(line, opened, form), saveError, saving, save };
 }

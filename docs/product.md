@@ -38,7 +38,7 @@ Screens: Overview, Budget, Transactions, Review Inbox, Import, Rules and Setting
 - Income is tracked and shown with net saved, but not budgeted.
 - Refunds reduce their category in the month they post.
 - A reimbursement is money another person pays back. The part linked to a payment comes off that payment, in the payment's month. The part not linked counts as income in the month it posts.
-- A charge can be split into parts, each with its own category or Personal. The parts count in its place, in its month, and it stays one row with the amount the bank charged. No screen can split a row yet.
+- A charge can be split into parts, each with its own category or Personal. The parts count in its place, in its month, and it stays one row with the amount the bank charged. What was on the shop's earlier bills is suggested, and never saved by itself.
 - Months are calendar months by posting date. Pending rows are ignored.
 
 The budget covers joint money only. Personal accounts are never imported, so income shows only what reaches joint money.
@@ -61,6 +61,6 @@ It's done when:
 - Budget against actual shows in one currency.
 - A fake-data demo is available.
 
-Not in the first version: AI, alerts, recurring-bill detection, split transactions, manual cash entries, shared access, savings goals, debt or investment tracking, moving a purchase between country budgets, scheduled backups, and restoring inside the app.
+Not in the first version: AI, alerts, recurring-bill detection, manual cash entries, shared access, savings goals, debt or investment tracking, moving a purchase between country budgets, scheduled backups, and restoring inside the app.
 
 CSV is the only import for now, with room for a sync source later.

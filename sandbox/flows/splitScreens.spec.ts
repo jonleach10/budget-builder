@@ -5,9 +5,9 @@ import { expect, test, type Locator, type Page, type Response } from "./test.ts"
 import { DESKTOP, expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
 /**
- * SPL-03 to SPL-08: what every screen shows of a split charge. No screen makes a
- * split yet, so the rows and their parts go straight into the sandbox's database,
- * in a month long before the seed's.
+ * SPL-03 to SPL-08: what every screen shows of a split charge. The rows and their
+ * parts go straight into the sandbox's database, in a month long before the seed's.
+ * The Split form has its own flows, in splitForm.spec.ts.
  */
 
 const BILL = "00000000-0000-4000-8000-00000000f071";

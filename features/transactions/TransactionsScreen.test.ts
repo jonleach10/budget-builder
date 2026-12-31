@@ -54,6 +54,7 @@ function line(extra: Partial<TransactionLine> = {}): TransactionLine {
     paired: false,
     pairedWith: null,
     moneyIn: false,
+    charge: { postedOn: "2026-10-28", amount: { minor: -6418, currency: "USD" } },
     links: null,
     hidden: false,
     ...extra,
@@ -148,6 +149,13 @@ describe("TransactionsScreen", () => {
     const html = render(data([line()]));
 
     expect(html.match(/aria-label="Edit CORNER MARKET"/g)).toHaveLength(2);
+  });
+
+  it("offers Split on the row too once its shop was split before", () => {
+    expect(render(data([line()]))).not.toContain("Split...");
+    const html = render(data([line({ shopWasSplit: true })]));
+
+    expect(html.match(/aria-label="Split CORNER MARKET from Oct 28"/g)).toHaveLength(2);
   });
 
   it("names the row's label on its Edit action", () => {
@@ -464,6 +472,7 @@ describe("MonthRows", () => {
       },
       onChange,
       onEdit: () => {},
+      onSplit: () => {},
     });
 
     const [clear] = buttonsNamed(rows, "Clear Filters");
