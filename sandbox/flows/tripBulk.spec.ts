@@ -108,8 +108,11 @@ async function expectClearOfLastRow(page: Page): Promise<void> {
     .filter({ visible: true });
   const [row, foot] = [await last.boundingBox(), await bar(page).boundingBox()];
   if (row === null || foot === null) throw new Error("Expected the last row and the bar.");
-  // The page doesn't scroll for a bar that's fixed, so its own edges are what show it fits.
-  const [left, right] = [Math.round(foot.x), Math.round(foot.x + foot.width)];
+  // The page doesn't scroll for a bar that's fixed, so what's in it has to end on the screen.
+  const [left, right] = await bar(page).evaluate((node) => {
+    const edges = [node, ...node.querySelectorAll("*")].map((part) => part.getBoundingClientRect());
+    return [Math.min(...edges.map((edge) => edge.left)), Math.max(...edges.map((edge) => edge.right))].map(Math.round);
+  });
   expect(left, "the bar starts off the screen").toBeGreaterThanOrEqual(0);
   expect(right, "the bar ends off the screen").toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
   expect(row.y + row.height, "the bar covers the last row").toBeLessThanOrEqual(foot.y);
