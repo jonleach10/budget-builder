@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { choose, chooseOnClick, heldChoice, type HeldChoice } from "./urlChoice";
+import { asAddressed, choose, chooseOnClick, heldChoice, type HeldChoice } from "./urlChoice";
 
 type View = "us" | "germany" | "combined";
 
@@ -38,6 +38,20 @@ describe("heldChoice", () => {
       fromUrl: "combined",
       chosen: "combined",
     });
+  });
+});
+
+describe("asAddressed", () => {
+  it("drops a choice whose address the router hadn't taken in when Back came", () => {
+    const pushed: HeldChoice<View> = { fromUrl: "germany", chosen: "combined" };
+
+    expect(asAddressed(pushed)).toEqual({ fromUrl: "germany", chosen: "germany" });
+  });
+
+  it("changes nothing when the router had it, so the address's own change decides", () => {
+    const held: HeldChoice<View> = { fromUrl: "combined", chosen: "combined" };
+
+    expect(asAddressed(held)).toBe(held);
   });
 });
 

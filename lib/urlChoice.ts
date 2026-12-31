@@ -16,6 +16,11 @@ export function heldChoice<Choice>(
   return held.fromUrl === fromUrl ? held : { fromUrl, chosen: fromUrl };
 }
 
+/** After Back or Forward, the address alone says what to show, once the router has it. */
+export function asAddressed<Choice>(held: HeldChoice<Choice>): HeldChoice<Choice> {
+  return held.chosen === held.fromUrl ? held : { ...held, chosen: held.fromUrl };
+}
+
 type ChoiceHistory = Pick<History, "pushState">;
 
 /**
