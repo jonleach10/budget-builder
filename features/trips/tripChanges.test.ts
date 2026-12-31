@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { isStoredId } from "@/features/import/storedTransactions";
 import {
   addTripCategory,
   createTrip,
@@ -98,7 +99,12 @@ describe("creating a trip", () => {
 
     const [stored] = store.addTrip.mock.calls;
     expect(stored).toEqual([expect.not.stringContaining(NEW), "Ski Week"]);
+    expect(isStoredId(stored[0])).toBe(true);
     expect(created).toEqual({ ok: true, tripId: stored[0] });
+
+    // That reply can be lost too, and then the second one is there as well.
+    const both = [{ id: NEW, name: "Alps" }, { id: stored[0], name: "Ski Week" }];
+    expect(await createTrip(fakeStore({ trips: async () => both }), NEW, "Ski Week")).toEqual(created);
   });
 
   it("still refuses a name that another trip has", async () => {
