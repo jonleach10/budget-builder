@@ -85,6 +85,22 @@ describe("creating a trip", () => {
     expect(await createTrip(store, NEW, "Ski Week")).toEqual({ ok: true, tripId: NEW });
   });
 
+  it("gives it when only the case was changed before it was sent again", async () => {
+    const store = fakeStore({ trips: async () => [{ id: NEW, name: "Ski Week" }] });
+
+    expect(await createTrip(store, NEW, "ski week")).toEqual({ ok: true, tripId: NEW });
+  });
+
+  it("makes another trip when the one it made has been renamed since", async () => {
+    const store = fakeStore({ trips: async () => [{ id: NEW, name: "Alps" }] });
+
+    const created = await createTrip(store, NEW, "Ski Week");
+
+    const [stored] = store.addTrip.mock.calls;
+    expect(stored).toEqual([expect.not.stringContaining(NEW), "Ski Week"]);
+    expect(created).toEqual({ ok: true, tripId: stored[0] });
+  });
+
   it("still refuses a name that another trip has", async () => {
     const store = fakeStore({ trips: async () => [{ id: LAKE, name: "Ski Week" }] });
 

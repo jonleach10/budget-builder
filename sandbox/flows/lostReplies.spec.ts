@@ -212,6 +212,11 @@ test("TRP-12 a new trip saved again after its reply is lost opens, and a name th
     await create.click();
     await lost;
     await expect(dialog.getByText("The server can't be reached.")).toBeVisible();
+    // Another name tried in between, and other capitals, still find the trip that was made.
+    await fillIn(dialog.getByLabel("Name"), taken);
+    await create.click();
+    await expect(dialog.getByText("A trip with this name already exists.")).toBeVisible();
+    await fillIn(dialog.getByLabel("Name"), name.toUpperCase());
     await create.click();
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
     await picture(page, "trp-12-opened");
