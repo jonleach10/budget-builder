@@ -211,6 +211,24 @@ for (const width of WIDTHS) {
       await picture(page, shotName("trp-11-changed", width));
       await expectSpent(page, width, "$52.00", "$58.40");
       await expectMonthTotal(page, width);
+
+      // Split by another tab, the only selected row takes the bar and its buttons with it. By the
+      // keyboard, because in Safari a click leaves the focus on the bar, not on the button.
+      await openTransactions(page);
+      await box(page, "SAMPLE FUEL STOP").check();
+      await bar(page).getByRole("button", { name: "Add to Trip..." }).press("Enter");
+      const third = page.getByRole("dialog", { name: "Add 1 Row to a Trip" });
+      await expect(third).toContainText(`Now in ${COAST}`);
+      splitRow(FUEL, [["Fuel", -4_000, "Gas"], ["Coffee", -1_200, "Groceries"]]);
+      await third.getByLabel("Trip", { exact: true }).selectOption({ label: CITY });
+      await third.getByRole("button", { name: "Add to Trip" }).click();
+      await expect(third).toContainText("it's split and each part has its own trip");
+      await third.getByRole("button", { name: "Cancel" }).press("Enter");
+      await expect(third).toHaveCount(0);
+      await expect(bar(page)).toHaveCount(0);
+      // The keyboard goes on from the foot of the list, not from the top of the page.
+      const isOnBar = () => document.activeElement?.querySelector(":scope > div > [aria-live=polite]") != null;
+      await expect.poll(() => page.evaluate(isOnBar)).toBe(true);
     });
   });
 }

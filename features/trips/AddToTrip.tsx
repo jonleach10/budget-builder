@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { OutlineButton } from "@/components/ui/action-buttons";
 import { Button } from "@/components/ui/button";
 import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
@@ -17,14 +17,16 @@ import { useRowsForTrip } from "./useRowsForTrip";
  */
 export function SelectionBar({
   rows,
+  bar,
   onClear,
   onAdd,
 }: {
   rows: number;
+  /** Takes the keyboard when the bar's own buttons go. */
+  bar: RefObject<HTMLDivElement | null>;
   onClear: () => void;
   onAdd: () => void;
 }) {
-  const bar = useRef<HTMLDivElement>(null);
   const hasRows = rows > 0;
   return (
     <>
@@ -83,9 +85,30 @@ export function AddToTrip({
   onAdded: (notice: string, rows: readonly TransactionLine[]) => void;
 }) {
   const { open, openFor, close } = useRowsForTrip();
+  const bar = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(false);
+  const hasRows = selected.length > 0;
+
+  // The dialog gives the keyboard back to the button that opened it. That button goes when
+  // another tab split the last selected row, before the dialog closes or just after it, so
+  // the bar takes the keyboard, as after Clear. A notice that has it by then keeps it.
+  useEffect(() => {
+    if (open !== null || hasRows || !wasOpen.current) return;
+    wasOpen.current = false;
+    if (document.activeElement === document.body) bar.current?.focus({ preventScroll: true });
+  }, [open, hasRows]);
+
   return (
     <>
-      <SelectionBar rows={selected.length} onClear={onClear} onAdd={() => openFor(selected)} />
+      <SelectionBar
+        rows={selected.length}
+        bar={bar}
+        onClear={onClear}
+        onAdd={() => {
+          wasOpen.current = true;
+          openFor(selected);
+        }}
+      />
       {open !== null && (
         <AddToTripDialog
           open={open}
