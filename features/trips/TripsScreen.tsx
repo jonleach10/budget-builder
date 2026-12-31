@@ -8,6 +8,7 @@ import { PageFrame } from "@/components/page-frame";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { EmptyPanel, InfoNotice, RemainingAmount } from "@/features/budget/ScreenParts";
+import { nameKey } from "@/features/settings/names";
 import { createTripAction } from "./actions";
 import { TripNameDialog } from "./TripDialogs";
 import type { TripsList } from "./tripsList";
@@ -143,18 +144,20 @@ function EmptyTrips({ onNew }: { onNew: () => void }) {
 /**
  * Creates a trip under an ID made here. A name sent again after its reply was lost goes
  * with the same ID, so the server gives the trip it made and doesn't call the name taken.
+ * Other names can be tried in between.
  */
 function useCreateTrip() {
-  const sent = useRef<{ id: string; name: string } | null>(null);
+  const ids = useRef(new Map<string, string>());
   return {
-    create(typed: string) {
-      const name = typed.trim();
-      if (sent.current?.name !== name) sent.current = { id: crypto.randomUUID(), name };
-      return createTripAction(sent.current.id, name);
+    create(name: string) {
+      const key = nameKey(name);
+      const id = ids.current.get(key) ?? crypto.randomUUID();
+      ids.current.set(key, id);
+      return createTripAction(id, name);
     },
-    /** Once it's answered, the same name is a new trip again. */
+    /** Once one is made and answered, every name is for a new trip again. */
     done() {
-      sent.current = null;
+      ids.current.clear();
     },
   };
 }

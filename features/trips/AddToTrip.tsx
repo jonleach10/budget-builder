@@ -93,10 +93,18 @@ export function AddToTrip({
   // another tab split the last selected row, before the dialog closes or just after it, so
   // the bar takes the keyboard, as after Clear. A notice that has it by then keeps it.
   useEffect(() => {
-    if (open !== null || hasRows || !wasOpen.current) return;
-    wasOpen.current = false;
+    if (open !== null || !wasOpen.current) return;
+    if (!hasRows) wasOpen.current = false;
     if (document.activeElement === document.body) bar.current?.focus({ preventScroll: true });
   }, [open, hasRows]);
+
+  function openDialog() {
+    wasOpen.current = true;
+    // In Safari a click on the button leaves the keyboard with the bar around it. The dialog
+    // would give it back there, away from the notice that says what was added.
+    if (document.activeElement === bar.current) bar.current?.blur();
+    openFor(selected);
+  }
 
   return (
     <>
@@ -104,10 +112,7 @@ export function AddToTrip({
         rows={selected.length}
         bar={bar}
         onClear={onClear}
-        onAdd={() => {
-          wasOpen.current = true;
-          openFor(selected);
-        }}
+        onAdd={openDialog}
       />
       {open !== null && (
         <AddToTripDialog
