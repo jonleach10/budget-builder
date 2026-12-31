@@ -48,7 +48,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
-| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13 |
+| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09 to LATE-11, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13 |
 | `/test-error` | Test Error, which no screen links to | ERR-03, ERR-05, ERR-09 |
 | Any other address | Page Not Found | NAV-02, ERR-09, SEC-01 |
 
@@ -418,13 +418,13 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Automated in**: `budgetSaves.spec.ts`. The first step runs at phone width and the others at desktop width. Step 6's message is checked at both.
 
 1. On next month, copy the amounts in the second window. In the first, still blank, enter an amount for Dining and click Save Budget. Reload it.
-2. On another month with no budget, do the same, but first type a digit in Groceries in the first window and delete it.
+2. On another month with no budget, do the same, but first type a digit in Groceries in the first window and delete it. Press Enter in Dining to save. Then change Dining, press Enter, click back into it before the save is done, and once it is, type the first amount again and press Enter.
 3. On a month with a budget, change Groceries and save in the second window. In the first, change Dining and save. Reload it.
 4. On another month with a budget, change Groceries and save in the second window. In the first, change Groceries to a different amount and save. Reload it.
 5. On another month with a budget, clear Gas and save. Reload the page.
 6. Add a category, Pets, in Settings in the second window. In the first, open last month in the Germany view and enter 50 for Pets. Delete Pets in the second window. In the first, change Groceries and click Save Budget, then click it again. Reload the page.
 
-**Result**: a save changes only the amounts edited on that page. Steps 1 and 2 keep every copied amount and store the new one for Dining. Step 3 keeps both changes. Step 4 keeps the amount saved last, with no warning. Step 5 shows Gas as 0.00. In step 6, the first save says "The budget wasn't saved. Try again.", Pets leaves the page, and a message says "Pets was deleted, so the amount typed for it (50) isn't saved." The second save stores Groceries, and the message goes.
+**Result**: a save changes only the amounts edited on that page. Steps 1 and 2 keep every copied amount and store the new one for Dining. After the first Enter in step 2, the notice has focus, so it's in view. After the second, the field that was clicked keeps it, and takes what's typed. Step 3 keeps both changes. Step 4 keeps the amount saved last, with no warning. Step 5 shows Gas as 0.00. In step 6, the first save says "The budget wasn't saved. Try again.", Pets leaves the page, and a message says "Pets was deleted, so the amount typed for it (50) isn't saved." The second save stores Groceries, and the message goes.
 
 ### BUD-09 Type during a save or before a copy
 
@@ -441,7 +441,7 @@ A lost connection still says "The server can't be reached. Check your connection
 5. On a US month with no budget, enter an amount for Groceries and click Save Budget. While it saves, empty Groceries again, then cut the connection so the save fails. Reconnect. Copy the month's amounts in a second window. In the first, enter an amount for Dining and save. Reload it.
 6. On another US month with no budget, enter an amount for Dining and click Save Budget. While it saves, copy the month's amounts in a second window. In the first, type a digit in Groceries and delete it, and change Shopping. When the save is done, save again and reload.
 
-**Result**: after step 1's notice says "Budget saved.", Groceries and Dining still show what was typed last, Gas shows its saved amount, and the Total counts only what was saved. Step 2 stores the rest. After step 3, Groceries still shows the typed amount, and the other categories show the copied ones. Step 4 stores the typed amount. Steps 5 and 6 keep the copied Groceries amount and store Dining. Step 6 also stores the typed Shopping amount. In step 6, the Copy button is gone while the save runs.
+**Result**: after step 1's notice says "Budget saved.", Groceries and Dining still show what was typed last, Gas shows its saved amount, and the Total counts only what was saved. Step 2 stores the rest. After step 3, Groceries still shows the typed amount, and the other categories show the copied ones. Step 4 stores the typed amount. In step 5, the message about the lost connection has focus, though Groceries was being edited. Steps 5 and 6 keep the copied Groceries amount and store Dining. Step 6 also stores the typed Shopping amount. In step 6, the Copy button is gone while the save runs.
 
 ### BUD-10 Type an amount before the page has loaded
 
@@ -1813,7 +1813,7 @@ What a save does to the form that sent it while it runs, and when its reply is l
 5. Do the same again, but in step 2 open Change on one of the other group's rows and start typing a label.
 6. On a phone, open Change on one of the other group's rows, let the accept fail behind it, then click Save Row. Do it again with Cancel.
 
-**Result**: in step 3 the notice says the rows were saved, and the other group stays open with its category. In step 4 the notice starts with the refused group's name, the group is back in the list, and the other one stays open with its category. In step 5 the notice shows behind the dialog, and typing goes on where it was. In step 6 the page shows the refused group's message once the dialog closes, not that the row was saved. The next row saved replaces it.
+**Result**: in step 3 the notice says the rows were saved and has focus, and the other group stays open with its category. In step 4 the notice starts with the refused group's name, the group is back in the list, and the other one stays open with its category. In step 5 the notice shows behind the dialog, and typing goes on where it was. In step 6 the page shows the refused group's message once the dialog closes, not that the row was saved. The next row saved replaces it.
 
 ### LATE-04 A category rename that's saving
 
@@ -1840,8 +1840,9 @@ What a save does to the form that sent it while it runs, and when its reply is l
 1. Type a name and click Add Category, with the connection held.
 2. Type another name, then let the reply arrive.
 3. Add a third name and leave the field alone.
+4. Delete the first and the third category, one at a time.
 
-**Result**: in step 2 the first category is listed and the field keeps the second name. In step 3 the field empties. ACT-02 checks the same on Add Your Accounts.
+**Result**: in step 2 the first category is listed and the field keeps the second name. In step 3 the field empties. In step 4 each notice has focus, because the owner hasn't gone on to a text field since the click. ACT-02 checks the same on Add Your Accounts.
 
 ### LATE-06 Saving again after a save with no answer
 
@@ -1919,6 +1920,19 @@ What a save does to the form that sent it while it runs, and when its reply is l
 5. On Settings, delete a category with the connection held. Open the menu, let the save fail, and close the menu.
 
 **Result**: once the menu closes in step 3, the notice says the server can't be reached, with Undo still beside it. After Undo works, the notice says the rule was deleted and the rows are back in review, and the failure is gone. In step 4 the notice says how many more rows were sorted, and Sort the Rest is gone. In step 5 the notice says the server can't be reached, in view and with focus.
+
+### LATE-11 The next category typed while one is deleted
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: adds one category, then deletes it.
+- **Start**: `/settings`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Add a category, then click its Delete, with the connection held.
+2. Start typing another name in New Category, let the reply arrive, and type on.
+
+**Result**: the notice says the category was deleted, and the field has everything that was typed. The notice takes focus only when the owner hasn't gone on to a text field since the click, as in LATE-05. A failure always takes it, as in BUD-09.
 
 ## When something crashes
 
