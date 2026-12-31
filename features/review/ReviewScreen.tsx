@@ -57,17 +57,10 @@ export function ReviewScreen({
     );
   }
 
-  if (inbox.empty !== null) {
-    return (
-      <PageFrame title={TITLE} subtitle={inbox.subtitle}>
-        <EmptyInbox empty={inbox.empty} />
-      </PageFrame>
-    );
-  }
-
   return (
     <PageFrame title={TITLE} subtitle={inbox.subtitle}>
       <ReviewSections
+        empty={inbox.empty === null ? null : <EmptyInbox empty={inbox.empty} />}
         section={section}
         counts={{
           merchants: inbox.groups.length,

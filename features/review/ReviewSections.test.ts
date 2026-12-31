@@ -56,6 +56,19 @@ describe("ReviewSections", () => {
     },
   );
 
+  it("shows only what takes their place when the page opens with nothing to review", () => {
+    const html = renderToStaticMarkup(
+      createElement(ReviewSections, {
+        empty: createElement("p", null, "Nothing here."),
+        section: "merchants",
+        counts: COUNTS,
+        slots: SLOTS,
+      }),
+    );
+
+    expect(html).toBe("<p>Nothing here.</p>");
+  });
+
   it("follows the browser's address once it changes, as after Back", () => {
     address.search = new URLSearchParams({ section: "transfers" });
 
