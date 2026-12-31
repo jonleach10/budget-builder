@@ -204,11 +204,36 @@ export async function readReviewRows(
   return rows.map(fromReviewRow);
 }
 
+/**
+ * Every reimbursement that isn't hidden, on every account, in every month, in
+ * Review's columns. Its links say which ones still wait for a payment. Throws
+ * `ReadRowsError` if any page fails.
+ */
+export async function readReimbursementRows(
+  client: SupabaseClient,
+): Promise<StoredTransaction[]> {
+  const rows = await readAllRows(
+    (options) =>
+      client
+        .from("transactions")
+        .select(REVIEW_COLUMNS, options)
+        .eq("hidden", false)
+        .eq("type", "reimbursement") as unknown as RowQuery<ReviewRow>,
+    ["id"],
+    { operation: "read-reimbursements" },
+  );
+  return rows.map(fromReviewRow);
+}
+
 /** IDs per request, so the request's address stays short. */
 const IDS_PER_READ = 100;
 
 /** How Postgres writes a UUID, the only form a stored row's ID comes in. */
 const STORED_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export function isStoredId(id: unknown): id is string {
+  return typeof id === "string" && STORED_ID.test(id);
+}
 
 /**
  * The stored rows with these IDs, in Review's columns, read in parallel batches.
@@ -220,9 +245,7 @@ export async function readReviewRowsById(
   client: SupabaseClient,
   ids: readonly string[],
 ): Promise<StoredTransaction[]> {
-  const wanted = [
-    ...new Set(ids.filter((id) => typeof id === "string" && STORED_ID.test(id))),
-  ];
+  const wanted = [...new Set(ids.filter(isStoredId))];
   const batches: string[][] = [];
   for (let start = 0; start < wanted.length; start += IDS_PER_READ) {
     batches.push(wanted.slice(start, start + IDS_PER_READ));

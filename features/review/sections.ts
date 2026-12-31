@@ -1,5 +1,10 @@
 /** The inbox's places, one tab each. */
-export type ReviewSection = "merchants" | "no-merchant" | "transfers" | "duplicates";
+export type ReviewSection =
+  | "merchants"
+  | "no-merchant"
+  | "transfers"
+  | "duplicates"
+  | "reimbursements";
 
 export const SECTIONS: readonly {
   value: ReviewSection;
@@ -11,6 +16,7 @@ export const SECTIONS: readonly {
   { value: "no-merchant", label: "No Merchant", phoneLabel: "No Merchant" },
   { value: "transfers", label: "Possible Transfers", phoneLabel: "Transfers" },
   { value: "duplicates", label: "Possible Duplicates", phoneLabel: "Duplicates" },
+  { value: "reimbursements", label: "Reimbursements", phoneLabel: "Reimbursements" },
 ];
 
 /** The section lives in the address, so a link or a reload keeps it. */

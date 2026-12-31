@@ -10,6 +10,7 @@ import {
   DialogFields,
   DialogFooter,
   DialogTitle,
+  fullOnPhone,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -164,7 +165,7 @@ export function ChangeAllDialog({
       }}>
       <DialogContent
         aria-describedby={undefined}
-        className="max-w-[560px] max-md:top-0 max-md:left-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none">
+        className={fullOnPhone}>
         {group !== null && (
           <ChangeAllForm
             key={group.key}

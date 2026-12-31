@@ -1,0 +1,102 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  readAccounts,
+  readList,
+  type CountriesRead,
+} from "@/features/budget/loadScreens";
+import { isStoredId } from "@/features/import/storedTransactions";
+import type { Reporter } from "@/features/monitoring/reporter";
+import { shownAccounts } from "@/features/settings/shownCountries";
+import {
+  LONG_READ,
+  readAllRows,
+  type CountOption,
+  type RowQuery,
+} from "@/lib/readAllRows";
+import type { PaymentsToChoose } from "./choosePayments";
+import { paymentsToChoose, type NamedPostedRow } from "./paymentsToChoose";
+import { readReimbursementLinks } from "./readLinks";
+
+const COLUMNS =
+  "id, account_id, posted_on, amount_minor, currency, description, note, " +
+  "base_amount_minor, base_currency, base_rate, type, hidden";
+
+type StoredRow = {
+  id: string;
+  account_id: string;
+  posted_on: string;
+  amount_minor: number;
+  currency: string;
+  description: string;
+  note: string | null;
+  base_amount_minor: number;
+  base_currency: string;
+  base_rate: string;
+  type: string | null;
+  hidden: boolean;
+};
+
+function toNamedRow(row: StoredRow): NamedPostedRow {
+  return {
+    id: row.id,
+    accountId: row.account_id,
+    postedOn: row.posted_on,
+    description: row.description,
+    note: row.note,
+    type: row.type,
+    hidden: row.hidden,
+    amount: { minor: row.amount_minor, currency: row.currency },
+    base: { minor: row.base_amount_minor, currency: row.base_currency },
+    baseRate: row.base_rate,
+  };
+}
+
+/** Every payment, of any month, so a search in the dialog asks for nothing more. */
+function readPayments(client: SupabaseClient): Promise<StoredRow[]> {
+  return readAllRows(
+    (options: CountOption) =>
+      client
+        .from("transactions")
+        .select(COLUMNS, options)
+        .eq("type", "spending")
+        .eq("hidden", false) as unknown as RowQuery<StoredRow>,
+    ["id"],
+    { ...LONG_READ, operation: "read-payments" },
+  );
+}
+
+/**
+ * What Choose Payment opens with for this row, read all at once. Null if a read
+ * fails, which is reported, or if there's no such money in.
+ */
+export async function loadPaymentsToChoose(
+  client: SupabaseClient,
+  id: string,
+  countriesRead: CountriesRead,
+  report: Reporter,
+): Promise<PaymentsToChoose | null> {
+  if (!isStoredId(id)) return null;
+  try {
+    const [countries, found, payments, links, accounts] = await Promise.all([
+      countriesRead,
+      readList<StoredRow>(
+        client.from("transactions").select(COLUMNS).eq("id", id),
+        "read-row",
+      ),
+      readPayments(client),
+      readReimbursementLinks(client),
+      readAccounts(client),
+    ]);
+    if (found.length === 0 || found[0].amount_minor <= 0) return null;
+
+    return paymentsToChoose({
+      reimbursement: toNamedRow(found[0]),
+      candidates: payments.map(toNamedRow),
+      links,
+      accounts: shownAccounts(accounts, countries),
+    });
+  } catch (error) {
+    report(error);
+    return null;
+  }
+}

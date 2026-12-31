@@ -165,6 +165,7 @@ for (const width of WIDTHS) {
         "/review?section=no-merchant",
         "/review?section=transfers",
         "/review?section=duplicates",
+        "/review?section=reimbursements",
         "/rules",
       ]) {
         await page.goto(path);

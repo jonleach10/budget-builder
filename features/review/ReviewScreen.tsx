@@ -13,6 +13,7 @@ import type { InboxEmpty, ReviewInbox } from "./reviewInbox";
 import { ReviewSections } from "./ReviewSections";
 import type { ReviewSection } from "./sections";
 import { shownLine, shownMatch } from "./shownLines";
+import { WaitingReimbursements } from "./WaitingReimbursements";
 
 const TITLE = "Review Inbox";
 
@@ -56,23 +57,17 @@ export function ReviewScreen({
     );
   }
 
-  if (inbox.empty !== null) {
-    return (
-      <PageFrame title={TITLE} subtitle={inbox.subtitle}>
-        <EmptyInbox empty={inbox.empty} />
-      </PageFrame>
-    );
-  }
-
   return (
     <PageFrame title={TITLE} subtitle={inbox.subtitle}>
       <ReviewSections
+        empty={inbox.empty === null ? null : <EmptyInbox empty={inbox.empty} />}
         section={section}
         counts={{
           merchants: inbox.groups.length,
           "no-merchant": inbox.noMerchant.length,
           transfers: inbox.transfers.length,
           duplicates: inbox.duplicates.length,
+          reimbursements: inbox.waiting.rows.length,
         }}
         slots={sectionSlots(inbox)}
       />
@@ -90,5 +85,8 @@ function sectionSlots(inbox: ReviewInbox): Record<ReviewSection, ReactNode> {
     // Only the fields these two show, so the page carries about half the bytes.
     transfers: <PossibleTransfers matches={inbox.transfers.map(shownMatch)} />,
     duplicates: <PossibleDuplicates rows={inbox.duplicates.map(shownLine)} />,
+    reimbursements: (
+      <WaitingReimbursements waiting={inbox.waiting} categories={inbox.categories} />
+    ),
   };
 }

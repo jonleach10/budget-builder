@@ -92,6 +92,7 @@ describe("buildTransactionsScreen", () => {
       needsReview: false,
       paired: false,
       pairedWith: null,
+      moneyIn: false,
       links: null,
       hidden: false,
     });

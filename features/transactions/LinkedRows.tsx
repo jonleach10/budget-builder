@@ -2,6 +2,8 @@
 
 import type { MouseEvent } from "react";
 import { IntentLink } from "@/components/intent-link";
+import { OutlineButton } from "@/components/ui/action-buttons";
+import { leftOverText } from "@/features/reimbursements/linkTexts";
 import { cn } from "@/lib/utils";
 import type { LinkedLine, RowLinks } from "./rowLinks";
 
@@ -58,18 +60,57 @@ function LinkedRow({ line, ...leaving }: Leaving & { line: LinkedLine }) {
   );
 }
 
+/** What the owner can do about a reimbursement's payments, and where that stands. */
+type Choosing = {
+  onChoose: () => void;
+  /** The payments shown are chosen here, and Save Row stores them. */
+  unsaved: boolean;
+  /** The row will be hidden, so it's in no total and doesn't count as income. */
+  hidden: boolean;
+  /** Says which stored links Save Row removes, or null. */
+  dropped: string | null;
+};
+
+const NONE_CHOSEN = "No payment chosen yet.";
+const COUNTS_AS_INCOME = "This row counts as income until you choose one.";
+
+function ReimbursementFoot({
+  links: { paysBack, leftOver },
+  choosing: { onChoose, unsaved, hidden, dropped },
+}: {
+  links: Extract<RowLinks, { kind: "reimbursement" }>;
+  choosing: Choosing;
+}) {
+  const none = paysBack.length === 0;
+  const left = leftOver === null ? "Nothing left over" : leftOverText(leftOver, hidden);
+  const text = none ? NONE_CHOSEN : `${left}.`;
+  return (
+    <div className="flex flex-col items-start gap-2 text-caption text-muted-foreground">
+      <p>
+        {text}
+        {none && !hidden && ` ${COUNTS_AS_INCOME}`}
+        {unsaved && " Not saved yet."}
+      </p>
+      {dropped !== null && <p className="text-moon-mist">{dropped}</p>}
+      <OutlineButton className="md:h-8 md:px-3" onClick={onChoose}>
+        {none ? "Choose Payment..." : "Change Payment..."}
+      </OutlineButton>
+    </div>
+  );
+}
+
 /**
  * The rows this one goes with: what paid a payment back, or what a reimbursement
- * pays back. Nothing for a row with no link that counts.
+ * pays back. Nothing for a row that's neither.
  */
 export function LinkedRows({
   links,
+  choosing,
   ...leaving
-}: Leaving & { links: RowLinks | null }) {
+}: Leaving & { links: RowLinks | null; choosing: Choosing }) {
   if (links === null) return null;
   const isPayment = links.kind === "payment";
   const lines = isPayment ? links.paidBack : links.paysBack;
-  if (lines.length === 0) return null;
 
   const title = isPayment ? "Paid Back" : "Pays Back";
   return (
@@ -77,21 +118,21 @@ export function LinkedRows({
       aria-label={title}
       className="rounded-xl bg-frost-wash px-4 py-3 text-body-sm shadow-hairline">
       <h3 className="mb-2 text-caption font-medium text-muted-foreground">{title}</h3>
-      <ul className="divide-y divide-border">
-        {lines.map((line, index) => (
-          // A row on a hidden account has no ID here, and the order never changes.
-          <LinkedRow key={index} line={line} {...leaving} />
-        ))}
-      </ul>
+      {lines.length > 0 && (
+        <ul className="divide-y divide-border">
+          {lines.map((line, index) => (
+            // A row on a hidden account has no ID here, and no row keeps any state.
+            <LinkedRow key={index} line={line} {...leaving} />
+          ))}
+        </ul>
+      )}
       {isPayment ? (
         <div className="flex justify-between gap-3 border-t border-border pt-2 text-foreground">
           <span>Counted</span>
           <span className="tabular-nums">{links.counted}</span>
         </div>
       ) : (
-        <p className="text-caption text-muted-foreground">
-          {`${links.leftOver ?? "Nothing left over"}.`}
-        </p>
+        <ReimbursementFoot links={links} choosing={choosing} />
       )}
     </section>
   );

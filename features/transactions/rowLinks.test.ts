@@ -171,7 +171,7 @@ describe("a reimbursement's notes", () => {
 
     expect(
       await linksOf(friend, [dinner, friend], [storedLink(friend, dinner, 6000)]),
-    ).toMatchObject({ leftOver: text, notes: [text] });
+    ).toMatchObject({ leftOver: "$40.00", notes: [text] });
   });
 });
 
@@ -188,6 +188,57 @@ describe("nothing", () => {
     const links = moneyIn.id === friend.id ? [storedLink(moneyIn, payment, 10000)] : [];
 
     expect(await linksOf(payment, [payment, moneyIn], links)).toBeNull();
+  });
+});
+
+describe("payments a row is still linked to", () => {
+  async function kept(
+    moneyInChange: Partial<StoredRow>,
+    paymentChange: Partial<StoredRow> = {},
+    others: Links = [],
+  ) {
+    const payment = { ...dinner, ...paymentChange };
+    const moneyIn = { ...friend, ...moneyInChange };
+    const links = [storedLink(moneyIn, payment, 6000), ...others];
+    const { lines } = await load(NOVEMBER, [payment, moneyIn], links);
+    const line = lines.find(({ id }) => id === "friend");
+    return { ...line?.keptPayments, unfit: line?.unfitPayments };
+  }
+
+  it.each<[string, Partial<StoredRow>]>([
+    ["another type", { type: "income" }],
+    ["no type", { type: null }],
+    ["been hidden", { hidden: true }],
+  ])("come with money in that has %s, with their parts", async (_name, change) => {
+    expect(await kept(change)).toMatchObject({
+      choice: { selected: ["dinner"], typed: { dinner: "60.00" } },
+      links: [{ paymentId: "dinner", amountMinor: 6000, countedMinor: 6000 }],
+      lines: [{ title: "SAMPLE DINNER", part: "Part $60.00" }],
+      leftOver: "$40.00",
+      unfit: undefined,
+    });
+  });
+
+  it("don't come while the link counts", async () => {
+    expect(await kept({})).toEqual({ unfit: undefined });
+  });
+
+  it("are counted instead once they no longer fit, so Edit Row can say their link goes", async () => {
+    const full = { ...friend, id: "full", amount_minor: 20000, base_amount_minor: 20000 };
+
+    expect(await kept({ type: "income" }, { hidden: true })).toEqual({ unfit: 1 });
+    expect(await kept({ type: "income" }, { type: "personal" })).toEqual({ unfit: 1 });
+    expect(await kept({ type: "income" }, {}, [storedLink(full, dinner, 20000)])).toEqual({ unfit: 1 });
+  });
+
+  it("say both when one of two still fits", async () => {
+    const lunch = storedRow("lunch", { postedOn: "2026-10-29", minor: -3000, type: "personal" });
+    const income = { ...friend, type: "income" };
+
+    expect(await kept({ type: "income" }, {}, [storedLink(income, lunch, 3000)])).toMatchObject({
+      links: [{ paymentId: "dinner" }],
+      unfit: 1,
+    });
   });
 });
 
@@ -210,7 +261,7 @@ describe("two currencies", () => {
 
     expect(await linksOf(euros, [bill, euros], links)).toMatchObject({
       paysBack: [{ amount: "-$100.00", original: null, part: "Part $100.00 (€90.91)" }],
-      leftOver: "$21.00 left over, counted as income",
+      leftOver: "$21.00",
     });
     expect(await linksOf(bill, [bill, euros], links)).toMatchObject({
       paidBack: [{ amount: "$100.00", original: "€90.91", part: "Part used" }],
@@ -254,7 +305,20 @@ describe("US Only, with the other row on a German account", () => {
     });
   });
 
-  it("sends the browser no ID, name or account of a hidden row", async () => {
+  it("sends an unnamed ID for a payment it's still linked to, which a save needs", async () => {
+    const income = { ...friend, type: "income" };
+    const { lines } = await load(
+      NOVEMBER,
+      [income, hotel],
+      [storedLink(income, hotel, 10000, 9259)],
+      "us-only",
+    );
+
+    expect(lines[0].keptPayments?.links).toMatchObject([{ paymentId: "hotel" }]);
+    expect(JSON.stringify(lines)).not.toMatch(/SAMPLE HOTEL|giro|€|2026-10/i);
+  });
+
+  it("sends no ID, name or account of a hidden row while its link counts", async () => {
     const rows = [dinner, friend, hotel, euros];
     const links = [storedLink(euros, dinner, 9091, 10000), storedLink(friend, hotel, 10000, 9259)];
 

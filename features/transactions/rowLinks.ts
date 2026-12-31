@@ -1,25 +1,29 @@
 import { monthName, shortDateAsOf } from "@/features/budget/months";
 import type { AccountRow } from "@/features/budget/rows";
-import { convertMoney } from "@/features/fx/convertMoney";
 import {
   countedAmount,
   countingLinksByRow,
   leftOver,
   type CountedMoney,
 } from "@/features/reimbursements/countedAmounts";
+import {
+  inDollars,
+  leftOverText,
+  PART_USED,
+  partText,
+  PAYMENT_NOT_SHOWN,
+  type ShownAmount,
+} from "@/features/reimbursements/linkTexts";
 import type { NamedLink } from "@/features/reimbursements/readLinks";
 import { formatMoney, type Money } from "@/lib/money";
 import { rowTitle } from "./rowTitle";
 import { transactionsHref } from "./transactionsParams";
 
 /** The other row of a link, as Edit Row lists it. */
-export type LinkedLine = {
+export type LinkedLine = ShownAmount & {
   title: string;
   /** Its date and account, or null on an account that isn't shown. */
   detail: string | null;
-  amount: string;
-  /** The bank's own currency under a dollar amount, when either row is foreign. */
-  original: string | null;
   /** Says whether `amount` is the part this link uses, or names that part. */
   part: string;
   /** Where to see it, when it's in another month and on a shown account. */
@@ -38,15 +42,13 @@ export type RowLinks =
       kind: "reimbursement";
       /** Empty while it waits for its payment. */
       paysBack: LinkedLine[];
-      /** What no payment uses, in words, or null when it's all used or still waiting. */
+      /** What no payment uses, such as "$40.00", or null when it's all used or still waiting. */
       leftOver: string | null;
       /** What the list says under the row's title. */
       notes: string[];
     };
 
 const WAITING = "Waiting for a payment";
-const PAYMENT_NOT_SHOWN = "Pays back a payment that isn't shown";
-const PART_USED = "Part used";
 
 type NamedRow = NamedLink["payment"];
 
@@ -58,19 +60,17 @@ function shownOf({ amount, base }: NamedRow, money: CountedMoney): Money {
   return amount.currency === base.currency ? money.amount : money.base;
 }
 
-/** Money on a row as the list shows it, with a foreign row's own amount under the dollars. */
-function amountsOf(row: NamedRow, money: CountedMoney) {
+/** The whole row as the list shows it, with a foreign row's own amount under the dollars. */
+function wholeOf(row: NamedRow): ShownAmount {
+  const foreign = row.amount.currency !== row.base.currency;
   return {
-    amount: formatMoney(shownOf(row, money)),
-    original:
-      row.amount.currency === row.base.currency ? null : formatMoney(money.amount),
+    amount: formatMoney(shownOf(row, row)),
+    original: foreign ? formatMoney(row.amount) : null,
   };
 }
 
-function partOf(row: NamedRow, minor: number) {
-  const amount = { minor, currency: row.amount.currency };
-  const base = convertMoney(amount, row.baseRate, row.base.currency);
-  return amountsOf(row, { amount, base });
+function partOf({ amount: { currency }, baseRate }: NamedRow, minor: number) {
+  return inDollars({ minor, currency }, baseRate);
 }
 
 function monthOf({ postedOn }: { postedOn: string }): string {
@@ -125,8 +125,7 @@ function paysBackLine(link: NamedLink, month: string, accounts: AccountNames): L
   if (name === null) {
     return { title: PAYMENT_NOT_SHOWN, detail: null, month: null, ...used, part: PART_USED };
   }
-  const own = used.original === null ? "" : ` (${used.original})`;
-  return { ...name, ...amountsOf(payment, payment), part: `Part ${used.amount}${own}` };
+  return { ...name, ...wholeOf(payment), part: partText(used) };
 }
 
 function paymentLinks(
@@ -156,18 +155,17 @@ function reimbursementLinks(
 
   const { reimbursement } = links[0];
   const left = shownOf(reimbursement, leftOver({ id, ...reimbursement }, links));
-  const leftText =
-    left.minor === 0 ? null : `${formatMoney(left)} left over, counted as income`;
+  const leftAmount = left.minor === 0 ? null : formatMoney(left);
   const notShown = links.some(({ payment }) => !accounts.has(payment.accountId));
   return {
     kind,
     paysBack: links
       .toSorted((a, b) => a.payment.postedOn.localeCompare(b.payment.postedOn))
       .map(lineOf),
-    leftOver: leftText,
+    leftOver: leftAmount,
     notes: [
       ...(notShown ? [PAYMENT_NOT_SHOWN] : []),
-      ...(leftText === null ? [] : [leftText]),
+      ...(leftAmount === null ? [] : [leftOverText(leftAmount)]),
     ],
   };
 }

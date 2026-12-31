@@ -11,8 +11,8 @@ import {
 import { rowTitle } from "./rowTitle";
 import type { TransactionLine } from "./transactionsScreenData";
 
-/** A save the owner just sent from Edit Row. */
-export type RowEditChange = { id: string; edit: RowEdit };
+/** A save the owner just sent from Edit Row, and whether it makes the row a reimbursement. */
+export type RowEditChange = { id: string; edit: RowEdit; reimbursement?: boolean };
 
 type Named = readonly { id: string; name: string }[];
 
@@ -75,16 +75,34 @@ export function editedLine(
   };
 }
 
+/** As `set_reimbursement` leaves it. What it pays back shows once the server's rows arrive. */
+function asReimbursement(line: TransactionLine): TransactionLine {
+  const type = "reimbursement";
+  return {
+    ...line,
+    type,
+    typeLabel: TYPE_LABELS.get(type) ?? null,
+    categoryId: null,
+    category: null,
+    needsReview: false,
+    paired: false,
+    pairedWith: null,
+    links: null,
+  };
+}
+
 /**
  * The month's lines with a sent edit applied. The lines given are never
  * changed, so dropping the result is the whole undo.
  */
 export function withRowEdit(
   lines: readonly TransactionLine[],
-  { id, edit }: RowEditChange,
+  { id, edit, reimbursement = false }: RowEditChange,
   categories: Named,
 ): TransactionLine[] {
-  return lines.map((line) =>
-    line.id === id ? editedLine(line, edit, categories) : line,
-  );
+  return lines.map((line) => {
+    if (line.id !== id) return line;
+    const edited = editedLine(line, edit, categories);
+    return reimbursement ? asReimbursement(edited) : edited;
+  });
 }

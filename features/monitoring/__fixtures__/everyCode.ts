@@ -88,8 +88,10 @@ const DATABASE = {
   "read-month-rows": true,
   "read-nearby-rows": true,
   "read-nearest-budget-amounts": true,
+  "read-payments": true,
   "read-rates": true,
   "read-reimbursement-links": true,
+  "read-reimbursements": true,
   "read-review-rows": true,
   "read-row": true,
   "read-rows-by-id": true,
@@ -100,6 +102,7 @@ const DATABASE = {
   "rename-account": true,
   "save-budget-amounts": true,
   "save-countries": true,
+  "set-reimbursement": true,
   "undo-rule-sort": true,
   "undo-transfer-pair": true,
 } satisfies Record<DatabaseOperation, boolean>;

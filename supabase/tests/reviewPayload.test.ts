@@ -10,6 +10,7 @@ import { readReviewSource } from "@/features/review/loadReviewInbox";
 import { buildReviewInbox, type ReviewInbox } from "@/features/review/reviewInbox";
 import { ReviewScreen } from "@/features/review/ReviewScreen";
 import type { ReviewSection } from "@/features/review/sections";
+import { WaitingReimbursements } from "@/features/review/WaitingReimbursements";
 import { databaseClient } from "./databaseClient";
 import { createTestDatabase } from "./harness";
 import { addRandomRows, addReviewAccounts } from "./reviewSeed";
@@ -27,7 +28,13 @@ const THIS_MONTH = "2026-11";
 const SEED = 42;
 /** About the owner's real row count, and ten times it. */
 const SIZES = [488, 4880] as const;
-const SECTIONS: ReviewSection[] = ["merchants", "no-merchant", "transfers", "duplicates"];
+const SECTIONS: ReviewSection[] = [
+  "merchants",
+  "no-merchant",
+  "transfers",
+  "duplicates",
+  "reimbursements",
+];
 
 const inboxes = new Map<number, ReviewInbox>();
 
@@ -63,6 +70,10 @@ function wholeSlots(inbox: ReviewInbox): Record<ReviewSection, ReactElement> {
     }),
     transfers: createElement(PossibleTransfers, { matches: inbox.transfers }),
     duplicates: createElement(PossibleDuplicates, { rows: inbox.duplicates }),
+    reimbursements: createElement(WaitingReimbursements, {
+      waiting: inbox.waiting,
+      categories: inbox.categories,
+    }),
   };
 }
 
