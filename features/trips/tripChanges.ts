@@ -1,9 +1,10 @@
 import { checkAmount } from "@/features/budget/amountInput";
 import { currencyFor } from "@/features/budget/budget";
 import { isStoredId } from "@/features/import/storedTransactions";
-import { checkName, duplicateName } from "@/features/settings/names";
+import { checkName, duplicateName, nameKey } from "@/features/settings/names";
 import type { ActionResult, WriteResult } from "@/lib/actionResult";
 import { inPositionOrder, nextPosition } from "@/lib/ordering";
+import type { TripRecord } from "./tripsList";
 import type { TripStore } from "./tripStore";
 
 type Failure = Extract<ActionResult, { ok: false }>;
@@ -67,6 +68,7 @@ export type CreateTripResult = { ok: true; tripId: string } | Failure;
 /**
  * The form gives the new trip its ID, and the same one when it sends it again after a
  * lost reply. So a trip with that ID is the one it made, and not another with its name.
+ * Once that one has been renamed, the name is asked for again and goes to a trip of its own.
  */
 export async function createTrip(
   store: TripStore,
@@ -75,7 +77,8 @@ export async function createTrip(
 ): Promise<CreateTripResult> {
   if (!isStoredId(id) || !isText(name)) return TRIP_NOT_SAVED;
   const made: CreateTripResult = { ok: true, tripId: id };
-  const isMade = (trips: readonly { id: string }[]) => trips.some((trip) => trip.id === id);
+  const isMade = (trips: readonly TripRecord[]) =>
+    trips.some((trip) => trip.id === id && nameKey(trip.name) === nameKey(name));
 
   const trips = await store.trips();
   if (trips === null) return TRIP_NOT_SAVED;
@@ -84,8 +87,9 @@ export async function createTrip(
   const check = checkName(name, trips, { noun: TRIP });
   if (!check.ok) return check;
 
-  const added = await store.addTrip(id, check.name);
-  if (added === "done") return made;
+  const tripId = trips.some((trip) => trip.id === id) ? crypto.randomUUID() : id;
+  const added = await store.addTrip(tripId, check.name);
+  if (added === "done") return { ok: true, tripId };
   if (added === "failed") return TRIP_NOT_SAVED;
   // The first try can have been stored since the names were read.
   return isMade((await store.trips()) ?? []) ? made : failure(duplicateName(TRIP));

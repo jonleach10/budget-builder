@@ -28,8 +28,10 @@ function tripHint(
   type: RowForm["type"],
 ): string | null {
   const before = choices.find(({ id }) => id === stored?.tripId);
-  if (before !== undefined && before !== chosen && !mayHaveLeft) {
-    return `Saving moves this row out of ${before.name}.`;
+  if (before !== undefined && before !== chosen) {
+    return mayHaveLeft
+      ? `If this row is still in ${before.name}, saving moves it out.`
+      : `Saving moves this row out of ${before.name}.`;
   }
   return chosen !== undefined && type !== "spending"
     ? "Only Spending rows count in a trip's total."
