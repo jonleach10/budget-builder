@@ -20,10 +20,13 @@ import {
  * (step 7 of docs/deploy-steps.md). Hosted has every migration before the first.
  */
 const FIRST = "20261226150000_accounts_rename_only.sql";
-const LAST = "20261227120000_savings_balances.sql";
+const LAST = "20261227130000_delete_all_data.sql";
 const RUN = migrationFiles().filter((file) => file >= FIRST && file <= LAST);
 
-/** The ones that add tables. Each can be undone, the last one first. */
+/** Columns the run adds to tables that hosted has. They start out empty. */
+const NEW_COLUMNS = ["trip_id", "trip_category_id", "backup_attempted_at", "backup_succeeded_at"];
+
+/** The ones from here on can be undone, the last one first. */
 const TABLES_FROM = "20261227100000_reimbursement_links.sql";
 
 const TABLES = ["accounts", "categories", "transactions", "rules", "budget_amounts", "fx_rates", "settings"];
@@ -52,7 +55,8 @@ async function rowsIn(db: PGlite): Promise<Record<string, unknown[]>> {
   const tables: Record<string, unknown[]> = {};
   for (const table of TABLES) {
     const { rows } = await db.query<{ row: unknown }>(
-      `select to_jsonb(stored) - 'trip_id' - 'trip_category_id' as row from public.${table} as stored order by 1`,
+      `select to_jsonb(stored) - $1::text[] as row from public.${table} as stored order by 1`,
+      [NEW_COLUMNS],
     );
     tables[table] = rows.map(({ row }) => row);
   }
@@ -68,6 +72,7 @@ describe("the run on hosted", { timeout: 60_000 }, () => {
       "20261227105000_trips.sql",
       "20261227110000_transaction_parts.sql",
       "20261227120000_savings_balances.sql",
+      "20261227130000_delete_all_data.sql",
     ]);
   });
 
