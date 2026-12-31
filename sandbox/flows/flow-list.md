@@ -2529,12 +2529,12 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 - **Start**: `/transactions`, 41 months ago.
 - **Automated in**: `splitForm.spec.ts`, at desktop width.
 
-1. Hold the read of the earlier bills. Click Split... on the third bill, type Musicbox Family, and let the read through. Click Cancel.
+1. Hold the read of the earlier bills. Click Split... on the third bill, type Musicbox Family, and let the read through. Click Cancel. Click Split... again with only the trips missing from the read, then Cancel.
 2. Lose that read. Click Split... again, fill in two parts by hand, and click Save Split.
 3. With the row not split again, fill in the form, lose the reply to Save Split, and click it again.
 4. With the row not split again, fill in the form. Split the row in the sandbox's database, as another tab would, and click Save Split twice.
 
-**Result**: in step 1 the form can be used while it says it's looking at earlier bills, and that every part gets the row's trip. What was typed stays and gets its category, and the other purchases are only offered. In step 2 the form says that earlier bills and trips can't be loaded, that the row can still be split by hand, and that every part gets the row's trip. The split is saved. In step 3 the form stays open and says the server can't be reached. The second click closes it, and the parts are the ones stored the first time. In step 4 the save is refused both times, because the split has changed since the form opened. The other tab's parts are untouched, and opening the form again shows them.
+**Result**: in step 1 the form can be used while it says it's looking at earlier bills, and that every part gets the row's trip. What was typed stays and gets its category, and the other purchases are only offered. With only the trips missing, the parts are filled in from earlier bills, and the form says that trips can't be loaded and that every part gets the row's trip. In step 2 the form says that earlier bills and trips can't be loaded, that the row can still be split by hand, and that every part gets the row's trip. The split is saved. In step 3 the form stays open and says the server can't be reached. The second click closes it, and the parts are the ones stored the first time. In step 4 the save is refused both times, because the split has changed since the form opened. The other tab's parts are untouched, and opening the form again shows them.
 
 ### SPL-14 A payment that was paid back
 
