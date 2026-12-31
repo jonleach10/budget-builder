@@ -74,8 +74,11 @@ export function ReviewSections({
   slots: Record<ReviewSection, ReactNode>;
 }) {
   const search = useSearchParams();
-  const fromUrl = search === null ? section : readReviewSection(paramsOf(search));
-  const [shown, chooseSection] = useUrlChoice(fromUrl, sectionHref);
+  const read = (from: URLSearchParams) => readReviewSection(paramsOf(from));
+  const [shown, chooseSection] = useUrlChoice(search === null ? section : read(search), {
+    read,
+    hrefOf: sectionHref,
+  });
 
   return (
     <>
