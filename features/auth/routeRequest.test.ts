@@ -112,6 +112,42 @@ describe("routeRequest", () => {
   });
 });
 
+describe("routeRequest for a save", () => {
+  const save = (path: string) =>
+    new NextRequest(`http://localhost:3000${path}`, {
+      method: "POST",
+      headers: { cookie: "sb-session=stale" },
+    });
+
+  it.each([
+    ["logged out", null],
+    ["before the code", "aal1"],
+  ])("refuses it in words the page can read, %s", async (_name, aal) => {
+    const response = await routeRequest(save("/budget"), connectAs(aal, true));
+
+    expect(response.status).toBe(401);
+    // Next passes the text on for this exact type only.
+    expect(response.headers.get("content-type")).toBe("text/plain");
+    expect(await response.text()).toBe("logged-out");
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("x-middleware-next")).toBeNull();
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(response.cookies.get("sb-session")?.value).toBe("fresh");
+  });
+
+  it("lets a full session's save through", async () => {
+    const response = await routeRequest(save("/budget"), connectAs("aal2"));
+
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+
+  it("still redirects a full session away from the log-in pages", async () => {
+    const response = await routeRequest(save("/login"), connectAs("aal2"));
+
+    expect(response.headers.get("location")).toBe("http://localhost:3000/");
+  });
+});
+
 describe("routeRequest when the login service never answers", () => {
   beforeEach(() => {
     vi.useFakeTimers();

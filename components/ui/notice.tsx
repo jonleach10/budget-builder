@@ -4,6 +4,7 @@ import * as React from "react"
 import { CircleAlert, CircleCheck } from "lucide-react"
 
 import { OutlineButton } from "@/components/ui/action-buttons"
+import { asksToLogIn } from "@/lib/loggedOut"
 import { asksForReload } from "@/lib/outOfStep"
 import { cn } from "@/lib/utils"
 
@@ -16,6 +17,17 @@ function ReloadButton({ className }: { className?: string }) {
   );
 }
 
+/** Goes with a message that says the owner is logged out. A new tab, so what was typed stays here. */
+function LogInButton({ className }: { className?: string }) {
+  return (
+    <OutlineButton asChild type={undefined} className={className}>
+      <a href="/login" target="_blank" rel="noreferrer">
+        Log In
+      </a>
+    </OutlineButton>
+  );
+}
+
 export type NoticeMessage = {
   tone: "error" | "done"
   text: string
@@ -23,12 +35,40 @@ export type NoticeMessage = {
   lead?: string
 }
 
+/** A field that takes typing. A list or a checkbox has no half-typed text to lose. */
+const isField = (target: EventTarget | null) =>
+  target instanceof Element &&
+  target.matches("input:not([type=checkbox], [type=radio]), textarea")
+
+/**
+ * Whether the owner has gone on to a field since the last button or Enter, so what
+ * they type belongs there. Enter clicks its form's button, so its field is done with
+ * until it's clicked or typed in again.
+ */
+function useIsInField(): () => boolean {
+  const wentOn = React.useRef(false)
+
+  React.useEffect(() => {
+    const follow = ({ target }: Event) => {
+      wentOn.current = isField(target)
+    }
+    const events = ["focusin", "input", "click", "submit"] as const
+    for (const name of events) document.addEventListener(name, follow, true)
+    return () => {
+      for (const name of events) document.removeEventListener(name, follow, true)
+    }
+  }, [])
+
+  return React.useCallback(() => wentOn.current && isField(document.activeElement), [])
+}
+
 /**
  * A message for the whole screen. Always rendered, so a screen reader announces
  * it, and focused when it appears, because the button that caused it can be a
- * long way down the page. A dialog open by then keeps focus, so a late reply
- * can't take the keyboard from it. `actions` sit beside the text, or under it on
- * a phone. A screen whose message changes gets it, and `region`, from `useNotice`.
+ * long way down the page. A dialog open by then keeps focus, and so does a field
+ * the owner has gone on to, unless the message is a failure, which has to be seen.
+ * `actions` sit beside the text, or under it on a phone. A screen whose message
+ * changes gets it, and `region`, from `useNotice`.
  */
 function Notice({
   message,
@@ -41,15 +81,18 @@ function Notice({
 }) {
   const own = React.useRef<HTMLDivElement>(null)
   const region = given ?? own
+  const isInField = useIsInField()
   const reloads = message !== null && asksForReload(message.text)
+  const logsIn = message !== null && asksToLogIn(message.text)
 
   React.useEffect(() => {
     // An open dialog, or a phone's menu, hides the page behind it from screen readers.
     const behindDialog = region.current?.closest("[aria-hidden=true]") != null
     // What hid it focuses an unseen error as it closes, with `takeUnseenError`.
     region.current?.toggleAttribute("data-unseen", behindDialog && message?.tone === "error")
-    if (message !== null && !behindDialog) region.current?.focus()
-  }, [message, region])
+    if (message === null || behindDialog) return
+    if (message.tone === "error" || !isInField()) region.current?.focus()
+  }, [message, region, isInField])
 
   return (
     <div
@@ -77,9 +120,10 @@ function Notice({
               {message.text}
             </span>
           </p>
-          {(actions || reloads) && (
+          {(actions || reloads || logsIn) && (
             <div className="flex w-full gap-2 md:w-auto [&>*]:flex-1 md:[&>*]:flex-none">
               {reloads && <ReloadButton />}
+              {logsIn && <LogInButton />}
               {actions}
             </div>
           )}
@@ -130,6 +174,7 @@ function FieldError({ id, message }: { id?: string; message: string | null }) {
         </p>
       )}
       {message !== null && asksForReload(message) && <ReloadButton className="mt-2" />}
+      {message !== null && asksToLogIn(message) && <LogInButton className="mt-2" />}
     </div>
   );
 }
