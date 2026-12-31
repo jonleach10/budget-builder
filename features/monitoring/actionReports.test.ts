@@ -91,7 +91,7 @@ const REFUSALS: Case[] = [
   ["enterBalanceAction", () => ACTIONS.enterBalanceAction({ accountId: ROW, balance: BALANCE, replaces: null }), "/settings", ["read-savings-balances"]],
   ["correctBalanceAction", () => ACTIONS.correctBalanceAction({ id: ROW, ...BALANCE }, { ...BALANCE, amountMinor: 1 }), "/settings", ["read-savings-balances"]],
   ["deleteBalanceAction", () => ACTIONS.deleteBalanceAction({ id: ROW, ...BALANCE }), "/settings", ["read-savings-balances"]],
-  ["createTripAction", () => ACTIONS.createTripAction("SAMPLE REWE"), "/trips", ["read-trips"]],
+  ["createTripAction", () => ACTIONS.createTripAction(ROW, "SAMPLE REWE"), "/trips", ["read-trips"]],
   ["renameTripAction", () => ACTIONS.renameTripAction(ROW, "SAMPLE REWE"), "/trips/[id]", ["read-trips"]],
   // It counts the rows that would leave the trip beside reading the trips.
   ["deleteTripAction", () => ACTIONS.deleteTripAction(ROW, 0), "/trips/[id]", ["read-trips", "read-trip-rows"]],
