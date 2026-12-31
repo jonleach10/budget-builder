@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plane } from "lucide-react";
 import { IntentLink } from "@/components/intent-link";
@@ -140,13 +140,34 @@ function EmptyTrips({ onNew }: { onNew: () => void }) {
   );
 }
 
+/**
+ * Creates a trip under an ID made here. A name sent again after its reply was lost goes
+ * with the same ID, so the server gives the trip it made and doesn't call the name taken.
+ */
+function useCreateTrip() {
+  const sent = useRef<{ id: string; name: string } | null>(null);
+  return {
+    create(typed: string) {
+      const name = typed.trim();
+      if (sent.current?.name !== name) sent.current = { id: crypto.randomUUID(), name };
+      return createTripAction(sent.current.id, name);
+    },
+    /** Once it's answered, the same name is a new trip again. */
+    done() {
+      sent.current = null;
+    },
+  };
+}
+
 function ReadyTrips({ list: { subtitle, notice, trips } }: { list: TripsList }) {
   const router = useRouter();
+  const newTrip = useCreateTrip();
   const [isNaming, setIsNaming] = useState(false);
   const openNew = () => setIsNaming(true);
 
   /** An owner who went Back before the reply stays where they are. */
   function openTrip(id?: string) {
+    newTrip.done();
     setIsNaming(false);
     if (id !== undefined && window.location.pathname === TRIPS_PATH) router.push(tripHref(id));
   }
@@ -178,7 +199,7 @@ function ReadyTrips({ list: { subtitle, notice, trips } }: { list: TripsList }) 
           hint="Add trip categories and planned amounts after you create it."
           submitText="Create Trip"
           onClose={() => setIsNaming(false)}
-          send={createTripAction}
+          send={newTrip.create}
           onSaved={openTrip}
         />
       )}

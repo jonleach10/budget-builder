@@ -11,8 +11,8 @@ export type PartTrips = {
   forNew: RowTrip | null;
 };
 
-/** What the form reads as it opens: the shop's bills, and the trips. */
-export type SplitReads = ShopHistory & { trips: PartTrips };
+/** What the form reads as it opens: the shop's bills, and the trips. They're null when only they can't be read. */
+export type SplitReads = ShopHistory & { trips: PartTrips | null };
 
 /** The trip the form shows for a part. Once the trips are read, a save sends it for every part. */
 export function shownTrip(

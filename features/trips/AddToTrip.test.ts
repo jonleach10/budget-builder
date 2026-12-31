@@ -32,7 +32,7 @@ const READ: RowsForTrip = {
 };
 
 const renderBar = (rows: number) =>
-  renderToStaticMarkup(createElement(SelectionBar, { rows, onClear: () => {}, onAdd: () => {} }));
+  renderToStaticMarkup(createElement(SelectionBar, { rows, bar: { current: null }, onClear: () => {}, onAdd: () => {} }));
 
 function renderForm(open: Partial<OpenRowsForTrip>) {
   return renderToStaticMarkup(
