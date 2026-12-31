@@ -63,6 +63,22 @@ export function editFrom(start: RowForm, form: RowForm): RowEdit {
 }
 
 /**
+ * Every field this dialog has `sent`, as it's now, for when a reply was lost and the
+ * page can't show what those saves stored. A field that was put back then has to go
+ * again.
+ */
+export function sentAgain(sent: RowEdit, { label, hidden, type, categoryId }: RowForm): RowEdit {
+  const isSorted = "type" in sent || "categoryId" in sent;
+  return {
+    ...("label" in sent ? { label } : {}),
+    ...("hidden" in sent ? { hidden } : {}),
+    ...(isSorted
+      ? { type: type === "" ? null : type, categoryId: categoryId === "" ? null : categoryId }
+      : {}),
+  };
+}
+
+/**
  * What the row held when the screen loaded, sent with the edit, so a row that
  * hasn't changed since is saved with no read first. The stored category, even
  * one the list can't name, because the save compares it with what's stored.
