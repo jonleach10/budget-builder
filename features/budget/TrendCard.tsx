@@ -56,21 +56,48 @@ export function TrendTable({
   );
 }
 
+/** The same figures on a phone, where a month and four amounts don't fit side by side. */
+export function TrendMonths({ layout, caption }: { layout: ChartFigures; caption: string }) {
+  return (
+    <ul aria-label={caption} className="divide-y divide-border border-t border-border">
+      {layout.columns.map(({ name, readouts }) => (
+        <li key={name} className="px-4 py-3">
+          <p className="text-body-sm text-foreground">{name}</p>
+          <dl className="mt-1.5 grid grid-cols-2 gap-x-6 gap-y-1">
+            {readouts.map(({ key, label, value }) => (
+              <div key={key} className="flex items-baseline justify-between gap-2">
+                <dt className="text-caption text-muted-foreground">{label}</dt>
+                <dd className="text-right text-body-sm tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // Joins names as "A, B and C".
 const NAMES = new Intl.ListFormat("en-GB");
 
-/** One table for both charts. The note is above it, because it says what Savings and Brokerage are. */
+/**
+ * One table for both charts, and cards on a phone. The note is above them, because it says
+ * what Savings and Brokerage are.
+ */
 function BothTables({ layout, savings }: { layout: ChartLayout; savings: SavingsTrend }) {
   const both = sideBySide(layout, savings.layout);
+  const caption = `${NAMES.format(both.series.map(({ label }) => label))} by month`;
   return (
     <>
       <p className="max-w-[620px] px-4 pb-3 text-caption text-muted-foreground md:px-6">
         {savings.note}
       </p>
-      <TrendTable
-        layout={both}
-        caption={`${NAMES.format(both.series.map(({ label }) => label))} by month`}
-      />
+      <div className="hidden md:block">
+        <TrendTable layout={both} caption={caption} />
+      </div>
+      <div className="md:hidden">
+        <TrendMonths layout={both} caption={caption} />
+      </div>
     </>
   );
 }
