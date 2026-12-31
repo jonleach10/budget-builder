@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { holdNextSave, letReplySettle, loseNextReply } from "./heldSaves.ts";
 import { addRows, choosePayments, monthsAgo, splitRow, sql, takeRowsOut, USER } from "./ownerRows.ts";
-import { expect, test, type Locator, type Page } from "./test.ts";
+import { expect, fillIn, test, type Locator, type Page } from "./test.ts";
 import { DESKTOP, expectNoSidewaysScroll, openFromMenu, shotName, WIDTHS, type Width } from "./widths.ts";
 
 /**
@@ -123,17 +123,6 @@ const lineOf = (inside: Locator, text: string): Locator =>
 const plannedFor = (page: Page, name: string): Locator =>
   page.getByRole("textbox", { name: `Planned for ${name}` });
 const notice = (page: Page): Locator => page.getByRole("main").getByRole("status");
-
-/**
- * Fills a field and sees that it took. On GitHub an amount typed here has been lost now
- * and then, and nothing was found in the app that takes it. LATE-11 is the flow for typing
- * that a notice would interrupt.
- */
-const fillIn = (field: Locator, text: string) =>
-  expect(async () => {
-    await field.fill(text);
-    await expect(field).toHaveValue(text, { timeout: 500 });
-  }).toPass({ timeout: 10_000 });
 
 /** What the database holds of the trip's plan, in order. */
 const storedPlans = () =>
