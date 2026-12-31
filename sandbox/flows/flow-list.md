@@ -2545,7 +2545,7 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 - **Start**: `/transactions`, 41 months ago.
 - **Automated in**: `splitForm.spec.ts`, at desktop width.
 
-1. Hold the read of the earlier bills. Click Split... on the third bill, type Musicbox Family, and let the read through. Click Cancel. Click Split... again with only the trips missing from the read, then Cancel.
+1. Hold the read of the earlier bills. Click Split... on the third bill, type Musicbox Family, and let the read through. Click Cancel. Refuse the read of the trips in the sandbox's database, click Split... again, then Cancel, and allow it again.
 2. Lose that read. Click Split... again, fill in two parts by hand, and click Save Split.
 3. With the row not split again, fill in the form, lose the reply to Save Split, and click it again.
 4. With the row not split again, fill in the form. Split the row in the sandbox's database, as another tab would, and click Save Split twice.
@@ -2728,7 +2728,7 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 5. On Transactions, select the $41.20 and the $52.00 row, and click Add to Trip... Take the $41.20 row out of its trip in the sandbox's database, as another tab would. Select the first trip and click Add to Trip. Look at the trips and at Budget again.
 6. With the keyboard, on Transactions, select the $52.00 row, and press Return on Add to Trip... Split the row in the sandbox's database, as another tab would. Select the second trip, click Add to Trip, then press Return on Cancel.
 
-**Result**: the split row's checkbox can't be used. In step 1 a bar at the foot of the screen says "1 row selected", and it goes both times. In step 2 it says "3 rows selected", and it's below the last row. In step 3 it says "1 row selected" while the search hides the other two, then 3 again. In step 4 the dialog lists the three rows, says that one is in the first trip now and that adding moves it, and counts $151.60. It can't be saved until a trip is selected. After it, Transactions says "3 rows added to Sample City Trip." and nothing is selected. In step 5 one row is added, and the notice says that the other wasn't, because its trip has changed. In step 6 the dialog says that the row is split, and adds nothing. After Cancel nothing is selected, and the keyboard goes on from the foot of the list. The trips spent $58.40 and $0.00 before step 1, $0.00 and $151.60 after step 4, and $52.00 and $58.40 after step 5. Budget shows $171.60 for the month each time. Nothing scrolls sideways.
+**Result**: the split row's checkbox can't be used. In step 1 a bar at the foot of the screen says "1 row selected", and it goes both times. In step 2 it says "3 rows selected", and it's below the last row. In step 3 it says "1 row selected" while the search hides the other two, then 3 again. In step 4 the dialog lists the three rows, says that one is in the first trip now and that adding moves it, and counts $151.60. It can't be saved until a trip is selected. After it, Transactions says "3 rows added to Sample City Trip.", the keyboard is on that message, and nothing is selected. In step 5 one row is added, and the notice says that the other wasn't, because its trip has changed. In step 6 the dialog says that the row is split, and adds nothing. After Cancel nothing is selected, and the keyboard goes on from the foot of the list. The trips spent $58.40 and $0.00 before step 1, $0.00 and $151.60 after step 4, and $52.00 and $58.40 after step 5. Budget shows $171.60 for the month each time. Nothing scrolls sideways.
 
 ### TRP-12 A new trip whose reply was lost
 
@@ -2740,10 +2740,10 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 
 1. Click New Trip, type Taken Trip and click Create Trip.
 2. Type another name, click Create Trip, and lose the reply after the trip is stored.
-3. Click Create Trip again.
+3. Type Taken Trip and click Create Trip. Then type the name from step 2 in capitals, and click Create Trip.
 4. Open Trips, click New Trip, and type that name once more.
 
-**Result**: step 1 says "A trip with this name already exists." In step 2 the dialog says the server can't be reached. Step 3 opens the trip made in step 2, which is stored once. Step 4 says again that the name exists.
+**Result**: step 1 says "A trip with this name already exists." In step 2 the dialog says the server can't be reached. In step 3 Taken Trip is refused again, and the other name opens the trip made in step 2, which is stored once. Step 4 says again that the name exists.
 
 ## A user with no rows
 
