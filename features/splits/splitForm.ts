@@ -53,7 +53,7 @@ export type SplitForm = {
   categoryIds: readonly string[];
   /** The shop's other bills. Null until they've loaded, or when they can't be. */
   history: ShopHistory | null;
-  /** Read with them. */
+  /** Read with them, and null while they aren't there or can't be read. */
   trips: PartTrips | null;
   parts: readonly DraftPart[];
   nextKey: number;
@@ -87,7 +87,7 @@ export type SplitFormAction =
   | { do: "addSuggested"; part: SuggestedPart }
   | { do: "spread" }
   | { do: "takeOff" }
-  | { do: "learn"; history: ShopHistory; trips?: PartTrips };
+  | { do: "learn"; history: ShopHistory; trips?: PartTrips | null };
 
 type Fields = Partial<Omit<DraftPart, "key">>;
 

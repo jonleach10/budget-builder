@@ -334,6 +334,19 @@ test.describe("at desktop width", () => {
     await expect(dialog.getByLabel("Category of part 1, Musicbox Family")).toHaveValue(/.+/);
     await dialog.getByRole("button", { name: "Cancel" }).click();
 
+    // With only the trips missing, the bills still fill in their parts.
+    await page.unroute(BILLS);
+    await page.route(BILLS, async (route) => {
+      const reads: object = await (await route.fetch()).json();
+      await route.fulfill({ json: { ...reads, trips: null } }).catch(() => undefined);
+    });
+    await splitButton(page).click();
+    await expect(dialog).toContainText(
+      /Filled in \d parts from earlier bills\. Check before you save\. Trips can't be loaded\. Every part gets the row's trip, if it has one\./,
+    );
+    await picture(page, "spl-13-no-trips");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+
     await page.unroute(BILLS);
     await page.route(BILLS, (route) => route.abort());
     await splitButton(page).click();
