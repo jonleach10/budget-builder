@@ -5,7 +5,7 @@ import { holdNextSave, letReplySettle } from "./heldSaves.ts";
 import { PHONE, shotName, WIDTHS } from "./widths.ts";
 
 /**
- * LATE-01 to LATE-05, and LATE-09: what a slow or failed save does to its form,
+ * LATE-01 to LATE-05, LATE-09 and LATE-11: what a slow or failed save does to its form,
  * and to whatever is open by then. Each save is held in the browser. A flow
  * drops it, saves what's already stored, or puts back what it changed, except
  * the accepts, which use merchants no other flow does.
@@ -257,9 +257,12 @@ test("a late accept leaves another open group, and its choice, alone", async ({ 
   await groupButton(page, "Muster Tankstelle").click();
   await expect(groupButton(page, "Muster Tankstelle")).toHaveAttribute("aria-expanded", "true");
   await category.selectOption({ label: "Gas" });
+  await category.focus();
   await save.send();
 
   await expect(notice(page)).toContainText(/saved/);
+  // A list has no half-typed text to lose, and the notice's offer has to come into view.
+  await expect(notice(page)).toBeFocused();
   await expect(groupButton(page, "SAMPLE FUEL")).toHaveCount(0);
   await expect(groupButton(page, "Muster Tankstelle")).toHaveAttribute("aria-expanded", "true");
   await expect(category.locator("option:checked")).toHaveText("Gas");
@@ -424,7 +427,34 @@ for (const width of WIDTHS) {
         await page.getByRole("button", { name: `Delete ${name}`, exact: true }).click();
         await expect(page.getByRole("button", { name: `Delete ${name}`, exact: true })).toHaveCount(0);
         await expect(notice(page)).toContainText("deleted");
+        // The last thing used is the button, so the notice comes into view.
+        await expect(notice(page)).toBeFocused();
       }
+    });
+
+    // LATE-11
+    test("a delete's notice doesn't take the keyboard from the next name typed meanwhile", async ({ page }) => {
+      const name = `Late ${width.name} Four`;
+      await page.goto("/settings", { waitUntil: "networkidle" });
+      const field = page.getByRole("textbox", { name: "New Category" });
+      const remove = page.getByRole("button", { name: `Delete ${name}`, exact: true });
+      await field.fill(name);
+      await page.getByRole("button", { name: "Add Category" }).click();
+      await expect(field).toHaveValue("");
+
+      const save = await holdNextSave(page);
+      await remove.click();
+      await save.sent;
+      await field.click();
+      await page.keyboard.type("Half ");
+      await save.send();
+      await expect(notice(page)).toContainText("deleted");
+      await letReplySettle(page);
+
+      await page.keyboard.type("typed");
+      await expect(field).toHaveValue("Half typed");
+      await picture(page, shotName("late-delete-typing", width));
+      await expect(remove).toHaveCount(0);
     });
 
     // LATE-09. The other flows need US and Germany, so it's always switched back.
