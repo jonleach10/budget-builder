@@ -29,7 +29,8 @@ export const READY = {
   budget: '[aria-label="Budget by category"]',
   accounts: '[aria-labelledby="top-merchants"]',
   transactions: '[aria-label="Transactions"]',
-  review: 'nav[aria-label="Review sections"] ~ *',
+  // The section is in a wrapper with no size of its own, so it's what the wrapper holds.
+  review: 'nav[aria-label="Review sections"] ~ div > *',
   import: '[aria-label="Choose files"]',
   rules: "main table tbody tr",
   settings: '[aria-label="Categories"]',
