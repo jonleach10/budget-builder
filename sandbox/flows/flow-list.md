@@ -2202,7 +2202,7 @@ Screens show reimbursements, but none makes one yet. The ticket that adds it add
 2. Open every screen in the sidebar.
 3. Open Transactions for each row's month.
 
-**Result**: every screen opens with its heading, and both rows are listed.
+**Result**: every screen opens with its heading and none says that something can't be loaded, and both rows are listed.
 
 ### RMB-03 Money paid back counts in every figure
 
