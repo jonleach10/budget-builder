@@ -18,6 +18,7 @@ const COUNTS: Record<ReviewSection, number> = {
   "no-merchant": 1,
   transfers: 2,
   duplicates: 0,
+  reimbursements: 4,
 };
 
 const slot = (section: ReviewSection) =>
@@ -28,6 +29,7 @@ const SLOTS: Record<ReviewSection, ReactNode> = {
   "no-merchant": slot("no-merchant"),
   transfers: slot("transfers"),
   duplicates: slot("duplicates"),
+  reimbursements: slot("reimbursements"),
 };
 
 function render(section: ReviewSection) {
@@ -54,6 +56,19 @@ describe("ReviewSections", () => {
     },
   );
 
+  it("shows only what takes their place when the page opens with nothing to review", () => {
+    const html = renderToStaticMarkup(
+      createElement(ReviewSections, {
+        empty: createElement("p", null, "Nothing here."),
+        section: "merchants",
+        counts: COUNTS,
+        slots: SLOTS,
+      }),
+    );
+
+    expect(html).toBe("<p>Nothing here.</p>");
+  });
+
   it("follows the browser's address once it changes, as after Back", () => {
     address.search = new URLSearchParams({ section: "transfers" });
 
@@ -76,6 +91,7 @@ describe("ReviewSections", () => {
     expect(html).toContain('href="/review?section=no-merchant"');
     expect(html).toContain('href="/review?section=transfers"');
     expect(html).toContain('href="/review?section=duplicates"');
+    expect(html).toContain('href="/review?section=reimbursements"');
     for (const count of Object.values(COUNTS)) {
       expect(html).toContain(`>${count}</span>`);
     }

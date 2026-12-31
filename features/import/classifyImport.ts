@@ -41,7 +41,7 @@ export type ClassifyInput = {
   transactions: readonly Transaction[];
   /** Every stored row in `storedRowWindow`, whatever its state. */
   storedNearby: readonly StoredTransaction[];
-  /** Stored rows whose category the owner confirmed. */
+  /** Stored rows whose category the owner confirmed, and the ones they split. */
   confirmed: readonly ConfirmedRow[];
   accounts: readonly PairingAccount[];
   rules: readonly RuleRow[];
@@ -68,8 +68,9 @@ function keyOf({ accountId, fingerprint }: RowId): string {
 }
 
 /**
- * Matches the guard in `import_transactions`, and leaves out hidden rows, which
- * that guard doesn't check: the owner took them out of every total.
+ * Matches the guard in `import_transactions`. Hidden rows are out, because the
+ * owner took them out of every total. The guard checks that too, since a row can
+ * be hidden between this read and the save.
  */
 export function isOpenToPairing(row: StoredTransaction): boolean {
   return (
@@ -142,6 +143,7 @@ function withCategoryName(
     transaction: row,
     category: namesById.get(row.categoryId ?? ""),
     source: row.categorySource ?? undefined,
+    isSplit: row.type === "split",
   });
 }
 

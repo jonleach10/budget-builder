@@ -445,7 +445,7 @@ describe("Review's reads", () => {
     expect(requests).toEqual([]);
   });
 
-  it("read confirmed rows in five columns", async () => {
+  it("read confirmed rows and split ones in six columns", async () => {
     const { client, requests } = callRecorder(() => [
       {
         account_id: "acct-1",
@@ -453,6 +453,7 @@ describe("Review's reads", () => {
         ppd_id: null,
         ordering_party_id: "ORDER0001",
         category_id: "cat-1",
+        type: "spending",
       },
     ]);
 
@@ -463,11 +464,12 @@ describe("Review's reads", () => {
         ppdId: undefined,
         orderingPartyId: "ORDER0001",
         categoryId: "cat-1",
+        type: "spending",
       },
     ]);
     expect(requests[0].slice(1, 3)).toEqual([
-      'select("account_id, description, ppd_id, ordering_party_id, category_id", {"count":"exact"})',
-      'eq("category_source", "manual")',
+      'select("account_id, description, ppd_id, ordering_party_id, category_id, type", {"count":"exact"})',
+      'or("category_source.eq.manual,type.eq.split")',
     ]);
   });
 
@@ -480,6 +482,7 @@ describe("Review's reads", () => {
       ordering_party_id: null,
       category_id: "cat-1",
       category_source: "manual",
+      type: "spending",
     }));
     const recorder = recordingClient({ transactions: confirmed });
 
@@ -497,6 +500,7 @@ describe("Review's reads", () => {
       ordering_party_id: null,
       category_id: "cat-1",
       category_source: "manual",
+      type: "spending",
     }));
     const recorder = recordingClient({ transactions: confirmed });
 

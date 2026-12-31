@@ -6,6 +6,7 @@ import { keepOpenInPlace, type OpenPlace } from "./groupOrder";
 import {
   groupList,
   leavesReview,
+  openLine,
   withGroupChange,
   withLeaving,
   type ShownGroup,
@@ -37,6 +38,9 @@ function line(id: string, extra: Partial<TransactionLine> = {}): TransactionLine
     needsReview: true,
     paired: false,
     pairedWith: null,
+    moneyIn: false,
+    charge: { postedOn: "2026-10-03", amount: { minor: -1200, currency: "USD" } },
+    links: null,
     hidden: false,
     ...extra,
   };
@@ -223,6 +227,25 @@ describe("leavesReview", () => {
       });
     }
   }
+});
+
+describe("openLine", () => {
+  const opened = line("a", { title: "As it was opened" });
+
+  it("is the row as it's stored now", () => {
+    const now = line("a", { title: "As it's stored" });
+
+    expect(openLine([line("b"), now], opened)).toBe(now);
+  });
+
+  it("is the row as it was opened once a save has taken it out of the list", () => {
+    expect(openLine([line("b")], opened)).toBe(opened);
+    expect(openLine([], opened)).toBe(opened);
+  });
+
+  it("is nothing while no row is open", () => {
+    expect(openLine([line("a")], null)).toBeNull();
+  });
 });
 
 describe("withLeaving", () => {

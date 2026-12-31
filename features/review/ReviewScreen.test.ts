@@ -15,6 +15,7 @@ import { PossibleDuplicates } from "./PossibleDuplicates";
 import { PossibleTransfers } from "./PossibleTransfers";
 import { ReviewScreen } from "./ReviewScreen";
 import type { ReviewSection } from "./sections";
+import { WaitingReimbursements } from "./WaitingReimbursements";
 
 vi.mock("@/features/auth/requireSession", () => ({
   requireSession: vi.fn(),
@@ -114,7 +115,9 @@ const DUPLICATE_ROWS: StoredTransaction[] = [
   row({ description: "TRANSIT PASS", possibleDuplicate: true, postedOn: "2026-10-11" }),
 ];
 
-function inbox(rows: readonly StoredTransaction[] = ROWS): ReviewInbox {
+function inbox(
+  rows: readonly StoredTransaction[] = ROWS,
+): ReviewInbox {
   return buildReviewInbox(
     reviewSourceFromAllRows({
       rows,
@@ -141,7 +144,7 @@ describe("ReviewScreen", () => {
     expect(html).toContain("5 rows left.");
   });
 
-  it("has four sections, with counts, as links", () => {
+  it("has five sections, with counts, as links", () => {
     const html = render(inbox([...ROWS, ...MATCH_ROWS, ...DUPLICATE_ROWS]));
 
     expect(html).toMatch(
@@ -191,6 +194,15 @@ describe("ReviewScreen", () => {
       expect(changeAll).not.toMatch(/(?<![:\w-])bg-primary(?![/\w-])/);
     });
 
+    it("offers to split a row on the row itself once its shop was split before", () => {
+      const split = row({ type: "split", postedOn: "2026-09-28" });
+
+      expect(render()).not.toContain("Split...");
+      const html = render(inbox([...ROWS, split]));
+      // Two rows, each in the table and in the list for a phone.
+      expect(html.match(/aria-label="Split CORNER MARKET from Oct 28"/g)).toHaveLength(4);
+    });
+
     it("offers the suggestion without filling it in", () => {
       const html = render();
 
@@ -223,7 +235,7 @@ describe("ReviewScreen", () => {
     });
 
     it("keeps wide tables inside their card, so the page can't scroll sideways", () => {
-      expect(render()).toMatch(/overflow-x-auto[\s\S]*min-w-\[880px\]/);
+      expect(render()).toMatch(/overflow-x-auto[\s\S]*min-w-\[896px\]/);
     });
 
     it("says when every merchant is reviewed but No Merchant rows are left", () => {
@@ -316,6 +328,16 @@ describe("ReviewScreen", () => {
       expect(picker).not.toContain(">Transfer</option>");
     });
 
+    it.each(["merchants", "no-merchant", "transfers"] as const)(
+      "doesn't offer Reimbursement under %s, which a plain edit can't save",
+      (section) => {
+        const page = render(inbox([...ROWS, ...MATCH_ROWS]), section);
+
+        expect(page).toContain(">Personal</option>");
+        expect(page).not.toContain(">Reimbursement</option>");
+      },
+    );
+
     it("shows each row's account and amount", () => {
       expect(html).toContain("US Savings");
       expect(html).toContain("$500.00");
@@ -363,6 +385,50 @@ describe("ReviewScreen", () => {
     });
   });
 
+  describe("Reimbursements", () => {
+    const moneyIn = (id: string, minor: number, extra: Partial<StoredTransaction> = {}) =>
+      moved("acc-checking", minor, {
+        id,
+        type: "reimbursement",
+        description: `SAMPLE ${id.toUpperCase()}`,
+        ...extra,
+      });
+    const waiting = [
+      moneyIn("friend-d", 4500, { postedOn: "2026-10-09" }),
+      moneyIn("friend-h", 12000, { postedOn: "2025-12-21" }),
+    ];
+
+    it("lists the ones waiting for a payment, with what they count as meanwhile", () => {
+      const html = render(inbox(waiting), "reimbursements");
+
+      expect(html).toContain("These count as income until you choose a payment.");
+      expect(html).toContain('aria-label="Change SAMPLE FRIEND-D from Oct 9"');
+      expect(html).toContain('aria-label="Choose Payment for SAMPLE FRIEND-H from Dec 21, 2025"');
+      expect(html).toMatch(/Counted as income meanwhile<\/th><td[^>]*>\$165\.00</);
+      expect(html).toMatch(/Counted as income meanwhile<\/span><span[^>]*>\$165\.00</);
+      expect(html).not.toMatch(/(?<![:\w-])bg-primary(?![/\w-])/);
+    });
+
+    it("keep the tabs open with nothing to review, and don't count as rows left", () => {
+      const html = render(inbox(waiting));
+
+      expect(html).toContain("Nothing left to review.");
+      expect(html).not.toContain("All rows are reviewed");
+      expect(html).toMatch(
+        /href="\/review\?section=reimbursements">(?:<span[^>]*>Reimbursements<\/span>)+<span[^>]*>2</,
+      );
+    });
+
+    it("says when none is waiting", () => {
+      const html = render(inbox(), "reimbursements");
+
+      expect(html).toContain(
+        "No reimbursements are waiting for a payment. Any that are waiting show here and count as income.",
+      );
+      expect(html).not.toContain("Counted as income meanwhile");
+    });
+  });
+
   describe("an empty inbox", () => {
     it("reads as done", () => {
       const html = render(
@@ -403,6 +469,7 @@ describe("ReviewScreen", () => {
       "no-merchant",
       "transfers",
       "duplicates",
+      "reimbursements",
     ]);
     expect(slots.merchants.props.groups).toBe(loaded.groups);
     expect(slots["no-merchant"].props.rows).toBe(loaded.noMerchant);
@@ -436,6 +503,7 @@ describe("ReviewScreen", () => {
     expect(slots["no-merchant"].type).toBe(NoMerchantRows);
     expect(slots.transfers.type).toBe(PossibleTransfers);
     expect(slots.duplicates.type).toBe(PossibleDuplicates);
+    expect(slots.reimbursements.type).toBe(WaitingReimbursements);
     const types = Object.values(slots).map(({ type }) => type);
     expect(new Set(types).size).toBe(types.length);
   });

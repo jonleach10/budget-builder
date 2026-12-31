@@ -10,8 +10,9 @@
     // Test fixtures: synthetic rows and helpers, kept whole for the tests that pick from them.
     "**/__fixtures__/**"
   ],
-  // macOS's own clipboard command, which sandbox:code runs. No package provides it.
-  "ignoreBinaries": ["pbcopy"],
+  // System commands that no package provides: macOS's clipboard, for sandbox:code,
+  // and Linux's ss, which finds the sandbox's server.
+  "ignoreBinaries": ["pbcopy", "ss"],
   "playwright": {
     // The sandbox's and the benchmark's browser runs. Their CLIs pass these with
     // --config, so knip can't find them by name, and through them it finds the

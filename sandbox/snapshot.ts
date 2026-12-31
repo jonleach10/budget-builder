@@ -29,8 +29,12 @@ const SNAPSHOT_FORMAT = "1";
 /** What the seed's rows come from: its own code, the app's import, the schema and the libraries. */
 const SEED_INPUT_ROOTS = ["features", "lib", "supabase/migrations", "sandbox", "package-lock.json"];
 
+/** Which flows GitHub runs on which machine. It changes with the flow tests, and no row comes from it. */
+const SHARD_FILES = ["sandbox/shards.ts", "sandbox/shardCli.ts"];
+
 /** Files that can't change the seeded rows, such as tests, flows, notes, and the seed's own outputs. */
 export function isSeedInput(path: string): boolean {
+  if (SHARD_FILES.includes(path)) return false;
   const parts = path.split("/");
   if (parts.some((part) => part.startsWith(".") || part === "node_modules")) return false;
   if (path.startsWith("sandbox/flows/")) return false;

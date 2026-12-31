@@ -1,9 +1,10 @@
 import { needsReview } from "@/features/categorize/needsReview";
-import { TYPE_OPTIONS } from "@/features/rules/rules";
+import { TYPE_LABELS } from "@/features/rules/rules";
 import {
   changesFor,
   IN_REVIEW,
   isAcceptedEdit,
+  overridesParts,
   typeAfter,
   type RowEdit,
   type RowState,
@@ -11,12 +12,15 @@ import {
 import { rowTitle } from "./rowTitle";
 import type { TransactionLine } from "./transactionsScreenData";
 
-/** A save the owner just sent from Edit Row. */
-export type RowEditChange = { id: string; edit: RowEdit };
+/** A save the owner just sent from Edit Row, and whether it makes the row a reimbursement. */
+export type RowEditChange = { id: string; edit: RowEdit; reimbursement?: boolean };
 
 type Named = readonly { id: string; name: string }[];
 
-const TYPE_LABELS = new Map(TYPE_OPTIONS.map(({ value, label }) => [value, label]));
+/** The owner's label, which is the title when the bank text is under it. */
+function labelOf({ title, bankText }: TransactionLine): string | null {
+  return bankText === null ? null : title;
+}
 
 /**
  * The line as `editRow` will leave it, worked out with the same change logic:
@@ -24,14 +28,16 @@ const TYPE_LABELS = new Map(TYPE_OPTIONS.map(({ value, label }) => [value, label
  * category, a label lives beside the bank text, and a type change on a paired
  * row first sends it back to review with no pair. An edit `editRow` would
  * refuse changes nothing. The other row of a broken pair isn't on the line,
- * so it changes when the server's rows arrive.
+ * so it changes when the server's rows arrive. So do links that a new type or
+ * unhiding brings back: a link stops counting at once, and the server knows
+ * which ones count again.
  */
 export function editedLine(
   line: TransactionLine,
   edit: RowEdit,
   categories: Named,
 ): TransactionLine {
-  if (!isAcceptedEdit(edit)) return line;
+  if (!isAcceptedEdit(edit) || overridesParts(line, edit)) return line;
 
   // Only whether there's a pair matters here, not which one.
   const row: RowState = {
@@ -51,12 +57,7 @@ export function editedLine(
       ? null
       : (categories.find(({ id }) => id === categoryId)?.name ?? null);
   const hidden = changes.hidden ?? line.hidden;
-  const note =
-    changes.note === undefined
-      ? line.bankText === null
-        ? null
-        : line.title
-      : changes.note;
+  const note = changes.note === undefined ? labelOf(line) : changes.note;
 
   return {
     ...line,
@@ -68,7 +69,24 @@ export function editedLine(
     needsReview: needsReview({ hidden, type, category }),
     paired: breaksPair ? false : line.paired,
     pairedWith: breaksPair ? null : line.pairedWith,
+    links: type === line.type && hidden === line.hidden ? line.links : null,
     hidden,
+  };
+}
+
+/** As `set_reimbursement` leaves it. What it pays back shows once the server's rows arrive. */
+function asReimbursement(line: TransactionLine): TransactionLine {
+  const type = "reimbursement";
+  return {
+    ...line,
+    type,
+    typeLabel: TYPE_LABELS.get(type) ?? null,
+    categoryId: null,
+    category: null,
+    needsReview: false,
+    paired: false,
+    pairedWith: null,
+    links: null,
   };
 }
 
@@ -78,10 +96,12 @@ export function editedLine(
  */
 export function withRowEdit(
   lines: readonly TransactionLine[],
-  { id, edit }: RowEditChange,
+  { id, edit, reimbursement = false }: RowEditChange,
   categories: Named,
 ): TransactionLine[] {
-  return lines.map((line) =>
-    line.id === id ? editedLine(line, edit, categories) : line,
-  );
+  return lines.map((line) => {
+    if (line.id !== id) return line;
+    const edited = editedLine(line, edit, categories);
+    return reimbursement ? asReimbursement(edited) : edited;
+  });
 }

@@ -274,6 +274,23 @@ describe("importStatements", () => {
     });
   });
 
+  it("sends a new bill to review when its shop was split once, whatever else was confirmed", async () => {
+    const shop = { posted_on: "2024-01-01", description: "EXAMPLE MARKET #1234" };
+    const { result, rpc } = run([csv(chaseCardFileName)], {
+      categories: [{ id: "category-1", name: "Groceries" }],
+      transactions: [
+        storedRow({ ...shop, type: "spending", category_id: "category-1", category_source: "manual" }),
+        storedRow({ ...shop, id: "stored-2", fingerprint: "v1:split", type: "split" }),
+      ],
+    });
+    await result;
+
+    const [row] = sentTo(rpc).p_rows as Record<string, unknown>[];
+    expect(row).toMatchObject({ description: "EXAMPLE MARKET #1234", type: "spending" });
+    expect(row.category_id).toBeUndefined();
+    expect(row.category_source).toBeUndefined();
+  });
+
   it("gives a confirmed merchant's category to a row the bank gives no type", async () => {
     const orderingPartyId = "DE00ZZZ00001234567";
     const { result, rpc } = run([csv(commerzbankFileName)], {

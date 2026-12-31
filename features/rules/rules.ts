@@ -50,16 +50,34 @@ export const MATCH_OPTIONS: readonly { value: MatchOn; label: string }[] = [
   { value: "orderingPartyId", label: "Ordering Party ID" },
 ];
 
-export const TYPE_OPTIONS: readonly {
-  value: TransactionType;
-  label: string;
-}[] = [
+type TypeOption = { value: TransactionType; label: string };
+
+/**
+ * What a rule can give. Not Reimbursement: a rule can't see which way money
+ * moved, and the owner has to choose the payment anyway.
+ */
+export const RULE_TYPE_OPTIONS: readonly TypeOption[] = [
   { value: "spending", label: "Spending" },
   { value: "income", label: "Income" },
   { value: "transfer", label: "Transfer" },
   { value: "saved", label: "Saved" },
   { value: "personal", label: "Personal" },
 ];
+
+/**
+ * Every type a row or a part of one can count as, for the Transactions filter.
+ * Not Split: a filter finds a split row by its parts.
+ */
+export const TYPE_OPTIONS: readonly TypeOption[] = [
+  ...RULE_TYPE_OPTIONS,
+  { value: "reimbursement", label: "Reimbursement" },
+];
+
+/** What a row's type is called, Split too, which no list offers. */
+export const TYPE_LABELS: ReadonlyMap<string, string> = new Map([
+  ...TYPE_OPTIONS.map(({ value, label }): [string, string] => [value, label]),
+  ["split", "Split"],
+]);
 
 export const EMPTY_RULE_FORM: RuleForm = {
   matchOn: "descriptionStartsWith",
@@ -72,8 +90,14 @@ function isMatchOn(value: string): value is MatchOn {
   return MATCH_OPTIONS.some((option) => option.value === value);
 }
 
+/** Whether it's a type a list offers, so never Split. */
 export function isTransactionType(value: unknown): value is TransactionType {
   return TYPE_OPTIONS.some((option) => option.value === value);
+}
+
+/** Whether a rule can give the type. */
+export function isRuleType(value: unknown): value is TransactionType {
+  return RULE_TYPE_OPTIONS.some((option) => option.value === value);
 }
 
 /** Matches firstMatchingRule, which tries these before any text rule. */
@@ -159,7 +183,7 @@ export function validateRule(draft: RuleDraft): RuleCheck {
   if (category_id !== null) {
     return { ok: true, rule: { match_on, value, type: null, category_id } };
   }
-  if (type === null || !isTransactionType(type)) {
+  if (type === null || !isRuleType(type)) {
     return { ok: false, message: "Select a type." };
   }
   return { ok: true, rule: { match_on, value, type, category_id } };
@@ -190,7 +214,7 @@ function toItem(row: RuleRow, names: ReadonlyMap<string, string>): RuleItem {
     id: row.id,
     value: row.value,
     matchLabel: labelOf(MATCH_OPTIONS, row.match_on),
-    typeLabel: labelOf(TYPE_OPTIONS, type),
+    typeLabel: labelOf(RULE_TYPE_OPTIONS, type),
     category,
     form: {
       matchOn: row.match_on,

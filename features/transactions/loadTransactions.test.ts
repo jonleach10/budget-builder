@@ -81,7 +81,7 @@ function fakeClient(rows: readonly StoredTransactionRow[], failing = false) {
     };
   }
 
-  function transactions() {
+  function table(rows: readonly StoredTransactionRow[]) {
     const tests: ((row: StoredTransactionRow) => boolean)[] = [];
     let first = 0;
     let last = rows.length;
@@ -90,6 +90,10 @@ function fakeClient(rows: readonly StoredTransactionRow[], failing = false) {
       select: () => builder,
       gte(_column: "posted_on", value: string) {
         tests.push((row) => row.posted_on >= value);
+        return builder;
+      },
+      eq(column: "type", value: string) {
+        tests.push((row) => row[column] === value);
         return builder;
       },
       lte(_column: "posted_on", value: string) {
@@ -119,10 +123,10 @@ function fakeClient(rows: readonly StoredTransactionRow[], failing = false) {
   }
 
   return {
-    from(table: string) {
-      if (table === "accounts") return listReply(ACCOUNTS);
-      if (table === "categories") return listReply(CATEGORIES);
-      return transactions();
+    from(name: string) {
+      if (name === "accounts") return listReply(ACCOUNTS);
+      if (name === "categories") return listReply(CATEGORIES);
+      return table(name === "transactions" ? rows : []);
     },
   };
 }
@@ -226,6 +230,8 @@ describe("loadTransactionsScreen's reads", () => {
             .map(toStoredTransaction),
           accounts: tables.accounts.map(({ id, name, country }) => ({ id, name, country })),
           categories: inPositionOrder(tables.categories),
+          links: [],
+          splitShops: new Set<string>(),
         },
         countries,
       ),
@@ -254,6 +260,6 @@ describe("loadTransactionsScreen's reads", () => {
     await loadTransactionsScreen(CURRENT, "us-and-germany");
 
     const [read] = recording.requests.filter(({ table }) => table === "transactions");
-    expect(read.columns).not.toMatch(/fingerprint|balance|suggested|ppd_id|possible_duplicate/);
+    expect(read.columns).not.toMatch(/fingerprint|balance|suggested|transfer_number|possible_duplicate/);
   });
 });

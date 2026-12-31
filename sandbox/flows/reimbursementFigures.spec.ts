@@ -1,0 +1,80 @@
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { accountId, addRows, choosePayments, monthsAgo, sql, takeRowsOut } from "./ownerRows.ts";
+import { expect, test, type Page } from "./test.ts";
+import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
+
+/**
+ * RMB-03: money paid back counts in every figure, read through Supabase's own
+ * API. No screen makes a reimbursement yet, so the rows and the link go straight
+ * into the sandbox's database, in months long before the seed's.
+ */
+
+const DINNER = "00000000-0000-4000-8000-00000000f031";
+const FRIEND = "00000000-0000-4000-8000-00000000f032";
+
+const PAID = monthsAgo(30);
+const PAID_BACK = monthsAgo(29);
+
+test.beforeEach(() => {
+  takeRowsOut([DINNER, FRIEND]);
+  addRows([
+    { id: DINNER, lastFour: "1111", postedOn: `${PAID}-28`, minor: -20_000, description: "SAMPLE SHARED DINNER", category: "Dining" },
+    { id: FRIEND, lastFour: "4444", postedOn: `${PAID_BACK}-03`, minor: 10_000, description: "SAMPLE FRIEND" },
+  ]);
+});
+
+test.afterAll(() => takeRowsOut([DINNER, FRIEND]));
+
+/** Only on request, for a PR's Proof. */
+async function picture(page: Page, name: string): Promise<void> {
+  const folder = process.env.SANDBOX_SHOT_DIR;
+  if (!folder) return;
+  mkdirSync(folder, { recursive: true });
+  // Next's dev badge floats over the page, and it isn't part of the app.
+  await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
+  await page.screenshot({ path: join(folder, `${name}.png`), animations: "disabled" });
+}
+
+async function expectFigure(page: Page, label: string, value: string): Promise<void> {
+  const summary = page.getByRole("region", { name: "Month summary" });
+  // The figure stands beside its label, in the same box.
+  await expect(summary.getByText(label, { exact: true }).locator("..")).toContainText(value);
+}
+
+async function openOverview(page: Page, month: string): Promise<void> {
+  await page.goto(`/?month=${month}&view=us`);
+  await expect(page.getByRole("region", { name: "Month summary" })).toBeVisible();
+}
+
+for (const width of WIDTHS) {
+  test(`RMB-03 money paid back comes off its payment, at ${width.name} width`, async ({ page }) => {
+    await page.setViewportSize(width.viewport);
+
+    // Waiting for its payment, it's income in its own month.
+    choosePayments(FRIEND, []);
+    await openOverview(page, PAID_BACK);
+    await expectFigure(page, "Income", "$100.00");
+    await openOverview(page, PAID);
+    await expectFigure(page, "Spent", "$200.00");
+
+    choosePayments(FRIEND, [{ payment: DINNER, amount: 10_000 }]);
+    await openOverview(page, PAID_BACK);
+    await expectFigure(page, "Income", "$0.00");
+    await openOverview(page, PAID);
+    await expectFigure(page, "Spent", "$100.00");
+    await expectFigure(page, "Net Saved", "-$100.00");
+
+    // Budget counts $100.00, and the row under it keeps the bank's amount.
+    await page.goto(`/budget?month=${PAID}&view=us`, { waitUntil: "networkidle" });
+    const toggle = page.getByRole("button", { name: "Dining transactions" });
+    await expect(page.locator("tr, li").filter({ has: toggle })).toContainText("$100.00");
+    await toggle.click();
+    await expect(page.getByText("-$200.00").filter({ visible: true })).toHaveCount(1);
+    await expectNoSidewaysScroll(page);
+    await picture(page, shotName("rmb-03-paid-back", width));
+
+    await page.goto(`/accounts?account=${sql(`select ${accountId("1111")}`)}&from=${PAID}&to=${PAID}`);
+    await expect(page.getByRole("img", { name: /^Spending by category, \$100\.00 in all\./ })).toBeVisible();
+  });
+}

@@ -1,13 +1,14 @@
 "use client";
 
 import { useOptimistic, useState, type FormEvent } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Link as ChainLink } from "lucide-react";
 import { PageFrame } from "@/components/page-frame";
 import { OutlineButton } from "@/components/ui/action-buttons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { glassField } from "@/components/ui/native-select";
 import { FieldError, Notice, type NoticeMessage } from "@/components/ui/notice";
+import { textInFields, useTakingOver } from "@/hooks/use-early-text";
 import { useServerAction } from "@/hooks/use-server-action";
 import type { ActionResult } from "@/lib/actionResult";
 import { cn } from "@/lib/utils";
@@ -107,6 +108,7 @@ function AmountCell({
         autoComplete="off"
         placeholder="0.00"
         aria-label={`Budget for ${line.name}`}
+        data-budget-for={line.categoryId}
         aria-invalid={error !== null}
         value={controls.textOf(line)}
         onChange={(event) => controls.setText(line, event.target.value)}
@@ -131,6 +133,18 @@ function TransactionTitle({ transaction }: { transaction: TransactionLine }) {
           {transaction.bankText}
         </div>
       )}
+      {transaction.paidBack?.notes.map((note, index) => (
+        <div
+          key={index}
+          className="flex items-center gap-1.5 text-caption text-moon-mist">
+          <ChainLink
+            className="size-3 shrink-0 text-signal-blue"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          {note}
+        </div>
+      ))}
     </div>
   );
 }
@@ -180,7 +194,10 @@ export function TransactionTable({
               {transaction.account}
             </td>
             <td className="py-2 text-right">
-              <AmountWithOriginal line={transaction} />
+              <AmountWithOriginal
+                line={transaction}
+                counted={transaction.paidBack?.counted}
+              />
             </td>
           </tr>
         ))}
@@ -207,7 +224,10 @@ export function TransactionList({
           <div className="flex items-start justify-between gap-3">
             <TransactionTitle transaction={transaction} />
             <div className="shrink-0 text-right">
-              <AmountWithOriginal line={transaction} />
+              <AmountWithOriginal
+                line={transaction}
+                counted={transaction.paidBack?.counted}
+              />
             </div>
           </div>
           <div className="text-caption text-muted-foreground">
@@ -437,6 +457,18 @@ function BudgetCards({
   );
 }
 
+/** Amounts typed before the page's code loaded. A line has two fields, one for each layout. */
+function earlyAmounts(lines: readonly BudgetLine[]): AmountEdits {
+  return Object.fromEntries(
+    lines.flatMap(({ categoryId, amountInput }) => {
+      const typed = textInFields(`[data-budget-for="${categoryId}"]`).find(
+        (text) => text.trim() !== amountInput,
+      );
+      return typed === undefined ? [] : [[categoryId, typed]];
+    }),
+  );
+}
+
 function ReadyBudget({
   params,
   views,
@@ -453,9 +485,12 @@ function ReadyBudget({
   const { country, currency, lines, setup } = screen;
 
   // Only what's been typed, so saved amounts always come from the server.
-  const [edits, setEdits] = useState<AmountEdits>({});
+  const takingOver = useTakingOver();
+  const [edits, setEdits] = useState<AmountEdits>(() => (takingOver ? earlyAmounts(lines) : {}));
   // Kept by ID, because a deleted category's line, and its name, are gone.
-  const [typedNames, setTypedNames] = useState<Readonly<Record<string, string>>>({});
+  const [typedNames, setTypedNames] = useState<Readonly<Record<string, string>>>(() =>
+    Object.fromEntries(lines.map(({ categoryId, name }) => [categoryId, name])),
+  );
   const stored = Object.fromEntries(
     confirmed.lines.map((line) => [line.categoryId, line.amountInput]),
   );

@@ -1,13 +1,21 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
+  applyMigration,
+  createDatabaseBefore,
   createTestDatabase,
+  insertLinkedRows,
+  insertSavingsBalance,
+  insertSplitRow,
   insertTransaction,
+  insertTrip,
+  linkedIds,
   LOGGED_OUT,
   OTHER,
   OWNER,
   passwordOnly,
   runAs,
+  tripIds,
   withMfa,
   type TestUser,
 } from "./harness";
@@ -15,12 +23,16 @@ import {
 type TableCase = {
   name: string;
   insert: (user: TestUser) => string;
-  /** A SET clause that session users are allowed to run. */
+  /** A SET clause that session users are allowed to run, unless `locked`. */
   change: string;
   /** Clears what would stop a new row going in. */
   beforeInsert?: string;
   /** Clears what would stop the row being deleted. */
   beforeDelete?: string;
+  /** No session may update a row, not even its owner's. */
+  locked?: true;
+  /** How many rows each user has here. One, unless it says otherwise. */
+  rows?: number;
 };
 
 const TABLES: readonly TableCase[] = [
@@ -30,18 +42,58 @@ const TABLES: readonly TableCase[] = [
       (user_id, name, last_four, format, currency, country)
       values ('${user.id}', 'Savings', '2222', 'chase-bank', 'USD', 'US')`,
     change: "name = 'Changed'",
-    beforeDelete: "delete from public.transactions",
+    beforeDelete: "delete from public.savings_balances; delete from public.transactions",
   },
   {
     name: "categories",
     insert: (user) => `insert into public.categories (user_id, name)
       values ('${user.id}', 'Dining')`,
     change: "position = 9",
+    beforeDelete: "delete from public.transaction_parts",
   },
   {
     name: "transactions",
     insert: (user) => insertTransaction(user, "new-row"),
     change: "note = 'Changed'",
+    rows: 6,
+  },
+  {
+    name: "reimbursement_links",
+    insert: (user) => {
+      const { reimbursement, otherPayment } = linkedIds(user);
+      return `insert into public.reimbursement_links
+        (user_id, reimbursement_id, payment_id, amount_minor, currency, counted_minor, counted_currency)
+        values ('${user.id}', '${reimbursement}', '${otherPayment}', 100, 'USD', 100, 'USD')`;
+    },
+    change: "amount_minor = 1, counted_minor = 1",
+    locked: true,
+  },
+  {
+    name: "transaction_parts",
+    insert: (user) => `insert into public.transaction_parts
+      (user_id, transaction_id, position, amount_minor, currency, type)
+      values ('${user.id}', '${linkedIds(user).otherPayment}', 0, -100, 'USD', 'personal')`,
+    change: "trip_category_id = null",
+    rows: 2,
+  },
+  {
+    name: "trips",
+    insert: (user) => `insert into public.trips (user_id, name)
+      values ('${user.id}', 'Synthetic Trip Two')`,
+    change: "name = 'Changed'",
+  },
+  {
+    name: "trip_categories",
+    insert: (user) => `insert into public.trip_categories (user_id, trip_id, name)
+      values ('${user.id}', '${tripIds(user).trip}', 'Food')`,
+    change: "position = 9",
+  },
+  {
+    name: "savings_balances",
+    insert: (user) => `insert into public.savings_balances
+      (user_id, account_id, balance_on, amount_minor, currency)
+      values ('${user.id}', '${user.accountId}', '2026-11-01', -100, 'USD')`,
+    change: "amount_minor = 1",
   },
   {
     name: "rules",
@@ -73,10 +125,21 @@ const TABLES: readonly TableCase[] = [
   },
 ];
 
+/** Tables where only some columns can be updated, and user_id isn't one. */
+const OWNER_FIXED = ["accounts", "transactions", "transaction_parts"];
+
 let db: PGlite;
 
 beforeAll(async () => {
   db = await createTestDatabase();
+  await db.exec(insertLinkedRows(OWNER));
+  await db.exec(insertSavingsBalance(OWNER));
+  await db.exec(insertSplitRow(OWNER));
+  await db.exec(insertTrip(OWNER));
+  await db.exec(insertLinkedRows(OTHER));
+  await db.exec(insertSavingsBalance(OTHER));
+  await db.exec(insertTrip(OTHER));
+  await db.exec(insertSplitRow(OTHER));
 }, 60_000);
 
 describe("every table", () => {
@@ -116,6 +179,7 @@ describe("every table", () => {
 });
 
 describe.each(TABLES)("$name", (table) => {
+  const rowsEach = table.rows ?? 1;
   const selectAll = `select user_id from public.${table.name}`;
   const updateAll = `update public.${table.name} set ${table.change}`;
   const deleteAll = `delete from public.${table.name}`;
@@ -138,7 +202,7 @@ describe.each(TABLES)("$name", (table) => {
       const { rows } = await runAs(db, withMfa(OTHER), (tx) =>
         tx.query<{ user_id: string }>(selectAll),
       );
-      expect(rows).toEqual([{ user_id: OTHER.id }]);
+      expect(rows).toEqual(Array(rowsEach).fill({ user_id: OTHER.id }));
     });
 
     it("can't be inserted", async () => {
@@ -147,7 +211,7 @@ describe.each(TABLES)("$name", (table) => {
       ).rejects.toThrow(/row-level security/);
     });
 
-    it("can't be changed", async () => {
+    it.skipIf(table.locked)("can't be changed", async () => {
       const { affectedRows } = await runAs(db, withMfa(OTHER), (tx) =>
         tx.query(`${updateAll} where user_id = '${OWNER.id}'`),
       );
@@ -176,7 +240,7 @@ describe.each(TABLES)("$name", (table) => {
       ).rejects.toThrow(/row-level security/);
     });
 
-    it("changes nothing", async () => {
+    it.skipIf(table.locked)("changes nothing", async () => {
       const { affectedRows } = await runAs(db, passwordOnly(OWNER), (tx) =>
         tx.query(updateAll),
       );
@@ -196,7 +260,7 @@ describe.each(TABLES)("$name", (table) => {
       const { rows } = await runAs(db, withMfa(OWNER), (tx) =>
         tx.query<{ user_id: string }>(selectAll),
       );
-      expect(rows).toEqual([{ user_id: OWNER.id }]);
+      expect(rows).toEqual(Array(rowsEach).fill({ user_id: OWNER.id }));
     });
 
     it("inserts", async () => {
@@ -209,11 +273,17 @@ describe.each(TABLES)("$name", (table) => {
       expect(count).toBeGreaterThan(0);
     });
 
-    it("changes their own row", async () => {
+    it.runIf(table.locked)("can't change a row, and neither can anyone else", async () => {
+      for (const session of [withMfa(OWNER), withMfa(OTHER), passwordOnly(OWNER)]) {
+        await expect(runAs(db, session, (tx) => tx.query(updateAll))).rejects.toThrow(/permission denied/);
+      }
+    });
+
+    it.skipIf(table.locked)("changes their own row", async () => {
       const { affectedRows } = await runAs(db, withMfa(OWNER), (tx) =>
         tx.query(updateAll),
       );
-      expect(affectedRows).toBe(1);
+      expect(affectedRows).toBe(rowsEach);
     });
 
     it("deletes their own row", async () => {
@@ -222,7 +292,7 @@ describe.each(TABLES)("$name", (table) => {
         const { affectedRows } = await tx.query(deleteAll);
         return affectedRows;
       });
-      expect(affected).toBe(1);
+      expect(affected).toBe(rowsEach);
     });
   });
 });
@@ -237,7 +307,8 @@ describe("user_id", () => {
     expect(rows).toEqual([{ user_id: OWNER.id }]);
   });
 
-  it.each(TABLES.filter((table) => table.name !== "transactions"))(
+  // On the others, the owner can't update this column at all.
+  it.each(TABLES.filter(({ name, locked }) => !locked && !OWNER_FIXED.includes(name)))(
     "can't be moved to another user on $name",
     async (table) => {
       await expect(
@@ -247,4 +318,66 @@ describe("user_id", () => {
       ).rejects.toThrow(/row-level security/);
     },
   );
+});
+
+// An import finds an account by these, so a changed one would orphan its rows.
+describe("a stored account", () => {
+  it("can be renamed", async () => {
+    const { rows } = await runAs(db, withMfa(OWNER), (tx) =>
+      tx.query("update public.accounts set name = 'Renamed' returning name"),
+    );
+    expect(rows).toEqual([{ name: "Renamed" }]);
+  });
+
+  it("allows an update of its name, and of no other column", async () => {
+    const { rows } = await db.query<{ column_name: string; allowed: boolean }>(
+      `select column_name,
+              has_column_privilege('authenticated', 'public.accounts', column_name, 'update') as allowed
+       from information_schema.columns
+       where table_schema = 'public' and table_name = 'accounts'`,
+    );
+    expect(rows.length).toBeGreaterThan(1);
+    expect(rows.filter(({ allowed }) => allowed)).toEqual([{ column_name: "name", allowed: true }]);
+  });
+
+  it.each([
+    ["format", "format = 'chase-card'"],
+    ["currency", "currency = 'EUR'"],
+    ["country", "country = 'DE'"],
+    ["savings flag", "is_savings = true"],
+    ["last four digits", "last_four = '9999'"],
+    ["owner", `user_id = '${OTHER.id}'`],
+  ])("keeps its %s", async (_name, change) => {
+    await expect(
+      runAs(db, withMfa(OWNER), (tx) => tx.query(`update public.accounts set ${change}`)),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it("isn't changed by the migrations that hold this, and neither are its rows", { timeout: 30_000 }, async () => {
+    const [renameOnly, hiddenPairs] = [
+      "20261226150000_accounts_rename_only.sql",
+      "20261226150100_hidden_rows_stay_unpaired.sql",
+    ];
+    const older = await createDatabaseBefore(renameOnly);
+    await older.exec(`
+      insert into auth.users (id) values ('${OWNER.id}');
+      insert into public.accounts (id, user_id, name, last_four, format, currency, country)
+        values ('${OWNER.accountId}', '${OWNER.id}', 'Checking', '1111', 'chase-bank', 'USD', 'US');
+      ${insertTransaction(OWNER, "stored", { hidden: "true" })};
+    `);
+    const stored = async () => [
+      (await older.query("select * from public.accounts")).rows,
+      (await older.query("select * from public.transactions")).rows,
+    ];
+    const before = await stored();
+    expect(before.map(({ length }) => length)).toEqual([1, 1]);
+
+    await applyMigration(older, renameOnly);
+    await applyMigration(older, hiddenPairs);
+
+    expect(await stored()).toEqual(before);
+    await expect(
+      runAs(older, withMfa(OWNER), (tx) => tx.query("update public.accounts set currency = 'EUR'")),
+    ).rejects.toThrow(/permission denied/);
+  });
 });

@@ -73,6 +73,10 @@ function DialogFields({
   );
 }
 
+/** For a dialog with too much in it for a phone's margins: it fills the screen there. */
+const fullOnPhone =
+  "max-w-[560px] max-md:top-0 max-md:left-0 max-md:h-dvh max-md:max-h-dvh max-md:w-full max-md:max-w-none max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-none"
+
 function DialogContent({
   className,
   children,
@@ -89,8 +93,16 @@ function DialogContent({
       />
       <DialogPrimitive.Content
         data-slot="dialog-content"
-        onOpenAutoFocus={() => {
+        onOpenAutoFocus={(event) => {
           opener.current = document.activeElement as HTMLElement | null
+
+          // Focus starts on the control marked `data-first-focus`, or on the first
+          // one there is. The dialog still opens at its top.
+          const dialog = event.currentTarget as HTMLElement
+          const first = dialog.querySelector<HTMLElement>("[data-first-focus]")
+          if (first === null) return
+          event.preventDefault()
+          first.focus({ preventScroll: true })
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
@@ -149,4 +161,5 @@ export {
   DialogFields,
   DialogFooter,
   DialogTitle,
+  fullOnPhone,
 }

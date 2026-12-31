@@ -168,6 +168,8 @@ export function screenTables({ months, emptyMonthsAgo, density = 1 }: ScreenTabl
           hidden: n % 13 === 0,
           possible_duplicate: false,
           transfer_pair_id: n % 20 < 2 ? `pair-${Math.floor(n / 20)}` : null,
+          // No row here is split, so the figures are the ones from before splits.
+          parts: [],
         });
       }
     }

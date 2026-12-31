@@ -100,9 +100,9 @@ describe.each<Countries>(["us-and-germany", "us-only"])("round trips, with %s", 
     expect(before).toMatchObject({ rounds: 2, requests: 5 });
     // After: the settings, open rows (five pages, four of them asked for
     // ahead, so up to 4,999 take one round), confirmed rows (three pages, two
-    // of them asked for ahead, so up to 2,999 take one round), accounts,
-    // formats and categories, all at once.
-    expect(after).toMatchObject({ rounds: 1, requests: 12 });
+    // of them asked for ahead, so up to 2,999 take one round), reimbursements,
+    // their links, accounts, formats and categories, all at once.
+    expect(after).toMatchObject({ rounds: 1, requests: 14 });
     expect(after.rowsRead).toBeLessThan(before.rowsRead);
   });
 

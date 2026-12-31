@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Dialog } from "@/components/ui/dialog";
 import { EditRowDialog, EditRowFields, EditRowForm } from "./EditRow";
-import { rowForm, type RowForm } from "./rowEditForm";
+import { editFrom, rowForm, withFormType, type RowForm } from "./rowEditForm";
 import type { TransactionLine } from "./transactionsScreenData";
 
 vi.mock("@/features/auth/requireSession", () => ({
@@ -42,6 +42,9 @@ function line(extra: Partial<TransactionLine> = {}): TransactionLine {
     needsReview: false,
     paired: false,
     pairedWith: null,
+    moneyIn: false,
+    charge: { postedOn: "2026-10-28", amount: { minor: -6418, currency: "USD" } },
+    links: null,
     hidden: false,
     ...extra,
   };
@@ -56,13 +59,31 @@ const PAIRED = line({
   pairedWith: { account: "US Checking", amount: "-$812.40" },
 });
 
+/** Money in, stored as a reimbursement. */
+function reimbursement(extra: Partial<TransactionLine>): TransactionLine {
+  return line({
+    type: "reimbursement",
+    typeLabel: "Reimbursement",
+    categoryId: null,
+    category: null,
+    amount: "$100.00",
+    moneyIn: true,
+    ...extra,
+  });
+}
+
 function fieldsProps(row: TransactionLine, form: RowForm = rowForm(row)) {
   return {
     line: row,
     form,
     categories: CATEGORIES,
     fieldId: "edit",
+    saving: false,
+    unsaved: false,
+    onSplit: () => {},
     onChange: () => {},
+    onChoose: () => {},
+    onLeave: () => {},
   };
 }
 
@@ -178,6 +199,120 @@ describe("the bank's fields", () => {
   });
 });
 
+describe("the linked rows", () => {
+  const other = {
+    title: "SAMPLE OTHER",
+    detail: "Nov 3 · Savings",
+    amount: "$108.00",
+    original: "€100.00",
+    part: "Part used",
+    month: { href: "/transactions?month=2026-11", text: "Show in November 2026" },
+  };
+
+  it("list what paid a payment back, and what counts of it", () => {
+    const html = renderFields(
+      line({ links: { kind: "payment", counted: "$60.00", paidBack: [other] } }),
+    );
+
+    expect(html).toMatch(/<section aria-label="Paid Back"/);
+    for (const text of ["SAMPLE OTHER", "Nov 3 · Savings", ">Counted<", ">$60.00<"]) {
+      expect(html).toContain(text);
+    }
+    expect(html).toMatch(/>\$108\.00<\/div><div[^>]*>€100\.00<\/div><div[^>]*>Part used</);
+    expect(html).toMatch(/<a[^>]*href="\/transactions\?month=2026-11"[^>]*>Show in November 2026</);
+    expect(html).not.toContain("aria-disabled");
+  });
+
+  it("say their link is unavailable while the row saves", () => {
+    const row = line({ links: { kind: "payment", counted: "$60.00", paidBack: [other] } });
+    const html = renderToStaticMarkup(
+      createElement(EditRowFields, { ...fieldsProps(row), saving: true }),
+    );
+
+    const [link] = html.match(/<a[^>]*>Show in November 2026</) ?? [];
+    expect(link).toContain('aria-disabled="true"');
+  });
+
+  it("list what a reimbursement pays back, with the part it uses", () => {
+    const html = renderFields(
+      reimbursement({
+        links: {
+          kind: "reimbursement",
+          paysBack: [{ ...other, amount: "-$200.00", part: "Part $100.00", month: null }],
+          leftOver: null,
+          notes: [],
+        },
+      }),
+    );
+
+    expect(html).toMatch(/<section aria-label="Pays Back"/);
+    expect(html).toContain("-$200.00");
+    expect(html).toContain("Part $100.00");
+    expect(html).toContain("Nothing left over.");
+    expect(html).toContain(">Change Payment...</button>");
+    expect(html).not.toMatch(/Show in|Not saved yet/);
+  });
+
+  it("say what's left over, which isn't income on a row that will be hidden", () => {
+    const row = reimbursement({
+      links: { kind: "reimbursement", paysBack: [other], leftOver: "$40.00", notes: [] },
+    });
+    const html = renderFields(row);
+
+    expect(html).toContain("$40.00 left over, counted as income.");
+    expect(html).not.toContain("Nothing left over.");
+    expect(renderFields(row, { ...rowForm(row), hidden: true })).toContain("$40.00 left over.");
+  });
+
+  it("aren't there on a row that's neither", () => {
+    expect(renderFields(line())).not.toMatch(/Paid Back|Pays Back/);
+  });
+
+  describe("of money in that's being made a reimbursement", () => {
+    const income = reimbursement({ type: "income", typeLabel: "Income", links: null });
+    const form = withFormType(rowForm(income), "reimbursement", income);
+    const NONE = "No payment chosen yet. This row counts as income until you choose one.";
+
+    it("ask for its payment", () => {
+      const html = renderFields(income, form);
+
+      expect(html).toMatch(/<section aria-label="Pays Back"/);
+      expect(html).toContain(NONE);
+      expect(html).toContain(">Choose Payment...</button>");
+      expect(renderFields(income)).not.toContain("Pays Back");
+    });
+
+    it("list what was chosen, and say it isn't stored yet", () => {
+      const payments = {
+        choice: { selected: ["dinner"], typed: {} },
+        links: [],
+        lines: [{ ...other, title: "SAMPLE DINNER", month: null }],
+        leftOver: null,
+      };
+      const html = renderFields(income, { ...form, payments });
+
+      expect(html).toContain("SAMPLE DINNER");
+      expect(html).toContain("Nothing left over. Not saved yet.");
+      expect(html).toContain(">Change Payment...</button>");
+    });
+
+    it("can be chosen for a hidden row too, which counts as no income", () => {
+      const html = renderFields({ ...income, hidden: true }, { ...form, hidden: true });
+
+      expect(html).toMatch(/<button(?![^>]*disabled="")[^>]*>Choose Payment\.\.\.</);
+      expect(html).toContain("No payment chosen yet.");
+      expect(html).not.toContain("counts as income");
+    });
+
+    it("say which stored link the save removes", () => {
+      const dropped = "is hidden, paid back in full or no longer Spending. Saving removes that link.";
+
+      expect(renderFields({ ...income, unfitPayments: 1 }, form)).toContain(dropped);
+      expect(renderFields(income, form)).not.toContain(dropped);
+    });
+  });
+});
+
 describe("the editable fields", () => {
   it("offer Label, capped at 100 characters", () => {
     const html = renderFields(line());
@@ -198,7 +333,44 @@ describe("the editable fields", () => {
     expect(html).toContain('value="Corner shop"');
   });
 
-  it("offer every type and No Type", () => {
+  it("don't offer Reimbursement on money out", () => {
+    expect(renderFields(line())).not.toContain("Reimbursement");
+  });
+
+  describe("on a stored reimbursement", () => {
+    const row = line({
+      type: "reimbursement",
+      typeLabel: "Reimbursement",
+      categoryId: null,
+      category: null,
+    });
+    const chosen = (html: string) => html.match(/<option[^>]*selected=""[^>]*>([^<]*)</)?.[1];
+
+    it("show its type, not No Type", () => {
+      expect(chosen(renderFields(row))).toBe("Reimbursement");
+    });
+
+    it("keep its type to go back to, and going back saves nothing", () => {
+      const changed = withFormType(rowForm(row), "spending");
+      expect(renderFields(row, changed)).toContain(">Reimbursement</option>");
+
+      const onChange = vi.fn();
+      const fields = EditRowFields({ ...fieldsProps(row, changed), onChange });
+      controlById(fields, "edit-type")?.props.onChange({ target: { value: "reimbursement" } });
+      const [[back]] = onChange.mock.calls as [[RowForm]];
+
+      expect(chosen(renderFields(row, back))).toBe("Reimbursement");
+      expect(editFrom(rowForm(row), back)).toEqual({});
+    });
+
+    it("still show it when the row behind the form has changed since", () => {
+      const now = line({ type: "income", typeLabel: "Income", categoryId: null, category: null });
+
+      expect(chosen(renderFields(now, rowForm(row)))).toBe("Reimbursement");
+    });
+  });
+
+  it("offer every other type and No Type", () => {
     const html = renderFields(line());
 
     for (const option of [

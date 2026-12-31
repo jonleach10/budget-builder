@@ -96,7 +96,11 @@ function MonthSummary({ screen }: { screen: ReadyOverview }) {
       </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
-        <Tile label="Income" value={screen.income} />
+        <Tile
+          label="Income"
+          value={screen.income}
+          hint={screen.incomeHint ?? undefined}
+        />
         <Tile
           label="Net Saved"
           value={screen.netSaved}

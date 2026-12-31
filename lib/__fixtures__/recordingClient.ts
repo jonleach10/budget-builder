@@ -44,6 +44,17 @@ function compare(a: unknown, b: unknown): number {
 }
 
 /**
+ * The names a reply gives its columns. A joined row, `name:table!key(columns)`,
+ * comes back under its name, so a table in memory holds it there.
+ */
+function namesIn(list: string): string[] {
+  return list
+    .replace(/\([^)]*\)/g, "")
+    .split(",")
+    .map((column) => column.trim().split(":")[0]);
+}
+
+/**
  * Answers reads the way Supabase's API does, from tables in memory: no reply
  * holds more than the server limit, a reply holds only the columns asked for,
  * and a column the table doesn't have fails the request. Each request answers
@@ -104,6 +115,14 @@ export function recordingClient(tables: Tables, options: RecordingOptions = {}) 
         keep(column, "in", `(${list.join(",")})`, (field) =>
           list.includes(field),
         ),
+      /** Takes `column.eq.value` alone, the one form the reads tested with it send. */
+      or(list: string) {
+        const wanted = list.split(",").map((filter) => filter.split(".eq."));
+        for (const [column] of wanted) check(column);
+        filters.push(`or=(${list})`);
+        tests.push((row) => wanted.some(([column, value]) => row[column] === value));
+        return builder;
+      },
       order(column: string, orderOptions: { ascending?: boolean } = {}) {
         check(column);
         orders.push({ column, ascending: orderOptions.ascending ?? true });
@@ -128,8 +147,7 @@ export function recordingClient(tables: Tables, options: RecordingOptions = {}) 
         onFailed: (reason: unknown) => unknown,
       ) {
         const wave = answeredWave + 1;
-        const picked =
-          columns === "*" ? null : columns.split(",").map((name) => name.trim());
+        const picked = columns === "*" ? null : namesIn(columns);
         for (const column of picked ?? []) check(column);
 
         const failed =

@@ -1,5 +1,6 @@
 import { convertMoney } from "@/features/fx/convertMoney";
 import { findRate, type RatesByDate } from "@/features/fx/findRate";
+import { leftOverIncome } from "@/features/reimbursements/countedAmounts";
 import { sumMinor, type Money } from "@/lib/money";
 import { currencyFor, type Country } from "./budget";
 import { combineComparisons } from "./combineComparisons";
@@ -41,13 +42,21 @@ export function viewCurrency(view: BudgetView): string {
   return currencyFor(countryOf(view) ?? "US");
 }
 
-/** The row's own amount, or the amount locked at import for Combined. */
-export function amountInView(row: LedgerRow, view: BudgetView): Money {
-  const amount = view === "combined" ? row.base : row.amount;
+function checked(amount: Money, view: BudgetView): Money {
   if (amount.currency !== viewCurrency(view)) {
     throw new BudgetError("entry-currency-mismatch");
   }
   return amount;
+}
+
+/** The bank's amount, for showing a row: its own, or for Combined the one locked at import. */
+export function bankAmountInView(row: LedgerRow, view: BudgetView): Money {
+  return checked(view === "combined" ? row.base : row.amount, view);
+}
+
+/** What the row adds to the view's totals. */
+export function countedInView(row: LedgerRow, view: BudgetView): Money {
+  return checked(view === "combined" ? row.countedBase : row.counted, view);
 }
 
 function compareCountry(
@@ -61,7 +70,7 @@ function compareCountry(
   );
 }
 
-/** Each row keeps the USD amount its own rate gave it at import. */
+/** Each row counts in USD at its own locked rate. */
 function germanySpentUsd(
   ledger: readonly LedgerRow[],
   month: string,
@@ -73,7 +82,7 @@ function germanySpentUsd(
     if (monthOf(row) !== month) continue;
 
     const values = outflows.get(category) ?? [];
-    values.push(-amountInView(row, "combined").minor);
+    values.push(-countedInView(row, "combined").minor);
     outflows.set(category, values);
   }
   return new Map(
@@ -113,9 +122,29 @@ export function compareView(
 
 export type MonthFlows = { income: number; spending: number; saved: number };
 
+/** What no payment uses of the month's reimbursements, which the month's income includes. */
+export function leftOverInView(
+  ledger: readonly LedgerRow[],
+  view: BudgetView,
+  month: string,
+): number {
+  // The ledger has no hidden rows, because toLedger left them out.
+  const reimbursements = ledger
+    .filter((row) => row.type === "reimbursement" && inView(row, view))
+    .map((row) => ({ ...row, hidden: false }));
+  return leftOverIncome(
+    reimbursements,
+    month,
+    view === "combined"
+      ? { amounts: "usd" }
+      : { amounts: "own", currency: viewCurrency(view) },
+  ).minor;
+}
+
 /**
  * Rows with no type stay out. Spending and saved count money out as positive,
  * so a refund lowers spending and money taken back out of savings lowers saved.
+ * Income includes what no payment uses of the month's reimbursements.
  */
 export function monthFlows(
   ledger: readonly LedgerRow[],
@@ -129,13 +158,13 @@ export function monthFlows(
   for (const row of ledger) {
     if (!inView(row, view) || monthOf(row) !== month) continue;
 
-    if (row.type === "income") income.push(amountInView(row, view).minor);
-    if (row.type === "spending") spending.push(-amountInView(row, view).minor);
-    if (row.type === "saved") saved.push(-amountInView(row, view).minor);
+    if (row.type === "income") income.push(countedInView(row, view).minor);
+    if (row.type === "spending") spending.push(-countedInView(row, view).minor);
+    if (row.type === "saved") saved.push(-countedInView(row, view).minor);
   }
 
   return {
-    income: sumMinor(income),
+    income: sumMinor([...income, leftOverInView(ledger, view, month)]),
     spending: sumMinor(spending),
     saved: sumMinor(saved),
   };

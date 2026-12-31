@@ -24,10 +24,13 @@ import type {
   ConfirmedRow,
   StoredTransaction,
 } from "@/features/import/storedTransactions";
+import { isWaiting } from "@/features/reimbursements/countedAmounts";
+import type { NamedLink } from "@/features/reimbursements/readLinks";
 import {
   buildTransactionsScreen,
   type TransactionLine,
 } from "@/features/transactions/transactionsScreenData";
+import { splitShopsIn } from "@/features/splits/splitShops";
 import { formatMoney, sumMinor } from "@/lib/money";
 
 /** A category the owner can confirm with one tap. It's never stored by itself. */
@@ -70,6 +73,13 @@ export type TransferMatch = {
   picked: string[];
 };
 
+export type WaitingReimbursements = {
+  /** Newest first. */
+  rows: TransactionLine[];
+  /** The rows' USD amounts added up, which count as Income meanwhile. Null with no rows. */
+  total: string | null;
+};
+
 export type InboxEmpty = {
   kind: "done" | "nothing-imported";
   title: string;
@@ -88,6 +98,8 @@ export type ReviewInbox = {
   transfers: TransferMatch[];
   /** Rows flagged at import as a repeat in one file, not hidden. Newest first. */
   duplicates: TransactionLine[];
+  /** Reimbursements with no payment that counts. They don't need review, so `left` leaves them out. */
+  waiting: WaitingReimbursements;
   categories: { id: string; name: string }[];
   empty: InboxEmpty | null;
 };
@@ -98,8 +110,14 @@ export type ReviewSource = {
    * or a possible duplicate. Any other row may be here too and changes nothing.
    */
   rows: readonly StoredTransaction[];
-  /** Every row whose category the owner confirmed, so past categories learn from all of them. */
+  /** Every row whose category the owner confirmed, and every one they split, for past categories to learn from. */
   confirmed: readonly ConfirmedRow[];
+  /**
+   * Every reimbursement that isn't hidden, and every link. Only the screen needs
+   * them, so a rule's sort and an accept's offer leave both empty.
+   */
+  reimbursements: readonly StoredTransaction[];
+  links: readonly NamedLink[];
   /** Whether any row is stored, so an empty inbox can tell done from nothing imported. */
   anyStored: boolean;
   accounts: readonly AccountRow[];
@@ -111,13 +129,19 @@ export type ReviewSource = {
 };
 
 /** The source with every stored row in `rows`, as a full read or a test gives it. */
-export function reviewSourceFromAllRows(
-  source: Omit<ReviewSource, "confirmed" | "anyStored">,
-): ReviewSource {
+export function reviewSourceFromAllRows({
+  links = [],
+  ...source
+}: Omit<ReviewSource, "confirmed" | "anyStored" | "reimbursements" | "links"> &
+  Partial<Pick<ReviewSource, "links">>): ReviewSource {
   return {
     ...source,
+    links,
+    reimbursements: source.rows.filter(
+      ({ type, hidden }) => type === "reimbursement" && !hidden,
+    ),
     confirmed: source.rows.filter(
-      ({ categorySource }) => categorySource === "manual",
+      ({ categorySource, type }) => categorySource === "manual" || type === "split",
     ),
     anyStored: source.rows.length > 0,
   };
@@ -216,6 +240,8 @@ function largestFirst(a: MerchantGroup, b: MerchantGroup): number {
 export function buildReviewInbox({
   rows,
   confirmed,
+  reimbursements,
+  links,
   anyStored,
   accounts,
   pairingAccounts,
@@ -275,10 +301,13 @@ export function buildReviewInbox({
   const duplicates = rows
     .filter((stored) => stored.possibleDuplicate && !stored.hidden)
     .sort(byNewest);
+  const waiting = reimbursements.filter((stored) => isWaiting(stored, links)).sort(byNewest);
+  const splitShops = splitShopsIn(confirmed);
   // A match can hold a stored transfer row that isn't in review.
-  const shown = [...new Set([...inReview, ...candidates, ...duplicates])];
+  const shown = [...new Set([...inReview, ...candidates, ...duplicates, ...waiting])];
   const linesById = new Map(
-    buildTransactionsScreen({ rows: shown, accounts, categories }).lines.map(
+    // A payment in review can be paid back already, which its Edit Row has to say.
+    buildTransactionsScreen({ rows: shown, links, accounts, categories, splitShops }).lines.map(
       (line) => [line.id, line],
     ),
   );
@@ -370,8 +399,12 @@ export function buildReviewInbox({
     noMerchant,
     transfers,
     duplicates: duplicates.map(lineOf),
+    waiting: {
+      rows: waiting.map(lineOf),
+      total: waiting.length === 0 ? null : totalOf(waiting),
+    },
     categories: categories.map(({ id, name }) => ({ id, name })),
-    empty: emptyState(left + duplicates.length, anyStored),
+    empty: emptyState(left + duplicates.length + waiting.length, anyStored),
   };
 }
 
@@ -384,10 +417,11 @@ export function confirmedHistory(
     transaction: row,
     category: nameOf(row.categoryId),
     source: "manual",
+    isSplit: row.type === "split",
   }));
 }
 
-/** `open` is every row the inbox still shows, including possible duplicates. */
+/** `open` is every row the inbox still shows, possible duplicates and waiting reimbursements too. */
 function emptyState(open: number, anyStored: boolean): InboxEmpty | null {
   if (open > 0) return null;
   if (!anyStored) {

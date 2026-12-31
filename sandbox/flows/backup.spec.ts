@@ -15,13 +15,26 @@ import {
 /** Every table the backup holds, each as one CSV beside data.json. */
 const TABLES = [
   "accounts",
+  "savings_balances",
   "categories",
+  "trips",
+  "trip_categories",
   "transactions",
+  "reimbursement_links",
+  "transaction_parts",
   "rules",
   "budget_amounts",
   "fx_rates",
   "settings",
 ] as const;
+
+/** The seed has no entered balance, trip or split yet. */
+const EMPTY_TABLES: readonly string[] = [
+  "savings_balances",
+  "trips",
+  "trip_categories",
+  "transaction_parts",
+];
 
 /** The seed's merchants, US and German, so a match is bank text. */
 const BANK_TEXT = /SAMPLE|Muster|Beispiel/;
@@ -71,8 +84,13 @@ async function filesIn(download: Download): Promise<Record<string, string>> {
   );
 }
 
+/** The page can say a backup is made just before the browser announces its file. */
+async function oneDownload(downloads: Download[]): Promise<void> {
+  await expect.poll(() => downloads.length).toBe(1);
+}
+
 function csvRows(text: string): Record<string, string>[] {
-  return Papa.parse<Record<string, string>>(text, { header: true }).data;
+  return Papa.parse<Record<string, string>>(text, { header: true, skipEmptyLines: true }).data;
 }
 
 /** Asks the database itself how many rows a table has, as the same session. */
@@ -125,7 +143,7 @@ for (const width of WIDTHS) {
       await expectNoSidewaysScroll(page);
       await picture(page, shotName("set-06-done", width), true);
 
-      expect(downloads).toHaveLength(1);
+      await oneDownload(downloads);
       expect(downloads[0].suggestedFilename()).toMatch(
         /^budget-builder-backup-\d{4}-\d{2}-\d{2}-\d{4}-utc\.zip$/,
       );
@@ -136,11 +154,11 @@ for (const width of WIDTHS) {
 
       const data = JSON.parse(files["data.json"]) as Data;
       const reads = requests.filter((request) => request.url().includes("/rest/v1/"));
-      expect(data.formatVersion).toBe(1);
+      expect(data.formatVersion).toBe(6);
       expect(Object.keys(data.rows).sort()).toEqual([...TABLES].sort());
       for (const table of TABLES) {
         const stored = await countStored(page, reads[0], table);
-        expect(stored, table).toBeGreaterThan(0);
+        if (!EMPTY_TABLES.includes(table)) expect(stored, table).toBeGreaterThan(0);
         expect(data.rows[table].length, table).toBe(stored);
         expect(data.counts[table], table).toBe(stored);
         expect(csvRows(files[`${table}.csv`]).length, table).toBe(stored);
@@ -211,7 +229,7 @@ for (const width of WIDTHS) {
       await page.unroute("**/rest/v1/transactions*");
       await section.getByRole("button", { name: "Back Up" }).click();
       await expect(notice(page)).toContainText("Backup made.");
-      expect(downloads).toHaveLength(1);
+      await oneDownload(downloads);
     });
 
     test("a change in another tab during a backup gives no file, and trying again holds the change", async ({
@@ -262,7 +280,7 @@ for (const width of WIDTHS) {
         await section.getByRole("button", { name: "Back Up" }).click();
         await expect(notice(page)).toContainText("Backup made.");
         await expect(notice(page)).toBeInViewport({ ratio: 1 });
-        expect(downloads).toHaveLength(1);
+        await oneDownload(downloads);
         const data = JSON.parse((await filesIn(downloads[0]))["data.json"]) as Data;
         const positionOf = (name: string) =>
           Number(data.rows.categories.find((row) => row.name === name)?.position);
@@ -316,7 +334,7 @@ for (const width of WIDTHS) {
       await page.unroute("**/rest/v1/settings*");
       await button.click();
       await expect(notice(page)).toContainText("Backup made.");
-      expect(downloads).toHaveLength(1);
+      await oneDownload(downloads);
     });
   });
 }

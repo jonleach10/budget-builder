@@ -742,12 +742,15 @@ describe("undoRuleSort", () => {
     expect(stored.rules()).toHaveLength(1);
   });
 
-  it("refuses a token that isn't one, without writing", async () => {
+  it.each([
+    ["an ID that isn't text", { fromNoType: [42] }],
+    ["a type no rule gives", { type: "reimbursement", categoryId: null }],
+  ])("refuses a token with %s, without writing", async (_name, wrong) => {
     const stored = world([row({ id: "a" })]);
 
     const notice = await undoRuleSort(
       stored.deps(),
-      { ...undoFor(), fromNoType: [42] } as unknown as SortUndo,
+      { ...undoFor(), ...wrong } as unknown as SortUndo,
     );
 
     expect(notice.text).toBe("Nothing was undone. Try again.");

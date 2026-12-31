@@ -15,6 +15,7 @@ import {
 import { needsReview } from "@/features/categorize/needsReview";
 import { merchantKey } from "@/features/categorize/pastCategories";
 import { countsAgainstBudget } from "@/features/categorize/transactionType";
+import type { ReimbursementLink } from "@/features/reimbursements/countedAmounts";
 import { transactionsHref } from "@/features/transactions/transactionsParams";
 import { formatMoney, sumMinor } from "@/lib/money";
 import { layoutDonut, type DonutLayout, type SliceColor } from "./donutLayout";
@@ -61,6 +62,8 @@ export type AccountSource = {
    * the months `rowMonths` names, and hidden ones may be left out.
    */
   rows: readonly AccountTransactionRow[];
+  /** Every account's, as the money back can be on another one. */
+  links: readonly ReimbursementLink[];
   /**
    * The first and last months the account has rows in, hidden ones too, or null
    * if it has none. Needed when `rows` holds only some months; left out, it's
@@ -299,12 +302,12 @@ function spendingByCategory(
   );
 }
 
-/** Money out of the account as a positive amount, checked against its currency. */
+/** What counts of the money out, as a positive amount, checked against the account's currency. */
 function outflow(row: LedgerRow, currency: string): number {
-  if (row.amount.currency !== currency) {
+  if (row.counted.currency !== currency) {
     throw new BudgetError("entry-currency-mismatch");
   }
-  return -row.amount.minor;
+  return -row.counted.minor;
 }
 
 /**
@@ -327,6 +330,8 @@ const NO_MERCHANT = "No Merchant";
 type MerchantGroup = {
   key: string;
   outflows: number[];
+  /** Its bank rows by ID, because the parts of a split one are one visit. */
+  visits: Set<string>;
   /** The latest row so far, which names the merchant. */
   latest: LedgerRow;
 };
@@ -338,8 +343,9 @@ function isLater(row: LedgerRow, than: LedgerRow): boolean {
 
 /**
  * The period's decided Spending grouped by merchant key, which is worked out from
- * the stored fields and never stored. Each row is a visit, refunds too, and rows
- * with no key are grouped as No Merchant, which ranks like any merchant. Only a
+ * the stored fields and never stored. Each bank row is a visit, refunds too, and a
+ * split one is a single visit whose Spending parts add up here. Rows with no key
+ * are grouped as No Merchant, which ranks like any merchant. Only a
  * merchant with Spending above zero is listed, as only those get a slice.
  */
 function topMerchants(
@@ -352,18 +358,19 @@ function topMerchants(
   for (const row of spending) {
     const merchant = keysById.get(row.id);
     const key = merchant === undefined ? "no-merchant" : `merchant:${merchant}`;
-    const group = groups.get(key) ?? { key, outflows: [], latest: row };
+    const group = groups.get(key) ?? { key, outflows: [], visits: new Set(), latest: row };
     group.outflows.push(outflow(row, currency));
+    group.visits.add(row.id);
     if (isLater(row, group.latest)) group.latest = row;
     groups.set(key, group);
   }
 
   const ranked = [...groups.values()]
-    .map(({ key, outflows, latest }) => ({
+    .map(({ key, outflows, visits, latest }) => ({
       key,
       noMerchant: key === "no-merchant",
       name: key === "no-merchant" ? NO_MERCHANT : latest.description,
-      visits: outflows.length,
+      visits: visits.size,
       total: sumMinor(outflows),
     }))
     .filter(({ total }) => total > 0)
@@ -414,12 +421,9 @@ function spendingByMonth(
   const outflows = new Map<string, number[]>();
   for (const row of ledger) {
     if (!countsAsSpending(row)) continue;
-    if (row.amount.currency !== currency) {
-      throw new BudgetError("entry-currency-mismatch");
-    }
     const month = row.postedOn.slice(0, 7);
     const values = outflows.get(month) ?? [];
-    values.push(-row.amount.minor);
+    values.push(outflow(row, currency));
     outflows.set(month, values);
   }
   return new Map([...outflows].map(([month, values]) => [month, sumMinor(values)]));
@@ -494,6 +498,7 @@ export function buildAccountScreen({
   accounts,
   accountId,
   rows,
+  links,
   span: givenSpan,
   categories,
   period,
@@ -529,7 +534,7 @@ export function buildAccountScreen({
   const lit = litShortcut(range, span, period, today);
   const showChange = lit !== "all-months";
 
-  const ledger = toLedger(accountRows, accounts, categories);
+  const ledger = toLedger(accountRows, accounts, categories, links);
   const inPeriod = ledger.filter((row) => inRange(row.postedOn, range));
   const waiting = inPeriod.filter(waitsForReview).length;
   // Hidden rows are out of every total, so they don't count as decided here.

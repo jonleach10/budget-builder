@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Globe, Landmark, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AuthError } from "@/features/auth/AuthCard";
+import { FieldError } from "@/components/ui/notice";
 import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/utils";
 import type { Countries } from "./countries";
@@ -89,7 +89,7 @@ export function CountriesSetupForm() {
           );
         })}
       </fieldset>
-      <AuthError message={message} />
+      <FieldError message={message} />
       <Button
         type="submit"
         className="w-full"

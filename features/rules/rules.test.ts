@@ -236,8 +236,9 @@ describe("validateRule", () => {
     });
   });
 
-  it("refuses an unknown type", () => {
-    expect(validateRule({ ...VALID, type: "gift" })).toEqual({
+  // The database refuses a rule that gives Reimbursement too.
+  it.each(["gift", "reimbursement"])("refuses the type %j", (type) => {
+    expect(validateRule({ ...VALID, type })).toEqual({
       ok: false,
       message: "Select a type.",
     });

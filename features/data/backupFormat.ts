@@ -5,7 +5,7 @@
  */
 
 /** Raise this with any change to what the file holds, a new table or column included. */
-export const BACKUP_FORMAT_VERSION = 1;
+export const BACKUP_FORMAT_VERSION = 6;
 
 /** The exact copy's name inside the zip. */
 export const BACKUP_DATA_FILE = "data.json";
@@ -48,8 +48,26 @@ export const BACKUP_TABLES = [
     order: ["id"],
   },
   {
+    name: "savings_balances",
+    columns: ["id", "user_id", "account_id", "balance_on", "amount_minor", "currency"],
+    generated: [],
+    order: ["id"],
+  },
+  {
     name: "categories",
     columns: ["id", "user_id", "name", "position"],
+    generated: [],
+    order: ["id"],
+  },
+  {
+    name: "trips",
+    columns: ["id", "user_id", "name", "created_at"],
+    generated: [],
+    order: ["id"],
+  },
+  {
+    name: "trip_categories",
+    columns: ["id", "user_id", "trip_id", "name", "position", "planned_minor", "currency"],
     generated: [],
     order: ["id"],
   },
@@ -87,9 +105,43 @@ export const BACKUP_TABLES = [
       "possible_duplicate",
       "transfer_pair_id",
       "created_at",
+      "trip_id",
+      "trip_category_id",
     ],
     generated: [],
     order: ["posted_on", "id"],
+  },
+  {
+    name: "reimbursement_links",
+    columns: [
+      "user_id",
+      "reimbursement_id",
+      "payment_id",
+      "amount_minor",
+      "currency",
+      "counted_minor",
+      "counted_currency",
+    ],
+    generated: [],
+    order: ["reimbursement_id", "payment_id"],
+  },
+  {
+    name: "transaction_parts",
+    columns: [
+      "id",
+      "user_id",
+      "transaction_id",
+      "position",
+      "amount_minor",
+      "currency",
+      "type",
+      "category_id",
+      "note",
+      "trip_id",
+      "trip_category_id",
+    ],
+    generated: [],
+    order: ["id"],
   },
   {
     name: "rules",
@@ -111,7 +163,13 @@ export const BACKUP_TABLES = [
   },
   {
     name: "settings",
-    columns: ["user_id", "base_currency", "countries"],
+    columns: [
+      "user_id",
+      "base_currency",
+      "countries",
+      "backup_attempted_at",
+      "backup_succeeded_at",
+    ],
     generated: [],
     order: ["user_id"],
   },

@@ -131,6 +131,7 @@ function pickerOf(accounts: readonly AccountRow[], selected: string): AccountPic
     accounts,
     accountId: selected,
     rows: [],
+    links: [],
     categories: [],
     period: shortcutPeriod("last-3-months", "2026-11-08"),
     today: "2026-11-08",

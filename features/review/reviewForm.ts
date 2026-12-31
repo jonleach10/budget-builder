@@ -1,3 +1,4 @@
+import type { NoticeMessage } from "@/components/ui/notice";
 import type { TransactionType } from "@/features/categorize/transactionType";
 import { cleanLabel, type RowEdit } from "@/features/transactions/rowEdits";
 import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
@@ -53,6 +54,30 @@ export function showsUse(
     decision.type === "spending" &&
     decision.categoryId !== suggestion.categoryId
   );
+}
+
+/** A refused save, and the row it was for. */
+export type RefusedSave = { id: string; message: NoticeMessage };
+
+/** Names the row by its bank text, because its card can be gone when this shows. */
+export function refusedSave(line: TransactionLine, text: string): RefusedSave {
+  const bankText = line.bankText ?? line.title;
+  return {
+    id: line.id,
+    message: { tone: "error", text, ...(bankText === "" ? {} : { lead: bankText }) },
+  };
+}
+
+/**
+ * What the page says about a refused save whose card has left the list, such as a
+ * row that was split in another tab. While the card is there, it says so itself.
+ */
+export function noticeForGone(
+  refused: RefusedSave | null,
+  rows: readonly { line: { id: string } }[],
+): NoticeMessage | null {
+  if (refused === null || rows.some(({ line }) => line.id === refused.id)) return null;
+  return refused.message;
 }
 
 export type NoMerchantForm = Decision & { label: string };

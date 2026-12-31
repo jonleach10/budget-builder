@@ -3,6 +3,7 @@ import {
   asksForReload,
   isOutOfStep,
   markOutOfStep,
+  messageForRead,
   NO_ANSWER,
   RELOAD_FIRST,
 } from "./outOfStep";
@@ -86,6 +87,15 @@ describe("asksForReload", () => {
     expect(asksForReload(NO_ANSWER.message)).toBe(true);
     expect(asksForReload(RELOAD_FIRST.message)).toBe(true);
     expect(asksForReload("The rule wasn't saved. Try again.")).toBe(false);
+  });
+
+  it("is true for a read with no answer, which claims nothing about a change", () => {
+    for (const { message } of [NO_ANSWER, RELOAD_FIRST]) {
+      const shown = messageForRead(message);
+      expect(asksForReload(shown)).toBe(true);
+      expect(shown).not.toMatch(/change|saved/);
+    }
+    expect(messageForRead("The payments can't be loaded.")).toBe("The payments can't be loaded.");
   });
 
   it("never says a change that wasn't sent may be saved", () => {

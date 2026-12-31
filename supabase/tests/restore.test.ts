@@ -12,7 +12,11 @@ import { apiReads } from "./apiReads";
 import {
   createEmptyDatabase,
   createTestDatabase,
+  insertLinkedRows,
+  insertSavingsBalance,
+  insertSplitRow,
   insertTransaction,
+  insertTrip,
   OWNER,
   withMfa,
   type TestUser,
@@ -146,6 +150,10 @@ beforeAll(async () => {
       created_at: "'2026-10-02T03:04:05.123456Z'",
     })};
     ${insertTransaction(OWNER, "hidden-row", { hidden: "true", note: "'Not ours'" })};
+    ${insertLinkedRows(OWNER)};
+    ${insertSavingsBalance(OWNER)};
+    ${insertSplitRow(OWNER)};
+    ${insertTrip(OWNER)};
     ${insertTransaction(OWNER, "pair-out", { type: "'transfer'", transfer_pair_id: `'${PAIR}'` })};
     ${insertTransaction(OWNER, "pair-in", { type: "'transfer'", transfer_pair_id: `'${PAIR}'` })};
     insert into public.transactions (
@@ -154,7 +162,7 @@ beforeAll(async () => {
     )
     select '${OWNER.id}', '${OWNER.accountId}', 'many-' || row, date '2025-01-01' + row, row, 'USD',
       'SYNTHETIC SHOP', row, 'USD', '1'
-    from generate_series(1, ${ROW_COUNT - 5}) as row;
+    from generate_series(1, ${ROW_COUNT - 10}) as row;
     update public.settings set countries = 'us-and-germany' where user_id = '${OWNER.id}';
   `);
   data = await backUp(source, OWNER);

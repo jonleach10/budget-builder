@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { unlinked } from "./__fixtures__/unlinked";
 import { BudgetError } from "./errors";
 import type {
   BudgetAmountRow,
@@ -19,7 +20,7 @@ const CATEGORIES: CategoryRow[] = [
 ];
 
 function usRow(extra: Partial<LedgerRow> = {}): LedgerRow {
-  return {
+  return unlinked({
     id: "us1",
     postedOn: "2026-03-04",
     country: "US",
@@ -31,11 +32,11 @@ function usRow(extra: Partial<LedgerRow> = {}): LedgerRow {
     type: "spending",
     category: "Groceries",
     ...extra,
-  };
+  });
 }
 
 function germanRow(extra: Partial<LedgerRow> = {}): LedgerRow {
-  return {
+  return unlinked({
     id: "de1",
     postedOn: "2026-03-12",
     country: "DE",
@@ -47,7 +48,7 @@ function germanRow(extra: Partial<LedgerRow> = {}): LedgerRow {
     type: "spending",
     category: "Groceries",
     ...extra,
-  };
+  });
 }
 
 const AMOUNTS: BudgetAmountRow[] = [

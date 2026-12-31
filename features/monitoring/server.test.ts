@@ -3,7 +3,9 @@ import type { AddressInfo } from "node:net";
 import * as Sentry from "@sentry/nextjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BudgetError } from "@/features/budget/errors";
+import { DatabaseError } from "@/lib/databaseError";
 import { fakeSender, linesOf, PLANTED, PLANTED_MESSAGE, PLANTED_PATH, plantedError } from "./__fixtures__/plantedError";
+import { withoutTimes } from "./__fixtures__/withoutTimes";
 import { reportRequestError, startServerReports } from "./server";
 
 /**
@@ -151,6 +153,18 @@ describe("a server crash", () => {
     });
   });
 
+  // The layout and its page share one settings read, so Next passes on its failure for each.
+  it("is sent once when the layout and the page fail on the same read", async () => {
+    start();
+    const failure = new DatabaseError("read-settings");
+    crash(failure, "/(app)/budget/page");
+    crash(failure, "/(app)/budget/page");
+
+    const bodies = await sent();
+    expect(bodies).toHaveLength(1);
+    expect(linesOf(bodies[0])[2]).toMatchObject({ tags: { code: "read-settings" }, transaction: "/budget" });
+  });
+
   it.each([
     ["text", PLANTED_MESSAGE],
     ["an object", { description: "SAMPLE REWE", amount: "12.50" }],
@@ -162,7 +176,7 @@ describe("a server crash", () => {
     const [body] = await sent();
     expect(linesOf(body)[2]).toMatchObject({ exception: { values: [{ type: "Error" }] } });
     expect(body).not.toContain("SAMPLE");
-    expect(body).not.toContain("12.50");
+    expect(withoutTimes(body)).not.toContain("12.50");
   });
 
   it("scrubs the SDK's report of its own failure, which skips beforeSend", async () => {
@@ -181,7 +195,7 @@ describe("a server crash", () => {
       transaction: "other",
       exception: { values: [{ type: "TypeError" }] },
     });
-    for (const value of ["SAMPLE", "Musterfrau", "12.50"]) expect(bodies[0]).not.toContain(value);
+    for (const value of ["SAMPLE", "Musterfrau", "12.50"]) expect(withoutTimes(bodies[0])).not.toContain(value);
   });
 
   // The SDK's parser reads "(error: x)" as x, which joins the two halves of a

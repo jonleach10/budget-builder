@@ -147,10 +147,10 @@ Run this part during go-live (#72), straight after the deploy steps create the V
 - **Pass:** no deployments listed.
 - **On a fail:** delete each preview deployment from its menu, then check that `vercel.json` on `main` still turns off every branch except `main` (#71). If it does, file a fix ticket that blocks #72.
 
-### G4. Only public keys on Vercel
+### G4. Only the expected variables on Vercel
 
 - **Where:** Vercel project, Settings, then **Environment Variables**. Read the names only. Don't reveal any value.
-- **Pass:** the only names are `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and the Sentry names in the deploy steps (#78). No name holds `SECRET`, `SERVICE_ROLE` or `PASSWORD`.
+- **Pass:** the only names are `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN`. No name holds `SECRET`, `SERVICE_ROLE` or `PASSWORD`. The Sentry ones come from [Set up error reports](deploy-steps.md#set-up-error-reports).
 - **On a fail:** delete the extra variable and redeploy. If it held a secret key or the database password, treat that as leaked: use off switch B below, then plan the key change in a session before rotating anything.
 
 ### G5. Deployment protection
@@ -280,7 +280,7 @@ Rolling back code is safe. Each migration runs on hosted before its pull request
 
 Supabase Free keeps no backups, so your own backup file is the only copy.
 
-1. If the app still loads, take a backup from Settings. It records the state you're about to fix, so it isn't the one to restore. If it says the app is older or newer than its database, carry on without one. Change nothing else in the app.
+1. If the app still loads, take a backup from Settings. It records the state you're about to fix, so it isn't the one to restore. If it says the app is older or newer than its database, carry on without one. An app from before splits or savings balances can leave them out of a backup and not say so, so keep your last backup from the newer app as well. Change nothing else in the app.
 2. Use off switch A so nothing else changes. If the app is only on your Mac, stop it there instead.
 3. Restore your last good backup into a new project, following the [restore steps](restore.md#restore-a-backup) to the end.
 

@@ -74,6 +74,7 @@ function source(extra: Partial<AccountSource> = {}): AccountSource {
     accounts: [CARD],
     accountId: CARD.id,
     rows: [],
+    links: [],
     categories: CATEGORIES,
     period: shortcutPeriod("last-3-months", TODAY),
     today: TODAY,

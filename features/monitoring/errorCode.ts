@@ -3,8 +3,11 @@ import type { BudgetErrorCode } from "@/features/budget/errors";
 import type { BackupErrorCode } from "@/features/data/backupError";
 import type { FxErrorReason } from "@/features/fx/errors";
 import type { StatementErrorCode } from "@/features/import/errors";
+import type { ReimbursementErrorCode } from "@/features/reimbursements/errors";
+import type { SplitErrorCode } from "@/features/splits/errors";
 import type { DatabaseOperation } from "@/lib/databaseError";
 import type { MoneyErrorReason } from "@/lib/money";
+import type { TestErrorCode } from "./testError";
 
 // Whether the app reports a failure it handled. True means something broke.
 // False means the owner has seen it on screen and can put it right. A crash that
@@ -43,6 +46,21 @@ const BUDGET: Record<BudgetErrorCode, boolean> = {
   "comparison-mismatch": true,
   "conversion-currency-mismatch": true,
   "unknown-account": true,
+};
+
+/** Stored links that don't add up, which set_reimbursement refuses to save. */
+const REIMBURSEMENT: Record<ReimbursementErrorCode, boolean> = {
+  "payment-overfilled": true,
+  "reimbursement-overused": true,
+  "negative-side": true,
+  "currency-mismatch": true,
+};
+
+/** Stored parts that don't add up, which the database refuses, or the app's own arithmetic. */
+const SPLIT: Record<SplitErrorCode, boolean> = {
+  "bad-split": true,
+  "currency-mismatch": true,
+  "cannot-spread": true,
 };
 
 /** The statement or its account's setup, which the message explains. */
@@ -88,17 +106,24 @@ const DATABASE: Record<DatabaseOperation, boolean> = {
   "read-month-rows": true,
   "read-nearby-rows": true,
   "read-nearest-budget-amounts": true,
+  "read-payments": true,
   "read-rates": true,
+  "read-reimbursement-links": true,
+  "read-reimbursements": true,
   "read-review-rows": true,
   "read-row": true,
   "read-rows-by-id": true,
   "read-rules": true,
   "read-settings": true,
   "read-share-rows": true,
+  "read-shop-rows": true,
+  "read-split-shops": true,
   "read-transfer-rows": true,
   "rename-account": true,
   "save-budget-amounts": true,
   "save-countries": true,
+  "set-reimbursement": true,
+  "set-split": true,
   "undo-rule-sort": true,
   "undo-transfer-pair": true,
 };
@@ -128,16 +153,22 @@ const LOGIN: Record<LoginErrorCode, boolean> = {
   "remove-authenticator": true,
 };
 
+/** Made on purpose, to check that a report arrives. */
+const TEST: Record<TestErrorCode, boolean> = { "test-error": true };
+
 /** Each typed error's codes, by the name it gives itself. */
 const TABLES = new Map<unknown, Readonly<Record<string, boolean>>>([
   ["FxError", FX],
   ["MoneyError", MONEY],
   ["BudgetError", BUDGET],
+  ["ReimbursementError", REIMBURSEMENT],
+  ["SplitError", SPLIT],
   ["StatementError", STATEMENT],
   ["DatabaseError", DATABASE],
   ["ReadRowsError", DATABASE],
   ["BackupError", BACKUP],
   ["LoginError", LOGIN],
+  ["TestError", TEST],
 ]);
 
 /** Whether the code is one the app gives this class of error. */

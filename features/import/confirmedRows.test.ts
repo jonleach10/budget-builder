@@ -12,6 +12,7 @@ function row(id: string, overrides: Record<string, unknown> = {}) {
     ordering_party_id: null,
     category_id: "category-1",
     category_source: "manual",
+    type: "spending",
     ...overrides,
   };
 }
@@ -34,6 +35,7 @@ describe("readConfirmedRows", () => {
         orderingPartyId: undefined,
         categoryId: "category-1",
         categorySource: "manual",
+        type: "spending",
       },
       {
         description: "SYNTHETIC SHOP c",
@@ -41,7 +43,17 @@ describe("readConfirmedRows", () => {
         orderingPartyId: "DE00ZZZ00001234567",
         categoryId: "category-1",
         categorySource: "manual",
+        type: "spending",
       },
+    ]);
+  });
+
+  it("reads a split row too, which has no category of its own", async () => {
+    const split = row("bill", { type: "split", category_id: null, category_source: null });
+    const { client } = fakeImportClient({ transactions: [split] });
+
+    await expect(readConfirmedRows(client)).resolves.toMatchObject([
+      { description: "SYNTHETIC SHOP bill", type: "split", categoryId: null },
     ]);
   });
 

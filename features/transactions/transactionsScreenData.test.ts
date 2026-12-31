@@ -60,8 +60,10 @@ function screen(
 ): TransactionsScreenData {
   return buildTransactionsScreen({
     rows,
+    links: [],
     accounts: ACCOUNTS,
     categories: CATEGORIES,
+    splitShops: new Set(),
     ...extra,
   });
 }
@@ -91,6 +93,9 @@ describe("buildTransactionsScreen", () => {
       needsReview: false,
       paired: false,
       pairedWith: null,
+      moneyIn: false,
+      charge: { postedOn: "2026-10-03", amount: { minor: -4000, currency: "USD" } },
+      links: null,
       hidden: false,
     });
   });
@@ -221,6 +226,7 @@ describe("buildTransactionsScreen", () => {
     ["transfer", "Transfer"],
     ["saved", "Saved"],
     ["personal", "Personal"],
+    ["reimbursement", "Reimbursement"],
   ] as const)("labels the %s type", (type, label) => {
     expect(oneLine({ type, categoryId: null }).typeLabel).toBe(label);
   });
@@ -325,7 +331,7 @@ describe("buildTransactionsScreen", () => {
       category_id: line.categoryId,
       hidden: line.hidden,
     });
-    const ledger = toLedger(stored.map(asBudgetRow), ACCOUNTS, CATEGORIES);
+    const ledger = toLedger(stored.map(asBudgetRow), ACCOUNTS, CATEGORIES, []);
 
     const budgetCount = compareBudget(
       createBudget("2026-10", "US", {}),

@@ -2,9 +2,9 @@ import type { TransactionType } from "@/features/categorize/transactionType";
 import type { StoredTransaction } from "@/features/import/storedTransactions";
 import { addRule, RULE_EXISTS, type RuleStore } from "@/features/rules/ruleChanges";
 import {
-  isTransactionType,
+  isRuleType,
   ruleFromForm,
-  TYPE_OPTIONS,
+  RULE_TYPE_OPTIONS,
   validateRule,
   type RuleForm,
   type RuleRow,
@@ -104,7 +104,7 @@ function isUndo(undo: unknown): undo is SortUndo {
     typeof token.ruleId === "string" &&
     token.ruleId !== "" &&
     typeof token.created === "boolean" &&
-    isTransactionType(token.type) &&
+    isRuleType(token.type) &&
     (token.categoryId === null ||
       (typeof token.categoryId === "string" && token.type === "spending")) &&
     isIdList(token.fromNoType) &&
@@ -123,7 +123,7 @@ function outcomeName(rule: RuleRow, source: ReviewSource): string {
     const category = source.categories.find(({ id }) => id === rule.category_id);
     return category?.name ?? "Spending";
   }
-  return TYPE_OPTIONS.find(({ value }) => value === rule.type)?.label ?? "";
+  return RULE_TYPE_OPTIONS.find(({ value }) => value === rule.type)?.label ?? "";
 }
 
 function changesOf(rule: RuleRow): RowChanges {

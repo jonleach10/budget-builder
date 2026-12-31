@@ -18,6 +18,8 @@ The local sandbox runs the app on local Supabase with synthetic rows. Run it fro
 - `npm run sandbox:prod` builds the app and serves it in production mode, and stays running. Run it from a running sandbox with the dev server stopped, and add `--prod` to flows and shots to use it. Development mode is the default.
 - `npm run sandbox:down` stops it, production mode included, and frees its memory
 
+GitHub runs every sandbox flow on each pull request, in development and production mode, behind the required check. Before a PR, run the flow files you changed on the Mac. The full runs are GitHub's.
+
 ## Product
 
 A budget for joint money across Chase accounts in the US and Commerzbank accounts in Germany. It has a USD budget, a EUR budget and a combined USD view. One user. CSV import only.
@@ -64,6 +66,7 @@ The rules above, plus:
 - The PR's At a glance, Differs from the spec and Calls the spec left open sections are complete. A difference or a decision the issue left open never appears only in the folded sections.
 - A UI-facing PR has a sandbox screenshot in its Proof section that shows the change itself.
 - A PR that adds a screen, a route or a new way through a screen adds its flows to `sandbox/flows/flow-list.md`. A PR that changes what a flow does or shows updates that flow.
+- A PR that adds a flow file, or adds or removes a test in one, updates `sandbox/shards.ts`.
 - A PR that adds a domain term, or settles a decision that's hard to reverse, surprising and a real trade-off, updates `GLOSSARY.md` or `docs/adr/` in the same PR.
 
 ## PR policy

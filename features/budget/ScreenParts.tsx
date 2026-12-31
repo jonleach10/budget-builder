@@ -78,8 +78,11 @@ export function RemainingAmount({
 
 export function AmountWithOriginal({
   line,
+  counted = null,
 }: {
   line: { amount: string; original: string | null };
+  /** What counts of a payment that was paid back, under the bank's amounts. */
+  counted?: string | null;
 }) {
   return (
     <>
@@ -89,17 +92,23 @@ export function AmountWithOriginal({
           {line.original}
         </div>
       )}
+      {counted !== null && (
+        <div className="text-caption text-moon-mist tabular-nums">{`${counted} counted`}</div>
+      )}
     </>
   );
 }
 
 /** Glass with the faint grid, which is only for screens with no figures. */
 export function EmptyPanel({
+  heading: Heading = "h2",
   title,
   text,
   icon,
   children,
 }: {
+  /** "h1" when the panel is the whole page. */
+  heading?: "h1" | "h2";
   title: string;
   text: string;
   icon?: ReactNode;
@@ -113,7 +122,7 @@ export function EmptyPanel({
       />
       <div className="relative mx-auto flex max-w-[420px] flex-col items-center gap-3">
         {icon}
-        <h2 className="text-body font-medium text-ice-highlight">{title}</h2>
+        <Heading className="text-body font-medium text-ice-highlight">{title}</Heading>
         <p className="text-body-sm text-moon-mist">{text}</p>
         {children}
       </div>

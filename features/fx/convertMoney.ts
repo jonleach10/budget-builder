@@ -20,8 +20,10 @@ function assertMinor(minor: number): void {
   if (!Number.isSafeInteger(minor)) throw new MoneyError("out-of-range");
 }
 
+type Rate = { digits: bigint; scale: number };
+
 /** Reads the rate as text, so it never passes through a float. */
-function parseRate(rate: string): { digits: bigint; scale: number } {
+function parseRate(rate: string): Rate {
   if (typeof rate !== "string" || !/^\d+(?:\.\d+)?$/.test(rate)) {
     throw new FxError("bad-rate");
   }
@@ -33,23 +35,28 @@ function parseRate(rate: string): { digits: bigint; scale: number } {
   return { digits, scale: fraction.length };
 }
 
-/** Converts at a decimal rate holding target units per one source unit. */
-export function convertMoney(
-  money: Money,
-  rate: string,
-  targetCurrency: string,
-): Money {
+function assertConvertible(money: Money, targetCurrency: string): void {
   assertCurrency(money.currency);
   assertCurrency(targetCurrency);
   assertMinor(money.minor);
-  const { digits, scale } = parseRate(rate);
+}
 
+/** Multiplies by one rate and divides by another, and rounds only at the end. */
+function convertByRatio(
+  money: Money,
+  times: Rate,
+  over: Rate,
+  targetCurrency: string,
+): Money {
   const negative = money.minor < 0;
   const size = BigInt(Math.abs(money.minor));
 
   const numerator =
-    size * digits * TEN ** BigInt(currencyExponent(targetCurrency));
-  const denominator = TEN ** BigInt(scale + currencyExponent(money.currency));
+    size *
+    times.digits *
+    TEN ** BigInt(over.scale + currencyExponent(targetCurrency));
+  const denominator =
+    over.digits * TEN ** BigInt(times.scale + currencyExponent(money.currency));
 
   // Rounds half up on the size, then puts the sign back, so -0.005 and 0.005
   // both move away from zero. BigInt has no negative zero, so neither does the
@@ -61,4 +68,33 @@ export function convertMoney(
     minor: Number(negative ? -rounded : rounded),
     currency: targetCurrency,
   };
+}
+
+/** Converts at a decimal rate holding target units per one source unit. */
+export function convertMoney(
+  money: Money,
+  rate: string,
+  targetCurrency: string,
+): Money {
+  assertConvertible(money, targetCurrency);
+  return convertByRatio(money, parseRate(rate), parseRate("1"), targetCurrency);
+}
+
+/**
+ * Converts between two currencies whose rates are both against a third, such as
+ * two rows' locked rates to USD. Within one currency the amount never changes,
+ * even when the two rates differ.
+ */
+export function convertAtRates(
+  money: Money,
+  fromRate: string,
+  toRate: string,
+  targetCurrency: string,
+): Money {
+  assertConvertible(money, targetCurrency);
+  const from = parseRate(fromRate);
+  const to = parseRate(toRate);
+
+  if (money.currency === targetCurrency) return { ...money };
+  return convertByRatio(money, from, to, targetCurrency);
 }

@@ -7,9 +7,9 @@ Each term is the word the screens show. Where the code or the database uses anot
 ## Rows
 
 **Transaction type**:
-What a row is: Spending, Income, Transfer, Saved or Personal. Only Spending counts against a budget, and only Spending holds a category.
+What a row is: Spending, Income, Transfer, Saved, Personal, Reimbursement or Split. Only Spending counts against a budget, and only Spending holds a category. A rule or a group accept can give any of them but the last two. Only Edit Row and Choose Payment give Reimbursement, to money in. No screen gives Split yet, and the Type filter doesn't list it: it finds a split row by its parts' types.
 _Avoid_: kind, class
-_In code_: `type` in the database and `TransactionType`, with the values `spending`, `income`, `transfer`, `saved` and `personal`.
+_In code_: `type` in the database and `TransactionType`, with the values `spending`, `income`, `transfer`, `saved`, `personal`, `reimbursement` and `split`. `TYPE_OPTIONS` lists all but `split`, `TYPE_LABELS` names all seven, and `RULE_TYPE_OPTIONS` and `EDIT_TYPE_OPTIONS` are the ones a rule and a plain edit can give. `set_reimbursement` gives the sixth, and `set_split` the seventh.
 
 **Personal**:
 The transaction type for a personal purchase made from joint money. Personal rows sit in one bucket and never count against a budget.
@@ -87,7 +87,7 @@ _Avoid_: miscellaneous, the rest
 _In code_: the `other` key and `members` on `CategoryLine`.
 
 **Visits**:
-One Spending row at a merchant. The Account page's Top Merchants gives each merchant's visits in the period beside its total, so a few large payments can be told from many small ones. A refund is a Spending row, so it's a visit too.
+One Spending row at a merchant. The Account page's Top Merchants gives each merchant's visits in the period beside its total, so a few large payments can be told from many small ones. A refund is a Spending row, so it's a visit too. A split row with a Spending part is one visit, however many parts it has.
 _Avoid_: purchases, transactions
 _In code_: `visits` and `visitsText` on `MerchantLine`.
 
@@ -154,7 +154,7 @@ An owner-made match that gives a row a transaction type or a category at import.
 _In code_: the `rules` table, with `match_on` values `ppdId`, `orderingPartyId`, `descriptionStartsWith` and `descriptionContains`.
 
 **Merchant key**:
-What a merchant's rows share: the PPD ID, else the Ordering Party ID, else the bank text ignoring case. Past categories and the Review inbox's merchant groups go by it. A row with no key is listed under No Merchant.
+What a merchant's rows share: the PPD ID, else the Ordering Party ID, else the bank text ignoring case. Past categories and the Review inbox's merchant groups go by it. A merchant with two confirmed categories, or with a row that was split, is a mixed one: it has no past category and no suggestion, so its new rows wait in review unless a rule decides them. A row with no key is listed under No Merchant.
 _Avoid_: merchant ID, payee
 _In code_: `merchantKey`, with `ppdId:`, `orderingPartyId:` and `description:` prefixes. It's worked out from stored fields and never stored.
 
@@ -168,7 +168,7 @@ _Avoid_: uncategorized, pending
 _In code_: `needsReview`. In the database, a null `type`, or a `type` of `spending` with a null `category_id`.
 
 **Review inbox**:
-The page where the owner decides rows. It has four tabs: Merchants, for rows that need review grouped by merchant key, largest group first; No Merchant, for rows with no key; Possible Transfers; and Possible Duplicates.
+The page where the owner decides rows. It has five tabs: Merchants, for rows that need review grouped by merchant key, largest group first; No Merchant, for rows with no key; Possible Transfers; Possible Duplicates; and Reimbursements, for the ones waiting for a payment.
 _Avoid_: queue, triage
 _In code_: `/review`, `features/review/`, `ReviewInbox`.
 
@@ -176,13 +176,86 @@ _In code_: `/review`, `features/review/`, `ReviewInbox`.
 
 **Transfer pair**:
 Two rows that are one transfer: the same amount going out of one of the owner's accounts and into another, in the same currency. Import pairs rows that share a transfer number, and a card payment with its one matching bank row. The owner confirms other matches in Possible Transfers, and changing either row's type removes the pair from both.
-_Avoid_: matched transfer, linked rows
+_Avoid_: matched transfer, linked rows, which are a reimbursement and its payments
 _In code_: `transfer_pair_id`, `TransferPair`, with `moneyOut` and `moneyIn`.
 
 **Card payment**:
 A payment from a bank account to a Chase card, which appears on both statements. Unless a rule says otherwise, import makes it a Transfer: paired with its bank row when exactly one matches within five days, and a Transfer on its own when none does. When more than one bank row could match, it waits in Possible Transfers.
 _Avoid_: bill payment
 _In code_: a `chase-card` row whose bank type marks a payment, with the evidence `card-payment`.
+
+## Reimbursements and trips
+
+Every figure counts reimbursements and their links. The calculations for trips exist, and nothing uses them yet.
+
+**Reimbursement**:
+The transaction type for money another person pays back. It's linked to the payments it covers, and it has no category. A link counts while the reimbursement keeps its type, the payment is Spending, and neither is hidden. Otherwise it's kept and ignored. Edit Row lists a payment's reimbursements under Paid Back, and a reimbursement's payments under Pays Back.
+_Avoid_: refund (a shop undoing its own charge, which is a Spending row), repayment
+_In code_: the type value `reimbursement`, and in `features/reimbursements/`, `ReimbursementLink`, `linkCounts` and `readReimbursementLinks`. `readNamedLinks` also reads what names both rows, and `RowLinks` is what a row on Transactions says.
+
+**Waiting reimbursement**:
+A reimbursement that isn't hidden and has no link that counts, such as one with no payment chosen or one whose payment is hidden. All of it counts as Income meanwhile, and the Review inbox lists it under Reimbursements.
+_Avoid_: needs review, which is a row with no type or no category
+_In code_: `isWaiting`, and `waiting` on `ReviewInbox`.
+
+**Counted amount**:
+A payment's amount less what its reimbursements cover. It counts in the payment's own month, category and trip, whenever the money came back. The bank's amount never changes, and a row still shows it.
+_Avoid_: net amount, adjusted amount
+_In code_: `countedAmount`, with `counted` in the row's currency and `countedBase` in USD, beside the bank's `amount` and `base` on `LedgerRow`. On a reimbursement, both fields hold what's left over.
+
+**Left over**:
+The part of a reimbursement that no counting link uses. It counts as Income in the month the reimbursement posts.
+_Avoid_: remainder, unlinked
+_In code_: `leftOver`, `leftOverIncome`.
+
+**Left to pay back**:
+A payment's amount less what its reimbursements hold. A hidden reimbursement still holds its part, so this can be less than the counted amount. A link on a row that's no longer a reimbursement holds nothing.
+_Avoid_: left over (that's the reimbursement's side), counted amount
+_In code_: `roomLeft`, and `room` on `linkFor` and `shareOut`.
+
+**Suggested payment**:
+A payment offered for a reimbursement: Spending with something left to pay back, posted on the same day or up to 90 days before. The same currency comes first, then an exact match, then the newest. It's never linked until the owner chooses it.
+_Avoid_: Suggestion, which is a category
+_In code_: `suggestPayments`. `shareOut` works out the parts to start from once payments are chosen, by what's left to pay back on each.
+
+**Trip**:
+Spending rows the owner groups across months, accounts and both country budgets, with one total in USD. The rows still count in their months. A row is in one trip at most.
+_Avoid_: event, project
+_In code_: `features/trips/`.
+
+**Trip category**:
+One of a trip's own groups. It belongs to that trip alone and has nothing to do with the budget's categories. Rows without one are totalled together.
+_Avoid_: Category, which is the budget's
+_In code_: `tripCategoryId`, `TripCategory`. A null `tripCategoryId` is a row with no trip category.
+
+**Trip total**:
+The sum of the trip's counted amounts, in USD, for its rows that are Spending, have a category and aren't hidden. Rows on accounts US Only hides aren't counted.
+_Avoid_: trip cost, trip budget
+_In code_: `total` from `tripTotals`.
+
+## Splits
+
+Every figure uses a split row's parts, and so do the lists that say what was spent. The Review inbox shows such a row with the bank's amount alone. The Split form makes a split, changes it and takes it away. It opens from Edit Row, and from the row itself once its shop was split before.
+
+**Split**:
+One bank row divided into parts, such as an app store bill with four purchases. The parts have the row's sign and add up to it to the cent, and there are at least two. They count in the row's place, in its month. The bank's amount never changes, and it's still one row and one visit. A split row is decided, so it never needs review, and its own type and category can't be changed. Hiding it hides every part.
+_Avoid_: itemized, divided
+_In code_: the type value `split`, `checkSplit`, `partsInPlace` and `partsOfRows`, in `features/splits/`. `openSplitForm`, `changeSplitForm` and `viewSplitForm` are the form without its screen, and `saveSplit` and `removeSplit` store what it gives. `toLedger` puts the parts in the row's place for every figure, and `RowSplit` is what a row on Transactions shows.
+
+**Part**:
+One piece of a split, with its own amount, its own name if the owner gives it one, and either a category or Personal. A part in euros gets its USD amount from the row's locked amount by a running total, so the parts add up to that too.
+_Avoid_: line item, child row, the part of a reimbursement that a link uses
+_In code_: `SplitPart`, the `transaction_parts` table, and `partId` on a `LedgerRow` that is a part. Deleting a category counts them as `splitParts`.
+
+**Left to split**:
+The charge less its parts. Below zero, the parts are over the charge. Spreading it shares it over the parts by size, such as for tax.
+_Avoid_: left over (that's a reimbursement's), remainder
+_In code_: `left` from `checkSplit` and from `viewSplitForm`, `spreadLeft`.
+
+**Due**:
+Said of a purchase last seen on an earlier bill from the same shop 25 to 35 days ago, or 350 to 380 days for a yearly one. A due purchase is filled in if it was on last month's bill and on one a month before that. Otherwise it's only offered, as a yearly one always is. Three are never suggested: one that's also on a bill up to 24 days later, because this month's is there, one as large as the charge, because a split needs two parts, and a whole bill with no label, because it can hold several purchases. The same purchase means the same name, ignoring capitals and extra spaces. With no name, it means the same amount and category.
+_Avoid_: recurring, expected
+_In code_: `suggestParts`, with `filledIn` and `offered`. `loadShopBills` reads the bills it goes by. `choiceForName` gives the category a typed name had on any of the shop's bills, due or not.
 
 ## Budgets and money
 
@@ -220,7 +293,7 @@ The saved ECB rate for the first day of a month, or the latest one in the seven 
 _In code_: `findRate` for the date `${month}-01`.
 
 **Net saved**:
-The month's Income minus its Spending, shown on Overview. It can be negative.
+The month's Income minus its Spending, shown on Overview. Income includes what's left over on the month's reimbursements, and Spending is the counted amounts. It can be negative.
 _Avoid_: Money saved, savings
 _In code_: `netSaved`.
 

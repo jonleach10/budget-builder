@@ -1,6 +1,6 @@
 # Flow list
 
-Every user flow in Budget Builder, written as behavior. The launch check's features line runs each flow here, at phone and desktop widths, in the local sandbox. The sandbox flows in this folder automate some of them.
+Every user flow in Budget Builder, written as behavior. The launch check's features line runs each flow here, at phone and desktop widths, in the local sandbox. The sandbox flows in this folder automate some of them. GitHub runs those on every pull request, in development and production mode, in WebKit on Linux. The owner's Mac runs them in WebKit on macOS.
 
 A flow names where it starts, what the user does, and what they should see. It names screens, buttons and messages as the screens show them. It never names a selector.
 
@@ -11,6 +11,7 @@ The first two rules are also review criteria in `CLAUDE.md`, so a review checks 
 - A ticket that adds a screen, a route or a new way through a screen adds its flows here, in the same PR.
 - A ticket that changes what a flow does or shows updates that flow.
 - A screen the features line reaches that isn't on this list is reported as a missing flow.
+- A ticket that adds a flow file, or adds or removes a test in one, updates `sandbox/shards.ts`, in the same PR. GitHub's check fails until it does.
 
 ## How to read a flow
 
@@ -28,27 +29,28 @@ The first two rules are also review criteria in `CLAUDE.md`, so a review checks 
 - **Widths**: every flow runs at a phone width (390 wide) and a desktop width (1280 wide). Where the phone shows something different, the flow says so. The sandbox flows run in desktop Safari, so phone width there is a narrow window with a mouse. Only Import tells the two apart: it decides by the pointer, so a touch phone gets IMP-05 and a narrow laptop window gets IMP-06.
 - **Automated in**: the sandbox flow file that already covers it, if one does.
 
-Months in the sandbox: the seed fills the 12 months up to the current one. "Last month" means the month before the current one, which is complete.
+Months in the sandbox: the seed fills the 12 months up to the current one. "Last month" means the month before the current one, which is complete. Before them, the 14th and 13th months back hold the dinners and reimbursements of RMB-04 and nothing else.
 
 ## Routes and their flows
 
 | Route | Screen | Flows |
 | --- | --- | --- |
-| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, NAV-03, ERR-14 |
-| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, NAV-03, ERR-14 |
+| `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, AUTH-10, AUTH-11, NAV-03, ERR-14 |
+| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, AUTH-10, NAV-03, ERR-14 |
 | `/login/mfa/setup` | Set Up Authenticator | AUTH-05, AUTH-07, AUTH-08, NAV-03 |
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
-| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, SEC-01 |
-| `/budget` | Budget | NAV-01, NAV-03, BUD-01 to BUD-09, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04 |
-| `/accounts` | Accounts | NAV-01, NAV-03, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09 |
-| `/review` | Review Inbox | NAV-01, NAV-03, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06 |
+| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
+| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04 |
+| `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14 |
+| `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-11, SPL-08, SPL-12 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
-| `/settings` | Settings | NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09, LATE-10, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13 |
-| Any other address | None | NAV-02, SEC-01 |
+| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09 to LATE-11, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13, SPL-07 |
+| `/test-error` | Test Error, which no screen links to | ERR-03, ERR-05, ERR-09 |
+| Any other address | Page Not Found | NAV-02, ERR-09, SEC-01 |
 
 Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public launch](#before-public-launch).
 
@@ -174,6 +176,36 @@ Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public la
 
 With no saved session there's nothing to check, so Log In opens as usual. If a run is stopped halfway, the login service can stay paused: `docker unpause supabase_auth_budget-builder-sandbox` starts it again.
 
+### AUTH-10 A save after logging out in another tab
+
+- **Session**: Second fake user, in two tabs.
+- **Release**: Go-live.
+- **Changes**: Adds one category to the second user.
+- **Start**: `/settings` in both tabs.
+- **Automated in**: `loggedOutSave.spec.ts`.
+
+1. In the first tab, type a new category's name. In the second, click Log Out.
+2. In the first tab, click Add Category, then Back Up.
+3. Click Log In, and log in with the code in the tab it opens. An authenticator code works once, so wait for a new one.
+4. Go back to the first tab and click Add Category again.
+
+**Result**: step 2 stores nothing and says "This change wasn't saved, because you're logged out. Log in, then try again here.", with a Log In button. Back Up says "No file was made, because you're logged out. Log in, then try the backup again.", with the same button. The name stays in the field, and the address stays `/settings`. Step 4 adds the category.
+
+A lost connection still says "The server can't be reached. Check your connection and try again." (AUTH-09).
+
+### AUTH-11 Type before Log In has loaded
+
+- **Session**: Logged out.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/login`, on a connection slow enough that the page shows before its code has loaded.
+- **Automated in**: `earlyTyping.spec.ts`, which holds the code back.
+
+1. Type the email and the password straight away. Wait until the code has loaded, then click Log In.
+2. Open `/login` again. Type both, and press Return before the code has loaded.
+
+**Result**: in step 1 both stay, and Enter Code opens. Neither is in the browser's console. In step 2 the page loads again, and neither the email nor the password is in the address.
+
 ## Moving around
 
 ### NAV-01 The sidebar reaches every screen
@@ -192,15 +224,18 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 
 ### NAV-02 An address that isn't a screen
 
-- **Session**: Fake owner, then None.
+- **Session**: Fake owner, then None, then the second user.
 - **Release**: Go-live.
 - **Changes**: Nothing.
 - **Start**: `/no-such-page`.
+- **Automated in**: `errorPages.spec.ts`, at both widths.
 
 1. Logged in, go to `/no-such-page`.
-2. Logged out, go to the same address.
+2. Click Go to Overview.
+3. Logged out, go to the same address.
+4. Log in with the second user's email and password, stop at Enter Code, then go to the same address.
 
-**Result**: step 1 shows a page saying it can't be found. The app has no page of its own for this yet, so it's Next's default. Step 2 opens Log In.
+**Result**: step 1 shows "Page Not Found" and "There's no page at this address. Check the address, or go to the Overview.", beside the sidebar, with no screen selected. On a phone, the menu is at the top left. The browser's tab reads "Page Not Found · Budget Builder". Step 2 opens the Overview, step 3 opens Log In, and step 4 opens Enter Code.
 
 ### NAV-03 Every screen names its tab
 
@@ -218,6 +253,38 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 6. Log in as the new owner, choose countries, and stop at Add Your Accounts.
 
 **Result**: the browser's tab reads the screen's name, then the app's, such as "Budget · Budget Builder". The name is the one in the sidebar, or the screen's heading where the sidebar doesn't list it: "Enter Code", "Set Up Authenticator", "Choose Your Countries" and "Add Your Accounts". Log In's tab reads "Log In · Budget Builder". After each click in step 2, a screen reader hears the new screen's name, with or without the app's name after it. Step 3 brings back the title of the screen before. No title names an account, a month or an amount.
+
+### NAV-04 A page change whose request is lost
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/accounts`, `/budget` on the month 2 months ago, then `/review`, on a connection that drops one request.
+- **Automated in**: `lostPages.spec.ts`.
+
+1. On Accounts, select Sandbox Girokonto and, before its page arrives, click This Month. Lose the request for This Month.
+2. Do step 1 again from the start, but lose the request for Sandbox Girokonto instead. Then let This Month arrive.
+3. On Budget, click Previous month and, before its page arrives, click Next month. Lose the request for the next month.
+4. Do step 3 again from the start, but lose the request for the previous month instead. Then let the next month arrive.
+5. On each screen, hover over the same link, This Month or Next month, and click it before its page arrives. Lose the request.
+6. Go to `/review` and click No Merchant. Click Review Inbox in the sidebar, then No Merchant again. Type a label in a row, and don't save it. Hover over Rules in the sidebar, without clicking, and lose its request. On a phone, open the menu for each sidebar link.
+
+**Result**: in step 6 nothing changes: the No Merchant tab stays open, and the typed label is still there. In steps 1 to 5 the app always ends on the last choice, and stays there: Sandbox Girokonto for This Month in steps 1 and 2, last month's budget in steps 3 and 4, and the page the link names in step 5. The address, the controls and the figures agree, just as when that address is opened on its own. The page is never empty. The browser loads the last choice in full. In production mode the hover in step 5 fetches the page ahead, so the lost request is the hover's own. In development mode it's the click's.
+
+### NAV-05 Back straight after a view or a tab
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/budget?view=us`, then `/review?section=no-merchant`.
+- **Automated in**: `quickBack.spec.ts`, where Back comes in the same moment as the click. Steps 1 and 2 at both widths, the others at desktop width.
+
+1. On Budget, click Germany. Then click Combined, and go back at once with the browser's Back button.
+2. Go forward, then back twice.
+3. Open Germany and click Save Budget on a slow connection. Before it has saved, click Combined, then US. Go back twice, then forward.
+4. On the Review Inbox, click Possible Transfers, and go back at once.
+
+**Result**: step 1 shows Germany, with Germany lit in the switcher and amounts in EUR, as its address says. Step 2 shows Combined, Germany, then US. In step 3 the page shows Combined, Germany, then Combined, each as its address says, while the save still runs, and it stays there when the save is done. Step 4 shows No Merchant.
 
 ## Overview
 
@@ -366,13 +433,13 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 - **Automated in**: `budgetSaves.spec.ts`. The first step runs at phone width and the others at desktop width. Step 6's message is checked at both.
 
 1. On next month, copy the amounts in the second window. In the first, still blank, enter an amount for Dining and click Save Budget. Reload it.
-2. On another month with no budget, do the same, but first type a digit in Groceries in the first window and delete it.
+2. On another month with no budget, do the same, but first type a digit in Groceries in the first window and delete it. Press Enter in Dining to save. Then change Dining, press Enter, click back into it before the save is done, and once it is, type the first amount again and press Enter.
 3. On a month with a budget, change Groceries and save in the second window. In the first, change Dining and save. Reload it.
 4. On another month with a budget, change Groceries and save in the second window. In the first, change Groceries to a different amount and save. Reload it.
 5. On another month with a budget, clear Gas and save. Reload the page.
 6. Add a category, Pets, in Settings in the second window. In the first, open last month in the Germany view and enter 50 for Pets. Delete Pets in the second window. In the first, change Groceries and click Save Budget, then click it again. Reload the page.
 
-**Result**: a save changes only the amounts edited on that page. Steps 1 and 2 keep every copied amount and store the new one for Dining. Step 3 keeps both changes. Step 4 keeps the amount saved last, with no warning. Step 5 shows Gas as 0.00. In step 6, the first save says "The budget wasn't saved. Try again.", Pets leaves the page, and a message says "Pets was deleted, so the amount typed for it (50) isn't saved." The second save stores Groceries, and the message goes.
+**Result**: a save changes only the amounts edited on that page. Steps 1 and 2 keep every copied amount and store the new one for Dining. After the first Enter in step 2, the notice has focus, so it's in view. After the second, the field that was clicked keeps it, and takes what's typed. Step 3 keeps both changes. Step 4 keeps the amount saved last, with no warning. Step 5 shows Gas as 0.00. In step 6, the first save says "The budget wasn't saved. Try again.", Pets leaves the page, and a message says "Pets was deleted, so the amount typed for it (50) isn't saved." The second save stores Groceries, and the message goes.
 
 ### BUD-09 Type during a save or before a copy
 
@@ -389,7 +456,20 @@ With no saved session there's nothing to check, so Log In opens as usual. If a r
 5. On a US month with no budget, enter an amount for Groceries and click Save Budget. While it saves, empty Groceries again, then cut the connection so the save fails. Reconnect. Copy the month's amounts in a second window. In the first, enter an amount for Dining and save. Reload it.
 6. On another US month with no budget, enter an amount for Dining and click Save Budget. While it saves, copy the month's amounts in a second window. In the first, type a digit in Groceries and delete it, and change Shopping. When the save is done, save again and reload.
 
-**Result**: after step 1's notice says "Budget saved.", Groceries and Dining still show what was typed last, Gas shows its saved amount, and the Total counts only what was saved. Step 2 stores the rest. After step 3, Groceries still shows the typed amount, and the other categories show the copied ones. Step 4 stores the typed amount. Steps 5 and 6 keep the copied Groceries amount and store Dining. Step 6 also stores the typed Shopping amount. In step 6, the Copy button is gone while the save runs.
+**Result**: after step 1's notice says "Budget saved.", Groceries and Dining still show what was typed last, Gas shows its saved amount, and the Total counts only what was saved. Step 2 stores the rest. After step 3, Groceries still shows the typed amount, and the other categories show the copied ones. Step 4 stores the typed amount. In step 5, the message about the lost connection has focus, though Groceries was being edited. Steps 5 and 6 keep the copied Groceries amount and store Dining. Step 6 also stores the typed Shopping amount. In step 6, the Copy button is gone while the save runs.
+
+### BUD-10 Type an amount before the page has loaded
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: One amount, and puts it back.
+- **Start**: `/budget`, on a connection slow enough that the page shows before its code has loaded.
+- **Automated in**: `earlyTyping.spec.ts`, which holds the code back.
+
+1. Change the amount for Groceries straight away. Wait until the code has loaded, then click Save Budget. Reload.
+2. Change it again without saving, and go to the previous month.
+
+**Result**: in step 1 the amount stays, the save sends it and no other, and the reload shows it saved. In step 2 the other month shows its own amount.
 
 ## Accounts
 
@@ -758,7 +838,7 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 1. On a desktop, select Sandbox Girokonto and, before its page arrives, Command-click This Month.
 2. Go to `/accounts` and scroll down a little, so the shortcuts still show. Hover over Last 12 Months, then click it.
 
-**Result**: step 1 opens Sandbox Girokonto for This Month in a new tab. The first tab doesn't change: it still waits for Sandbox Girokonto, then opens it for Last 3 Months. Step 2 opens Last 12 Months without moving the page, and in production mode at once, because the hover fetched it ahead. A phone has no Command key, so step 1 is for a desktop only.
+**Result**: step 1 opens Sandbox Girokonto for This Month in a new tab. The first tab doesn't change: it still waits for Sandbox Girokonto, then opens it for Last 3 Months. Step 2 opens Last 12 Months without moving the page, and in production mode at once, because the hover fetched it ahead. A phone has no Command key, so step 1 is for a desktop only. On Linux, where GitHub runs this flow, the key is Control.
 
 ### ACC-35 A quick choice whose page fails to load
 
@@ -1062,7 +1142,7 @@ These flows run as the second user, in this order, because each builds on the ac
 
 1. Look at the Merchants tab.
 
-**Result**: the subtitle says how many rows are left. The tabs are Merchants, No Merchant, Possible Transfers and Possible Duplicates, each with a count. Groups are largest first, and the largest is open. Its Accept button is unavailable until a category is chosen. On a phone, the tabs sit two to a row with shorter names, and a group's rows are a list.
+**Result**: the subtitle says how many rows are left. The tabs are Merchants, No Merchant, Possible Transfers, Possible Duplicates and Reimbursements, each with a count. The rows left don't count reimbursements. Groups are largest first, and the largest is open. Its Accept button is unavailable until a category is chosen. On a phone, the tabs sit two to a row with shorter names, and a group's rows are a list.
 
 ### REV-02 Accept a merchant group
 
@@ -1208,14 +1288,15 @@ These flows run as the second user, in this order, because each builds on the ac
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
-- **Changes**: decides every row in review: a type and category for each, transfers paired or given a type, and each possible duplicate hidden or dismissed. Reseed after it.
+- **Changes**: decides every row in review: a type and category for each, transfers paired or given a type, each possible duplicate hidden or dismissed, and each reimbursement linked or given another type. Reseed after it.
 - **Start**: `/review`.
 
 1. On Merchants, accept each group. Where a rule is offered, add one with the box that sorts the matching rows selected, so they leave too, or click Skip.
 2. When only No Merchant rows are left, Merchants says "All merchants are reviewed." Decide each No Merchant row with Save Row.
 3. On Possible Transfers, mark each match as a transfer, or use Set Type on its rows.
 4. On Possible Duplicates, hide or dismiss each row.
-5. Reload.
+5. On Reimbursements, choose a payment for each row, or change its type to Income.
+6. Reload.
 
 **Result**: after the last decision, the inbox shows "All rows are reviewed" with "New rows appear here after your next import." The subtitle says "Nothing left to review.", and the tabs are gone. The reload keeps it. Budget and the Overview say "No rows need review." with no link. Run it as one of the last fake-owner flows, since every review flow after it finds nothing to review.
 
@@ -1313,7 +1394,7 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 - **Release**: Go-live.
 - **Changes**: Nothing.
 - **Start**: `/import`, on a touch-only phone, where the main pointer is a finger.
-- **Automated in**: `addAccount.spec.ts` and `countriesUsOnly.spec.ts`, as ACT-05 and CTY-07 on a touch phone. Both skip, and say so in the report, where the sandbox browser can't emulate a touch-only phone.
+- **Automated in**: `addAccount.spec.ts` and `countriesUsOnly.spec.ts`, as ACT-05 and CTY-07 on a touch phone. Both skip, and say so in the report, where the sandbox browser can't emulate a touch-only phone. On GitHub, a skip fails the check.
 
 1. Look at the screen.
 2. Click Go to Review Inbox.
@@ -1487,7 +1568,7 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 3. Add another category and save an amount for it in the Germany view. Switch to US Only, then click its delete button. Switch back.
 4. Add a new category, then click its delete button.
 
-**Result**: step 1 says the category can't be deleted, how many transactions and rules it has, and to change those first. Step 2 says "This category can't be deleted because it's been used in a budget. Budgets keep every category they've used, even at 0.00. You can rename it instead." A category with rows, rules and a budget amount says the same. Step 3 says the same too, and nothing on the screen but the switch button names Germany. Nothing is deleted in steps 1 to 3. Step 4 says the category was deleted, and it leaves the list.
+**Result**: step 1 says the category can't be deleted, how many transactions and rules it has, and to change those first. When a split part uses it, it counts those too, as SPL-07 checks. Step 2 says "This category can't be deleted because it's been used in a budget. Budgets keep every category they've used, even at 0.00. You can rename it instead." A category with rows, rules and a budget amount says the same. Step 3 says the same too, and nothing on the screen but the switch button names Germany. Nothing is deleted in steps 1 to 3. Step 4 says the category was deleted, and it leaves the list.
 
 ### SET-05 Base currency
 
@@ -1712,11 +1793,11 @@ What a save does to the form that sent it while it runs, and when its reply is l
 - **Automated in**: `lateReplies.spec.ts`.
 
 1. Open the dialog, change a field if it has one, and save with the connection held.
-2. Try Cancel, Escape, a click outside the dialog, and every field.
+2. Try Cancel, Escape, a click outside the dialog, every field, and the link to another month under Paid Back if it has one.
 3. Let the save fail.
 4. Click Cancel, then open the dialog again.
 
-**Result**: in step 2, nothing closes the dialog and nothing in it can be changed. The save button reads "Saving...", "Adding..." or "Deleting...". On a phone, Close is unavailable too. Step 3 says the server can't be reached in the dialog that sent the save, keeps what was typed, and makes Cancel and the fields available again. Focus goes back to the field the save was sent from. In step 4 the dialog opens with no message, and with what's stored, not what was typed.
+**Result**: in step 2, nothing closes the dialog, nothing in it can be changed, and the link leads nowhere. The save button reads "Saving...", "Adding..." or "Deleting...". On a phone, Close is unavailable too. Step 3 says the server can't be reached in the dialog that sent the save, keeps what was typed, and makes Cancel and the fields available again. Focus goes back to the field the save was sent from. In step 4 the dialog opens with no message, and with what's stored, not what was typed.
 
 ### LATE-02 A save with no answer
 
@@ -1748,7 +1829,7 @@ What a save does to the form that sent it while it runs, and when its reply is l
 5. Do the same again, but in step 2 open Change on one of the other group's rows and start typing a label.
 6. On a phone, open Change on one of the other group's rows, let the accept fail behind it, then click Save Row. Do it again with Cancel.
 
-**Result**: in step 3 the notice says the rows were saved, and the other group stays open with its category. In step 4 the notice starts with the refused group's name, the group is back in the list, and the other one stays open with its category. In step 5 the notice shows behind the dialog, and typing goes on where it was. In step 6 the page shows the refused group's message once the dialog closes, not that the row was saved. The next row saved replaces it.
+**Result**: in step 3 the notice says the rows were saved and has focus, and the other group stays open with its category. In step 4 the notice starts with the refused group's name, the group is back in the list, and the other one stays open with its category. In step 5 the notice shows behind the dialog, and typing goes on where it was. In step 6 the page shows the refused group's message once the dialog closes, not that the row was saved. The next row saved replaces it.
 
 ### LATE-04 A category rename that's saving
 
@@ -1775,8 +1856,9 @@ What a save does to the form that sent it while it runs, and when its reply is l
 1. Type a name and click Add Category, with the connection held.
 2. Type another name, then let the reply arrive.
 3. Add a third name and leave the field alone.
+4. Delete the first and the third category, one at a time.
 
-**Result**: in step 2 the first category is listed and the field keeps the second name. In step 3 the field empties. ACT-02 checks the same on Add Your Accounts.
+**Result**: in step 2 the first category is listed and the field keeps the second name. In step 3 the field empties. In step 4 each notice has focus, because the owner hasn't gone on to a text field since the click. ACT-02 checks the same on Add Your Accounts.
 
 ### LATE-06 Saving again after a save with no answer
 
@@ -1855,9 +1937,35 @@ What a save does to the form that sent it while it runs, and when its reply is l
 
 **Result**: once the menu closes in step 3, the notice says the server can't be reached, with Undo still beside it. After Undo works, the notice says the rule was deleted and the rows are back in review, and the failure is gone. In step 4 the notice says how many more rows were sorted, and Sort the Rest is gone. In step 5 the notice says the server can't be reached, in view and with focus.
 
+### LATE-11 The next category typed while one is deleted
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: adds one category, then deletes it.
+- **Start**: `/settings`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Add a category, then click its Delete, with the connection held.
+2. Start typing another name in New Category, let the reply arrive, and type on.
+
+**Result**: the notice says the category was deleted, and the field has everything that was typed. The notice takes focus only when the owner hasn't gone on to a text field since the click, as in LATE-05. A failure always takes it, as in BUD-09.
+
+### LATE-12 An edit taken back after its reply was lost
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, last month.
+- **Automated in**: `lostReplies.spec.ts`, at desktop width.
+
+1. Click Edit on the SAMPLE CINEMA row, enter a label, select Hide this row from totals, and click Save Row. Let the save be stored and lose its reply.
+2. In the same dialog, empty the label, clear Hide this row from totals, and click Save Row. Reload the page.
+
+**Result**: in step 1 the dialog stays open and says the server can't be reached. After step 2 the row is in the list, with no label. Both fields look as they did when the dialog opened, so the form sends them again only because it can't know what was stored.
+
 ## When something crashes
 
-Until #77 adds the app's own error page, a crash still shows what it did before. These flows check what leaves the app. The build for ERR-01, ERR-02 and ERR-10 to ERR-14 has a made-up Sentry key whose address is a collector on this machine: start it with `npm run sandbox:prod -- --reports`, and add `--reports` to the flows. Nothing in the sandbox ever reaches Sentry.
+ERR-05 to ERR-08 check what a crash shows, and the others what leaves the app. A crash shows one of three pages: beside the sidebar when a screen crashed, on its own when something around the screens did, and a global page when the whole app did. A crash in a click or a save shows none of them, because the page is already drawn. The build for ERR-01, ERR-02 and ERR-09 to ERR-14 has a made-up Sentry key whose address is a collector on this machine: start it with `npm run sandbox:prod -- --reports`, and add `--reports` to the flows. Nothing in the sandbox ever reaches Sentry.
 
 ### ERR-01 A crash in the browser sends a scrubbed report
 
@@ -1891,7 +1999,7 @@ Until #77 adds the app's own error page, a crash still shows what it did before.
 - **Start**: as ERR-01, on a server without `--reports`, which is the default.
 - **Automated in**: `errorReports.spec.ts`, at desktop width.
 
-1. Do step 1 of ERR-01, step 1 of ERR-02, step 2 of ERR-10, then step 2 of ERR-11.
+1. Do step 1 of ERR-01, step 1 of ERR-02 and step 1 of ERR-05, then step 2 of ERR-10 and step 2 of ERR-11.
 
 **Result**: the import and the save show the same messages as with a key. The page asks nothing of any address but the app's and the local Supabase's.
 
@@ -1907,6 +2015,79 @@ Until #77 adds the app's own error page, a crash still shows what it did before.
 
 **Result**: each script opens, and each `.map` address gives 404.
 
+### ERR-05 The test error
+
+- **Session**: Fake owner, then None, then the second user.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/test-error`. No screen links to it.
+- **Automated in**: `errorPages.spec.ts`, at both widths.
+
+1. Logged in, go to `/test-error`.
+2. Click Try Again.
+3. Logged out, go to the same address.
+4. Log in with the second user's email and password, stop at Enter Code, then go to the same address.
+
+**Result**: step 1 shows "Something Went Wrong" and "This page hit an error and can't be shown. Try again, or open another page.", beside the sidebar, and nothing about the error itself. The browser's tab reads "Something Went Wrong · Budget Builder". Step 2 asks the server again, and the page stays, because this address crashes every time. Step 3 opens Log In, and step 4 opens Enter Code.
+
+### ERR-06 A screen that crashes
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/import`.
+- **Automated in**: `errorPages.spec.ts`, at both widths, which takes away the app's right to read the settings in the sandbox's database.
+
+1. Make reading the settings fail, then click Budget in the sidebar. On a phone, open the menu at the top left first.
+2. Let it work again, then click Try Again.
+3. Do step 1 again from `/import`. Let it work again, then click Rules in the sidebar.
+
+**Result**: step 1 shows the page from ERR-05, with Budget selected in the sidebar, and the browser's tab reads "Something Went Wrong · Budget Builder". Step 2 opens Budget, and step 3 opens Rules. The tab names each of them, not the error.
+
+If a run is stopped halfway, every screen can stay broken in the sandbox. `npm run sandbox:flows -- errorPages.spec.ts` puts it right, because each test there gives every right back at its end.
+
+### ERR-07 A crash around the screens
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: any page.
+- **Automated in**: `errorPages.spec.ts`, at both widths, in the same way as ERR-06.
+
+1. Make reading the settings fail, then go to `/budget` by its address.
+2. Let it work again, then click Try Again.
+
+**Result**: step 1 shows "Something Went Wrong" and "Budget Builder hit an error and can't open. Try again, or come back in a few minutes." in a card like Log In's, with no sidebar. Step 2 opens Budget.
+
+### ERR-08 A crash of the whole app
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/`.
+- **Automated in**: `errorPages.spec.ts`, at both widths. Step 1 makes the part of Next that names each new page to a screen reader fail, because nothing outside the app can make its root layout fail.
+
+1. Make the app fail outside every page, then go to `/`.
+2. Let it work again, then click Try Again.
+
+**Result**: step 1 shows the words from ERR-07, in the system's own font, with nothing else on the page. Step 2 opens the Overview.
+
+### ERR-09 A crash that shows an error page is reported once
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: any page, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at both widths.
+
+1. Go to `/test-error`.
+2. Make reading the settings fail, as in ERR-07, and go to `/budget`.
+3. Make Transactions fail while the browser draws it, with an error that quotes made-up private text, and go to `/transactions`.
+4. Make the whole app fail, as in ERR-08, with the same error, and go to `/`.
+5. Go to `/no-such-page`.
+
+**Result**: steps 1 to 4 each send exactly one report, with the same limits as ERR-01. Step 1's comes from the server and says `TestError`, `test-error` and the route `/test-error`. Step 2's comes from the server and says that `read-settings` failed, though both the page and what's around it needed it. Those of steps 3 and 4 come from the browser, and hold none of the private text. Step 5 sends nothing.
+
 ### ERR-10 A broken import is reported, and a wrong file isn't
 
 - **Session**: Fake owner.
@@ -1920,7 +2101,7 @@ Until #77 adds the app's own error page, a crash still shows what it did before.
 
 **Result**: step 1 shows the message from IMP-04, and nothing is sent. Step 2 shows "The import didn't finish. Try again. Rows already stored are skipped.", and the collector gets one report from the server, for the route `/import`. It says the class of error and that `import-transactions` failed. It holds no file name, no row and nothing the database said.
 
-If a run is stopped halfway, imports, adding a category or the Rules screen can stay broken in the sandbox. `npm run sandbox:flows -- errorReports.spec.ts` puts it right, because each test there gives every right back at its end.
+If a run is stopped halfway, imports, adding a category, the Rules screen or every screen can stay broken in the sandbox. `npm run sandbox:flows -- errorReports.spec.ts` puts it right, because each test there gives every right back at its end.
 
 ### ERR-11 A save the database refuses is reported, and a taken name isn't
 
@@ -1991,6 +2172,379 @@ Every flow in this folder also fails if the security policy blocks something the
 4. Logged out, ask for `/login`.
 
 **Result**: every answer in steps 1 and 4, redirects to Log In or from it included, has `strict-transport-security`, `x-content-type-options`, `referrer-policy` and `content-security-policy` once each, and the policy says no other site may show the app in a frame. An address with a slash too many, such as `/budget/`, gets a redirect without them: Next answers it by itself, and there's no page in it. Each page load has a new nonce, and every script on the page carries it. In step 3 the script doesn't run and nothing is sent.
+
+## Reimbursements
+
+The owner marks one in Edit Row, and chooses its payments there or under Reimbursements in the Review Inbox. RMB-01 to RMB-05 put theirs straight into the sandbox's database, because they check what the screens show, not how it's made.
+
+### RMB-01 Two saves at the same moment
+
+- **Session**: Second user, with rows made for this check and taken out after it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: The sandbox's database. There's no screen.
+- **Automated in**: `reimbursementLocks.spec.ts`.
+
+1. Link $100.00 back to a $100.00 payment, and hold that save open for 2 seconds.
+2. Meanwhile, link another $100.00 to the same payment.
+3. Make two saves at once that name the same two payments in opposite orders, 10 times.
+
+**Result**: the second save in step 2 waits for the first, then is refused, because nothing is left of the payment. In step 3 every save goes in, and none waits forever.
+
+### RMB-02 Every screen with a reimbursement stored
+
+- **Session**: Owner.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: The sandbox's database, through its API.
+- **Automated in**: `reimbursementRow.spec.ts`, at desktop width.
+
+1. Make a row of income a reimbursement, and link $1.00 of it to a payment.
+2. Open every screen in the sidebar.
+3. Open Transactions for each row's month.
+
+**Result**: every screen opens with its heading and none says that something can't be loaded, and both rows are listed.
+
+### RMB-03 Money paid back counts in every figure
+
+- **Session**: Fake owner, with two rows made for this check and taken out after it: a $200.00 Dining payment on Checking 30 months ago, and $100.00 in on Savings the month after.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/`, with the US view. The reimbursement is made in the sandbox's database.
+- **Automated in**: `reimbursementFigures.spec.ts`, at both widths.
+
+1. Make the $100.00 a reimbursement with no payment, and open Overview for each of the two months.
+2. Choose the $200.00 payment for it, and open both months again.
+3. Open Budget for the payment's month, and open Dining.
+4. Open Accounts for Checking, with From and To at the payment's month.
+
+**Result**: in step 1 the later month's Income is $100.00 and the payment's month has $200.00 spent. In step 2 that Income is $0.00, and the payment's month has $100.00 spent and a Net Saved of -$100.00. In step 3 Dining has $100.00 spent, and the row still shows -$200.00. In step 4 the donut's middle figure is $100.00.
+
+### RMB-04 Each side of a reimbursement names the other
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/transactions`, 14 months ago, where the seed has three dinners. A friend paid part of one back that month, and part of another the month after.
+- **Automated in**: `reimbursementScreens.spec.ts`, at both widths.
+
+1. Read the dinners and the friend's row.
+2. Search for HARBOR and select Show Hidden. Click Edit on SAMPLE HARBOR GRILL, then the link to the other month under Paid Back.
+3. Read that month's four rows.
+4. Click Edit on SAMPLE FRIEND B, then the link to the other month under Pays Back.
+5. Open Budget 14 months ago, and open Dining.
+6. Open Overview 13 months ago.
+
+**Result**: in step 1 a dinner that was paid back still shows the bank's -$200.00, with $100.00 counted under it and a Paid back tag. The friend's row has a Pays back tag. In step 2 Paid Back names SAMPLE FRIEND B, its date, its account and the $100.00 used, and what counts. The link closes Edit Row, clears the search and the filters, and opens the month after with SAMPLE FRIEND B in view. Show Hidden stays selected. In step 3 one row says $20.00 is left over and counted as income, and one waits for a payment and has no tag. The pizza that was paid back in full has $0.00 counted. In step 4 Pays Back names SAMPLE HARBOR GRILL and the part it uses, and the link leads back with no dialog open. In step 5 Dining has $218.50 spent, and two rows say what was paid back and when. In step 6 Income says it includes $65.00 left over from reimbursements.
+
+### RMB-05 A reimbursement across to a hidden German account
+
+- **Session**: Fake owner, with five rows and an exchange rate made for this check and taken out after it: a €200.00 German hotel with $100.00 back from one person and €50.00 from another, and a US dinner with euros back.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done. Countries is set to US Only and back in the sandbox's database.
+- **Start**: `/transactions`, 28 months ago.
+- **Automated in**: `reimbursementScreens.spec.ts`, at both widths.
+
+1. Read the hotel with US and Germany, and click Edit on it.
+2. Click Cancel, then click Edit on the €50.00.
+3. Open Budget for the month in Combined, and open Dining.
+4. Change to US Only, and read the month on Transactions again.
+5. Click Edit on the dinner.
+
+**Result**: in step 1 the hotel shows -$216.00, -€200.00 and $62.00 counted. Paid Back names both people, with $100.00 and €92.59, then $54.00 and €50.00. In step 2 Pays Back shows the hotel's dollars and euros, and the part as $55.00 and €50.00, because that row has a rate of its own. In step 3 the hotel says $54.00 and $100.00 were paid back, and $62.00 counts. In step 4 the dollars back say they pay back a payment that isn't shown, the dinner still has $100.00 counted, and nothing on the page is German. In production mode, the page's data doesn't hold the German rows' text or IDs either. In step 5 Paid Back has only the date and the part, with no account and no link.
+
+### RMB-06 Half of a dinner back, from Review to Budget
+
+- **Session**: Fake owner, with four rows made for this check and taken out after it: a $200.00 dinner and a $30.00 one 34 months ago, and $100.00 and $150.00 in the month after.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/review`.
+- **Automated in**: `chooseReimbursement.spec.ts`, at both widths.
+
+1. Open the friend's group, and click Change on its row.
+2. Select Reimbursement as the type, and click Save Row.
+3. Open Reimbursements, and click Choose Payment... on the friend's row.
+4. Select the $200.00 dinner, and click Save Payments.
+5. Open Budget for the dinner's month, and open Dining.
+
+**Result**: in step 2 Pays Back says no payment is chosen yet, and the row leaves Merchants once it's saved. In step 3 the tab lists the row and what the waiting rows count as meanwhile. Choose Payment suggests both dinners and selects neither. In step 4 the part is 100.00, and $100.00 of $200.00 counts. The row leaves the tab. In step 5 Dining has $130.00 spent, and the dinner says $100.00 was paid back.
+
+### RMB-07 Mark a reimbursement in Edit Row, change it and change it back
+
+- **Session**: Fake owner, with RMB-06's rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 33 months ago.
+- **Automated in**: `chooseReimbursement.spec.ts`, at both widths.
+
+1. Click Edit on the friend's row, select Reimbursement, choose the $200.00 dinner and click Done. Click Change Payment..., then Cancel. Click Cancel in Edit Row.
+2. Do the same again, and click Save Row.
+3. Click Edit, select Income and click Save Row.
+4. Click Edit, select Reimbursement and click Save Row.
+
+**Result**: in step 1 Pays Back lists the dinner and says it isn't saved yet. Change Payment... opens with the dinner selected. Cancel in Edit Row leaves the row as it was. In step 2 one save stores the type and the payment, and the row has a Pays back tag. In step 3 a warning says the reimbursement stops counting against the payment, and the tag goes. In step 4 the dinner is listed again before saving, and the tag and the link come back.
+
+### RMB-08 Parts that don't fit
+
+- **Session**: Fake owner, with RMB-06's rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/review?section=reimbursements`.
+- **Automated in**: `chooseReimbursement.spec.ts`, at desktop width.
+
+1. Click Choose Payment... on the friend's row, select the $200.00 dinner, and enter 150 as its part.
+2. Click Reset Parts.
+3. In the sandbox's database, link $150.00 from someone else to the dinner. Click Save Payments.
+4. Click Save Payments again.
+
+**Result**: step 1 says the parts are $50.00 more than the reimbursement, and Save Payments is unavailable. An amount that isn't finished, such as 15., is only called wrong once its field loses focus. Step 2 puts 100.00 back. Step 3 says the reimbursement wasn't linked and why, and the dinner now has $50.00 left to pay back and a part of 50.00. Step 4 stores that.
+
+### RMB-09 A failed or lost save in Choose Payment
+
+- **Session**: Fake owner, with RMB-06's rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/review?section=reimbursements`.
+- **Automated in**: `chooseReimbursement.spec.ts`, at desktop width.
+
+1. Choose the $200.00 dinner with a part of 60, and double-click Save Payments with the connection held. Try the fields and Escape.
+2. Let the save fail.
+3. Click Save Payments, and lose its reply.
+4. Click Save Payments again.
+
+**Result**: in step 1 nothing in the dialog can be used, and Escape doesn't close it. After steps 2 and 3 it says the server can't be reached and keeps the 60. Step 2 stored nothing. After step 4 the dialog closes, and the link is stored once.
+
+### RMB-10 Choose Payment while its payments are late
+
+- **Session**: Fake owner, with RMB-06's rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/review?section=reimbursements`, with the $100.00 and the $150.00 both waiting.
+- **Automated in**: `chooseReimbursement.spec.ts`, at desktop width.
+
+1. Click Choose Payment... on the $100.00 with the connection held, then click Cancel.
+2. Click Choose Payment... on the $150.00, and let only the first reply through.
+3. Let the second reply through.
+4. After a reload, click Choose Payment... on the $100.00, and hold the reply for more than 30 seconds.
+
+**Result**: in step 2 the dialog still says it's loading, and nothing in it is about the $100.00. In step 3 it names the $150.00. In step 4 it says the payments can't be loaded because the server hasn't answered, with a Reload button, and says nothing about a change being saved. Save Payments is unavailable.
+
+### RMB-11 A save that couldn't hide the last row of the inbox
+
+- **Session**: Fake owner, with RMB-06's rows. The friend's row is the only one the inbox has: the flow hides the others, and shows them again after it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/review`.
+- **Automated in**: `chooseReimbursement.spec.ts`, at desktop width.
+
+1. Click Change on the friend's row. Its group is open, because it's the only one. Set the type to Reimbursement, choose the $200.00 dinner, and select Hide this row from totals.
+2. In the sandbox's database, refuse to hide that row. Click Save Row.
+3. Allow it again. Click Save Row.
+
+**Result**: after step 2 the dialog stays open and says that the reimbursement was saved, but the row wasn't hidden, so it's showing now. The payment is stored. Behind the dialog the inbox says that all rows are reviewed. In step 3 the row is hidden and the dialog closes, and the page shows "All rows are reviewed", with no tabs.
+
+## Splits
+
+SPL-09 to SPL-14 use the Split form. The others put their splits straight into the sandbox's database, to check one thing at a time.
+
+### SPL-01 A split through the API
+
+- **Session**: Owner.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: The sandbox's database, through its API.
+- **Automated in**: `splitRow.spec.ts`, at desktop width.
+
+1. Split a payment into two parts that are one cent off.
+2. Split it into two parts that add up, and read the row back with its parts.
+3. Change the row's type by itself.
+4. Open every screen in the sidebar, then Transactions for the row's month.
+5. Take the split away.
+
+**Result**: steps 1 and 3 are refused, and nothing changes. In step 2 the row is Split, has no category, and has both parts in order. In step 4 every screen opens and none says that something can't be loaded, and the row is listed.
+
+### SPL-02 A split and a reimbursement at the same moment
+
+- **Session**: Second user, with rows made for this check and taken out after it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: The sandbox's database. There's no screen.
+- **Automated in**: `reimbursementLocks.spec.ts`.
+
+1. Link $100.00 back to a payment, and hold that save open for 2 seconds.
+2. Meanwhile, split the same payment.
+
+**Result**: the split waits for the link, then is refused, because the payment was paid back.
+
+### SPL-03 Open a split row, and find it by its parts
+
+- **Session**: Fake owner, with three rows made for this check and SPL-04 to SPL-08, and taken out after each: a $37.96 app store charge split into four parts, one of them Personal and with no name, a $6.50 coffee, and a €30.00 German charge split into three.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 38 months ago.
+- **Automated in**: `splitScreens.spec.ts`, at both widths.
+
+1. Read the app store's row.
+2. Click Show 4 Parts, then Hide 4 Parts.
+3. Select Spending in Type, then Entertainment, which one part has.
+4. Select All Types, and search for part of another part's name.
+
+**Result**: in step 1 it's one row with the bank's -$37.96, a Split badge and 4 Parts, and the subtitle counts 3 rows. In step 2 the parts show in order, each with its name, category and amount. The Personal one says "No Label" and "Personal, not in the budget". The subtitle still counts 3 rows. In steps 3 and 4 only this row is left, and it's open. The parts that don't fit are dimmed, and a screen reader says which one matches the filters.
+
+### SPL-04 A split charge in every figure
+
+- **Session**: Fake owner, with SPL-03's rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/budget`, US view, 38 months ago.
+- **Automated in**: `splitScreens.spec.ts`, at both widths.
+
+1. Open Entertainment.
+2. Open Overview for the month.
+3. Open Accounts for Checking, with From and To at the month.
+
+**Result**: in step 1 Entertainment has $16.99 spent, and lists the part's name and amount with the bank text under it. In step 2 Spent is $39.47: the coffee, and the charge without its Personal part. In step 3 the donut's middle figure is $39.47, Personal is $4.99, and Top Merchants lists the app store with $32.97 and one visit.
+
+### SPL-05 A split German charge, and US Only
+
+- **Session**: Fake owner, with SPL-03's rows and an exchange rate made for this check and taken out after it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done. Countries is set to US Only and back in the sandbox's database.
+- **Start**: `/transactions`, 38 months ago.
+- **Automated in**: `splitScreens.spec.ts`, at both widths.
+
+1. Click Show 3 Parts on the German row.
+2. Open Overview for the month in Germany, then in Combined.
+3. Change to US Only, and open Transactions and Overview again.
+
+**Result**: in step 1 the row shows -$32.51 and -€30.00. Its parts are -€10.00 each, and -$10.84, -$10.83 and -$10.84, which add up to the row's dollars. In step 2 Spent is €20.00 in Germany and $61.14 in Combined. In step 3 the subtitle counts 2 rows, nothing on the page is German, and Spent is $39.47. In production mode, the page's data doesn't hold the German row's text, parts or ID either.
+
+### SPL-06 Edit a split row
+
+- **Session**: Fake owner, with SPL-03's rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 38 months ago.
+- **Automated in**: `splitScreens.spec.ts`, at both widths.
+
+1. Click Edit on the app store's row, enter a label and click Save Row.
+2. Click Edit again, select Hide this row from totals and click Save Row.
+3. Open Overview for the month, then Transactions with Show Hidden.
+4. At desktop width, with the row not split yet, open Edit Row, enter a label and select Income. Split the row in the sandbox's database, as another tab would. Click Save Row twice.
+
+**Result**: in step 1 Edit Row says the row is split into 4 parts, and has no Type or Category. The label shows with the bank text under it, and all four parts are still there. In step 2 the row leaves the list. In step 3 Spent is $6.50, and the hidden row still has its parts. In step 4 the first click is refused because the row is split, and Edit Row then has no Type or Category. The second click saves the label alone, and the row stays split.
+
+### SPL-07 Delete a category that a part uses
+
+- **Session**: Fake owner, with SPL-03's rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done. It adds a category and deletes it.
+- **Start**: `/settings`.
+- **Automated in**: `splitScreens.spec.ts`, at desktop width.
+
+1. Add a category. In the sandbox's database, give it to a part of the app store's row. Click its delete button.
+2. Take the row out of the sandbox's database, and click the delete button again.
+
+**Result**: step 1 says the category can't be deleted because it has 0 transactions, 1 split part and 0 rules, and to change those first. Step 2 deletes it.
+
+### SPL-08 A split row in the Review Inbox
+
+- **Session**: Fake owner, with SPL-03's rows. The app store's row is marked as a possible duplicate in the sandbox's database.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/review`.
+- **Automated in**: `splitScreens.spec.ts`, at desktop width.
+
+1. Look for the row under Merchants, No Merchant and Possible Transfers.
+2. Open Possible Duplicates, and click Dismiss on it.
+3. Open Transactions for its month.
+4. Open No Merchant with a row whose text is only a removed number, and select a category for it. Split the row in the sandbox's database, as another tab would. Click Save Row.
+
+**Result**: in step 1 it's in none of them, because a split row is decided. In step 2 it's listed with the bank's amount, and leaves. In step 3 it's still split into its 4 parts. In step 4 the row's card leaves, and a notice above the list names the row and says it wasn't saved, because it's split into parts.
+
+### SPL-09 Split a bill with two remembered parts
+
+- **Session**: Fake owner, with three bills of one media store made for this check and SPL-10 to SPL-14, and taken out after each. The first two are split and a month apart. Both have Cloud Storage 200 GB for $2.99 and Musicbox Family for $16.99, and the second has Paper Notes for $1.99 too. The third is $37.96, a month later, and needs review.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 41 months ago.
+- **Automated in**: `splitForm.spec.ts`, at both widths.
+
+1. Click Split... on the third bill.
+2. Click Add Part. Type Language Lessons and 12.99, and select Health.
+3. Click Add What's Left. Type Star Map, and select Personal, not in the budget.
+4. Click Save Split, then Show 4 Parts.
+
+**Result**: in step 1 focus is on Add Part, and the form has the two parts that were on both bills, with their amounts, categories and "Suggested: on the ... and ... bills". Paper Notes is offered as "Seen once". $17.98 is left, and Save Split is unavailable. In steps 2 and 3 the new part's label has focus at once, and $4.99, then nothing is left. In step 4 a notice says the row was split into 4 parts, and they show under the row in order. It took 8 clicks, with a menu counted as 2.
+
+### SPL-10 Settle what's left or over
+
+- **Session**: Fake owner, with SPL-09's rows. The third bill is $20.98, a dollar more than its two remembered parts.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 41 months ago.
+- **Automated in**: `splitForm.spec.ts`, at desktop width.
+
+1. Click Split... on the third bill, then Add $1.00 Here under Musicbox Family.
+2. Change that amount back to 16.99, stopping at 16. on the way. Take its category away, and click Spread What's Left. Select the category again.
+3. Change it from 17.84 to 17.85, and click Take $0.01 Off the Largest Part.
+4. Click Add beside Paper Notes. Remove that part again, and click Save Split.
+
+**Result**: step 1 makes it $17.99, nothing is left, and Save Split has focus. In step 2, 16. is only called wrong once the field loses focus. The dollar is shared by size, $3.14 and $17.84, and focus goes to the missing category. In step 3 the form first says it's $0.01 over, and then nothing is left. In step 4 it's over by $1.99, and the form says that Paper Notes is $1.99 and to remove it if it's no longer on the bill. The two parts are saved.
+
+### SPL-11 Change a split, and remove it
+
+- **Session**: Fake owner, with SPL-09's rows. The second part of the second bill is in a trip, which goes straight into the sandbox's database.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 42 months ago.
+- **Automated in**: `splitForm.spec.ts`, at both widths.
+
+1. Click Edit on the second bill, then Edit Split...
+2. Rename its second part and lower its amount to 14.99. Click Add What's Left and type Musicbox Family. Click Save Split.
+3. Click Edit Split... on the row, then Remove Split... and Remove Split.
+
+**Result**: in step 1 the form opens with the stored parts and suggests none, with focus on Cancel. In step 2 the typed name brings its category from the other bill. Both dialogs close, and a notice says the split was saved. The renamed part is still in its trip, and no other part is in one. In step 3 a question says that the 4 parts go, with their labels and categories, and that the row goes back to the Review Inbox. The row is then Spending with no category.
+
+### SPL-12 Split a row in the Review Inbox
+
+- **Session**: Fake owner, with SPL-09's rows, and a $20.00 charge from a shop that was never split.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/review`.
+- **Automated in**: `splitForm.spec.ts`, at both widths.
+
+1. Open the media store's group, and click Split... on its row. Click Add What's Left, select a category and click Save Split.
+2. Open the other shop's group. Click Change on its row, then Split... Enter 15, select Dining, click Add What's Left, and select Personal, not in the budget. Click Save Split.
+
+**Result**: in step 1 the row leaves the inbox, and a notice says it was split into 3 parts. In step 2 the row itself has no Split... button, and Edit Row does. The parts are saved with no labels, both dialogs close, and the row leaves the inbox.
+
+### SPL-13 A split when something goes wrong
+
+- **Session**: Fake owner, with SPL-09's rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 41 months ago.
+- **Automated in**: `splitForm.spec.ts`, at desktop width.
+
+1. Hold the read of the earlier bills. Click Split... on the third bill, type Musicbox Family, and let the read through. Click Cancel.
+2. Lose that read. Click Split... again, fill in two parts by hand, and click Save Split.
+3. With the row not split again, fill in the form, lose the reply to Save Split, and click it again.
+4. With the row not split again, fill in the form. Split the row in the sandbox's database, as another tab would, and click Save Split twice.
+
+**Result**: in step 1 the form can be used while it says it's looking at earlier bills. What was typed stays and gets its category, and the other purchases are only offered. In step 2 the form says that earlier bills can't be loaded and that the row can still be split by hand, and the split is saved. In step 3 the form stays open and says the server can't be reached. The second click closes it, and the parts are the ones stored the first time. In step 4 the save is refused both times, because the split has changed since the form opened. The other tab's parts are untouched, and opening the form again shows them.
+
+### SPL-14 A payment that was paid back
+
+- **Session**: Fake owner, with SPL-09's rows. The third bill is Spending, and $10.00 back is linked to it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/transactions`, 41 months ago.
+- **Automated in**: `splitForm.spec.ts`, at desktop width.
+
+1. Look at the row, then click Edit on it.
+
+**Result**: neither the row nor Edit Row offers a split. Edit Row says a reimbursement is linked to this payment, so it can't be split, and what to do first.
 
 ## A user with no rows
 
@@ -2139,5 +2693,4 @@ These go-live features aren't built yet. Each ticket adds its flows here when it
 | --- | --- | --- |
 | #64 | Last backup dates on Settings | When a backup was last tried, and when one last worked |
 | #66 | Delete All Data on Settings | Delete all with `DELETE` and a fresh code, a wrong code, and the empty screens after |
-| #77 | Error pages and the test-error trigger | A crash shows the app's error page and Try Again, and the trigger's routing for each log-in stage |
 | #92, #94 | Joint savings on the Overview and Settings | Savings balances, the chart, and entered balances |

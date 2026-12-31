@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { unlinked } from "./__fixtures__/unlinked";
 import { saveBudget, type BudgetStore, type BudgetWrite } from "./budgetChanges";
-import { buildBudgetScreen, type ReadyBudgetScreen } from "./budgetScreenData";
+import {
+  buildBudgetScreen,
+  type BudgetData,
+  type ReadyBudgetScreen,
+} from "./budgetScreenData";
 import { withSavedAmounts } from "./optimisticBudget";
 import type { BudgetAmountRow, CategoryRow, LedgerRow } from "./rows";
 import type { BudgetView } from "./screenParams";
-import type { ViewData } from "./viewFigures";
 
 const MONTH = "2026-10";
 
@@ -16,7 +20,7 @@ const CATEGORIES: CategoryRow[] = [
 ];
 
 function ledgerRow(id: string, extra: Partial<LedgerRow> = {}): LedgerRow {
-  return {
+  return unlinked({
     id,
     postedOn: "2026-10-03",
     country: "US",
@@ -28,7 +32,7 @@ function ledgerRow(id: string, extra: Partial<LedgerRow> = {}): LedgerRow {
     type: "spending",
     category: "Groceries",
     ...extra,
-  };
+  });
 }
 
 const LEDGER: LedgerRow[] = [
@@ -99,7 +103,7 @@ function memoryStore(start: readonly BudgetAmountRow[]) {
 }
 
 function screenOf(view: BudgetView, amounts: readonly BudgetAmountRow[]): ReadyBudgetScreen {
-  const data: ViewData = { categories: CATEGORIES, amounts, ledger: LEDGER, rates: { "2026-10-01": "1.08" } };
+  const data: BudgetData = { categories: CATEGORIES, amounts, ledger: LEDGER, links: [], rates: { "2026-10-01": "1.08" } };
   const screen = buildBudgetScreen({ month: MONTH, view }, data);
   if (screen.status !== "ready") throw new Error("Expected a ready screen.");
   return screen;

@@ -3,7 +3,7 @@ import type { AccountRow, CategoryRow } from "@/features/budget/rows";
 import type { StoredTransaction } from "@/features/import/storedTransactions";
 import { editedLine, withRowEdit } from "./optimisticRows";
 import { editRow, type RowEdit, type RowEditStore } from "./rowEdits";
-import { buildTransactionsScreen } from "./transactionsScreenData";
+import { buildTransactionsScreen, type TransactionsRow } from "./transactionsScreenData";
 
 const ACCOUNTS: AccountRow[] = [
   { id: "acc-us", name: "Joint Checking", country: "US" },
@@ -36,8 +36,16 @@ function row(id: string, extra: Partial<StoredTransaction> = {}): StoredTransact
   };
 }
 
-const ROWS: StoredTransaction[] = [
+const ROWS: (StoredTransaction & Pick<TransactionsRow, "parts">)[] = [
   row("categorized"),
+  // Its parts have the types and categories, so an edit that names one is refused.
+  {
+    ...row("split", { type: "split", categoryId: null, categorySource: null }),
+    parts: [
+      { id: "p1", position: 0, amount_minor: -3000, type: "spending", category_id: "cat-dining", note: "Soup" },
+      { id: "p2", position: 1, amount_minor: -1000, type: "personal", category_id: null, note: null },
+    ],
+  },
   row("open", { categoryId: null, categorySource: null }),
   row("untyped", { type: null, categoryId: null, categorySource: null }),
   row("income", { type: "income", categoryId: null, categorySource: null }),
@@ -129,7 +137,13 @@ function memoryStore(start: readonly StoredTransaction[]) {
 }
 
 const screenOf = (rows: readonly StoredTransaction[]) =>
-  buildTransactionsScreen({ rows, accounts: ACCOUNTS, categories: CATEGORIES });
+  buildTransactionsScreen({
+    rows,
+    links: [],
+    accounts: ACCOUNTS,
+    categories: CATEGORIES,
+    splitShops: new Set(),
+  });
 
 describe("editedLine", () => {
   const before = screenOf(ROWS);
@@ -148,6 +162,18 @@ describe("editedLine", () => {
     }
   }
 
+  it("drops what a row says about reimbursements once its links stop counting", () => {
+    const [line] = before.lines.filter(({ id }) => id === "categorized");
+    const links = { kind: "payment", counted: "$20.00", paidBack: [] } as const;
+    const paidBack = { ...line, links: { ...links, paidBack: [] } };
+    const after = (edit: RowEdit) => editedLine(paidBack, edit, before.categories).links;
+
+    expect(after({ type: "personal" })).toBeNull();
+    expect(after({ hidden: true })).toBeNull();
+    expect(after({ categoryId: "cat-dining" })).toEqual(links);
+    expect(after({ label: "Lunch" })).toEqual(links);
+  });
+
   it("leaves the other row of a broken pair to the server", () => {
     const changed = withRowEdit(
       before.lines,
@@ -158,11 +184,57 @@ describe("editedLine", () => {
     expect(changed.find(({ id }) => id === "pair-out")).toMatchObject({
       paired: false,
       pairedWith: null,
+      links: null,
       needsReview: true,
     });
     expect(changed.find(({ id }) => id === "pair-in")).toBe(
       before.lines.find(({ id }) => id === "pair-in"),
     );
+  });
+});
+
+describe("an edit of a split row", () => {
+  const stored = () => memoryStore(ROWS);
+  const splitLine = (rows: readonly StoredTransaction[]) =>
+    screenOf(rows).lines.find(({ id }) => id === "split");
+
+  it.each<RowEdit>([
+    { type: "income" },
+    { type: null },
+    { type: "spending", categoryId: "cat-dining", label: "Lunch" },
+    { categoryId: "cat-dining" },
+    { categoryId: null, hidden: true },
+  ])("is refused in clear words when it names a type or category: %j", async (edit) => {
+    const { store, rows } = stored();
+
+    expect(await editRow(store, "split", edit)).toEqual({
+      ok: false,
+      message:
+        "This row wasn't saved, because it's split into parts and each part has its own type and category. You can see the parts on Transactions.",
+    });
+    expect(splitLine(rows())).toEqual(splitLine(ROWS));
+  });
+
+  it("is refused before anything is written when the screen knew it was split", async () => {
+    const { store } = stored();
+    const shown = { type: "split", categoryId: null, paired: false } as const;
+
+    // The store throws if a shown row is written, and it has nothing to read.
+    const result = await editRow({ ...store, read: async () => null }, "split", { type: "income" }, shown);
+    expect(result).toMatchObject({ ok: false, message: expect.stringContaining("split into parts") });
+  });
+
+  it("stores a label and hiding, and keeps every part", async () => {
+    const { store, rows } = stored();
+
+    expect(await editRow(store, "split", { label: "October bill", hidden: true })).toEqual({ ok: true });
+    expect(splitLine(rows())).toMatchObject({
+      title: "October bill",
+      bankText: "SAMPLE SPLIT",
+      hidden: true,
+      type: "split",
+      split: splitLine(ROWS)?.split,
+    });
   });
 });
 
@@ -183,6 +255,25 @@ describe("withRowEdit", () => {
       category: "Dining",
       needsReview: false,
     });
+  });
+
+  it("shows a reimbursement as the function leaves it, with the rest of the edit", () => {
+    const before = screenOf(ROWS);
+    const saved = (id: string) =>
+      withRowEdit(before.lines, { id, edit: { label: "Sam" }, reimbursement: true }, before.categories).find(
+        (line) => line.id === id,
+      );
+
+    for (const id of ["untyped", "pair-in", "categorized"]) {
+      expect(saved(id)).toMatchObject({
+        title: "Sam",
+        type: "reimbursement",
+        typeLabel: "Reimbursement",
+        category: null,
+        needsReview: false,
+        paired: false,
+      });
+    }
   });
 
   it("changes nothing for a line that's no longer in the month", () => {

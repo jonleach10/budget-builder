@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as accountActions from "@/features/accounts/accountActions";
 import { serverClient } from "@/features/auth/requireSession";
 import * as budgetActions from "@/features/budget/actions";
+import * as reimbursementActions from "@/features/reimbursements/actions";
 import * as reviewActions from "@/features/review/actions";
 import * as ruleActions from "@/features/rules/actions";
 import type { RuleForm } from "@/features/rules/rules";
 import * as categoryActions from "@/features/settings/actions";
 import * as countriesActions from "@/features/settings/countriesActions";
+import * as splitActions from "@/features/splits/actions";
 import * as transactionActions from "@/features/transactions/actions";
 import type { RowEdit } from "@/features/transactions/rowEdits";
 import { REFUSED, replyingClient, type CannedReply } from "@/lib/__fixtures__/replyingClient";
@@ -31,8 +33,10 @@ const ACTIONS = {
   ...budgetActions,
   ...categoryActions,
   ...countriesActions,
+  ...reimbursementActions,
   ...reviewActions,
   ...ruleActions,
+  ...splitActions,
   ...transactionActions,
 };
 
@@ -40,6 +44,7 @@ const ROW = "11111111-2222-4333-8444-555555555555";
 const OTHER_ROW = "11111111-2222-4333-8444-666666666666";
 const RULE: RuleForm = { matchOn: "descriptionStartsWith", value: "SAMPLE REWE", type: "income", categoryId: "" };
 const ACCOUNT = { kind: "chase-checking", name: "SAMPLE REWE", lastFour: "1111" };
+const PART = { storedId: null, amountMinor: -500, type: "personal", categoryId: null, name: "SAMPLE REWE" } as const;
 const UNDO = {
   ruleId: "rule-1",
   created: true,
@@ -72,6 +77,10 @@ const REFUSALS: Case[] = [
   ["moveRuleAction", () => ACTIONS.moveRuleAction("rule-1", "up"), "/rules", ["read-rules"]],
   ["deleteRuleAction", () => ACTIONS.deleteRuleAction("rule-1"), "/rules", ["delete-rule"]],
   ["editRowAction", () => ACTIONS.editRowAction(ROW, { label: "SAMPLE REWE" }), "/transactions", ["read-row"]],
+  ["loadPaymentsAction", () => ACTIONS.loadPaymentsAction(ROW), "/transactions", ["read-row"]],
+  ["saveReimbursementAction", () => ACTIONS.saveReimbursementAction(ROW, { links: [] }), "/transactions", ["set-reimbursement"]],
+  ["saveSplitAction", () => ACTIONS.saveSplitAction(ROW, { parts: [PART, PART], shown: null }), "/transactions", ["read-row"]],
+  ["removeSplitAction", () => ACTIONS.removeSplitAction(ROW, [OTHER_ROW]), "/transactions", ["read-row"]],
   // The rules are read beside the write, for the offer.
   ["acceptGroupAction", () => ACTIONS.acceptGroupAction([ROW], { type: "income" }), "/review", ["read-rules", "change-review-rows"]],
   ["labelGroupAction", () => ACTIONS.labelGroupAction([ROW], "SAMPLE REWE"), "/review", ["change-review-rows"]],

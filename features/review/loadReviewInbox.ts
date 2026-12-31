@@ -11,12 +11,14 @@ import type { PairingAccount } from "@/features/categorize/pairTransfers";
 import {
   hasStoredRows,
   readConfirmedRows,
+  readReimbursementRows,
   readReviewRows,
   readReviewRowsById,
   type ConfirmedRow,
   type StoredTransaction,
 } from "@/features/import/storedTransactions";
 import { reportFrom } from "@/features/monitoring/report";
+import { readNamedLinks } from "@/features/reimbursements/readLinks";
 import type { Countries } from "@/features/settings/countries";
 import { settle, unsettle } from "@/lib/settled";
 import { shownAccounts, withShownAccounts } from "@/features/settings/shownCountries";
@@ -98,6 +100,7 @@ function asConfirmed(row: StoredTransaction): ConfirmedRow {
     ppdId: row.ppdId,
     orderingPartyId: row.orderingPartyId,
     categoryId: row.categoryId,
+    type: row.type,
   };
 }
 
@@ -148,6 +151,9 @@ async function sourceFrom(
   return {
     rows: shown.rows,
     confirmed: confirmedShown,
+    // `loadReviewInbox` reads these for the screen. Nothing else needs them.
+    reimbursements: [],
+    links: [],
     anyStored:
       forSorting ||
       shown.rows.length > 0 ||
@@ -182,15 +188,23 @@ export async function readShownRowsById(
   return rows.filter(({ accountId }) => shown.has(accountId));
 }
 
+/** The reimbursements and links are read alongside the rest, in the same round trip. */
 export async function loadReviewInbox(
   thisMonth: string,
   countries: CountriesRead,
 ): Promise<ReviewInbox | null> {
-  return orNull(
-    async () =>
-      buildReviewInbox(
-        await readReviewSource(await serverClient(), thisMonth, countries),
-      ),
-    report,
-  );
+  return orNull(async () => {
+    const client = await serverClient();
+    const [source, reimbursements, links] = await Promise.all([
+      readReviewSource(client, thisMonth, countries),
+      readReimbursementRows(client),
+      readNamedLinks(client),
+    ]);
+    const shown = new Set(source.accounts.map(({ id }) => id));
+    return buildReviewInbox({
+      ...source,
+      links,
+      reimbursements: reimbursements.filter(({ accountId }) => shown.has(accountId)),
+    });
+  }, report);
 }

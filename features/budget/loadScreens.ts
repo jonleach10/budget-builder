@@ -8,6 +8,14 @@ import { FxError } from "@/features/fx/errors";
 import type { RatesByDate } from "@/features/fx/findRate";
 import { reportFrom } from "@/features/monitoring/report";
 import type { Reporter } from "@/features/monitoring/reporter";
+import type { ReimbursementLink } from "@/features/reimbursements/countedAmounts";
+import { ReimbursementError } from "@/features/reimbursements/errors";
+import {
+  readReimbursementLinks,
+  type DatedLink,
+} from "@/features/reimbursements/readLinks";
+import { SplitError } from "@/features/splits/errors";
+import { PART_COLUMNS, PART_FIGURE_COLUMNS } from "@/features/splits/readParts";
 import type { DatabaseOperation } from "@/lib/databaseError";
 import { MoneyError } from "@/lib/money";
 import { inPositionOrder } from "@/lib/ordering";
@@ -40,10 +48,10 @@ import { TREND_MONTHS } from "./viewFigures";
 const reportBudget = reportFrom("/budget");
 const reportOverview = reportFrom("/");
 
-/** The columns a `TransactionRow` holds. */
+/** The columns a `TransactionRow` holds, with a split row's parts. */
 export const TRANSACTION_COLUMNS =
   "id, account_id, posted_on, amount_minor, currency, description, note, " +
-  "base_amount_minor, base_currency, type, category_id, hidden";
+  `base_amount_minor, base_currency, type, category_id, hidden, ${PART_COLUMNS}`;
 
 /** A row as Overview reads it: its figures, and none of its text. */
 type FigureRow = Omit<TransactionRow, "description" | "note" | "hidden">;
@@ -51,7 +59,7 @@ type FigureRow = Omit<TransactionRow, "description" | "note" | "hidden">;
 /** The columns a `FigureRow` holds. Overview shows no row's text, so it doesn't read it. */
 const FIGURE_COLUMNS =
   "id, account_id, posted_on, amount_minor, currency, " +
-  "base_amount_minor, base_currency, type, category_id";
+  `base_amount_minor, base_currency, type, category_id, ${PART_FIGURE_COLUMNS}`;
 
 const AMOUNT_COLUMNS = "month, country, category_id, amount_minor";
 
@@ -271,6 +279,8 @@ export async function orNull<Screen>(
     const known =
       error instanceof ReadRowsError ||
       error instanceof BudgetError ||
+      error instanceof ReimbursementError ||
+      error instanceof SplitError ||
       error instanceof MoneyError ||
       error instanceof FxError;
     if (!known) throw error;
@@ -337,6 +347,7 @@ type BudgetReads = {
   neighbours: Record<Country, Settled<BudgetAmountRow[]>>;
   rates: Settled<RatesByDate>;
   rows: TransactionRow[];
+  links: DatedLink[];
 };
 
 /**
@@ -373,7 +384,7 @@ export async function loadBudgetViews(
     countriesRead,
     async (): Promise<BudgetReads> => {
       const client = await serverClient();
-      const [accounts, categories, monthAmounts, us, de, rates, rows] =
+      const [accounts, categories, monthAmounts, us, de, rates, rows, links] =
         await Promise.all([
           readAccounts(client),
           readCategories(client),
@@ -387,6 +398,7 @@ export async function loadBudgetViews(
             month,
             addMonths(month, 1),
           ),
+          readReimbursementLinks(client),
         ]);
       return {
         accounts,
@@ -394,6 +406,7 @@ export async function loadBudgetViews(
         monthAmounts,
         neighbours: { US: us, DE: de },
         rates,
+        links,
         rows,
       };
     },
@@ -404,7 +417,8 @@ export async function loadBudgetViews(
     reads === null
       ? null
       : await orNull(
-          async () => toLedger(reads.rows, reads.accounts, reads.categories),
+          async () =>
+            toLedger(reads.rows, reads.accounts, reads.categories, reads.links),
           reportBudget,
         );
 
@@ -422,6 +436,7 @@ export async function loadBudgetViews(
                 amounts: budgetAmounts(reads, month, view),
                 rates: ratesFor(view, reads.rates),
                 ledger,
+                links: reads.links,
               },
             ),
       reportBudget,
@@ -437,6 +452,7 @@ type OverviewReads = {
   rates: Settled<RatesByDate>;
   trendRows: FigureRow[];
   monthRows: FigureRow[];
+  links: ReimbursementLink[];
 };
 
 /**
@@ -452,7 +468,7 @@ async function readOverview(
   const trendEnd = addMonths(current, 1);
   const inTrend = month >= trendFirst && month < trendEnd;
 
-  const [accounts, categories, amounts, rates, trendRows, outsideRows] =
+  const [accounts, categories, amounts, rates, trendRows, links, outsideRows] =
     await Promise.all([
       readAccounts(client),
       readCategories(client),
@@ -464,6 +480,7 @@ async function readOverview(
         trendFirst,
         trendEnd,
       ),
+      readReimbursementLinks(client),
       inTrend
         ? Promise.resolve(null)
         : readShownRows<FigureRow>(
@@ -479,6 +496,7 @@ async function readOverview(
     categories,
     amounts,
     rates,
+    links,
     trendRows,
     monthRows:
       outsideRows ??
@@ -507,7 +525,7 @@ export async function loadOverviewViews(
     reads === null
       ? null
       : await orNull(async () => {
-          const { client, accounts, categories, trendRows, monthRows } = reads;
+          const { client, accounts, categories, trendRows, monthRows, links } = reads;
           const shownIds = new Set(
             shownAccounts(accounts, countries).map(({ id }) => id),
           );
@@ -516,7 +534,7 @@ export async function loadOverviewViews(
               shownIds.has(row.account_id),
             ) || (await hasAnyTransaction(client, accounts, countries));
           const ledgerOf = (rows: readonly FigureRow[]) =>
-            toLedger(rows.map(withoutText), accounts, categories);
+            toLedger(rows.map(withoutText), accounts, categories, links);
           return {
             hasTransactions,
             ledger: ledgerOf(monthRows),

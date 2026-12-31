@@ -20,6 +20,7 @@
     "sandbox:code": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts code",
     "sandbox:flows": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts flows",
     "sandbox:guard": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts guard",
+    "sandbox:shard": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/shardCli.ts",
     "sandbox:start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts start",
     "sandbox:weird": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts weird",
     "sandbox:restore": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON sandbox/cli.ts restore",
