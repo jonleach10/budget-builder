@@ -204,7 +204,7 @@ A lost connection still says "The server can't be reached. Check your connection
 1. Type the email and the password straight away. Wait until the code has loaded, then click Log In.
 2. Open `/login` again. Type both, and press Return before the code has loaded.
 
-**Result**: in step 1 both stay, and Enter Code opens. In step 2 the page loads again, and neither the email nor the password is in the address.
+**Result**: in step 1 both stay, and Enter Code opens. Neither is in the browser's console. In step 2 the page loads again, and neither the email nor the password is in the address.
 
 ## Moving around
 
@@ -270,6 +270,21 @@ A lost connection still says "The server can't be reached. Check your connection
 6. Go to `/review` and click No Merchant. Click Review Inbox in the sidebar, then No Merchant again. Type a label in a row, and don't save it. Hover over Rules in the sidebar, without clicking, and lose its request. On a phone, open the menu for each sidebar link.
 
 **Result**: in step 6 nothing changes: the No Merchant tab stays open, and the typed label is still there. In steps 1 to 5 the app always ends on the last choice, and stays there: Sandbox Girokonto for This Month in steps 1 and 2, last month's budget in steps 3 and 4, and the page the link names in step 5. The address, the controls and the figures agree, just as when that address is opened on its own. The page is never empty. The browser loads the last choice in full. In production mode the hover in step 5 fetches the page ahead, so the lost request is the hover's own. In development mode it's the click's.
+
+### NAV-05 Back straight after a view or a tab
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/budget?view=us`, then `/review?section=no-merchant`.
+- **Automated in**: `quickBack.spec.ts`, where Back comes in the same moment as the click. Steps 1 and 2 at both widths, the others at desktop width.
+
+1. On Budget, click Germany. Then click Combined, and go back at once with the browser's Back button.
+2. Go forward, then back twice.
+3. Open Germany and click Save Budget on a slow connection. Before it has saved, click Combined, then US. Go back twice, then forward.
+4. On the Review Inbox, click Possible Transfers, and go back at once.
+
+**Result**: step 1 shows Germany, with Germany lit in the switcher and amounts in EUR, as its address says. Step 2 shows Combined, Germany, then US. In step 3 the page shows Combined, Germany, then Combined, each as its address says, while the save still runs, and it stays there when the save is done. Step 4 shows No Merchant.
 
 ## Overview
 
@@ -454,7 +469,7 @@ A lost connection still says "The server can't be reached. Check your connection
 1. Change the amount for Groceries straight away. Wait until the code has loaded, then click Save Budget. Reload.
 2. Change it again without saving, and go to the previous month.
 
-**Result**: in step 1 the amount stays, and the reload shows it saved. In step 2 the other month shows its own amount.
+**Result**: in step 1 the amount stays, the save sends it and no other, and the reload shows it saved. In step 2 the other month shows its own amount.
 
 ## Accounts
 
