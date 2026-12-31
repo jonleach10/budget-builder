@@ -173,7 +173,7 @@ for (const width of WIDTHS) {
       await expect(page.getByText("No Transactions in This Trip")).toBeVisible();
       const add = page.getByRole("form", { name: "Add trip category" });
       for (const [name, planned] of [["Flights", "700"], ["Lodging", "600.00"], ["Food", "200"]] as const) {
-        await add.getByLabel("New Trip Category").fill(name);
+        await fillIn(add.getByLabel("New Trip Category"), name);
         await fillIn(add.getByLabel("Planned Amount (optional)"), planned);
         await add.getByRole("button", { name: "Add Trip Category" }).click();
         await expect(add.getByLabel("New Trip Category")).toHaveValue("");
@@ -259,7 +259,7 @@ for (const width of WIDTHS) {
       // One with nothing in it goes at once. With only a planned amount, it asks.
       const add = page.getByRole("form", { name: "Add trip category" });
       for (const planned of ["", "50"]) {
-        await add.getByLabel("New Trip Category").fill("Extras");
+        await fillIn(add.getByLabel("New Trip Category"), "Extras");
         await fillIn(add.getByLabel("Planned Amount (optional)"), planned);
         await add.getByRole("button", { name: "Add Trip Category" }).click();
         await expect(add.getByLabel("New Trip Category")).toHaveValue("");

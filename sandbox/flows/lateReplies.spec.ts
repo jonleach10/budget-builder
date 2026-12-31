@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Locator, type Page } from "./test.ts";
+import { expect, fillIn, test, type Locator, type Page } from "./test.ts";
 import { holdNextSave, letReplySettle } from "./heldSaves.ts";
 import { pageNotice as notice } from "./notice.ts";
 import { monthsAgo } from "./ownerRows.ts";
@@ -354,11 +354,12 @@ test("a late accept doesn't take the keyboard from a dialog opened since", async
   await groupButton(page, "Muster Tankstelle").click();
   await merchants(page).getByRole("button", { name: /^Change Muster Tankstelle/ }).first().click();
   const label = dialogOn(page).getByLabel("Label", { exact: true });
-  await label.fill("Half ");
+  await fillIn(label, "Half ");
   await save.send();
   await expect(page.locator('[role="status"]').filter({ hasText: /saved/ })).toHaveCount(1);
   await letReplySettle(page);
 
+  await expect(label, "the reply left what was typed").toHaveValue("Half ");
   // Taken away and given back, the field's text would be selected, and replaced here.
   await page.keyboard.type("typed");
   await expect(label).toHaveValue("Half typed");
