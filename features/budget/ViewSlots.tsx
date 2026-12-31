@@ -33,10 +33,11 @@ export function ViewSlots({
   slots: Partial<Record<BudgetView, ReactNode>>;
 }) {
   const search = useSearchParams();
-  const fromUrl = search === null ? view : readView(paramsOf(search), views);
-  const [shown, chooseView] = useUrlChoice(fromUrl, (next) =>
-    screenHref(path, { month, view: next }),
-  );
+  const read = (from: URLSearchParams) => readView(paramsOf(from), views);
+  const [shown, chooseView] = useUrlChoice(search === null ? view : read(search), {
+    read,
+    hrefOf: (next) => screenHref(path, { month, view: next }),
+  });
 
   return (
     <ChooseView value={chooseView}>{slots[shown] ?? slots[view]}</ChooseView>
