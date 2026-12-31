@@ -173,23 +173,42 @@ function startOfRow(charges: readonly RecurringRow[], end: number, rule: Cadence
   return start;
 }
 
-/** Whether the gap is what one missed payment leaves, twice the usual one. */
-function isOneMissed(gap: number, { cadence, shortest, longest }: CadenceRule): boolean {
-  return cadence === "monthly" && gap >= 2 * shortest && gap <= 2 * longest;
+/** Whether the gap is longer than usual, but no longer than one missed payment leaves. */
+function isOneLate(gap: number, { cadence, longest }: CadenceRule): boolean {
+  return cadence === "monthly" && gap > longest && gap <= 2 * longest;
+}
+
+/** Whether the gap is two usual ones, as one missed payment leaves. */
+function isTwoCycles(gap: number, { shortest, longest }: CadenceRule): boolean {
+  return gap >= 2 * shortest && gap <= 2 * longest;
+}
+
+/**
+ * The last charge before a break at `start` that one late or missed payment explains, or
+ * null. The late one can be the charge at `start`, or the one before it: the next one on
+ * its usual day then comes too soon after it, and two cycles after the last usual one.
+ */
+function lastBefore(charges: readonly RecurringRow[], start: number, rule: CadenceRule): number | null {
+  if (isOneLate(gapTo(charges, start), rule)) return start - 1;
+  if (start < 2 || !isOneLate(gapTo(charges, start - 1), rule)) return null;
+  const overTheLateOne = daysBetween(charges[start - 2].posted_on, charges[start].posted_on);
+  return isTwoCycles(overTheLateOne, rule) ? start - 2 : null;
 }
 
 /**
  * The charges up to the latest with only allowed gaps between them. Two charges in one
  * cycle end it, so a shop visited often is never monthly. A monthly charge carries on over
- * one missed payment when enough came in a row before it, which one that comes every two
- * months never has. What came before a longer break is left out, so a restarted charge
- * goes by its new run.
+ * one late or missed payment when enough came in a row before it, which one that comes
+ * every two months never has. With fewer before it, it starts over. What came before a
+ * longer break is left out, so a restarted charge goes by its new run.
  */
 function runOf(charges: readonly RecurringRow[], rule: CadenceRule): RecurringRow[] {
   let start = startOfRow(charges, charges.length - 1, rule);
-  while (start > 0 && isOneMissed(gapTo(charges, start), rule)) {
-    const earlier = startOfRow(charges, start - 1, rule);
-    if (start - earlier < rule.fewestCharges) break;
+  while (start > 0) {
+    const last = lastBefore(charges, start, rule);
+    if (last === null) break;
+    const earlier = startOfRow(charges, last, rule);
+    if (last + 1 - earlier < rule.fewestCharges) break;
     start = earlier;
   }
   return charges.slice(start);
@@ -239,7 +258,18 @@ function yearlyCost(amounts: readonly number[], cadence: Cadence, varies: boolea
 
 type Dates = { next: string; stoppedAfter: string };
 
-function datesOf(run: readonly RecurringRow[], { cadence, tolerance }: CadenceRule): Dates {
+/**
+ * The date the latest monthly charge was for. A late one was for the usual day it missed,
+ * so the next isn't a month after it. From two cycles on, it was for the later day.
+ */
+function paidFor(dates: readonly string[], usualDay: number, rule: CadenceRule): string {
+  const [before, latest] = dates.slice(-2);
+  const gap = daysBetween(before, latest);
+  return isOneLate(gap, rule) && !isTwoCycles(gap, rule) ? nextMonthly(before, usualDay) : latest;
+}
+
+function datesOf(run: readonly RecurringRow[], rule: CadenceRule): Dates {
+  const { cadence, tolerance } = rule;
   const dates = run.map(({ posted_on }) => posted_on);
   const latest = dates[dates.length - 1];
   if (cadence === "yearly") {
@@ -248,7 +278,7 @@ function datesOf(run: readonly RecurringRow[], { cadence, tolerance }: CadenceRu
   }
   // The last three alone, because a charge every 28 days moves back a little each month.
   const usualDay = middleDay(dates.slice(-MONTHLY.fewestCharges));
-  const next = nextMonthly(latest, usualDay);
+  const next = nextMonthly(paidFor(dates, usualDay, rule), usualDay);
   return { next, stoppedAfter: addDays(nextMonthly(next, usualDay), tolerance) };
 }
 
