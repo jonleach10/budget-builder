@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { accountId, addRows, monthsAgo, sql, takeRowsOut } from "./ownerRows.ts";
 import { shown, tileOf } from "./savings.ts";
 import { expect, test, type Locator, type Page } from "./test.ts";
-import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
+import { expectNoSidewaysScroll, shotName, WIDTHS, type Width } from "./widths.ts";
 
 /**
  * OVR-07: the Savings and Brokerage chart, and Money Saved, in each view. The bank
@@ -106,6 +106,25 @@ async function openTrend(page: Page, view: string): Promise<Locator> {
 const monthIn = (trend: Locator, month: string, figures: string) =>
   trend.getByRole("button", { name: `${named(month)}: ${figures}`, exact: true });
 
+/** All four lines' figures, in a table on a laptop and cards on a phone. Gives last month's. */
+async function expectFigures(trend: Locator, width: Width): Promise<Locator> {
+  const name = "Income, Spending, Savings and Brokerage by month";
+  const table = trend.getByRole(width.name === "phone" ? "list" : "table", { name, exact: true });
+  await expect(table).toBeVisible();
+  const month = table.locator("tr, li").filter({ hasText: named(LAST) });
+  if (width.name === "phone") {
+    await expect(month).toContainText("Savings$8,009.36Brokerage+$500.00");
+  } else {
+    await expect(table.getByRole("columnheader")).toHaveText(["Month", "Income", "Spending", "Savings", "Brokerage"]);
+    await expect(month.getByRole("cell").nth(2)).toHaveText("$8,009.36");
+    await expect(month.getByRole("cell").nth(3)).toHaveText("+$500.00");
+  }
+  // The card would hide a column that doesn't fit, and the page wouldn't scroll for it.
+  const right = await month.getByText("+$500.00").evaluate((node) => node.getBoundingClientRect().right);
+  expect(right, "Brokerage is off the screen").toBeLessThanOrEqual(width.viewport.width);
+  return month;
+}
+
 for (const width of WIDTHS) {
   test.describe(`on a ${width.name}`, () => {
     test.use({ viewport: width.viewport });
@@ -131,19 +150,7 @@ for (const width of WIDTHS) {
       await picture(page, lastMonth, shotName("ovr-07-us", width));
 
       await trend.getByRole("button", { name: "Show Table" }).click();
-      await expect(trend.getByRole("columnheader")).toHaveText([
-        "Month",
-        "Income",
-        "Spending",
-        "Savings",
-        "Brokerage",
-      ]);
-      await expect(
-        trend.getByRole("table", { name: "Income, Spending, Savings and Brokerage by month", exact: true }),
-      ).toBeVisible();
-      const tableRow = trend.getByRole("row").filter({ hasText: named(LAST) });
-      await expect(tableRow.getByRole("cell").nth(2)).toHaveText("$8,009.36");
-      await expect(tableRow.getByRole("cell").nth(3)).toHaveText("+$500.00");
+      const tableRow = await expectFigures(trend, width);
       await expect(usNote).toBeVisible();
       await expectNoSidewaysScroll(page);
       await picture(page, tableRow, shotName("ovr-07-table", width));
