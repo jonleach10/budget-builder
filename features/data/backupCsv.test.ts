@@ -35,6 +35,8 @@ const ROW: BackupRow = {
   possible_duplicate: false,
   transfer_pair_id: null,
   created_at: "2026-10-02T03:04:05.123456+00:00",
+  trip_id: null,
+  trip_category_id: null,
 };
 
 const BYTE_ORDER_MARK = "\uFEFF";
@@ -57,13 +59,13 @@ describe("tableCsv", () => {
         "bank_type,bank_category,ppd_id,ordering_party_id,transfer_number," +
         "balance,balance_currency,base_amount,base_currency,base_rate,type," +
         "category_id,category_source,suggested_category_id,note,hidden," +
-        "possible_duplicate,transfer_pair_id,created_at",
+        "possible_duplicate,transfer_pair_id,created_at,trip_id,trip_category_id",
       "row-1,user-1,acct-1,v1:abc,2026-10-01,,-12.50,USD," +
         "SYNTHETIC SHOP,,-11.00,EUR,1.1364," +
         ",,,,," +
         "0.05,USD,-12.50,USD,1,spending," +
         "cat-1,manual,,Weekly shop,true," +
-        "false,,2026-10-02T03:04:05.123456+00:00",
+        "false,,2026-10-02T03:04:05.123456+00:00,,",
     ]);
   });
 
