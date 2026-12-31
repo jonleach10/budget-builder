@@ -154,6 +154,23 @@ for (const width of WIDTHS) {
   });
 }
 
+test("PUB-02 the intro still shows during an outage, and Owner Log In says the service is out", async ({
+  page,
+}) => {
+  await expireSession(page);
+  docker("pause");
+
+  const response = await page.goto("/");
+  expect(response?.status()).toBe(200);
+  await expect(page).toHaveURL(/3100\/$/);
+  await expect(page.getByRole("heading", { level: 1, name: /^One budget/ })).toBeVisible();
+
+  await page.getByRole("link", { name: "Owner Log In" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Login Unavailable" }),
+  ).toBeVisible({ timeout: SHOWS_WITHIN + 10_000 });
+});
+
 test("AUTH-09 with no outage, an expired session is renewed and the page opens", async ({
   page,
 }) => {

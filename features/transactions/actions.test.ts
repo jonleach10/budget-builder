@@ -74,9 +74,9 @@ describe("server actions", () => {
     await transactionActions.editRowAction("row-1", { hidden: true });
 
     expect(vi.mocked(revalidatePath).mock.calls.flat().sort()).toEqual([
-      "/",
       "/accounts",
       "/budget",
+      "/overview",
       "/review",
       "/rules",
       "/transactions",

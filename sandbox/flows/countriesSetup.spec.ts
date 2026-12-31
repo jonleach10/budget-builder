@@ -78,7 +78,7 @@ test("a new owner chooses US Only once, before any screen", async ({
   }
 
   await page.getByRole("link", { name: "Skip for Now" }).click();
-  await page.waitForURL(({ pathname }) => pathname === "/");
+  await page.waitForURL(({ pathname }) => pathname === "/overview");
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Budget view" })).toHaveCount(0);
 
@@ -96,5 +96,5 @@ test("a new owner chooses US Only once, before any screen", async ({
 
   // Asked once: the step sends an owner who has chosen home.
   await page.goto("/setup");
-  await page.waitForURL(({ pathname }) => pathname === "/");
+  await page.waitForURL(({ pathname }) => pathname === "/overview");
 });

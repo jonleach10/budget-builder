@@ -54,7 +54,7 @@ for (const width of WIDTHS) {
     const phone = width.name === "phone";
 
     // CTY-02 and CTY-03.
-    for (const path of ["/", "/budget"]) {
+    for (const path of ["/overview", "/budget"]) {
       test(`${path} has one view, and an old Germany or Combined address shows the US`, async ({
         page,
       }) => {
@@ -88,7 +88,7 @@ for (const width of WIDTHS) {
         }
         await picture(
           page,
-          shotName(`cty-0${path === "/" ? 2 : 3}-${path === "/" ? "overview" : "budget"}`, width),
+          shotName(`cty-0${path === "/overview" ? 2 : 3}-${path === "/overview" ? "overview" : "budget"}`, width),
         );
       });
     }
@@ -98,7 +98,7 @@ for (const width of WIDTHS) {
       page,
     }) => {
       if (phone) {
-        await page.goto("/");
+        await page.goto("/overview");
         await openFromMenu(page, "Accounts");
       } else {
         await page.goto("/accounts");
@@ -179,7 +179,7 @@ for (const width of WIDTHS) {
       page,
     }) => {
       if (phone) {
-        await page.goto("/");
+        await page.goto("/overview");
         await openFromMenu(page, "Settings");
       } else {
         await page.goto("/settings");
@@ -230,7 +230,7 @@ test.describe("in a narrow laptop window", () => {
   test.use({ viewport: PHONE });
 
   test("Import offers the file picker and names Chase alone", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/overview");
     await openFromMenu(page, "Import");
     await expect(
       page.getByText("Add Chase CSV files. Rows already stored are skipped, and the files aren't kept."),
@@ -248,7 +248,7 @@ test.describe("on a touch phone", () => {
   test.use(TOUCH_PHONE);
 
   test("Import says it works on a laptop, and names no German bank", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/overview");
     await skipUnlessTouchOnly(page);
     await openFromMenu(page, "Import");
     await expect(page.getByText("Import Works on a Laptop")).toBeVisible();

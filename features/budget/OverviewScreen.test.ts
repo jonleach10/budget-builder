@@ -79,7 +79,7 @@ describe("OverviewScreen", () => {
 
     expect(html).not.toContain('aria-label="Budget view"');
     expect(html).not.toMatch(/Germany|Combined/);
-    expect(html).toContain('href="/?month=2026-09&amp;view=us"');
+    expect(html).toContain('href="/overview?month=2026-09&amp;view=us"');
   });
 
   it("shows the month's figures", () => {
@@ -167,7 +167,7 @@ describe("OverviewScreen", () => {
   });
 
   it("links to itself, keeping the month and view", () => {
-    expect(render(ready())).toContain('href="/?month=2026-09&amp;view=us"');
+    expect(render(ready())).toContain('href="/overview?month=2026-09&amp;view=us"');
   });
 });
 

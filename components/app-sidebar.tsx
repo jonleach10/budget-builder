@@ -38,7 +38,7 @@ type Item = {
 
 /** Each is fetched in full when the owner reaches for its link. */
 export const items: Item[] = [
-  { title: "Overview", url: "/", icon: LayoutDashboard },
+  { title: "Overview", url: "/overview", icon: LayoutDashboard },
   { title: "Budget", url: "/budget", icon: Wallet },
   { title: "Accounts", url: ACCOUNTS_PATH, icon: Landmark },
   { title: "Transactions", url: "/transactions", icon: List },

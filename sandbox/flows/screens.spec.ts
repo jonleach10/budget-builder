@@ -3,7 +3,7 @@ import { expect, test } from "./test.ts";
 const LOCAL_HOST = "127.0.0.1:3100";
 
 const SCREENS = [
-  ["Overview", "/"],
+  ["Overview", "/overview"],
   ["Budget", "/budget"],
   ["Accounts", "/accounts"],
   ["Transactions", "/transactions"],

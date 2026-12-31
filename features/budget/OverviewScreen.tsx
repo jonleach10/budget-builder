@@ -165,7 +165,7 @@ export function OverviewScreen({
     <PageFrame
       title="Overview"
       subtitle={screen?.subtitle ?? ""}
-      action={<ScreenControls path="/" params={params} views={views} />}>
+      action={<ScreenControls path="/overview" params={params} views={views} />}>
       <OverviewBody screen={screen} />
     </PageFrame>
   );

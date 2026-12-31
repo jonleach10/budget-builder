@@ -51,7 +51,7 @@ export function benchRoutes(context: RouteContext): BenchRoute[] {
 
   return [
     { name: "login", path: "/login", ready: READY.login, signedOut: true },
-    { name: "overview", path: "/", ready: READY.overview },
+    { name: "overview", path: "/overview", ready: READY.overview },
     { name: "budget-us", path: `/budget?month=${month}&view=us`, ready: READY.budget },
     { name: "budget-germany", path: `/budget?month=${month}&view=germany`, ready: READY.budget },
     { name: "budget-combined", path: `/budget?month=${month}&view=combined`, ready: READY.budget },
@@ -72,7 +72,7 @@ export function benchRoutes(context: RouteContext): BenchRoute[] {
 
 /** The sidebar's links, in its order, as the client-side navigation tour visits them. */
 export const SIDEBAR = [
-  { name: "overview", title: "Overview", path: "/", ready: READY.overview },
+  { name: "overview", title: "Overview", path: "/overview", ready: READY.overview },
   { name: "budget", title: "Budget", path: "/budget", ready: READY.budget },
   { name: "accounts", title: "Accounts", path: "/accounts", ready: READY.accounts },
   { name: "transactions", title: "Transactions", path: "/transactions", ready: READY.transactions },

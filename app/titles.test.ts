@@ -13,7 +13,7 @@ vi.mock("next/font/google", () => {
 
 /** What the browser's tab reads on each screen. */
 const TITLES: Record<string, string> = {
-  "/": "Overview · Budget Builder",
+  "/": "Budget Builder",
   "/[...path]": "Page Not Found · Budget Builder",
   "/accounts": "Accounts · Budget Builder",
   "/budget": "Budget · Budget Builder",
@@ -22,6 +22,7 @@ const TITLES: Record<string, string> = {
   "/login/mfa": "Enter Code · Budget Builder",
   "/login/mfa/setup": "Set Up Authenticator · Budget Builder",
   "/login/unavailable": "Login Unavailable · Budget Builder",
+  "/overview": "Overview · Budget Builder",
   "/review": "Review Inbox · Budget Builder",
   "/rules": "Rules · Budget Builder",
   "/settings": "Settings · Budget Builder",
@@ -43,12 +44,13 @@ const PAGES = globSync("app/**/page.tsx")
 
 const pageModule = (file: string): Promise<PageModule> => import(resolve(file));
 
-/** The root layout's template around a screen's own name, as Next fills it in. */
+/** The root layout's template around a screen's own name, or its default, as Next fills it in. */
 function tabTitle(name: unknown): string {
   const { title } = appMetadata;
   if (typeof title !== "object" || title === null || !("template" in title)) {
     return "no template in app/layout.tsx";
   }
+  if (name === undefined) return "default" in title ? title.default : "no default in app/layout.tsx";
   return String(title.template).replace("%s", String(name));
 }
 
@@ -74,5 +76,17 @@ describe("tab titles", () => {
 
   it("keeps the app's name alone where a page has no title", () => {
     expect(appMetadata.title).toMatchObject({ default: "Budget Builder" });
+  });
+});
+
+describe("search engines", () => {
+  it("are kept out of every page that doesn't say otherwise", () => {
+    expect(appMetadata.robots).toEqual({ index: false, follow: false });
+  });
+
+  it.each(PAGES)("are told about $route by the intro alone", async ({ route, file }) => {
+    const { metadata } = await pageModule(file);
+
+    expect(metadata?.robots).toEqual(route === "/" ? { index: true, follow: true } : undefined);
   });
 });

@@ -291,7 +291,7 @@ test("a backup restores into a new project through the real API", async ({ page 
     // backup, so the app opens on the Overview, not the setup step.
     asDashboard(sqlInSteps("revoke"));
     const secret = await setUpInApp(page, NEW_LOGIN);
-    expect(new URL(page.url()).pathname).toBe("/");
+    expect(new URL(page.url()).pathname).toBe("/overview");
     const labeled = original.data.rows.transactions.find(({ note }) => note === "Weekly shop");
     await page.goto(`/transactions?month=${String(labeled?.posted_on).slice(0, 7)}`);
     await expect(page.getByText("Weekly shop").first()).toBeVisible();

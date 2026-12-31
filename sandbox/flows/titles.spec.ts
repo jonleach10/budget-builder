@@ -10,7 +10,7 @@ import { openFromMenu, WIDTHS } from "./widths.ts";
 
 /** The sidebar's screens, in its order. */
 const SCREENS = [
-  ["Overview", "/"],
+  ["Overview", "/overview"],
   ["Budget", "/budget"],
   ["Accounts", "/accounts"],
   ["Transactions", "/transactions"],
@@ -37,7 +37,7 @@ for (const { name: width, viewport } of WIDTHS) {
   }) => {
     await page.setViewportSize(viewport);
     // A click before React attaches is a full page load, which Next never announces.
-    await page.goto("/", { waitUntil: "networkidle" });
+    await page.goto("/overview", { waitUntil: "networkidle" });
     await expectTab(page, "Overview");
 
     // Ends on Overview, which is already open at the start.

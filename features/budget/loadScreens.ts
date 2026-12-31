@@ -38,7 +38,7 @@ import { countryOf, viewsFor, type BudgetView } from "./screenParams";
 import { TREND_MONTHS } from "./viewFigures";
 
 const reportBudget = reportFrom("/budget");
-const reportOverview = reportFrom("/");
+const reportOverview = reportFrom("/overview");
 
 /** The columns a `TransactionRow` holds. */
 export const TRANSACTION_COLUMNS =

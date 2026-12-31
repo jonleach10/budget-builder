@@ -203,6 +203,6 @@ function refreshScreens(): void {
   revalidatePath("/transactions");
   revalidatePath("/budget");
   revalidatePath("/rules");
-  revalidatePath("/");
+  revalidatePath("/overview");
   revalidatePath("/accounts");
 }

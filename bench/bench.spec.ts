@@ -567,7 +567,7 @@ test("client-side navigation between every pair of sidebar routes", async ({ bro
     const context = await newContext(browser);
     const page = await context.newPage();
     try {
-      await openReady(page, "/", READY.overview);
+      await openReady(page, "/overview", READY.overview);
       for (const [from, to] of tour) {
         const name = `${from.name} → ${to.name}`;
         try {
@@ -609,7 +609,7 @@ test("the first Accounts click in a new tab, with an account remembered", async 
 
         const page = await context.newPage();
         // Idle, so the click comes after the page's scripts have taken over its links.
-        await page.goto("/", { timeout: PAGE_TIMEOUT, waitUntil: "networkidle" });
+        await page.goto("/overview", { timeout: PAGE_TIMEOUT, waitUntil: "networkidle" });
         const link = page.getByRole("link", { name: "Accounts", exact: true }).first();
         if (hover) await fetchedAhead(page, "/accounts", () => link.hover());
         const elapsed = await timeClick(page, await handleOf(link), [
@@ -726,7 +726,7 @@ type Sight = { name: string; path: string; css: string; text?: string };
 
 const SIGHTS: Sight[] = [
   { name: "code", path: "/login/mfa", css: "h1", text: "Enter Code" },
-  { name: "home", path: "/", css: READY.overview },
+  { name: "home", path: "/overview", css: READY.overview },
   { name: "setup", path: "/login/mfa/setup", css: "h1", text: "Set Up Authenticator" },
 ];
 

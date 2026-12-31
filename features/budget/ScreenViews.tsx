@@ -25,7 +25,7 @@ export function OverviewViews({
 }: ViewsProps<OverviewScreenData>) {
   return (
     <ViewSlots
-      path="/"
+      path="/overview"
       month={month}
       view={view}
       views={views}
