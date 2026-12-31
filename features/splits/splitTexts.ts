@@ -60,7 +60,10 @@ const TRIPS_UNSEEN = {
  * What the form says about the shop's earlier bills, and about trips until they're
  * read. Null when there's nothing to say.
  */
-export function billsText({ isNew, filledIn }: SplitForm, bills: BillsState): string | null {
+export function billsText(
+  { isNew, filledIn, trips }: SplitForm,
+  bills: BillsState,
+): string | null {
   if (bills === "failed") {
     return isNew
       ? `Earlier bills can't be loaded, so nothing is suggested. You can still split this row by hand. Trips can't be loaded either. ${TRIPS_UNSEEN.new}`
@@ -71,8 +74,14 @@ export function billsText({ isNew, filledIn }: SplitForm, bills: BillsState): st
       ? `Looking at earlier bills from this shop... ${TRIPS_UNSEEN.new}`
       : "Loading trips...";
   }
-  if (!isNew || filledIn === 0) return null;
-  return `Filled in ${filledIn === 1 ? "1 part" : `${filledIn} parts`} from earlier bills. Check before you save.`;
+  const texts = [
+    ...(isNew && filledIn > 0
+      ? [`Filled in ${filledIn === 1 ? "1 part" : `${filledIn} parts`} from earlier bills. Check before you save.`]
+      : []),
+    // The bills can be read when the trips can't.
+    ...(trips === null ? [`Trips can't be loaded. ${TRIPS_UNSEEN[isNew ? "new" : "edit"]}`] : []),
+  ];
+  return texts.length === 0 ? null : texts.join(" ");
 }
 
 export function splitSavedNotice(date: string, parts: number, wasSplit: boolean): string {

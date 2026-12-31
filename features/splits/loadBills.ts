@@ -9,7 +9,7 @@ import { addDays } from "@/features/fx/dates";
 import { isStoredId } from "@/features/import/storedTransactions";
 import type { Reporter } from "@/features/monitoring/reporter";
 import { shownAccounts } from "@/features/settings/shownCountries";
-import { tripChoices } from "@/features/trips/rowTrip";
+import { tripChoices, type TripChoice } from "@/features/trips/rowTrip";
 import { readTripCategories, readTrips } from "@/features/trips/tripStore";
 import {
   LONG_READ,
@@ -122,12 +122,26 @@ async function readShopRows(
   );
 }
 
+/** Null if they can't be read, which is reported. The bills don't need them. */
+async function readTripChoices(
+  client: SupabaseClient,
+  report: Reporter,
+): Promise<TripChoice[] | null> {
+  try {
+    const [trips, categories] = await Promise.all([readTrips(client), readTripCategories(client)]);
+    return tripChoices(trips, categories);
+  } catch (error) {
+    report(error);
+    return null;
+  }
+}
+
 /**
  * The bills the Split form suggests parts from: the same shop's rows and their
  * parts, from 13 months before this one on. Later ones are there because a name can
  * have been sorted on one, and because a purchase on one isn't due any more. The
- * trips a part can be in come with them, read beside the row. Null if a read fails,
- * which is reported.
+ * trips a part can be in come with them, read beside the row, and are null alone if
+ * only they can't be read. Null if another read fails, which is reported.
  */
 export async function loadShopBills(
   client: SupabaseClient,
@@ -137,15 +151,14 @@ export async function loadShopBills(
 ): Promise<SplitReads | "missing" | null> {
   if (!isStoredId(id)) return "missing";
   try {
-    const [countries, accounts, [charge], trips, tripCategories] = await Promise.all([
+    const [countries, accounts, [charge], choices] = await Promise.all([
       countriesRead,
       readAccounts(client),
       readList<ChargeRow>(
         client.from("transactions").select(CHARGE_COLUMNS).eq("id", id),
         "read-row",
       ),
-      readTrips(client),
-      readTripCategories(client),
+      readTripChoices(client, report),
     ]);
     if (charge === undefined) return "missing";
 
@@ -154,7 +167,7 @@ export async function loadShopBills(
     return {
       rows: rows.map(toShopRow),
       parts: partsOfRows(rows, (category) => category),
-      trips: partTripsOf(charge, tripChoices(trips, tripCategories)),
+      trips: choices === null ? null : partTripsOf(charge, choices),
     };
   } catch (error) {
     report(error);
