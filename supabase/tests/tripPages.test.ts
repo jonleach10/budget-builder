@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { PGlite } from "@electric-sql/pglite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -62,7 +63,7 @@ beforeEach(async () => {
   app.client = databaseClient(db);
   store = tripStore(app.client, ignoreReports);
 
-  const created = await createTrip(store, "Lake Weekend");
+  const created = await createTrip(store, randomUUID(), "Lake Weekend");
   if (!created.ok) throw new Error(created.message);
   trip = created.tripId;
 }, 60_000);
@@ -183,10 +184,10 @@ describe("a trip on the real tables", () => {
   });
 
   it("refuses a name that's taken, also when only the database sees it", async () => {
-    const other = await createTrip(store, "Ski Week");
+    const other = await createTrip(store, randomUUID(), "Ski Week");
     if (!other.ok) throw new Error(other.message);
 
-    expect(await store.addTrip("Lake Weekend")).toBe("duplicate");
+    expect(await store.addTrip(randomUUID(), "Lake Weekend")).toBe("duplicate");
     expect(await store.renameTrip(other.tripId, "Lake Weekend")).toBe("duplicate");
     expect(await renameTrip(store, other.tripId, "lake weekend")).toMatchObject({ ok: false });
   });
@@ -208,7 +209,7 @@ describe("a trip on the real tables", () => {
 describe("Choose Payment", () => {
   it("offers a trip's payments in one step, and not a trip with none to pay back", async () => {
     await fill();
-    await createTrip(store, "Ski Week");
+    await createTrip(store, randomUUID(), "Ski Week");
 
     const payments = await loadPaymentsToChoose(app.client, FRIEND, "us-and-germany", ignoreReports);
 

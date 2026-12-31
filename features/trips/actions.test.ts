@@ -22,7 +22,7 @@ const TRIP = "11111111-2222-4333-8444-555555555555";
 const CATEGORY = "11111111-2222-4333-8444-666666666666";
 
 const ACTIONS: Record<keyof typeof actions, () => Promise<unknown>> = {
-  createTripAction: () => actions.createTripAction("Lake Weekend"),
+  createTripAction: () => actions.createTripAction(TRIP, "Lake Weekend"),
   renameTripAction: () => actions.renameTripAction(TRIP, "Lake Weekend"),
   deleteTripAction: () => actions.deleteTripAction(TRIP, 0),
   addTripCategoryAction: () => actions.addTripCategoryAction(TRIP, { name: "Food", planned: "" }),
