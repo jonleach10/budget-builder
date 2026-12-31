@@ -48,7 +48,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
 | `/recurring` | Recurring | NAV-01, NAV-03, REC-01 to REC-07, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05, TRP-09 to TRP-11, REC-06 |
-| `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-10, SPL-08, SPL-12, TRP-06 |
+| `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-11, SPL-08, SPL-12, TRP-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
 | `/settings` | Settings | AUTH-10, NAV-01, NAV-03, OVR-05, SET-01 to SET-12, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09 to LATE-11, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13, SPL-07 |
@@ -2452,6 +2452,20 @@ The owner marks one in Edit Row, and chooses its payments there or under Reimbur
 4. After a reload, click Choose Payment... on the $100.00, and hold the reply for more than 30 seconds.
 
 **Result**: in step 2 the dialog still says it's loading, and nothing in it is about the $100.00. In step 3 it names the $150.00. In step 4 it says the payments can't be loaded because the server hasn't answered, with a Reload button, and says nothing about a change being saved. Save Payments is unavailable.
+
+### RMB-11 A save that couldn't hide the last row of the inbox
+
+- **Session**: Fake owner, with RMB-06's rows. The friend's row is the only one the inbox has: the flow hides the others, and shows them again after it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/review`.
+- **Automated in**: `chooseReimbursement.spec.ts`, at desktop width.
+
+1. Click Change on the friend's row. Its group is open, because it's the only one. Set the type to Reimbursement, choose the $200.00 dinner, and select Hide this row from totals.
+2. In the sandbox's database, refuse to hide that row. Click Save Row.
+3. Allow it again. Click Save Row.
+
+**Result**: after step 2 the dialog stays open and says that the reimbursement was saved, but the row wasn't hidden, so it's showing now. The payment is stored. Behind the dialog the inbox says that all rows are reviewed. In step 3 the row is hidden and the dialog closes, and the page shows "All rows are reviewed", with no tabs.
 
 ## Splits
 
