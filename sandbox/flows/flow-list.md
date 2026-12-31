@@ -43,8 +43,8 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
 | `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09, TRP-10 |
-| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-10, EMPTY-01, CTY-06, RMB-02, SPL-01 |
-| `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10 |
+| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-10, TRP-12, EMPTY-01, CTY-06, RMB-02, SPL-01 |
+| `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10, TRP-12 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05, TRP-09, TRP-10 |
 | `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-11, SPL-08, SPL-12, TRP-06 |
@@ -2696,6 +2696,21 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 4. Open the first trip. Click Edit on the flight, select No Trip, and click Save Row. Look at Budget again.
 
 **Result**: in step 1 Trip Category can't be used until a trip is selected. In step 2 the form opens with the trip and Flights. It then says that saving moves the row out of the first trip, and that the second has no trip categories. The first trip is empty as soon as it's saved. In step 3 nothing is saved, and the form stays open and says that the row's trip has changed. The trips spent $600.00 and $0.00 after step 1, $0.00 and $600.00 after step 2, $600.00 and $0.00 after step 3, and $0.00 each after step 4. Budget shows $600.00 for the month before step 1 and after step 4. Nothing scrolls sideways.
+
+### TRP-12 A new trip whose reply was lost
+
+- **Session**: Fake owner, with a trip called Taken Trip.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `lostReplies.spec.ts`, at desktop width.
+
+1. Click New Trip, type Taken Trip and click Create Trip.
+2. Type another name, click Create Trip, and lose the reply after the trip is stored.
+3. Click Create Trip again.
+4. Open Trips, click New Trip, and type that name once more.
+
+**Result**: step 1 says "A trip with this name already exists." In step 2 the dialog says the server can't be reached. Step 3 opens the trip made in step 2, which is stored once. Step 4 says again that the name exists.
 
 ## A user with no rows
 

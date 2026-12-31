@@ -64,7 +64,8 @@ export type TripStore = {
    * Null means a read failed.
    */
   transactionsIn(scope: TripScope): Promise<number | null>;
-  addTrip(name: string): Promise<{ id: string } | "duplicate" | "failed">;
+  /** "duplicate" means that its ID or its name is taken. */
+  addTrip(id: string, name: string): Promise<Exclude<NameWrite, "missing">>;
   renameTrip(id: string, name: string): Promise<NameWrite>;
   removeTrip(id: string): Promise<WriteResult>;
   /** "missing" means the trip is gone. */
@@ -131,14 +132,12 @@ function tripWrites(
   report: Reporter,
 ): Pick<TripStore, "addTrip" | "renameTrip" | "removeTrip"> {
   return {
-    async addTrip(name) {
-      const { data, error } = await client.from("trips").insert({ name }).select("id").single();
+    async addTrip(id, name) {
+      const { error } = await client.from("trips").insert({ id, name });
+      if (error === null) return "done";
       if (isDuplicate(error)) return "duplicate";
-      if (error || data === null) {
-        report(new DatabaseError("add-trip"));
-        return "failed";
-      }
-      return { id: data.id as string };
+      report(new DatabaseError("add-trip"));
+      return "failed";
     },
 
     async renameTrip(id, name) {
