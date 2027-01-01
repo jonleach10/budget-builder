@@ -5,7 +5,13 @@ import { expectAccessible } from "./accessibilityScan.ts";
 import { colorsOf, renderedGlass } from "./glassColors.ts";
 import { KNOWN_FAINT_COLORS } from "./knownFindings.ts";
 import { addRows, monthsAgo, sql, takeRowsOut, USER } from "./ownerRows.ts";
-import { ERROR_SCREENS, HALF_LOGGED_IN_SCREENS, LOGGED_OUT_SCREENS, SCREENS } from "./screenList.ts";
+import {
+  ERROR_SCREENS,
+  HALF_LOGGED_IN_SCREENS,
+  LOGGED_OUT_SCREENS,
+  SCREENS,
+  type ScreenName,
+} from "./screenList.ts";
 import { expect, test, type Page } from "./test.ts";
 import { WIDTHS } from "./widths.ts";
 
@@ -23,6 +29,18 @@ async function open(page: Page, address: string): Promise<void> {
   // A redirect would scan another screen under this one's name.
   await expect(page).toHaveURL(address);
 }
+
+/**
+ * These open on the current month, or the last three, which hold few rows or none
+ * in a month's first days. On months that are over, a scan finds the same all month.
+ */
+const LAST_MONTH = monthsAgo(1);
+const COMPLETE_MONTHS: Partial<Record<ScreenName, string>> = {
+  Overview: `/?month=${LAST_MONTH}`,
+  Budget: `/budget?month=${LAST_MONTH}`,
+  Accounts: `/accounts?from=${monthsAgo(4)}&to=${LAST_MONTH}`,
+  Transactions: `/transactions?month=${LAST_MONTH}`,
+};
 
 const TRIP = "00000000-0000-4000-8000-00000000f201";
 const TRIP_CATEGORY = "00000000-0000-4000-8000-00000000f202";
@@ -54,7 +72,7 @@ for (const { name: width, viewport } of WIDTHS) {
 
     for (const [name, address] of [...SCREENS, ...ERROR_SCREENS]) {
       test(`A11Y-01 ${name} has no new accessibility fault`, async ({ page }) => {
-        await open(page, address);
+        await open(page, COMPLETE_MONTHS[name] ?? address);
         await expectAccessible(page, name);
       });
     }
@@ -63,7 +81,11 @@ for (const { name: width, viewport } of WIDTHS) {
       test.beforeEach(addTrip);
       test.afterEach(takeTripOut);
 
-      test("A11Y-01 Trip has no new accessibility fault", async ({ page }) => {
+      test("A11Y-01 Trips and a trip have no new accessibility fault", async ({ page }) => {
+        await open(page, "/trips");
+        await expect(page.getByRole("link", { name: "Sample Scanned Trip" }).filter({ visible: true })).toBeVisible();
+        await expectAccessible(page, "Trips, With a Trip");
+
         await open(page, `/trips/${TRIP}`);
         await expect(page.getByText("SAMPLE PIER GRILL").filter({ visible: true }).first()).toBeVisible();
         await expectAccessible(page, "Trip");
@@ -107,7 +129,7 @@ test.describe("half logged in", () => {
   }
 });
 
-test("A11Y-02 every text and edge color stands out on the darkest and the lightest glass", async ({ page }) => {
+test("A11Y-02 every text, icon and edge color stands out on the darkest and the lightest glass", async ({ page }) => {
   await open(page, "/");
   const colors = await colorsOf(page, [...TOKENS, "background"]);
   // Only a theme color can be missing, when no class uses it.

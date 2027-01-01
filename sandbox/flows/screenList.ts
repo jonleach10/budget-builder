@@ -39,17 +39,25 @@ export const HALF_LOGGED_IN_SCREENS = [
 ] as const;
 
 /**
- * Screens an address alone can't open. The flow named here scans each one while
+ * Screens an address alone can't open, or opens empty. The flow named here scans each one while
  * it's open, with `expectAccessible`, so nothing is set up twice. A page for a crash
- * has no route, so its file stands in for one.
+ * has no route, and the demo is a site of its own, so their files stand in for one.
  */
 export const SCREENS_IN_FLOWS = [
   ["Choose Your Countries", "/setup", "countriesSetup.spec.ts"],
   ["Add Your Accounts", "/setup/accounts", "countriesSetup.spec.ts"],
   ["Login Unavailable", "/login/unavailable", "authOutage.spec.ts"],
+  ["Trips, With a Trip", "/trips", "accessibility.spec.ts"],
   ["Trip", "/trips/[id]", "accessibility.spec.ts"],
+  ["Recurring, With Charges", "/recurring", "recurring.spec.ts"],
   ["App Error", "app/error.tsx", "errorPages.spec.ts"],
   ["Global Error", "app/global-error.tsx", "errorPages.spec.ts"],
+  ["Demo Overview", "demo/app/page.tsx", "demo.spec.ts"],
+  ["Demo Budget", "demo/app/budget/page.tsx", "demo.spec.ts"],
+  ["Demo Transactions", "demo/app/transactions/page.tsx", "demo.spec.ts"],
+  ["Demo Import", "demo/app/import/page.tsx", "demo.spec.ts"],
+  ["Demo Review Inbox", "demo/app/review/page.tsx", "demo.spec.ts"],
+  ["Demo Review Inbox, Possible Transfers", "demo/app/review/page.tsx", "demo.spec.ts"],
 ] as const;
 
 export type ScreenName =

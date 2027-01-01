@@ -31,13 +31,20 @@ describe("the accessibility scan's screens", () => {
     expect([...new Set(listed)].sort()).toEqual(routes.sort());
   });
 
+  it("has every page of the demo too", () => {
+    const listed = ALL.map(([, address]) => address).filter((address) => address.startsWith("demo/"));
+    expect([...new Set(listed)].sort()).toEqual(globSync("demo/app/**/page.tsx").sort());
+  });
+
   it("gives every screen its own name, which the known list goes by", () => {
     const names = ALL.map(([name]) => name);
     expect(new Set(names).size).toBe(names.length);
   });
 
   it.each(SCREENS_IN_FLOWS)("scans %s (%s) in %s", (name, address, flow) => {
-    expect(readFileSync(`sandbox/flows/${flow}`, "utf8")).toContain(`expectAccessible(page, "${name}")`);
+    const code = readFileSync(`sandbox/flows/${flow}`, "utf8");
+    expect(code).toContain("await expectAccessible(page, ");
+    expect(code).toContain(`"${name}"`);
     if (!address.startsWith("/")) expect(existsSync(address)).toBe(true);
   });
 });

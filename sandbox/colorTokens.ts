@@ -30,22 +30,26 @@ const USES = {
       "color-fog-veil",
       "color-ember-glow",
       "color-deep-teal",
-      "color-signal-blue",
     ],
   },
+  // Signal blue marks information with an icon. The words beside it have a text color.
+  icon: { called: "an icon", needs: 3, tokens: ["color-signal-blue"] },
   edge: {
     called: "a control's edge",
     needs: 3,
     // `destructive` is the edge of a field with an error. Error text is ember glow.
-    tokens: ["border", "input", "ring", "destructive", "sidebar-border", "sidebar-ring", "color-glass-edge"],
+    tokens: ["input", "ring", "destructive", "sidebar-ring"],
   },
 } as const;
 
 /** Every color measured. */
 export const TOKENS: readonly string[] = Object.values(USES).flatMap(({ tokens }) => [...tokens]);
 
-/** The rest of the colors: what text and edges are drawn on, and the charts' own. */
-export const FILLS: readonly string[] = [
+/** The rest of the colors: lines between things, which have nothing to meet, what text is drawn on, and the charts' own. */
+export const NOT_MEASURED: readonly string[] = [
+  "border",
+  "sidebar-border",
+  "color-glass-edge",
   "background",
   "card",
   "popover",

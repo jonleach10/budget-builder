@@ -2321,7 +2321,7 @@ Each screen is scanned with axe against WCAG 2.2 AA, for what a tool can find: c
 - **Release**: Go-live.
 - **Changes**: Nothing that stays. The trip it opens is added first and taken out after. CTY-01, which reaches the setup step, chooses the new owner's countries.
 - **Start**: each screen in `screenList.ts`, by its address.
-- **Automated in**: `accessibility.spec.ts`, at both widths. The setup step's two screens are in `countriesSetup.spec.ts`, Login Unavailable in `authOutage.spec.ts`, and the two pages for a crash outside the screens in `errorPages.spec.ts`.
+- **Automated in**: `accessibility.spec.ts`, at both widths. The setup step's two screens are in `countriesSetup.spec.ts`, Login Unavailable in `authOutage.spec.ts`, the two pages for a crash outside the screens in `errorPages.spec.ts`, the demo's pages in `demo.spec.ts`, and Recurring with charges in `recurring.spec.ts`. Overview, Budget, Accounts and Transactions are scanned on months that are over, so a scan finds the same on any day of the month.
 
 1. Open the screen, and wait until it has loaded.
 2. Scan it.
@@ -2329,7 +2329,7 @@ Each screen is scanned with axe against WCAG 2.2 AA, for what a tool can find: c
 
 **Result**: the two are the same. A fault that isn't listed fails the flow, and the message names the rule, the element and what's wrong with it. A listed fault that's gone fails it too, and the message says to take it off the list.
 
-### A11Y-02 Every text and edge color stands out on the glass
+### A11Y-02 Every text, icon and edge color stands out on the glass
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
@@ -2337,11 +2337,11 @@ Each screen is scanned with axe against WCAG 2.2 AA, for what a tool can find: c
 - **Start**: `/`.
 - **Automated in**: `accessibility.spec.ts`, at desktop width. The colors don't depend on the width.
 
-1. Read every color the app has for text and for edges.
+1. Read every color the app has for text, icons and the edges of controls. Lines between rows aren't measured, because nothing depends on seeing them.
 2. Draw a card and a dialog, each with a badge, on the app's background, and read the darkest and the lightest color from a picture of them.
-3. Work out how far each text and edge color stands out from both.
+3. Work out how far each color stands out from both.
 
-**Result**: text is at least 4.5 to 1, and an edge at least 3 to 1. A color that isn't is on the known list, and the message says its ratio.
+**Result**: text is at least 4.5 to 1, and an icon or an edge at least 3 to 1. A color that isn't is on the known list, and the message says its ratio.
 
 ## Reimbursements
 

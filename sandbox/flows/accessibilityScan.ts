@@ -31,7 +31,9 @@ export async function expectAccessible(page: Page, screen: ScreenName): Promise<
   const width = widthOf(page);
   await settle(page);
   // In development mode, Next's own badge and crash report sit on top of the app.
-  const { violations } = await new AxeBuilder({ page }).exclude("nextjs-portal").withTags(STANDARD).analyze();
+  const { violations, passes } = await new AxeBuilder({ page }).exclude("nextjs-portal").withTags(STANDARD).analyze();
+  // No faults on a page where nothing was checked would look the same as a good screen.
+  expect(passes.map(({ id }) => id)).toContain("color-contrast");
 
   const known = Object.entries(KNOWN_ON_SCREENS[screen] ?? {})
     .filter(([, widths]) => widths.includes(width))
