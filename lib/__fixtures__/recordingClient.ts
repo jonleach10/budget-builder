@@ -54,6 +54,13 @@ function namesIn(list: string): string[] {
     .map((column) => column.trim().split(":")[0]);
 }
 
+/** A filter on a joined row, such as `account.is_savings`, looks inside it. */
+function valueAt(row: Row, column: string): unknown {
+  return column
+    .split(".")
+    .reduce<unknown>((value, name) => (value as Row | undefined)?.[name], row);
+}
+
 /**
  * Answers reads the way Supabase's API does, from tables in memory: no reply
  * holds more than the server limit, a reply holds only the columns asked for,
@@ -79,8 +86,12 @@ export function recordingClient(tables: Tables, options: RecordingOptions = {}) 
     let limit = Number.MAX_SAFE_INTEGER;
     let single = false;
 
+    /** A column of a joined row has to be in one of them, as one of the table's own has to. */
     function check(column: string) {
-      if (rows.length > 0 && !known.has(column)) unknown.push(column);
+      const isKnown = column.includes(".")
+        ? rows.some((row) => valueAt(row, column) !== undefined)
+        : known.has(column);
+      if (rows.length > 0 && !isKnown) unknown.push(column);
     }
 
     function keep(
@@ -91,7 +102,7 @@ export function recordingClient(tables: Tables, options: RecordingOptions = {}) 
     ) {
       check(column);
       filters.push(`${column}=${operator}.${String(value)}`);
-      tests.push((row) => test(row[column]));
+      tests.push((row) => test(valueAt(row, column)));
       return builder;
     }
 

@@ -1,6 +1,6 @@
 import { convertMoney } from "@/features/fx/convertMoney";
 import type { StoredPart } from "@/features/splits/readParts";
-import { ACCOUNTS, CATEGORIES } from "./screenTables";
+import { ACCOUNTS, CATEGORIES, joinedAccount } from "./screenTables";
 
 /**
  * Made-up stored rows, links and parts, as the screens' loaders read them, for
@@ -38,8 +38,11 @@ export function storedRow(
   return {
     id,
     account_id: account as string,
+    account: joinedAccount(account),
     posted_on: postedOn,
     amount_minor: minor,
+    /** The bank's running balance, for a row on Savings that a test gives one. */
+    balance_minor: null as number | null,
     currency,
     description: `SAMPLE ${id.toUpperCase()}`,
     note: null as string | null,

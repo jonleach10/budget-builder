@@ -1,3 +1,5 @@
+import { addDays } from "@/features/fx/dates";
+
 const MONTH_NAMES = [
   "January",
   "February",
@@ -28,6 +30,10 @@ export function addMonths(month: string, count: number): string {
   const year = String(Math.floor(total / 12)).padStart(4, "0");
   const monthNumber = String((total % 12) + 1).padStart(2, "0");
   return `${year}-${monthNumber}`;
+}
+
+export function lastDayOf(month: string): string {
+  return addDays(`${addMonths(month, 1)}-01`, -1);
 }
 
 /** Lists count months in order, ending at the given month. */

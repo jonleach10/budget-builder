@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addMonths,
   currentMonth,
+  lastDayOf,
   lastMonths,
   monthName,
   nearestMonth,
@@ -27,6 +28,17 @@ describe("addMonths", () => {
     ["2026-03", 24, "2028-03"],
   ])("takes %s and %i to %s", (month, count, result) => {
     expect(addMonths(month, count)).toBe(result);
+  });
+});
+
+describe("lastDayOf", () => {
+  it.each([
+    ["2026-10", "2026-10-31"],
+    ["2026-12", "2026-12-31"],
+    ["2027-02", "2027-02-28"],
+    ["2028-02", "2028-02-29"],
+  ])("ends %s on %s", (month, day) => {
+    expect(lastDayOf(month)).toBe(day);
   });
 });
 

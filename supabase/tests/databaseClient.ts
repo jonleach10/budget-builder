@@ -10,20 +10,27 @@ type Reply = { data: unknown; error: unknown };
 /**
  * `name:table!foreign_key(columns)`: how the API is asked for the row a key points
  * at, or, when the key is on the other table, for the list of rows that point here.
+ * With `!inner` after the key, a filter on the joined row picks this table's rows too.
  */
-const JOINED_ROW = /(\w+):(\w+)!(\w+)\(([^)]*)\)/g;
+const JOINED_ROW = /(\w+):(\w+)!(\w+)(!inner)?\(([^)]*)\)/g;
+
+/** Filters on joined rows, by the name each is joined under. */
+type JoinedFilters = Readonly<Record<string, readonly string[]>>;
 
 /**
  * Turns each joined row or list in a select list into a subquery on the columns its
- * foreign key has in the real schema, so a key that isn't there fails the read.
+ * foreign key has in the real schema, so a key that isn't there fails the read. For
+ * each `!inner` one it also gives the condition that picks this table's rows.
  */
 async function withJoinedRows(
   tx: Transaction,
   table: string,
   columns: string,
-): Promise<string> {
+  filters: JoinedFilters,
+): Promise<{ list: string; conditions: string[] }> {
   let list = columns;
-  for (const [asked, name, other, key, wanted] of columns.matchAll(JOINED_ROW)) {
+  const conditions: string[] = [];
+  for (const [asked, name, other, key, inner, wanted] of columns.matchAll(JOINED_ROW)) {
     const { rows } = await tx.query<{ is_list: boolean; same: string }>(
       `select key_is_theirs as is_list,
          string_agg(
@@ -53,8 +60,12 @@ async function withJoinedRows(
          select ${wanted} from public.${other} as joined where ${same}
        ) as found) as ${name}`,
     );
+    if (inner !== undefined) {
+      const matches = [same, ...(filters[name] ?? [])].join(" and ");
+      conditions.push(`exists (select 1 from public.${other} as joined where ${matches})`);
+    }
   }
-  return list;
+  return { list, conditions };
 }
 
 /**
@@ -82,11 +93,19 @@ export function databaseClient(
     let remove = false;
     let single = false;
     const conditions: string[] = [];
+    const joinedFilters: Record<string, string[]> = {};
     const values: unknown[] = [];
 
+    /** A filter on a joined row names it first, such as `account.is_savings`. */
     function keep(column: string, operator: string, value: string) {
       values.push(value);
-      conditions.push(`${column}::text ${operator} $${values.length}`);
+      const test = `::text ${operator} $${values.length}`;
+      const [joined, joinedColumn] = column.split(".");
+      if (joinedColumn === undefined) {
+        conditions.push(`${column}${test}`);
+      } else {
+        (joinedFilters[joined] ??= []).push(`joined.${joinedColumn}${test}`);
+      }
       return builder;
     }
 
@@ -197,7 +216,9 @@ export function databaseClient(
       range: () => builder,
       then(onDone: (reply: Reply) => unknown) {
         return ask(async (tx) => {
-          columns = await withJoinedRows(tx, table, columns);
+          const joined = await withJoinedRows(tx, table, columns, joinedFilters);
+          columns = joined.list;
+          conditions.push(...joined.conditions);
           const read = await tx.query(statement(), values, {
             parsers: { [DATE_TYPE]: (value) => value },
           });
