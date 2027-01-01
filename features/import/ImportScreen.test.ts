@@ -4,11 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { importSubtitle } from "./importMessages";
 import { ImportFinished, ImportScreen } from "./ImportScreen";
 
-vi.mock("@/features/auth/requireSession", () => ({
-  requireSession: vi.fn(),
-  serverClient: vi.fn(),
-}));
-
 const SUMMARY = {
   newRows: 1312,
   skippedRows: 48,
@@ -42,7 +37,10 @@ describe("importSubtitle", () => {
 
 describe("ImportScreen", () => {
   const html = renderToStaticMarkup(
-    createElement(ImportScreen, { subtitle: importSubtitle("us-and-germany") }),
+    createElement(ImportScreen, {
+      subtitle: importSubtitle("us-and-germany"),
+      actions: { importStatements: vi.fn() },
+    }),
   );
 
   it("starts with a drop area and nothing to import", () => {

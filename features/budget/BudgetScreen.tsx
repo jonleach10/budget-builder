@@ -12,7 +12,6 @@ import { textInFields, useTakingOver } from "@/hooks/use-early-text";
 import { useServerAction } from "@/hooks/use-server-action";
 import type { ActionResult } from "@/lib/actionResult";
 import { cn } from "@/lib/utils";
-import { copyMonthAction, saveBudgetAction } from "./actions";
 import {
   type AmountEdits,
   editAmount,
@@ -47,6 +46,16 @@ import {
 } from "./screenText";
 
 const FORM_ID = "budget-form";
+
+/** What the screen asks for. Its page says who answers. */
+export type BudgetActions = {
+  saveBudget: (
+    month: string,
+    country: string,
+    amounts: Readonly<Record<string, string>>,
+  ) => Promise<ActionResult>;
+  copyMonth: (from: string, month: string, country: string) => Promise<ActionResult>;
+};
 
 /** What a line needs from the screen, shared by the table and the phone list. */
 type LineControls = {
@@ -473,10 +482,12 @@ function ReadyBudget({
   params,
   views,
   screen: confirmed,
+  actions,
 }: {
   params: ScreenParams;
   views: readonly BudgetView[];
   screen: ReadyBudgetScreen;
+  actions: BudgetActions;
 }) {
   const { month } = params;
   // Saved amounts, remaining and totals show as Save Budget sends them; the
@@ -546,7 +557,7 @@ function ReadyBudget({
     setNotice(null);
     setAction("save");
     run(
-      () => saveBudgetAction(month, country, sent),
+      () => actions.saveBudget(month, country, sent),
       (result) => {
         report(result);
         if (!result.ok) {
@@ -567,7 +578,7 @@ function ReadyBudget({
 
     setNotice(null);
     setAction("copy");
-    run(() => copyMonthAction(from, month, country), report);
+    run(() => actions.copyMonth(from, month, country), report);
   }
 
   const saveLabel = saveButtonText(running);
@@ -640,14 +651,16 @@ export function BudgetScreen({
   params,
   views,
   screen,
+  actions,
 }: {
   params: ScreenParams;
   /** The views the owner's countries have, which the switcher offers. */
   views: readonly BudgetView[];
   screen: BudgetScreenData | null;
+  actions: BudgetActions;
 }) {
   if (screen?.status === "ready") {
-    return <ReadyBudget params={params} views={views} screen={screen} />;
+    return <ReadyBudget params={params} views={views} screen={screen} actions={actions} />;
   }
 
   return (

@@ -6,11 +6,6 @@ import { SelectRow } from "./SelectRow";
 import { MonthRows } from "./TransactionsScreen";
 import type { TransactionLine } from "./transactionsScreenData";
 
-vi.mock("@/features/auth/requireSession", () => ({
-  requireSession: vi.fn(),
-  serverClient: vi.fn(),
-}));
-
 function line(extra: Partial<TransactionLine> = {}): TransactionLine {
   return {
     id: "t1",

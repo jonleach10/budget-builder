@@ -10,7 +10,8 @@ import { MoneyError } from "@/lib/money";
 import { ReadRowsError } from "@/lib/readAllRows";
 import { CURRENT, SEED, screenTables } from "./__fixtures__/screenTables";
 import { BudgetError } from "./errors";
-import { loadBudgetViews, loadOverviewViews, orNull } from "./loadScreens";
+import { loadBudgetViews, loadOverviewViews } from "./loadScreens";
+import { orNull } from "./readScreens";
 
 /** What Overview and Budget report when a read fails. What they show then is loadScreens.test.ts's to check. */
 

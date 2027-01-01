@@ -73,6 +73,10 @@ export type PaymentsToChoose = {
   unfit: number;
 };
 
+export type PaymentsResult =
+  | { ok: true; payments: PaymentsToChoose }
+  | { ok: false; message: string };
+
 type Choosable = Omit<PaymentsToChoose, "start" | "unfit" | "trips">;
 
 /** A selected payment and its part, as the dialog shows them. */

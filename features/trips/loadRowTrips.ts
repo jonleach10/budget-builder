@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { readList } from "@/features/budget/loadScreens";
+import { readList } from "@/features/budget/readScreens";
 import { isStoredId } from "@/features/import/storedTransactions";
 import type { Reporter } from "@/features/monitoring/reporter";
 import type { Trip } from "@/features/splits/splitStore";

@@ -1,5 +1,5 @@
-import { BudgetScreen } from "./BudgetScreen";
-import type { ViewScreens } from "./loadScreens";
+import { BudgetScreen, type BudgetActions } from "./BudgetScreen";
+import type { ViewScreens } from "./readScreens";
 import type { BudgetScreenData } from "./budgetScreenData";
 import { OverviewScreen } from "./OverviewScreen";
 import type { OverviewScreenData } from "./overviewScreenData";
@@ -54,7 +54,8 @@ export function BudgetViews({
   view,
   views,
   screens,
-}: ViewsProps<BudgetScreenData>) {
+  actions,
+}: ViewsProps<BudgetScreenData> & { actions: BudgetActions }) {
   return (
     <ViewSlots
       path="/budget"
@@ -69,6 +70,7 @@ export function BudgetViews({
             params={{ month, view: option }}
             views={views}
             screen={screens[option] ?? null}
+            actions={actions}
           />,
         ]),
       )}

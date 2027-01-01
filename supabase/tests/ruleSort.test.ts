@@ -1,6 +1,6 @@
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { readReviewSource, readShownRowsById } from "@/features/review/loadReviewInbox";
+import { readReviewSource, readShownRowsById } from "@/features/review/readInbox";
 import {
   saveRuleFromInbox,
   undoRuleSort,

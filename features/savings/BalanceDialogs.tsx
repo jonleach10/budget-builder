@@ -14,10 +14,9 @@ import { FieldError } from "@/components/ui/notice";
 import { useSave } from "@/hooks/use-save";
 import type { ActionResult } from "@/lib/actionResult";
 import { cn } from "@/lib/utils";
-import { correctBalanceAction, deleteBalanceAction, enterBalanceAction } from "./actions";
 import { BalanceFields } from "./BalanceFields";
 import { checkBalance, ownersToday } from "./balanceInput";
-import type { DayBalance, ShownEntry } from "./savingsChanges";
+import type { DayBalance, NewBalance, ShownEntry } from "./savingsChanges";
 import type { SavingsAccountLine, SavingsEntryLine } from "./savingsLines";
 import {
   balanceText,
@@ -29,9 +28,17 @@ import {
 } from "./savingsTexts";
 import { useTypedBalance } from "./useTypedBalance";
 
+/** What the dialogs ask for. The page says who answers. */
+export type BalanceActions = {
+  enter: (entered: NewBalance) => Promise<ActionResult>;
+  correct: (shown: ShownEntry, balance: DayBalance) => Promise<ActionResult>;
+  remove: (shown: ShownEntry) => Promise<ActionResult>;
+};
+
 /** Each is mounted only while it's open. */
 type DialogProps = {
   account: SavingsAccountLine;
+  actions: BalanceActions;
   /** Why the last try was refused. The section holds it, because what the dialog is about can be gone by then. */
   refusal: string | null;
   onRefused: (text: string | null) => void;
@@ -82,6 +89,7 @@ function BalanceDialog({
 /** Replaces the balance of a day that has one, once the dialog has said so. */
 export function EnterBalanceDialog({
   account,
+  actions,
   refusal,
   onRefused,
   onClose,
@@ -111,7 +119,7 @@ export function EnterBalanceDialog({
         ? savedText(now)
         : changedText(name, balanceText(replaces, currency, today), now);
     run(
-      () => enterBalanceAction({ accountId: account.id, balance, replaces }),
+      () => actions.enter({ accountId: account.id, balance, replaces }),
       (result) => (result.ok ? onDone(done) : onRefused(result.message)),
     );
   }
@@ -197,6 +205,7 @@ export function CorrectBalanceDialog({
   account: { name, currency },
   entry,
   balance,
+  actions,
   refusal,
   onRefused,
   onClose,
@@ -242,7 +251,7 @@ export function CorrectBalanceDialog({
             type="button"
             className="h-11 md:h-9"
             onClick={() =>
-              send(() => correctBalanceAction(shown, balance), changedText(name, old, now))
+              send(() => actions.correct(shown, balance), changedText(name, old, now))
             }>
             {saving ? "Saving..." : "Save Correction"}
           </Button>
@@ -256,6 +265,7 @@ export function CorrectBalanceDialog({
 export function DeleteBalanceDialog({
   account,
   entry,
+  actions,
   refusal,
   onRefused,
   onClose,
@@ -277,7 +287,7 @@ export function DeleteBalanceDialog({
             <OutlineButton onClick={onClose}>Cancel</OutlineButton>
             <DangerButton
               onClick={() =>
-                send(() => deleteBalanceAction(shownEntry(entry)), deletedText(entry))
+                send(() => actions.remove(shownEntry(entry)), deletedText(entry))
               }>
               <Trash2 strokeWidth={1.5} aria-hidden="true" />
               {saving ? "Deleting..." : "Delete Balance"}

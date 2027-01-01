@@ -9,6 +9,7 @@ import {
   reviewSourceFromAllRows,
   type ReviewInbox,
 } from "./reviewInbox";
+import { REVIEW_ACTIONS } from "./__fixtures__/reviewActions";
 import { MerchantGroups } from "./MerchantGroups";
 import { NoMerchantRows } from "./NoMerchantRows";
 import { PossibleDuplicates } from "./PossibleDuplicates";
@@ -16,11 +17,6 @@ import { PossibleTransfers } from "./PossibleTransfers";
 import { ReviewScreen } from "./ReviewScreen";
 import type { ReviewSection } from "./sections";
 import { WaitingReimbursements } from "./WaitingReimbursements";
-
-vi.mock("@/features/auth/requireSession", () => ({
-  requireSession: vi.fn(),
-  serverClient: vi.fn(),
-}));
 
 vi.mock("@/hooks/use-server-action", () => ({
   useServerAction: () => ({ pending: false, run: vi.fn() }),
@@ -133,7 +129,9 @@ function render(
   screen: ReviewInbox | null = inbox(),
   section: ReviewSection = "merchants",
 ) {
-  return renderToStaticMarkup(createElement(ReviewScreen, { inbox: screen, section }));
+  return renderToStaticMarkup(
+    createElement(ReviewScreen, { inbox: screen, section, actions: REVIEW_ACTIONS }),
+  );
 }
 
 describe("ReviewScreen", () => {
@@ -458,8 +456,8 @@ describe("ReviewScreen", () => {
 
   it("hands every section, from the one load, to the tabs, so a tab fetches nothing", () => {
     const loaded = inbox([...ROWS, ...MATCH_ROWS, ...DUPLICATE_ROWS]);
-    const frame = ReviewScreen({ inbox: loaded, section: "merchants" });
-    const sections = frame.props.children as ReactElement<{
+    const frame = ReviewScreen({ inbox: loaded, section: "merchants", actions: REVIEW_ACTIONS });
+    const sections = frame.props.children.props.children as ReactElement<{
       slots: Record<ReviewSection, ReactElement<Record<string, unknown>>>;
     }>;
 
@@ -492,9 +490,9 @@ describe("ReviewScreen", () => {
     // element of the same type and key, so a section that differs in either
     // remounts on a switch, as it did when each tab was its own page.
     const loaded = inbox([...ROWS, ...MATCH_ROWS, ...DUPLICATE_ROWS]);
-    const frame = ReviewScreen({ inbox: loaded, section: "merchants" });
+    const frame = ReviewScreen({ inbox: loaded, section: "merchants", actions: REVIEW_ACTIONS });
     const { slots } = (
-      frame.props.children as ReactElement<{
+      frame.props.children.props.children as ReactElement<{
         slots: Record<ReviewSection, ReactElement>;
       }>
     ).props;

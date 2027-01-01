@@ -6,7 +6,7 @@ import {
   readCategories,
   readList,
   type CountriesRead,
-} from "@/features/budget/loadScreens";
+} from "@/features/budget/readScreens";
 import { viewsFor, type BudgetView } from "@/features/budget/screenParams";
 import { addDays } from "@/features/fx/dates";
 import { reportFrom } from "@/features/monitoring/report";

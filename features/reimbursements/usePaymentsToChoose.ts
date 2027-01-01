@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
+import { useRowEditActions } from "@/features/transactions/rowEditActions";
 import { useSave } from "@/hooks/use-save";
 import { messageForRead } from "@/lib/outOfStep";
-import { loadPaymentsAction } from "./actions";
 import type { PaymentsToChoose } from "./choosePayments";
 
 /** Choose Payment, open for one row. `payments` is null until they've loaded. */
@@ -19,13 +19,14 @@ export type OpenPayments = {
 export function usePaymentsToChoose() {
   const [open, setOpen] = useState<OpenPayments | null>(null);
   const { run } = useSave();
+  const { loadPayments } = useRowEditActions();
   // Which opening a reply is for, because the owner can close it or open another row.
   const latest = useRef(0);
 
   function read(id: string) {
     const mine = latest.current;
     run(
-      () => loadPaymentsAction(id),
+      () => loadPayments(id),
       (result) => {
         if (latest.current !== mine) return;
         setOpen((current) =>

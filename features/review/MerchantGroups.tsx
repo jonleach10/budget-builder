@@ -10,7 +10,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Notice, useNotice, type NoticeMessage } from "@/components/ui/notice";
 import { AmountWithOriginal } from "@/features/budget/ScreenParts";
 import type { TransactionType } from "@/features/categorize/transactionType";
-import { RuleDialog } from "@/features/rules/RuleDialog";
+import { RuleDialog, type InboxRule, type RuleFormActions } from "@/features/rules/RuleDialog";
 import type { RuleItem } from "@/features/rules/rules";
 import { SplitRowDialog } from "@/features/splits/SplitRow";
 import { EditRowDialog } from "@/features/transactions/EditRow";
@@ -19,12 +19,7 @@ import { SplitButton } from "@/features/transactions/SplitSection";
 import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
 import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/utils";
-import {
-  acceptGroupAction,
-  sortByRuleAction,
-  undoRuleSortAction,
-} from "./actions";
-import { ChangeAllDialog } from "./ChangeAllDialog";
+import { ChangeAllDialog, type LabelGroup } from "./ChangeAllDialog";
 import { placeAfterAccept, type OpenPlace } from "./groupOrder";
 import {
   groupList,
@@ -34,7 +29,7 @@ import {
   type ShownGroup,
 } from "./optimisticInbox";
 import { offerText, storedRuleItem } from "./ruleDialogView";
-import type { InboxRuleOffer } from "./ruleFromCorrection";
+import type { AcceptGroupResult, InboxRuleOffer } from "./ruleFromCorrection";
 import { mergeUndo, type SortNotice, type SortUndo } from "./ruleSort";
 import {
   acceptLabel,
@@ -48,6 +43,16 @@ import {
 import type { MerchantGroup, ReviewInbox, Suggestion } from "./reviewInbox";
 
 const FIELD_LABEL = "text-caption text-moon-mist";
+
+/** What the merchant groups ask for: decisions on their rows, and the rules those lead to. */
+export type MerchantGroupActions = RuleFormActions & {
+  acceptGroup: (ids: string[], edit: RowEdit) => Promise<AcceptGroupResult>;
+  labelGroup: LabelGroup;
+  addRuleFromInbox: InboxRule["addRule"];
+  sortByRule: InboxRule["sortByRule"];
+  /** Deletes the rule the inbox added and puts back the rows it sorted. */
+  undoRuleSort: (undo: SortUndo) => Promise<SortNotice>;
+};
 
 type Categories = ReviewInbox["categories"];
 type ChangeRow = (line: TransactionLine) => void;
@@ -488,9 +493,11 @@ function NoticeActions({
 export function MerchantGroups({
   groups,
   categories,
+  actions,
 }: {
   groups: readonly MerchantGroup[];
   categories: Categories;
+  actions: MerchantGroupActions;
 }) {
   // Undefined opens the largest group, which is first. A place holds the open
   // group where it was opened, so a save that drops its count can't move it.
@@ -535,7 +542,7 @@ export function MerchantGroups({
     // Held, so a refused accept brings the group back open where it was.
     hold(group);
     run(
-      () => acceptGroupAction(group.rows.map(({ id }) => id), edit),
+      () => actions.acceptGroup(group.rows.map(({ id }) => id), edit),
       (result) => {
         if (!result.ok) {
           // Another group can be open by now, so the notice names this one.
@@ -563,7 +570,7 @@ export function MerchantGroups({
     run(
       async () => ({
         ok: true as const,
-        sorted: await sortByRuleAction(target.ruleId, target.created),
+        sorted: await actions.sortByRule(target.ruleId, target.created),
       }),
       (result) => {
         if (!result.ok) {
@@ -582,7 +589,7 @@ export function MerchantGroups({
 
   function undo(token: SortUndo) {
     run(
-      async () => ({ ok: true as const, sorted: await undoRuleSortAction(token) }),
+      async () => ({ ok: true as const, sorted: await actions.undoRuleSort(token) }),
       (result) => {
         if (result.ok) setMessage(fromSort(result.sorted));
         else setMessage({ tone: "error", text: result.message, undo: token });
@@ -683,17 +690,21 @@ export function MerchantGroups({
       />
       <ChangeAllDialog
         group={labelingGroup}
+        labelGroup={actions.labelGroup}
         onClose={() => setLabeling(null)}
         onSaved={(notice) => setMessage({ tone: "done", text: notice })}
         onSaving={(key, label) => change({ kind: "label", key, label })}
       />
       {ruleTarget !== null && "offer" in ruleTarget ? (
         <RuleDialog
+          actions={actions}
           target="new"
           categories={categories}
           onClose={() => setRuleTarget(null)}
           inbox={{
             offer: ruleTarget.offer,
+            addRule: actions.addRuleFromInbox,
+            sortByRule: actions.sortByRule,
             onSaved: (notice) => {
               setRuleTarget(null);
               setMessage(fromSort(notice));
@@ -706,6 +717,7 @@ export function MerchantGroups({
         />
       ) : (
         <RuleDialog
+          actions={actions}
           target={ruleTarget === null ? null : ruleTarget.earlier}
           categories={categories}
           onClose={() => setRuleTarget(null)}
