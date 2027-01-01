@@ -621,7 +621,7 @@ function HeaderActions({
   kinds: readonly KindOption[];
 }) {
   return (
-    <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:items-end">
+    <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:flex-wrap md:items-end">
       <PickerAndButtons picker={picker} kinds={kinds} />
     </div>
   );
