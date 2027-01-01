@@ -6,13 +6,14 @@ import { expect, test, type Page } from "./test.ts";
 import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
 /**
- * OVR-05: the savings balance the bank reports, in each view and in earlier
- * months. It only reads. Sandbox Savings opens at $5,000.00 four months ago and
- * gains $1,003.12 in each full month, the last of it on the 27th. The month
- * after its first has no rows.
+ * OVR-05: the savings balance the bank reports, and how far Money Saved says the
+ * accounts' rows go, in each view and in earlier months. It only reads. Sandbox
+ * Savings opens at $5,000.00 four months ago and gains $1,003.12 in each full
+ * month, the last of it on the 27th. The month after its first has no rows.
  */
 
 const NO_BALANCE = "Savings BalanceNo balance yetEnter a balance in Settings";
+const SAVED_HINT = "Brokerage plus the change in savings accounts";
 
 /** Only on request, for a PR's Proof. */
 async function picture(page: Page, name: string): Promise<void> {
@@ -50,10 +51,15 @@ for (const width of WIDTHS) {
   }) => {
     await page.setViewportSize(width.viewport);
     const savings = tileOf(page, "Savings Balance");
+    const saved = tileOf(page, "Money Saved");
 
     await open(page, monthsAgo(0), "us");
     const newest = newestFromBank();
     await expect(savings).toHaveText(`Savings Balance${newest.amount}As of ${newest.day}`);
+    // No row is from the month's last day, so Money Saved says how far they go.
+    await expect(saved).toContainText(
+      `${SAVED_HINT}Sandbox Savings has no rows after ${newest.day}.`,
+    );
 
     const last = monthsAgo(1);
     await open(page, last, "us");
@@ -69,11 +75,14 @@ for (const width of WIDTHS) {
     // A month with no rows ends on the month before's balance, and says so.
     await page.getByRole("link", { name: "Previous month" }).click();
     await expect(savings).toHaveText(`Savings Balance$6,003.12As of ${lastRowOf(monthsAgo(4))}`);
+    // The account has newer rows, so Money Saved has nothing to add, though the month has none.
+    await expect(saved).toHaveText(`Money Saved$0.00${SAVED_HINT}`);
 
     await open(page, last, "combined");
     await expect(savings).toHaveText(
       `Savings Balance$8,009.36US only, as of ${lastRowOf(last)}. Germany has no balance yet.Enter a balance in Settings`,
     );
+    await expect(saved).toContainText("Sandbox Commerzbank Savings has no rows yet.");
     await expectNoSidewaysScroll(page);
     await picture(page, shotName("ovr-05-combined", width));
 

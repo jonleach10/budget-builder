@@ -1,3 +1,4 @@
+import { byName } from "@/lib/ordering";
 import {
   checkAccountFields,
   checkName,
@@ -8,13 +9,6 @@ import type { AccountPicker } from "./accountScreenData";
 
 /** An account on the setup list; `pending` until the server has added it. */
 export type ShownAccount = AccountRow & { pending?: true };
-
-function byName(
-  a: { name: string; id: string },
-  b: { name: string; id: string },
-): number {
-  return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
-}
 
 /**
  * The list as the server will have it once Add Account is saved: the new
