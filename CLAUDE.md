@@ -66,6 +66,7 @@ The rules above, plus:
 - The PR's At a glance, Differs from the spec and Calls the spec left open sections are complete. A difference or a decision the issue left open never appears only in the folded sections.
 - A UI-facing PR has a sandbox screenshot in its Proof section that shows the change itself.
 - A PR that adds a screen, a route or a new way through a screen adds its flows to `sandbox/flows/flow-list.md`. A PR that changes what a flow does or shows updates that flow.
+- A PR that adds a screen gives it a line in `sandbox/flows/screenList.ts`, and the flows pass the accessibility check. A new fault is fixed, never added to `sandbox/flows/knownFindings.ts`.
 - A PR that adds a flow file, or adds or removes a test in one, updates `sandbox/shards.ts`.
 - A PR that adds a domain term, or settles a decision that's hard to reverse, surprising and a real trade-off, updates `GLOSSARY.md` or `docs/adr/` in the same PR.
 
