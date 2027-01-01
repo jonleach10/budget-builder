@@ -24,9 +24,12 @@ describe("LogOutButton", () => {
   });
 
   it("leaves the client out of the sidebar every app page draws", async () => {
+    const { LogOutButton } = await import("./LogOutButton");
     const { AppSidebar } = await import("@/components/app-sidebar");
     const { SidebarProvider } = await import("@/components/ui/sidebar");
-    renderToStaticMarkup(createElement(SidebarProvider, null, createElement(AppSidebar)));
+    renderToStaticMarkup(
+      createElement(SidebarProvider, null, createElement(AppSidebar, { footer: createElement(LogOutButton) })),
+    );
 
     expect(loaded.browserAuth).toBe(false);
   });

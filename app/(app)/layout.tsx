@@ -6,6 +6,7 @@ import {
 } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import { redirect } from "next/navigation";
+import { LogOutButton } from "@/features/auth/LogOutButton";
 import { requireSession } from "@/features/auth/requireSession";
 import { setupRedirect } from "@/features/settings/countries";
 import { currentCountries } from "@/features/settings/currentCountries";
@@ -18,7 +19,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <SidebarProvider>
-      <AppSidebar />
+      <AppSidebar footer={<LogOutButton />} />
       <SidebarInset className="flex-1 flex flex-col relative">
         {/* On a phone the sidebar is a closed sheet, so its own trigger can't show. */}
         <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-2 md:hidden">

@@ -68,7 +68,7 @@ vi.mock("@/features/review/loadReviewInbox", () => ({
   },
 }));
 
-vi.mock("@/features/rules/ruleStore", () => ({
+vi.mock("@/features/rules/loadRulesScreen", () => ({
   loadRulesScreen: async (_client: unknown, _month: string, countries: unknown) => {
     page.events.push(
       countries instanceof Promise ? "rules reads, countries running" : "rules reads",
