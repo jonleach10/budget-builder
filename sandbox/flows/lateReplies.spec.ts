@@ -355,10 +355,12 @@ test("a late accept doesn't take the keyboard from a dialog opened since", async
   await merchants(page).getByRole("button", { name: /^Change Muster Tankstelle/ }).first().click();
   const label = dialogOn(page).getByLabel("Label", { exact: true });
   await label.fill("Half ");
+  await expect(label, "the field took what was typed").toHaveValue("Half ");
   await save.send();
   await expect(page.locator('[role="status"]').filter({ hasText: /saved/ })).toHaveCount(1);
   await letReplySettle(page);
 
+  await expect(label, "the reply left what was typed").toHaveValue("Half ");
   // Taken away and given back, the field's text would be selected, and replaced here.
   await page.keyboard.type("typed");
   await expect(label).toHaveValue("Half typed");
