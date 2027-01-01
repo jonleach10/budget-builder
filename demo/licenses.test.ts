@@ -8,7 +8,7 @@ describe("the demo's licenses", () => {
   it("name what the pages import, what those bring, and what Next and the style sheet carry in", () => {
     const names = packagesIn(PAGES);
     // From an import, from a package's own list, from Next, and from the style sheet.
-    expect(names).toEqual(expect.arrayContaining(["lucide-react", "@floating-ui/dom", "scheduler", "tailwindcss"]));
+    expect(names).toEqual(expect.arrayContaining(["lucide-react", "react-remove-scroll", "scheduler", "tailwindcss"]));
     expect(names.filter((name) => /supabase|sentry|@types/.test(name))).toEqual([]);
   });
 
