@@ -72,18 +72,20 @@ jobs:
       - run: npm ci
       - name: Install WebKit
         run: |
-          curl -sSfL --max-time 300 --retry 1 --retry-all-errors -o "$RUNNER_TEMP/webkit.zip" "https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/${WEBKIT_REVISION}/webkit-ubuntu-24.04.zip"
+          curl -sSfL -o "$RUNNER_TEMP/webkit.zip" "https://cdn.playwright.dev/dbazure/download/playwright/builds/webkit/${WEBKIT_REVISION}/webkit-ubuntu-24.04.zip"
           echo "${WEBKIT_SHA256}  $RUNNER_TEMP/webkit.zip" | sha256sum --check --strict
           mkdir -p "$HOME/.cache/ms-playwright"
           unzip -q "$RUNNER_TEMP/webkit.zip" -d "$HOME/.cache/ms-playwright/webkit-${WEBKIT_REVISION}"
-          # Ubuntu's servers have stopped answering halfway, and the job then sat here until
-          # its own limit of 40 minutes. A try is ended after 5 minutes, with everything it
-          # started, and there's one more. If that fails too, the job fails here.
-          for try in 1 2; do
-            sudo env "PATH=$PATH" timeout --kill-after=10 300 npx playwright install-deps webkit && break
-            test "$try" -lt 2
+          # Ubuntu's packages come from its copy on Azure, which at times sends 100 KB a
+          # second: these took the job's whole 40 minutes. It normally takes under one. So a
+          # try there ends after 3, and the next one uses Ubuntu's own servers, which are
+          # already on the machine's list. What the first try fetched is kept.
+          install_deps() { sudo env "PATH=$PATH" timeout --kill-after=10 "$1" npx playwright install-deps webkit; }
+          install_deps 180 || {
+            sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
             sudo dpkg --configure -a
-          done
+            install_deps 600
+          }
       # npm checks each download against these same values.
       - name: Check the Supabase tool's checksums
         run: |
@@ -93,15 +95,13 @@ jobs:
       # each is fetched by its checksum first, then given that name. They come from
       # Supabase's copies on GitHub's registry: Amazon's, which the tool uses, limits
       # how much an address may download, and GitHub's machines share addresses. A
-      # refused download waits and tries again, up to 7 times. So does one that takes longer
-      # than 5 minutes, and the step ends after 15.
+      # refused download waits and tries again, up to 7 times.
       - name: Get the sandbox's images
-        timeout-minutes: 15
         run: |
           while read -r image digest; do
             tries=0
             copy="ghcr.io/${image#*/}"
-            until timeout --kill-after=10 300 docker pull --quiet "${copy%:*}@${digest}"; do
+            until docker pull --quiet "${copy%:*}@${digest}"; do
               tries=$((tries + 1))
               test "$tries" -lt 8
               sleep $((tries * 5))
