@@ -86,7 +86,7 @@ test("DEMO-05 the built demo holds no trace of the app's server side", () => {
   const files = readdirSync(BUILT, { recursive: true, encoding: "utf8" }).filter((file) =>
     /\.(js|html|txt|css)$/.test(file),
   );
-  expect(files).toContain("index.html");
+  expect(files).toEqual(expect.arrayContaining(["index.html", "licenses.txt"]));
   const withText = (isIn: (text: string) => boolean) =>
     files.filter((file) => isIn(readFileSync(join(BUILT, file), "utf8")));
   expect(withText((text) => SERVER_TRACES.test(text))).toEqual([]);
