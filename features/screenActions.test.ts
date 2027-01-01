@@ -7,7 +7,10 @@ import { describe, expect, it } from "vitest";
 const SCREENS = [
   "features/budget/ScreenViews.tsx",
   "features/import/ImportScreen.tsx",
+  "features/review/ReviewScreen.tsx",
+  "features/rules/RulesScreen.tsx",
   "features/settings/SettingsScreen.tsx",
+  "features/transactions/TransactionsScreen.tsx",
 ];
 
 /** The repo's own file an import names, or null for a package. */

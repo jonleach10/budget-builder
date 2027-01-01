@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Notice, useNotice } from "@/components/ui/notice";
 import { useServerAction } from "@/hooks/use-server-action";
+import type { ActionResult } from "@/lib/actionResult";
 import type { Direction } from "@/lib/ordering";
-import { moveRuleAction } from "./actions";
 import { AutoShareSection } from "./AutoShareSection";
 import { DeleteRuleDialog } from "./DeleteRuleDialog";
 import {
@@ -19,11 +19,17 @@ import {
   type ShownRule,
   type ShownRules,
 } from "./optimisticRules";
-import { RuleDialog } from "./RuleDialog";
+import { RuleDialog, type RuleFormActions } from "./RuleDialog";
 import type { RuleItem, RulesScreenData } from "./rules";
 
 const SUBTITLE =
   "Rules apply to future imports. To sort rows already in review, add a rule from the Review Inbox.";
+
+/** What the screen asks for. Its page says who answers. */
+export type RulesActions = RuleFormActions & {
+  moveRule: (id: string, direction: Direction) => Promise<ActionResult>;
+  deleteRule: (id: string) => Promise<ActionResult>;
+};
 
 type RuleActions = {
   busy: boolean;
@@ -248,7 +254,13 @@ function NoRules({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-export function RulesScreen({ data }: { data: RulesScreenData | null }) {
+export function RulesScreen({
+  data,
+  actions,
+}: {
+  data: RulesScreenData | null;
+  actions: RulesActions;
+}) {
   const [editing, setEditing] = useState<RuleItem | "new" | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const { message: notice, show: setNotice, region } = useNotice();
@@ -276,14 +288,14 @@ export function RulesScreen({ data }: { data: RulesScreenData | null }) {
   const { idRules, textRules, categories, share } = shown;
   const hasRules = idRules.length + textRules.length > 0;
 
-  const actions: RuleActions = {
+  const buttons: RuleActions = {
     busy: pending,
     edit: setEditing,
     remove: (rule) => setDeleting(rule.id),
     move(rule, direction) {
       setNotice(null);
       run(
-        () => moveRuleAction(rule.id, direction),
+        () => actions.moveRule(rule.id, direction),
         (result) => {
           if (!result.ok) setNotice({ tone: "error", text: result.message });
         },
@@ -315,14 +327,14 @@ export function RulesScreen({ data }: { data: RulesScreenData | null }) {
             hint="Tried first. An ID must match exactly."
             emptyText="No ID rules yet."
             rules={idRules}
-            actions={actions}
+            actions={buttons}
           />
           <RuleGroup
             title="Text Rules"
             hint="Tried after ID rules, top to bottom. The first match wins. If it has no category, the row goes to review. Case doesn't matter."
             emptyText="No text rules yet."
             rules={textRules}
-            actions={actions}
+            actions={buttons}
           />
         </>
       ) : (
@@ -336,6 +348,7 @@ export function RulesScreen({ data }: { data: RulesScreenData | null }) {
       {/* Each dialog stays open, saving, until the server answers. The list
           behind it changes at once, so it's current when the dialog closes. */}
       <RuleDialog
+        actions={actions}
         target={editing}
         categories={categories}
         onClose={() => setEditing(null)}
@@ -350,6 +363,7 @@ export function RulesScreen({ data }: { data: RulesScreenData | null }) {
       />
       <DeleteRuleDialog
         ruleId={deleting}
+        deleteRule={actions.deleteRule}
         onClose={() => setDeleting(null)}
         onDeleting={(id) => change({ kind: "delete", id })}
       />

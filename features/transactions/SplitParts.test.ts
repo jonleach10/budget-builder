@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ROW_ACTIONS } from "./__fixtures__/rowEditActions";
 import { EditRowFields } from "./EditRow";
 import { editFrom, rowForm, shownRow } from "./rowEditForm";
 import { rowKey } from "./SplitParts";
@@ -8,11 +9,6 @@ import { TransactionsScreen } from "./TransactionsScreen";
 import type { TransactionLine } from "./transactionsScreenData";
 
 /** How a split row looks in the list and in Edit Row. Opening it with a click is SPL-03's to check. */
-
-vi.mock("@/features/auth/requireSession", () => ({
-  requireSession: vi.fn(),
-  serverClient: vi.fn(),
-}));
 
 /** The page's URL, as the screen reads it. */
 const url = vi.hoisted(() => ({ search: new URLSearchParams() }));
@@ -75,6 +71,7 @@ function renderList(lines: TransactionLine[]): string {
     createElement(TransactionsScreen, {
       month: "2026-10",
       screen: { lines, accounts: [{ id: "acc-card", name: "US Card" }], categories: CATEGORIES },
+      actions: { rows: ROW_ACTIONS, trips: { loadRowsForTrip: vi.fn(), addRowsToTrip: vi.fn() } },
     }),
   );
 }

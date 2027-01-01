@@ -9,8 +9,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/notice";
+import { useRowEditActions } from "@/features/transactions/rowEditActions";
 import { useSave } from "@/hooks/use-save";
-import { removeSplitAction } from "./actions";
 import type { PartTrips } from "./partTrips";
 import type { ShownSplit } from "./saveSplit";
 import { removeText } from "./splitTexts";
@@ -35,6 +35,7 @@ export function RemoveSplitDialog({
 }) {
   const [error, setError] = useState<string | null>(null);
   const { saving, run } = useSave();
+  const { removeSplit } = useRowEditActions();
 
   function close() {
     setError(null);
@@ -44,7 +45,7 @@ export function RemoveSplitDialog({
   function handleRemove() {
     setError(null);
     run(
-      () => removeSplitAction(rowId, shown),
+      () => removeSplit(rowId, shown),
       (result) => {
         if (result.ok) onRemoved();
         else setError(result.message);

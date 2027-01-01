@@ -2,6 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import { createElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { REVIEW_ACTIONS } from "@/features/review/__fixtures__/reviewActions";
 import { MerchantGroups } from "@/features/review/MerchantGroups";
 import { NoMerchantRows } from "@/features/review/NoMerchantRows";
 import { PossibleDuplicates } from "@/features/review/PossibleDuplicates";
@@ -11,6 +12,7 @@ import { buildReviewInbox, type ReviewInbox } from "@/features/review/reviewInbo
 import { ReviewScreen } from "@/features/review/ReviewScreen";
 import type { ReviewSection } from "@/features/review/sections";
 import { WaitingReimbursements } from "@/features/review/WaitingReimbursements";
+import { withRowActions } from "@/features/transactions/__fixtures__/rowEditActions";
 import { databaseClient } from "./databaseClient";
 import { createTestDatabase } from "./harness";
 import { addRandomRows, addReviewAccounts } from "./reviewSeed";
@@ -51,10 +53,12 @@ beforeAll(async () => {
 
 /** The sections the page hands the browser, as the page builds them. */
 function pageSlots(inbox: ReviewInbox): Record<ReviewSection, ReactElement> {
-  const frame = ReviewScreen({ inbox, section: "merchants" }) as ReactElement<{
-    children: ReactElement<{ slots: Record<ReviewSection, ReactElement> }>;
+  const frame = ReviewScreen({ inbox, section: "merchants", actions: REVIEW_ACTIONS }) as ReactElement<{
+    children: ReactElement<{
+      children: ReactElement<{ slots: Record<ReviewSection, ReactElement> }>;
+    }>;
   }>;
-  return frame.props.children.props.slots;
+  return frame.props.children.props.children.props.slots;
 }
 
 /** The sections as they were built before: every line whole. */
@@ -63,12 +67,16 @@ function wholeSlots(inbox: ReviewInbox): Record<ReviewSection, ReactElement> {
     merchants: createElement(MerchantGroups, {
       groups: inbox.groups,
       categories: inbox.categories,
+      actions: REVIEW_ACTIONS.groups,
     }),
     "no-merchant": createElement(NoMerchantRows, {
       rows: inbox.noMerchant,
       categories: inbox.categories,
     }),
-    transfers: createElement(PossibleTransfers, { matches: inbox.transfers }),
+    transfers: createElement(PossibleTransfers, {
+      matches: inbox.transfers,
+      confirmTransfer: REVIEW_ACTIONS.confirmTransfer,
+    }),
     duplicates: createElement(PossibleDuplicates, { rows: inbox.duplicates }),
     reimbursements: createElement(WaitingReimbursements, {
       waiting: inbox.waiting,
@@ -98,8 +106,8 @@ describe.each(SIZES)("Review's page payload, %i random rows", (size) => {
     const whole = wholeSlots(inbox);
 
     for (const section of SECTIONS) {
-      expect(renderToStaticMarkup(page[section]), section).toBe(
-        renderToStaticMarkup(whole[section]),
+      expect(renderToStaticMarkup(withRowActions(page[section])), section).toBe(
+        renderToStaticMarkup(withRowActions(whole[section])),
       );
     }
     expect(inbox.transfers.length).toBeGreaterThan(0);
