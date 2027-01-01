@@ -36,7 +36,7 @@ Months in the sandbox: for the fake owner, the seed fills the 5 months up to the
 | Route | Screen | Flows |
 | --- | --- | --- |
 | `/login` | Log In to Budget Builder | AUTH-01, AUTH-02, AUTH-04, AUTH-05, AUTH-06, AUTH-08, AUTH-10, AUTH-11, NAV-03, ERR-14 |
-| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, AUTH-10, NAV-03, ERR-14 |
+| `/login/mfa` | Enter Code | AUTH-01, AUTH-03, AUTH-04, AUTH-07, AUTH-08, AUTH-10, AUTH-12, NAV-03, ERR-14 |
 | `/login/mfa/setup` | Set Up Authenticator | AUTH-05, AUTH-07, AUTH-08, NAV-03 |
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
@@ -208,6 +208,19 @@ A lost connection still says "The server can't be reached. Check your connection
 2. Open `/login` again. Type both, and press Return before the code has loaded.
 
 **Result**: in step 1 both stay, and Enter Code opens. Neither is in the browser's console. In step 2 the page loads again, and neither the email nor the password is in the address.
+
+### AUTH-12 Type the code before Enter Code has loaded
+
+- **Session**: Second fake user, logged in with the password only.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/login/mfa`, on a connection slow enough that the page shows before its code has loaded.
+- **Automated in**: `earlyTyping.spec.ts`, which holds the code back.
+
+1. Type any 6 digits and press Return before the code has loaded.
+2. Type the authenticator's code straight away. Wait until the code has loaded, then click Verify Code. An authenticator code works once, so wait for a new one if it was just used.
+
+**Result**: in step 1 the page loads again, and the digits aren't in the address. In step 2 the code stays, and Overview opens. The code isn't in the browser's console.
 
 ## Moving around
 
