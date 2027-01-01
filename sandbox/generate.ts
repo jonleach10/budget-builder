@@ -1,3 +1,12 @@
+import {
+  chaseBankFile,
+  chaseCardFile,
+  commerzbankFile,
+  germanDate,
+  type BankRow,
+  type CardRow,
+  type GermanRow,
+} from "../features/demo/statements.ts";
 import type { StatementFormat } from "@/features/import/types";
 
 /**
@@ -109,10 +118,8 @@ const SIZES: Record<DataSize, SizeProfile> = {
 
 const EMPTY_MONTH_INDEX = 1;
 const LAST_ROW_DAY = 27;
-const OPENING_BALANCE = 500_000;
 
-// Check digits of 00 are never valid, so neither of these can be a real account.
-const IBAN = "DE00123456789012343333";
+// Check digits of 00 are never valid, so this can't be a real account.
 const MADE_UP_IBAN = "DE00123456789012345678";
 
 const LONG_NAME =
@@ -123,13 +130,6 @@ const SAVINGS_TRANSFER = 25_000;
 const NEAR_MATCH = 75_000;
 /** Paid on the card once, with two checking rows that could each be the other side. */
 const SECOND_CARD_PAYMENT = 64_000;
-
-const CHASE_BANK_HEADER =
-  "Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #";
-const CHASE_CARD_HEADER =
-  "Transaction Date,Post Date,Description,Category,Type,Amount,Memo";
-const COMMERZBANK_HEADER =
-  "Booking date;Value date;Transaction type;Booking text;Amount;Currency;Account IBAN;Category;Sender;Recipient;Transfer purpose";
 
 type Merchant = { name: string; category: string; typical: number };
 
@@ -177,34 +177,6 @@ const GERMAN_MERCHANTS: readonly string[] = [
 
 type Month = { year: number; number: number };
 
-export type BankRow = {
-  date: string;
-  description: string;
-  minor: number;
-  type: string;
-};
-
-export type CardRow = {
-  date: string;
-  postDate: string;
-  description: string;
-  category: string;
-  type: string;
-  minor: number;
-  memo: string;
-};
-
-export type GermanRow = {
-  date: string;
-  type: string;
-  bookingText: string;
-  minor: number;
-  category: string;
-  sender: string;
-  recipient: string;
-  purpose: string;
-};
-
 /** The default's month count and random rows, each grown by √scale. */
 export function scaledProfile(scale: number): SizeProfile {
   if (!Number.isFinite(scale) || scale < 1) {
@@ -247,22 +219,6 @@ function pad(value: number, length = 2): string {
 
 function isoDate({ year, number }: Month, day: number): string {
   return `${year}-${pad(number)}-${pad(day)}`;
-}
-
-function usDate(date: string): string {
-  const [year, month, day] = date.split("-");
-  return `${month}/${day}/${year}`;
-}
-
-function germanDate(date: string): string {
-  const [year, month, day] = date.split("-");
-  return `${day}.${month}.${year}`;
-}
-
-function decimal(minor: number, separator: string): string {
-  const whole = Math.trunc(Math.abs(minor) / 100);
-  const sign = minor < 0 ? "-" : "";
-  return `${sign}${whole}${separator}${pad(Math.abs(minor) % 100)}`;
 }
 
 /** The months up to today's, oldest first. */
@@ -657,66 +613,6 @@ function germanRows(month: Month, profile: SizeProfile): GermanRow[] {
     });
   }
   return rows;
-}
-
-function byDate<Row extends { date: string }>(a: Row, b: Row): number {
-  return a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
-}
-
-/** Newest first, with a balance that runs through every row like the bank's. */
-export function chaseBankFile(rows: readonly BankRow[]): string {
-  let balance = OPENING_BALANCE;
-
-  const lines = [...rows].sort(byDate).map(({ date, description, minor, type }) => {
-    balance += minor;
-    const detail = minor < 0 ? "DEBIT" : "CREDIT";
-    const amount = decimal(minor, ".");
-    return `${detail},${usDate(date)},"${description}",${amount},${type},${decimal(balance, ".")},,`;
-  });
-
-  return [CHASE_BANK_HEADER, ...lines.reverse()].join("\n");
-}
-
-export function chaseCardFile(rows: readonly CardRow[]): string {
-  const lines = [...rows]
-    .sort(byDate)
-    .reverse()
-    .map(({ date, postDate, description, category, type, minor, memo }) =>
-      [
-        usDate(date),
-        usDate(postDate),
-        `"${description}"`,
-        category,
-        type,
-        decimal(minor, "."),
-        memo,
-      ].join(","),
-    );
-
-  return [CHASE_CARD_HEADER, ...lines].join("\n");
-}
-
-export function commerzbankFile(rows: readonly GermanRow[]): string {
-  const lines = [...rows]
-    .sort(byDate)
-    .reverse()
-    .map((row) =>
-      [
-        germanDate(row.date),
-        germanDate(row.date),
-        row.type,
-        row.bookingText,
-        decimal(row.minor, ","),
-        "EUR",
-        IBAN,
-        row.category,
-        row.sender,
-        row.recipient,
-        row.purpose,
-      ].join(";"),
-    );
-
-  return [COMMERZBANK_HEADER, ...lines].join("\n");
 }
 
 export function generateStatements(

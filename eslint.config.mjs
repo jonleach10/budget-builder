@@ -59,6 +59,7 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    "demo/.next/**",
     "out/**",
     "build/**",
     // Agent worktrees are whole checkouts, each with its own lint run.

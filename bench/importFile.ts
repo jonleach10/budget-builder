@@ -1,4 +1,4 @@
-import { chaseCardFile, type CardRow } from "../sandbox/generate.ts";
+import { chaseCardFile, type CardRow } from "../features/demo/statements.ts";
 
 /**
  * A large made-up Chase card statement for the import benchmark. Its rows sit
