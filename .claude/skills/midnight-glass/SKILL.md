@@ -76,6 +76,7 @@ The reference is roomy and centered. App screens need more density, so use these
 
 ## Accessibility
 
+- Contrast is at least 4.5:1 for body text, and 3:1 for large text (24px, or 18.66px bold), icons and control edges, measured on the lightest glass the element can sit on. The sandbox flows check every text, icon and focus color, and the edge of each kind of control.
 - Every interactive element needs a visible focus state. Use the `ring` token, because the reference's hairline focus change is too faint for keyboard users.
 - Don't place white text on a tint brighter than 12% opacity.
 - Respect `prefers-reduced-motion` for glows and transitions.
