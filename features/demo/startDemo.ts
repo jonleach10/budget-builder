@@ -2,6 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { addMonths, lastDayOf } from "@/features/budget/months";
 import { addDays } from "@/features/fx/dates";
 import { importStatements } from "@/features/import/importStatements";
+import { reimbursementStore } from "@/features/reimbursements/reimbursementStore";
+import { saveReimbursement } from "@/features/reimbursements/saveReimbursement";
+import { rowEditStore } from "@/features/transactions/rowEditStore";
 import { demoRates, ratesBetween } from "./demoRates";
 import {
   ACCOUNTS,
@@ -9,6 +12,7 @@ import {
   BUDGET,
   CATEGORIES,
   monthsUpTo,
+  PAID_BACK,
   RULES,
   statementsUpTo,
   TRIP,
@@ -99,6 +103,18 @@ export async function startDemo(visitorsDay: string): Promise<Demo> {
   return { client: memoryClient(await startTables(today)), today };
 }
 
+/** A rule can't give this type, so the household says it by hand, as the owner would on the row. */
+async function sayWhatCameBack(tables: MemoryTables, client: SupabaseClient): Promise<void> {
+  const report = (failure: unknown) => {
+    throw failure;
+  };
+  const stores = { rows: rowEditStore(client, report), reimbursements: reimbursementStore(client, report) };
+  for (const { id } of tables.rows.transactions.filter((row) => row.description === PAID_BACK)) {
+    const saved = await saveReimbursement(stores, String(id), { links: [] });
+    if (!saved.ok) throw new Error(`The demo can't start. ${saved.message}`);
+  }
+}
+
 /** The tables as the demo starts with them, on the demo's own day. */
 export async function startTables(today: string): Promise<MemoryTables> {
   const tables = emptyTables();
@@ -121,5 +137,6 @@ export async function startTables(today: string): Promise<MemoryTables> {
     countries: "us-and-germany",
   });
   if (!result.ok) throw new Error(`The demo's statements can't be imported. ${result.message}`);
+  await sayWhatCameBack(tables, client);
   return tables;
 }

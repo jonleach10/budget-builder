@@ -428,6 +428,52 @@ test("DEMO-03 the sample import adds the newest days once, and a group from the 
   expect(wrong).toEqual([]);
 });
 
+test("DEMO-03 each tab of the inbox has something to decide, and deciding it takes it off the list", async ({ page }) => {
+  const wrong = await serveDemo(page);
+  await page.goto(`${DEMO}/review`);
+  const tab = (name: string) =>
+    page.getByRole("navigation", { name: "Review sections" }).getByRole("link", { name: new RegExp(`^${name}`) });
+  mkdirSync("sandbox/.shots", { recursive: true });
+
+  await tab("No Merchant").click();
+  await expect(tab("No Merchant")).toHaveText(/1$/);
+  await expect(page.getByText("[REDACTED]").filter({ visible: true }).first()).toBeVisible();
+
+  await tab("Possible Transfers").click();
+  await expect(tab("Possible Transfers")).toHaveText(/1$/);
+  await page.screenshot({ path: "sandbox/.shots/demo-review-transfers.png" });
+  await page.getByRole("button", { name: "Mark as Transfer" }).click();
+  await expect(tab("Possible Transfers")).toHaveText(/0$/);
+
+  await tab("Possible Duplicates").click();
+  await expect(tab("Possible Duplicates")).toHaveText(/1$/);
+  await page.getByRole("button", { name: /^Dismiss BLUE DOOR COFFEE/ }).filter({ visible: true }).click();
+  await expect(tab("Possible Duplicates")).toHaveText(/0$/);
+
+  await tab("Reimbursements").click();
+  await expect(tab("Reimbursements")).toHaveText(/1$/);
+  await expect(page.getByText("ZELLE PAYMENT FROM ALEX MORGAN").filter({ visible: true }).first()).toBeVisible();
+  await page.screenshot({ path: "sandbox/.shots/demo-review-reimbursements.png" });
+  await page.getByRole("button", { name: /^Choose Payment for/ }).filter({ visible: true }).click();
+  await expect(page.getByRole("dialog").getByRole("checkbox").first()).toBeVisible();
+  expect(wrong).toEqual([]);
+});
+
+test("DEMO-03 a change that fails shows the demo's own notice, and blames no server", async ({ page }) => {
+  await serveDemo(page);
+  await page.goto(`${DEMO}/review?section=transfers`);
+  await expect(page.getByRole("button", { name: "Mark as Transfer" })).toBeVisible();
+  // A new pair needs an ID, so this breaks that change alone.
+  await page.evaluate(() => {
+    crypto.randomUUID = () => {
+      throw new Error("Broken on purpose.");
+    };
+  });
+  await page.getByRole("button", { name: "Mark as Transfer" }).click();
+  await expect(page.getByText("The demo stopped working. Reload the page to start it again.")).toBeVisible();
+  await expect(page.getByText(/server/)).toHaveCount(0);
+});
+
 test("DEMO-03 a tab of the inbox outlives a reload, and a rule the inbox offers is saved and undone", async ({ page }) => {
   const wrong = await serveDemo(page);
   await page.goto(`${DEMO}/review`);
