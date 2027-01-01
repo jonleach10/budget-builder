@@ -5,6 +5,7 @@ import type { Countries } from "@/features/settings/countries";
 import { recordingClient } from "@/lib/__fixtures__/recordingClient";
 import { BILL, LAKE, PORTUGAL, ROWS, tripTables } from "./__fixtures__/tripTables";
 import { loadTrip, loadTripsList } from "./loadTrips";
+import { ROW_ACTIONS } from "@/features/transactions/__fixtures__/rowEditActions";
 import { TripScreen } from "./TripScreen";
 import { TripsScreen } from "./TripsScreen";
 
@@ -25,7 +26,7 @@ async function drawTrip(options?: Options, countries: Countries = "us-and-german
   session.client = recordingClient(tripTables(options)).client;
   const trip = await loadTrip(id, countries);
   if (trip === "missing") throw new Error("Expected the trip.");
-  return renderToStaticMarkup(createElement(TripScreen, { trip }));
+  return renderToStaticMarkup(createElement(TripScreen, { trip, rowActions: ROW_ACTIONS }));
 }
 
 /** The words as they're read, with a bar where one element ends and another starts. */
@@ -121,7 +122,7 @@ describe("a trip's page", () => {
   });
 
   it("says when it can't be loaded, and offers nothing to change", () => {
-    const words = wordsIn(renderToStaticMarkup(createElement(TripScreen, { trip: null })));
+    const words = wordsIn(renderToStaticMarkup(createElement(TripScreen, { trip: null, rowActions: ROW_ACTIONS })));
 
     expect(words).toContain("This trip can't be loaded. Reload the page to try again.");
     expect(words).not.toContain("Delete Trip");

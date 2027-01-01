@@ -9,15 +9,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Dialog } from "@/components/ui/dialog";
 import type { RowTrips, RowTripsRead } from "@/features/trips/rowTrip";
+import { withRowActions } from "./__fixtures__/rowEditActions";
 import { EditRowDialog, EditRowFields, EditRowForm } from "./EditRow";
 import { editFrom, rowForm, withFormType, type RowForm } from "./rowEditForm";
 import { RowTripFields } from "./RowTripFields";
 import type { TransactionLine } from "./transactionsScreenData";
-
-vi.mock("@/features/auth/requireSession", () => ({
-  requireSession: vi.fn(),
-  serverClient: vi.fn(),
-}));
 
 const CATEGORIES = [
   { id: "cat-groceries", name: "Groceries" },
@@ -108,11 +104,11 @@ function renderForm(row: TransactionLine) {
     createElement(
       Dialog,
       { open: true },
-      createElement(EditRowForm, {
+      withRowActions(createElement(EditRowForm, {
         line: row,
         categories: CATEGORIES,
         onClose: () => {},
-      }),
+      })),
     ),
   );
 }

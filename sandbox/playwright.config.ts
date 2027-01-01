@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { APP_URL } from "./guard.ts";
 import { sessionFile, signInNameFrom } from "./users.ts";
 
 /** A shot runs as the user SANDBOX_AS names, and flows as the fake owner. */
@@ -20,7 +21,7 @@ export default defineConfig({
   workers: 1,
   reporter: REPORTED ? [["line"], ["json", { outputFile: ".results/report.json" }]] : "line",
   timeout: 60_000,
-  use: { baseURL: "http://127.0.0.1:3100", screenshot: REPORTED ? "only-on-failure" : "off" },
+  use: { baseURL: APP_URL, screenshot: REPORTED ? "only-on-failure" : "off" },
   projects: [
     { name: "seed", testMatch: "seed.setup.ts" },
     {

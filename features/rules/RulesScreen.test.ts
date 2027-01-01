@@ -4,12 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 import { autoShare, type AutoShare, type ShareRow } from "./autoShare";
 import { withRuleChange } from "./optimisticRules";
 import { rulesScreen, type RuleRow } from "./rules";
-import { RulesScreen } from "./RulesScreen";
+import { RulesScreen, type RulesActions } from "./RulesScreen";
 
-vi.mock("@/features/auth/requireSession", () => ({
-  requireSession: vi.fn(),
-  serverClient: vi.fn(),
-}));
+const ACTIONS: RulesActions = {
+  addRule: vi.fn(),
+  editRule: vi.fn(),
+  moveRule: vi.fn(),
+  deleteRule: vi.fn(),
+};
 
 const TEXT_RULE: RuleRow = {
   id: "text-1",
@@ -33,7 +35,7 @@ const CATEGORIES = [{ id: "cat-groceries", name: "Groceries" }];
 
 function render(rows: readonly RuleRow[] | null): string {
   const data = rows === null ? null : rulesScreen(rows, CATEGORIES);
-  return renderToStaticMarkup(createElement(RulesScreen, { data }));
+  return renderToStaticMarkup(createElement(RulesScreen, { data, actions: ACTIONS }));
 }
 
 const FUTURE_IMPORTS =
@@ -56,7 +58,7 @@ describe("RulesScreen", () => {
       kind: "add",
       form: { matchOn: "descriptionContains", value: "PAYROLL", type: "income", categoryId: "" },
     });
-    const html = renderToStaticMarkup(createElement(RulesScreen, { data }));
+    const html = renderToStaticMarkup(createElement(RulesScreen, { data, actions: ACTIONS }));
 
     for (const label of ["Move PAYROLL up", "Move PAYROLL down", "Delete PAYROLL"]) {
       expect(html).toMatch(new RegExp(`aria-label="${label}" disabled=""`));
@@ -153,7 +155,7 @@ function renderShare(
   rules: readonly RuleRow[] = [TEXT_RULE],
 ): string {
   const data = rulesScreen(rules, CATEGORIES, share);
-  return renderToStaticMarkup(createElement(RulesScreen, { data }));
+  return renderToStaticMarkup(createElement(RulesScreen, { data, actions: ACTIONS }));
 }
 
 /** The text of the table row that starts with the month's name. */

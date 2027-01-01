@@ -1,13 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import type { BalanceActions } from "./BalanceDialogs";
 import type { SavingsAccountLine, SavingsSectionData } from "./savingsLines";
 import { SavingsSection } from "./SavingsSection";
-
-vi.mock("@/features/auth/requireSession", () => ({
-  requireSession: vi.fn(),
-  serverClient: vi.fn(),
-}));
 
 const CHASE: SavingsAccountLine = {
   id: "acct-us",
@@ -37,8 +33,10 @@ const GERMAN: SavingsAccountLine = {
   })),
 };
 
+const ACTIONS: BalanceActions = { enter: vi.fn(), correct: vi.fn(), remove: vi.fn() };
+
 const render = (savings: SavingsSectionData | null) =>
-  renderToStaticMarkup(createElement(SavingsSection, { savings }));
+  renderToStaticMarkup(createElement(SavingsSection, { savings, actions: ACTIONS }));
 
 /** The text a reader meets, in order, one piece for each element. */
 const textOf = (html: string) => html.split(/<[^>]*>/).filter(Boolean);

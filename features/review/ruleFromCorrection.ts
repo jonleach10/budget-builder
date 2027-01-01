@@ -23,7 +23,7 @@ import {
 import type { Country } from "@/features/budget/budget";
 import { REDACTED } from "@/features/import/redact";
 import type { StoredTransaction } from "@/features/import/storedTransactions";
-import type { RowEdit } from "@/features/transactions/rowEdits";
+import type { RowEdit, RowsResult } from "@/features/transactions/rowEdits";
 import { inPositionOrder } from "@/lib/ordering";
 import {
   buildReviewInbox,
@@ -270,6 +270,11 @@ export type InboxRuleOffer = RuleOffer & {
   rules: RuleRow[];
   candidates: SortCandidate[];
 };
+
+/** An accept whose rows all saved can offer a rule. */
+export type AcceptGroupResult =
+  | RowsResult
+  | (Extract<RowsResult, { ok: true }> & { offer: InboxRuleOffer });
 
 function byNewest(a: StoredTransaction, b: StoredTransaction): number {
   return b.postedOn.localeCompare(a.postedOn) || a.id.localeCompare(b.id);

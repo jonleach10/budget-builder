@@ -93,11 +93,6 @@
         "NEW_RULE_ID": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
       }
     },
-    "features/rules/RuleDialog.tsx": {
-      "types": {
-        "InboxRule": {"reason":"Used only in this file. The clean-up follow-up drops the export."}
-      }
-    },
     "features/settings/countries.ts": {
       "exports": {
         "COUNTRIES": {"reason":"Used only in this file. The clean-up follow-up drops the export."}

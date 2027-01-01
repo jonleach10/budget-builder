@@ -47,7 +47,7 @@ vi.mock("@/features/import/storedTransactions", async (original) => ({
   hasStoredRows: async () => world.rows.length > 0,
   fromReviewRow: (row: StoredTransaction) => row,
 }));
-vi.mock("@/features/budget/loadScreens", async (original) => ({
+vi.mock("@/features/budget/readScreens", async (original) => ({
   ...(await original<object>()),
   readAccounts: async () => [
     { id: "acc-card", name: "Sandbox Card", country: "US" },

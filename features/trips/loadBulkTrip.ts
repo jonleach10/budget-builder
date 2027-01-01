@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { readAccounts, readCategories, type CountriesRead } from "@/features/budget/loadScreens";
+import { readAccounts, readCategories, type CountriesRead } from "@/features/budget/readScreens";
 import { isStoredId } from "@/features/import/storedTransactions";
 import type { Reporter } from "@/features/monitoring/reporter";
 import { readReimbursementLinks } from "@/features/reimbursements/readLinks";

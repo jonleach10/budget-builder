@@ -30,8 +30,12 @@ import {
   readReviewSource,
   readReviewSourceAround,
   readShownRowsById,
-} from "./loadReviewInbox";
-import { inboxRuleOffer, type InboxRuleOffer } from "./ruleFromCorrection";
+} from "./readInbox";
+import {
+  inboxRuleOffer,
+  type AcceptGroupResult,
+  type InboxRuleOffer,
+} from "./ruleFromCorrection";
 import {
   saveRuleFromInbox,
   sortByRule,
@@ -44,10 +48,6 @@ import {
 import { transferStore } from "./transferStore";
 
 const report = reportFrom("/review");
-
-export type AcceptGroupResult =
-  | RowsResult
-  | (Extract<RowsResult, { ok: true }> & { offer: InboxRuleOffer });
 
 /**
  * Gives a merchant group's rows one decision, through the shared write path.

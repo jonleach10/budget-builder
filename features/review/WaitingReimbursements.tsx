@@ -4,11 +4,11 @@ import { useState } from "react";
 import { OutlineButton } from "@/components/ui/action-buttons";
 import { Notice, useNotice } from "@/components/ui/notice";
 import { AmountWithOriginal } from "@/features/budget/ScreenParts";
-import { saveReimbursementAction } from "@/features/reimbursements/actions";
 import { ChoosePaymentDialog } from "@/features/reimbursements/ChoosePayment";
 import type { HandedBack } from "@/features/reimbursements/choosePayments";
 import { usePaymentsToChoose } from "@/features/reimbursements/usePaymentsToChoose";
 import { EditRowDialog } from "@/features/transactions/EditRow";
+import { useRowEditActions } from "@/features/transactions/rowEditActions";
 import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
 import { useSave } from "@/hooks/use-save";
 import { cn } from "@/lib/utils";
@@ -153,6 +153,7 @@ export function WaitingReimbursements({
   const [choosingLine, setChoosingLine] = useState<TransactionLine | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const choosing = usePaymentsToChoose();
+  const { saveReimbursement } = useRowEditActions();
   const { saving, run } = useSave();
   const actions: RowActions = {
     onChange: setChanging,
@@ -166,7 +167,7 @@ export function WaitingReimbursements({
   function save(line: TransactionLine, { links }: HandedBack) {
     setSaveError(null);
     run(
-      () => saveReimbursementAction(line.id, { links }),
+      () => saveReimbursement(line.id, { links }),
       (result) => {
         if (result.ok) {
           choosing.close();

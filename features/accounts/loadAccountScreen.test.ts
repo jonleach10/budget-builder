@@ -6,7 +6,7 @@ import {
   TODAY as SCREEN_TODAY,
   screenTables,
 } from "@/features/budget/__fixtures__/screenTables";
-import { orNull } from "@/features/budget/loadScreens";
+import { orNull } from "@/features/budget/readScreens";
 import { addMonths } from "@/features/budget/months";
 import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
 import type { Countries } from "@/features/settings/countries";

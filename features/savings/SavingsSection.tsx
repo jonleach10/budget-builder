@@ -2,7 +2,12 @@ import { useState } from "react";
 import { CircleAlert } from "lucide-react";
 import { OutlineButton } from "@/components/ui/action-buttons";
 import { Notice, useNotice, type NoticeMessage } from "@/components/ui/notice";
-import { CorrectBalanceDialog, DeleteBalanceDialog, EnterBalanceDialog } from "./BalanceDialogs";
+import {
+  CorrectBalanceDialog,
+  DeleteBalanceDialog,
+  EnterBalanceDialog,
+  type BalanceActions,
+} from "./BalanceDialogs";
 import { EnteredBalances, type EntryActions } from "./EnteredBalances";
 import type { DayBalance } from "./savingsChanges";
 import type { SavingsAccountLine, SavingsEntryLine, SavingsSectionData } from "./savingsLines";
@@ -121,11 +126,18 @@ function useQuestion(listed: readonly SavingsAccountLine[]) {
 }
 
 /** The accounts, what can be done with each, and what the last change did. */
-function SavingsAccounts({ listed }: { listed: readonly SavingsAccountLine[] }) {
+function SavingsAccounts({
+  listed,
+  actions,
+}: {
+  listed: readonly SavingsAccountLine[];
+  actions: BalanceActions;
+}) {
   const { accounts, asked, refusal, region, message, ask, refuse, finish } = useQuestion(listed);
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const shared = {
+    actions,
     refusal,
     onRefused: refuse,
     onClose: () => ask(null),
@@ -175,9 +187,11 @@ function SavingsAccounts({ listed }: { listed: readonly SavingsAccountLine[] }) 
  */
 export function SavingsSection({
   savings,
+  actions,
 }: {
   /** Null when it couldn't be read, so it never claims there are no accounts. */
   savings: SavingsSectionData | null;
+  actions: BalanceActions;
 }) {
   return (
     <section
@@ -195,7 +209,7 @@ export function SavingsSection({
         )}
       </div>
       {/* There without a list too, so what a change did is still said when the list can't be read after it. */}
-      <SavingsAccounts listed={savings?.accounts ?? []} />
+      <SavingsAccounts listed={savings?.accounts ?? []} actions={actions} />
     </section>
   );
 }

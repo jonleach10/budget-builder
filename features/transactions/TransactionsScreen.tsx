@@ -23,7 +23,7 @@ import { MonthControl } from "@/features/budget/ScreenControls";
 import { AmountWithOriginal, EmptyPanel } from "@/features/budget/ScreenParts";
 import { TYPE_OPTIONS } from "@/features/rules/rules";
 import { SplitRowDialog } from "@/features/splits/SplitRow";
-import { AddToTrip } from "@/features/trips/AddToTrip";
+import { AddToTrip, type AddToTripActions } from "@/features/trips/AddToTrip";
 import { cn } from "@/lib/utils";
 import { CheckField } from "./CheckField";
 import { EditRowDialog } from "./EditRow";
@@ -37,6 +37,7 @@ import {
 } from "./filterTransactions";
 import { LinkNotes, LinkTag, ReimbursementTag } from "./LinkTags";
 import { withRowEdit, type RowEditChange } from "./optimisticRows";
+import { RowEditActionsProvider, type RowEditActions } from "./rowEditActions";
 import { isSelected, useRowSelection } from "./rowSelection";
 import { SelectRow } from "./SelectRow";
 import { partsText, rowKey, SplitProblem, useRowParts } from "./SplitParts";
@@ -571,13 +572,16 @@ function useShownRows(
   return { ...view, showEdit };
 }
 
-function ReadyTransactions({
-  month,
-  screen,
-}: {
+/** What the screen asks for. Its page says who answers. */
+export type TransactionsActions = { rows: RowEditActions; trips: AddToTripActions };
+
+type ReadyProps = {
   month: string;
   screen: TransactionsScreenData;
-}) {
+  trips: AddToTripActions;
+};
+
+function ReadyTransactions({ month, screen, trips }: ReadyProps) {
   const { filters, setFilters, clearHeld } = useTransactionFilters(month, screen);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [splittingId, setSplittingId] = useState<string | null>(null);
@@ -622,6 +626,7 @@ function ReadyTransactions({
           />
           <AddToTrip
             selected={selection.selected}
+            actions={trips}
             onClear={selection.clear}
             onAdded={(notice, rows) => {
               selection.forget(rows);
@@ -658,12 +663,18 @@ function ReadyTransactions({
 export function TransactionsScreen({
   month,
   screen,
+  actions,
 }: {
   month: string;
   screen: TransactionsScreenData | null;
+  actions: TransactionsActions;
 }) {
   if (screen !== null) {
-    return <ReadyTransactions month={month} screen={screen} />;
+    return (
+      <RowEditActionsProvider actions={actions.rows}>
+        <ReadyTransactions month={month} screen={screen} trips={actions.trips} />
+      </RowEditActionsProvider>
+    );
   }
   return <UnloadedTransactions month={month} />;
 }

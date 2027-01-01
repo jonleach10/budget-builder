@@ -15,8 +15,8 @@ import {
 } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/notice";
 import { useSave } from "@/hooks/use-save";
+import type { ActionResult } from "@/lib/actionResult";
 import type { Countries } from "./countries";
-import { chooseCountriesAction } from "./countriesActions";
 import { countriesSwitch } from "./countriesText";
 
 /**
@@ -25,9 +25,11 @@ import { countriesSwitch } from "./countriesText";
  */
 export function CountriesCard({
   countries,
+  chooseCountries,
   onSwitched,
 }: {
   countries: Countries;
+  chooseCountries: (choice: Countries) => Promise<ActionResult>;
   onSwitched: (text: string) => void;
 }) {
   const offer = countriesSwitch(countries);
@@ -43,7 +45,7 @@ export function CountriesCard({
   function handleSwitch() {
     setError(null);
     run(
-      () => chooseCountriesAction(offer.target),
+      () => chooseCountries(offer.target),
       (result) => {
         if (!result.ok) {
           setError(result.message);

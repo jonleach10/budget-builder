@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Dialog } from "@/components/ui/dialog";
+import { withRowActions } from "@/features/transactions/__fixtures__/rowEditActions";
 import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
 import { changeSplitForm, openSplitForm, viewSplitForm, type SplitForm } from "./splitForm";
 import { SplitRowDialog, SplitRowForm } from "./SplitRow";
@@ -10,11 +11,6 @@ import { fetchShopBills } from "./useShopBills";
 import { controlIds } from "./useSplitRow";
 
 /** How the Split form looks as it opens and in each state. Using it is the flows' to check, from SPL-09 on. */
-
-vi.mock("@/features/auth/requireSession", () => ({
-  requireSession: vi.fn(),
-  serverClient: vi.fn(),
-}));
 
 const CATEGORIES = [
   { id: "cat-housing", name: "Housing" },
@@ -62,7 +58,9 @@ function renderForm(line: TransactionLine): string {
     createElement(
       Dialog,
       { open: true },
-      createElement(SplitRowForm, { line, categories: CATEGORIES, onClose: () => {}, onDone: () => {} }),
+      withRowActions(
+        createElement(SplitRowForm, { line, categories: CATEGORIES, onClose: () => {}, onDone: () => {} }),
+      ),
     ),
   );
 }

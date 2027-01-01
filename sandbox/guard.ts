@@ -8,6 +8,9 @@ const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
 const API_PORT = "54321";
 const DATABASE_PORT = "54322";
 
+/** The only address the sandbox's app has. */
+export const APP_URL = "http://127.0.0.1:3100";
+
 /** The address and port of each published mapping, as `docker ps` prints them. */
 const PUBLISHED = /(\[[^\]]*\]|\d+\.\d+\.\d+\.\d+):(\d+)->/g;
 
@@ -29,6 +32,56 @@ export function assertLocalSupabase(url: string | undefined): void {
     parsed.port !== API_PORT
   ) {
     throw new Error("Refused: this URL isn't the local Supabase.");
+  }
+}
+
+/**
+ * The app the launch check attacks has to be the sandbox's own. A hosted
+ * address, or another port on this machine, could be showing real rows. A name
+ * such as localhost is refused too, because it can be made to point elsewhere.
+ */
+export function assertSandboxApp(url: string | undefined): void {
+  const parsed = parsedUrl(url ?? "");
+
+  if (
+    parsed === null ||
+    parsed.origin !== APP_URL ||
+    parsed.username !== "" ||
+    parsed.password !== ""
+  ) {
+    throw new Error("Refused: this address isn't the sandbox's app.");
+  }
+}
+
+/**
+ * The git command that lists every file the launch check's agents could have
+ * left here: any with the name git ignores for them, or in a folder with it.
+ */
+export const PROBE_SEARCH = [
+  "ls-files",
+  "--others",
+  "--ignored",
+  "--exclude-standard",
+  "--",
+  ":(glob)**/launch-probe-*",
+  ":(glob)**/launch-probe-*/**",
+];
+
+/** Where a probe belongs. No build, seed or type check of a build takes it in. */
+const PROBE = /^sandbox\/flows\/launch-probe-[\w.-]+\.spec\.ts$/;
+
+/**
+ * Before a run, no probe may be left from an earlier one. During a run, an
+ * agent whose clean-up was refused leaves its probes, and the next agent's guard
+ * is given their names: it passes over those, and still refuses any other.
+ */
+export function assertOnlyKnownProbes(found: readonly string[], named: readonly string[]): void {
+  const unknown = found.filter((path) => !named.includes(path) || !PROBE.test(path));
+
+  if (unknown.length > 0) {
+    throw new Error(
+      `Refused: an earlier launch check left these files. Look at each one, then delete it by name.\n${unknown.join("\n")}`,
+    );
   }
 }
 

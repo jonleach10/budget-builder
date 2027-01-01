@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { assertLocalSupabase, assertLoopbackPorts, assertNoEnvLocal } from "../sandbox/guard.ts";
 import { isProductionServer, listenerPidsFrom } from "../sandbox/mode.ts";
 import { readStatus } from "../sandbox/status.ts";
+import { appEnv } from "./appEnv.ts";
 import { parseArgs, stamp, type BenchOptions } from "./args.ts";
 import { parseBuildRoutes } from "./buildOutput.ts";
 import { accountIds, pgStatStatementsAvailable, rowCounts, snapshotRows } from "./db.ts";
@@ -156,7 +157,7 @@ function machine(loads: Record<string, string>): BenchResult["machine"] {
   };
 }
 
-function buildSamples(options: BenchOptions, appEnv: Record<string, string>): { samples: Sample[]; buildOutput: string } {
+function buildSamples(options: BenchOptions, env: Record<string, string>): { samples: Sample[]; buildOutput: string } {
   const samples: Sample[] = [];
   const sample = (name: string, result: Timed) => {
     say(`${name}: ${(result.ms / 1000).toFixed(1)} s${result.ok ? "" : " (failed)"}`);
@@ -172,7 +173,7 @@ function buildSamples(options: BenchOptions, appEnv: Record<string, string>): { 
   // From clean each time, so the build doesn't reuse a cache from an earlier one.
   rmSync(".next", { recursive: true, force: true });
   say("next build, from a clean .next ...");
-  const build = timed(process.execPath, [NEXT, "build"], appEnv);
+  const build = timed(process.execPath, [NEXT, "build"], env);
   if (options.sections.includes("build")) sample("next build", build);
   if (!build.ok) throw new Error(`next build failed:\n${build.output.slice(-3000)}`);
 
@@ -274,14 +275,11 @@ async function main(): Promise<void> {
         : "Token checks as the sandbox signs them (--auth es256): getClaims() checked each ES256 token locally against the cached key set, with no Auth call, as the hosted project would only after it moves to asymmetric signing keys (P01). Hosted today pays one Auth round trip per check that this run doesn't.",
     );
 
-    const appEnv = {
-      NEXT_PUBLIC_SUPABASE_URL: serverUrl,
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: publishableKey,
-    };
+    const env = appEnv(serverUrl, publishableKey);
 
     let buildOutput = "";
     if (!reuse) {
-      const built = buildSamples(options, appEnv);
+      const built = buildSamples(options, env);
       samples.push(...built.samples);
       buildOutput = built.buildOutput;
     } else {
@@ -301,7 +299,7 @@ async function main(): Promise<void> {
 
     if (!reuse) {
       say("starting production mode on port 3100 ...");
-      server = startDetached(process.execPath, [NEXT, "start", "-H", HOST, "-p", PORT], appEnv, SERVER_LOG);
+      server = startDetached(process.execPath, [NEXT, "start", "-H", HOST, "-p", PORT], env, SERVER_LOG);
       await waitForServer(`http://${HOST}:${PORT}`);
     }
 

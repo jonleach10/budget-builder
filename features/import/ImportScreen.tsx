@@ -11,7 +11,6 @@ import { Notice, type NoticeMessage } from "@/components/ui/notice";
 import { useAccountsHref } from "@/features/accounts/rememberedAccount";
 import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/utils";
-import { importStatementsAction } from "./actions";
 import { asksForAccount } from "./importMessages";
 import type { ImportResult } from "./importStatements";
 import type { ImportSummary } from "./prepareImport";
@@ -27,6 +26,12 @@ import {
 const REVIEW_PATH = "/review";
 
 type Finished = Extract<ImportResult, { ok: true }>;
+
+/** What the screen asks for. Its page says who answers. */
+export type ImportActions = {
+  /** Takes the chosen files under `FILES_FIELD`. */
+  importStatements: (form: FormData) => Promise<ImportResult>;
+};
 
 function IconTile({
   icon: Icon,
@@ -241,7 +246,13 @@ function LaptopOnly() {
 }
 
 /** The subtitle names the banks the owner's countries import from. */
-export function ImportScreen({ subtitle }: { subtitle: string }) {
+export function ImportScreen({
+  subtitle,
+  actions,
+}: {
+  subtitle: string;
+  actions: ImportActions;
+}) {
   const [files, setFiles] = useState<File[]>([]);
   const [finished, setFinished] = useState<Finished | null>(null);
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
@@ -270,7 +281,7 @@ export function ImportScreen({ subtitle }: { subtitle: string }) {
     for (const file of files) form.append(FILES_FIELD, file);
 
     run(
-      () => importStatementsAction(form),
+      () => actions.importStatements(form),
       (result) => {
         if (result.ok) setFinished(result);
         else setNotice({ tone: "error", text: result.message });
