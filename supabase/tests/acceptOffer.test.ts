@@ -1,6 +1,6 @@
 import type { PGlite } from "@electric-sql/pglite";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   fromReviewRow,
   REVIEW_COLUMNS,
@@ -59,11 +59,17 @@ beforeAll(async () => {
 }, 60_000);
 
 beforeEach(async () => {
+  // The accept goes by today, and a date from another year shows its year.
+  vi.useFakeTimers({ now: new Date(`${THIS_MONTH}-15T12:00:00Z`), toFake: ["Date"] });
   await db.exec(`delete from public.transactions; delete from public.rules`);
   await db.exec(`
     insert into public.rules (user_id, match_on, value, type)
       values ('${OWNER.id}', 'descriptionStartsWith', 'ONLINE TRANSFER', 'transfer')
   `);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 /** The offer as it was worked out before: from a read after the writes. */
