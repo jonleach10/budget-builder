@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { openLogIn } from "../signIn.ts";
 import { SECOND_USER } from "../users.ts";
+import { expectAccessible } from "./accessibilityScan.ts";
 import { crashInTheBrowser, letItWork } from "./browserCrashes.ts";
 import { allowAll, refuse } from "./databaseFaults.ts";
 import { expect, test, type Locator, type Page } from "./test.ts";
@@ -177,6 +178,7 @@ for (const width of WIDTHS) {
       await page.goto("/budget", { waitUntil: "networkidle" });
       await expectAppErrorPage(page, "plain");
       await picture(page, "app-error", width);
+      await expectAccessible(page, "App Error");
 
       allowAll();
       await tryAgain(page);
@@ -191,6 +193,7 @@ for (const width of WIDTHS) {
       await page.goto("/");
       await expectAppErrorPage(page, "global");
       await picture(page, "global-error", width);
+      await expectAccessible(page, "Global Error");
 
       await letItWork(page);
       await tryAgain(page);

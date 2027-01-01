@@ -1,23 +1,7 @@
+import { SCREENS } from "./screenList.ts";
 import { expect, test } from "./test.ts";
 
 const LOCAL_HOST = "127.0.0.1:3100";
-
-const SCREENS = [
-  ["Overview", "/"],
-  ["Budget", "/budget"],
-  ["Trips", "/trips"],
-  ["Accounts", "/accounts"],
-  ["Recurring", "/recurring"],
-  ["Transactions", "/transactions"],
-  ["Review Inbox", "/review"],
-  ["Review Inbox, No Merchant", "/review?section=no-merchant"],
-  ["Review Inbox, Possible Transfers", "/review?section=transfers"],
-  ["Review Inbox, Possible Duplicates", "/review?section=duplicates"],
-  ["Review Inbox, Reimbursements", "/review?section=reimbursements"],
-  ["Import", "/import"],
-  ["Rules", "/rules"],
-  ["Settings", "/settings"],
-] as const;
 
 const WIDTHS = [
   ["a laptop", { width: 1280, height: 800 }],
