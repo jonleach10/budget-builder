@@ -13,17 +13,21 @@ describe("the demo's start", () => {
   });
 
   it.each([
-    ["2027-01-01", "2027-01-20"],
-    ["2027-02-28", "2027-02-28"],
-    ["2028-02-29", "2028-02-29"],
-    ["2027-12-31", "2027-12-31"],
-  ])("on %s is %s, with rows in every month", async (visitorsDay, today) => {
+    ["the first day of a year", "2027-01-01", "2026-12-31"],
+    ["the last day of the same month", "2027-01-31", "2026-12-31"],
+    ["the first day after a short month", "2027-03-01", "2027-02-28"],
+    ["the last day after a leap month", "2028-03-31", "2028-02-29"],
+  ])("on %s is the end of the month before, with no row still to come", async (_, visitorsDay, today) => {
     expect(demoDay(visitorsDay)).toBe(today);
     const { rows } = await startTables(today);
-    const months = new Set(rows.transactions.map(({ posted_on }) => String(posted_on).slice(0, 7)));
+    const days = rows.transactions.map(({ posted_on }) => String(posted_on));
+    const months = new Set(days.map((day) => day.slice(0, 7)));
     expect([...months].sort().at(-1)).toBe(today.slice(0, 7));
     expect(months.size).toBe(MONTHS);
-    expect(rows.transactions.every(({ posted_on }) => String(posted_on) <= today)).toBe(true);
+
+    const typedIn = rows.savings_balances.map(({ balance_on }) => String(balance_on));
+    expect(typedIn).toHaveLength(MONTHS);
+    expect([...days, ...typedIn].filter((day) => day > today)).toEqual([]);
   });
 
   it("opens on a budget that's going well, in all three views, with a few rows to review", async () => {
@@ -40,10 +44,10 @@ describe("the demo's start", () => {
         return [screen.budgeted, screen.spent, screen.income, screen.savings.value, screen.budgetStatus];
       }),
     ).toEqual([
-      ["$4,025.00", "$2,657.20", "$3,120.00", "$19,902.40", "Under budget"],
-      ["€1,400.00", "€1,204.05", "€1,450.00", "€6,400.00", "Under budget"],
-      ["$5,577.04", "$3,994.45", "$4,727.47", "$26,997.44", "Under budget"],
+      ["$4,025.00", "$3,094.06", "$6,240.00", "$19,902.40", "Under budget"],
+      ["€1,400.00", "€1,284.02", "€1,450.00", "€6,400.00", "Under budget"],
+      ["$5,521.60", "$4,470.63", "$7,790.05", "$26,744.00", "Under budget"],
     ]);
-    expect(screens.us).toMatchObject({ review: "4 rows need review and aren't in the budget totals." });
+    expect(screens.us).toMatchObject({ review: "8 rows need review and aren't in the budget totals." });
   });
 });

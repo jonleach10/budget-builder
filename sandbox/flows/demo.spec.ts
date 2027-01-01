@@ -77,7 +77,7 @@ for (const width of WIDTHS) {
 
     await page.goto(DEMO);
     await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Demo" })).toContainText("Sample data");
+    await expect(page.getByRole("region", { name: "Demo" })).toContainText("sample data");
     await expect(page.getByRole("link", { name: "View the Code" })).toBeVisible();
     await expect(page.getByRole("link", { name: "US", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(spent(page)).toHaveText(/^\$[1-9]/);
@@ -104,6 +104,18 @@ for (const width of WIDTHS) {
   });
 }
 
+test("DEMO-05 on the first and the last day of a month, the demo opens on the month before, with no date to come", async ({ page }) => {
+  await serveDemo(page);
+  for (const day of ["2027-01-01T00:30:00", "2027-01-31T23:30:00"]) {
+    // No zone, so it's that time where the browser is.
+    await page.clock.setFixedTime(new Date(day));
+    await page.goto(DEMO);
+    await expect(page.locator("header", { has: page.getByRole("heading", { level: 1 }) })).toContainText("December 2026");
+    await expect(spent(page)).toHaveText(/^\$[1-9]/);
+    await expect(page.getByText("As of Dec 4", { exact: true })).toBeVisible();
+  }
+});
+
 test("DEMO-05 inside another page, the bar offers the full screen, and the sample data stays named", async ({ page }) => {
   await serveDemo(page);
   await page.goto(`${DEMO}/?embed`);
@@ -113,5 +125,5 @@ test("DEMO-05 inside another page, the bar offers the full screen, and the sampl
   await page.getByRole("link", { name: /^Previous month/ }).click();
   await expect(page).not.toHaveURL(/embed/);
   await expect(page.getByRole("link", { name: "Open Full Screen" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Demo" })).toContainText("Sample data");
+  await expect(page.getByRole("region", { name: "Demo" })).toContainText("sample data");
 });

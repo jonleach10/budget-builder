@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { addMonths, lastDayOf } from "@/features/budget/months";
 import { addDays } from "@/features/fx/dates";
 import { importStatements } from "@/features/import/importStatements";
 import { demoRates, ratesBetween } from "./demoRates";
@@ -13,7 +14,7 @@ import {
 } from "./household";
 import { memoryClient } from "./memoryClient";
 import { addRow, emptyTables, type MemoryTables } from "./memoryTables";
-import { DAYS_TO_IMPORT, EARLIEST_DAY } from "./settings";
+import { DAYS_TO_IMPORT } from "./settings";
 
 export type Demo = {
   /** What the real readers, and the real import, read from and write to. */
@@ -22,10 +23,12 @@ export type Demo = {
   today: string;
 };
 
-/** The visitor's day, or the 20th when theirs comes before it. */
-export function demoDay(today: string): string {
-  const earliest = `${today.slice(0, 7)}-${EARLIEST_DAY}`;
-  return today > earliest ? today : earliest;
+/**
+ * The last day of the month before the visitor's. The month on screen is then always over,
+ * so it's never nearly empty and no row in it is still to come.
+ */
+export function demoDay(visitorsDay: string): string {
+  return lastDayOf(addMonths(visitorsDay.slice(0, 7), -1));
 }
 
 function addBerlinBalances(tables: MemoryTables, today: string): void {
