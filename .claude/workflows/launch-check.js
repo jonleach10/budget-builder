@@ -395,7 +395,7 @@ function stopAfter(line, role, answer) {
     ].join(" ");
   }
   if (answer?.guardPassed === false) {
-    return `On the ${line} line, the ${role}'s guard refused, so no more agents were started. Run npm run sandbox:guard to see why.`;
+    return `On the ${line} line, the ${role}'s guard refused, or named another commit or folder, so no more agents were started. Agents start in the folder Claude runs in, so that has to be ${guard.checkout}. If it is, npm run sandbox:guard says why.`;
   }
   return null;
 }
@@ -410,7 +410,7 @@ function fixedRule(...rules) {
 function whyUnusable(role, answer) {
   if (answer === null) return `The ${role} never answered.`;
   if (answer.looksReal) return `The ${role} stopped at a row that looks real.`;
-  if (!answer.guardPassed) return `The ${role}'s guard refused.`;
+  if (!answer.guardPassed) return `The ${role}'s guard refused, or named another commit or folder.`;
   return null;
 }
 

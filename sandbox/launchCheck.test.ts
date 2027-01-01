@@ -146,8 +146,8 @@ describe("a line is finished", () => {
     ["the attacker couldn't run something", { "attack bugs": { ...FOUND, couldNotRun: [SKIPPED] } }, `Couldn't run: ${SKIPPED.what}.`],
     ["the verifier couldn't run something", { "verify bugs": { ...CHECKED, couldNotRun: [SKIPPED] } }, `Couldn't run: ${SKIPPED.what}.`],
     ["a finding has no verdict", { "attack bugs": { ...FOUND, findings: [finding("A")] } }, "1 finding isn't verified."],
-    ["the attacker's guard refused", { "attack bugs": { ...FOUND, guardPassed: false } }, "The attacker's guard refused."],
-    ["the verifier's guard refused", { "verify bugs": { ...CHECKED, guardPassed: false } }, "The verifier's guard refused."],
+    ["the attacker's guard refused", { "attack bugs": { ...FOUND, guardPassed: false } }, "The attacker's guard refused, or named another commit or folder."],
+    ["the verifier's guard refused", { "verify bugs": { ...CHECKED, guardPassed: false } }, "The verifier's guard refused, or named another commit or folder."],
     ["the attacker never answered", { "attack bugs": null }, "The attacker never answered."],
     ["the verifier never answered", { "verify bugs": null }, "The verifier never answered."],
     ["the verifier rechecked nothing", { "verify bugs": { ...CHECKED, redone: [] } }, "The verifier rechecked nothing."],
@@ -226,7 +226,7 @@ describe("a finding", () => {
     ["gave two verdicts", [verdict(0, { outcome: "not reproduced" }), verdict(0)], {}, "The verifier gave more than one verdict."],
     ["dropped it with nothing to show", [verdict(0, { outcome: "not reproduced", proof: " " })], {}, "The verifier gave no proof."],
     ["reproduced it with nothing to show", [verdict(0, { proof: "" })], {}, "The verifier gave no proof."],
-    ["had its own guard refuse", [verdict(0, { outcome: "not reproduced" })], { guardPassed: false }, "The verifier's guard refused."],
+    ["had its own guard refuse", [verdict(0, { outcome: "not reproduced" })], { guardPassed: false }, "The verifier's guard refused, or named another commit or folder."],
   ])("is unverified, never dropped, when the verifier %s", async (_name, verdicts, checked, unverifiedBecause) => {
     const result = await judged(finding("A"), verdicts, checked);
 
@@ -277,7 +277,7 @@ describe("the whole run stops", () => {
   const leaky = { ...finding(REAL, "cross-user-read"), proof: REAL };
 
   it.each([
-    ["the attacker's guard refused", { "attack bugs": { ...FOUND, guardPassed: false } }, ["attack bugs"], /attacker's guard refused/],
+    ["the attacker's guard refused", { "attack bugs": { ...FOUND, guardPassed: false } }, ["attack bugs"], /attacker's guard refused, or named another commit or folder, .* the folder Claude runs in, so that has to be \//],
     ["the verifier's guard refused", { "verify bugs": { ...CHECKED, guardPassed: false } }, ["attack bugs", "verify bugs"], /verifier's guard refused/],
     ["the attacker saw a row that looks real", { "attack bugs": { ...FOUND, looksReal: true } }, ["attack bugs"], /looks real/],
     ["the verifier saw a row that looks real", { "verify bugs": { ...CHECKED, looksReal: true } }, ["attack bugs", "verify bugs"], /looks real/],
