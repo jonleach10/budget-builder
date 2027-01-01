@@ -72,7 +72,7 @@
       "count": 1
     }
   },
-  "features/budget/loadScreens.ts": {
+  "features/budget/readScreens.ts": {
     "max-params": {
       "count": 1
     }
@@ -110,7 +110,7 @@
       "count": 1
     }
   },
-  "features/review/loadReviewInbox.ts": {
+  "features/review/readInbox.ts": {
     "max-params": {
       "count": 1
     }

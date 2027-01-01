@@ -1,5 +1,5 @@
 import { BudgetScreen, type BudgetActions } from "./BudgetScreen";
-import type { ViewScreens } from "./loadScreens";
+import type { ViewScreens } from "./readScreens";
 import type { BudgetScreenData } from "./budgetScreenData";
 import { OverviewScreen } from "./OverviewScreen";
 import type { OverviewScreenData } from "./overviewScreenData";

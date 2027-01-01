@@ -3,7 +3,7 @@ import {
   readAccounts,
   readList,
   type CountriesRead,
-} from "@/features/budget/loadScreens";
+} from "@/features/budget/readScreens";
 import { isStoredId } from "@/features/import/storedTransactions";
 import type { Reporter } from "@/features/monitoring/reporter";
 import { shownAccounts } from "@/features/settings/shownCountries";

@@ -30,7 +30,7 @@ import {
   readReviewSource,
   readReviewSourceAround,
   readShownRowsById,
-} from "./loadReviewInbox";
+} from "./readInbox";
 import {
   inboxRuleOffer,
   type AcceptGroupResult,

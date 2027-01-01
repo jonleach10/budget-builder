@@ -1,5 +1,5 @@
 import { serverClient } from "@/features/auth/requireSession";
-import { orNull } from "@/features/budget/loadScreens";
+import { orNull } from "@/features/budget/readScreens";
 import { reportFrom } from "@/features/monitoring/report";
 import { buildSavingsSection, type SavingsSectionData } from "@/features/savings/savingsLines";
 import { readSavings, readSavingsAccounts } from "@/features/savings/savingsStore";
