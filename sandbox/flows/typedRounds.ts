@@ -25,14 +25,17 @@ async function enter({ field, text }: Typed, way: Way): Promise<void> {
   else await field.pressSequentially(text);
 }
 
-type Opening = (page: Page) => Promise<readonly Typed[]>;
+type Opened = { typed: readonly Typed[]; end?: () => Promise<void> };
+
+/** Opens the form. `end` undoes what's still on its way, such as a save that's held. */
+type Opening = (page: Page) => Promise<Opened>;
 
 /** One session from start to end. What it says when text was lost, and null when it stayed. */
 async function typeOnce(browser: Browser, open: Opening, way: Way): Promise<string | null> {
   const context = await browser.newContext({ storageState: sessionFile("owner") });
   await recordTyping(context);
   const page = await context.newPage();
-  const typed = await open(page);
+  const { typed, end } = await open(page);
   for (const one of typed) await enter(one, way);
 
   const values = () => Promise.all(typed.map(({ field }) => field.inputValue()));
@@ -43,8 +46,8 @@ async function typeOnce(browser: Browser, open: Opening, way: Way): Promise<stri
   const record = stayed
     ? null
     : `at once ${JSON.stringify(atOnce)}, later ${JSON.stringify(later)}\n${await typingRecord(page, 120)}\nEND`;
-  // Closing the page first ends a save that's still held. Unrouting would send it, and change the rows.
-  await page.close();
+  // A save that's held goes through when its page closes, and would change the rows.
+  await end?.();
   await context.close();
   return record;
 }
@@ -99,14 +102,14 @@ async function changeFirstRow(page: Page): Promise<Locator> {
  * As "Change All gives every row in the group one label" starts, over Muster Drogerie. Its rows
  * have a label once that flow has run, so the machine that runs it takes another large group.
  */
-export async function labelInLargeGroup(page: Page, name = "Muster Drogerie"): Promise<readonly Typed[]> {
+export async function labelInLargeGroup(page: Page, name = "Muster Drogerie"): Promise<Opened> {
   await openReview(page);
   await openGroup(page, name);
-  return [{ field: await changeFirstRow(page), text: "Old name" }];
+  return { typed: [{ field: await changeFirstRow(page), text: "Old name" }] };
 }
 
 /** As "a late accept doesn't take the keyboard" starts. The accept is held, and never sent. */
-export async function labelDuringAccept(page: Page): Promise<readonly Typed[]> {
+export async function labelDuringAccept(page: Page): Promise<Opened> {
   await openReview(page);
   await openGroup(page, "SAMPLE MARKET");
   await merchants(page).getByLabel("Category").filter({ visible: true }).selectOption({ label: "Dining" });
@@ -114,5 +117,5 @@ export async function labelDuringAccept(page: Page): Promise<readonly Typed[]> {
   await page.getByRole("button", { name: /^Accept \d+ Rows?$/ }).click();
   await save.sent;
   await openGroup(page, "Muster Tankstelle");
-  return [{ field: await changeFirstRow(page), text: "Half " }];
+  return { typed: [{ field: await changeFirstRow(page), text: "Half " }], end: save.drop };
 }

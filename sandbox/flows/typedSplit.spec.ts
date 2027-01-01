@@ -26,9 +26,11 @@ test("an amount typed as the Split form opens over Edit Row stays", async ({ bro
     await page.getByRole("button", { name: "Edit SAMPLE TYPED ROW", exact: true }).click();
     await page.getByRole("dialog", { name: "Edit Row" }).getByRole("button", { name: "Split...", exact: true }).click();
     const form = page.getByRole("dialog", { name: "Split Row" });
-    return [
-      { field: form.getByLabel(/^Label of part 1/), text: "Seats" },
-      { field: form.getByLabel(/^Amount of part 1/), text: "450" },
-    ];
+    return {
+      typed: [
+        { field: form.getByLabel(/^Label of part 1/), text: "Seats" },
+        { field: form.getByLabel(/^Amount of part 1/), text: "450" },
+      ],
+    };
   });
 });
