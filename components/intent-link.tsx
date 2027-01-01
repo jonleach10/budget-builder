@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ComponentProps } from "react";
+import { createContext, useContext, useState, type ComponentProps } from "react";
 import Link from "next/link";
 
 /**
@@ -10,9 +10,16 @@ import Link from "next/link";
  * session check, for every link on screen. Once it has, the whole page, data
  * included, so the click is instant however long the server takes.
  */
-export function prefetchFor(intent: boolean): boolean {
-  return intent;
+export function prefetchFor(intent: boolean, fetchesAhead: boolean): boolean {
+  return intent && fetchesAhead;
 }
+
+/**
+ * Off in the demo. In a static build, Next fetches a page ahead from an address that has only
+ * the web page, not its data, and then waits for data that never comes. A click on the link
+ * waits with it. The demo's pages are small files, so a click fetches them.
+ */
+export const FetchesAhead = createContext(true);
 
 /**
  * A link to a page that needs new data, such as the next month, fetched in full
@@ -29,11 +36,12 @@ export function IntentLink({
 }: Omit<ComponentProps<typeof Link>, "prefetch">) {
   const [intent, setIntent] = useState(false);
   const show = () => setIntent(true);
+  const fetchesAhead = useContext(FetchesAhead);
 
   return (
     <Link
       {...props}
-      prefetch={prefetchFor(intent)}
+      prefetch={prefetchFor(intent, fetchesAhead)}
       onMouseEnter={(event) => {
         show();
         onMouseEnter?.(event);
