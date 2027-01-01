@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { addRows, takeRowsOut } from "./ownerRows.ts";
 import { expect, test, type Page } from "./test.ts";
 import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
@@ -61,17 +62,30 @@ test("a labeled row shows its label on a phone too", async ({ page }) => {
   await picture(page, "budget-label-phone");
 });
 
-test("a row with no label shows the bank text alone", async ({ page }) => {
-  await openGroceries(page);
+test.describe("with a grocery row of its own", () => {
+  const PLAIN_ROW = "00000000-0000-4000-8000-00000000f092";
+  const PLAIN_TEXT = "SAMPLE PLAIN GROCERIES";
 
-  const plain = page
-    .getByRole("table", { name: "Groceries transactions" })
-    .locator("tbody tr")
-    .filter({ hasNotText: LABEL })
-    .first();
-  await expect(plain).toBeVisible();
-  // One line of text in the Description cell: no caption under it.
-  await expect(plain.locator("td").nth(1).locator("div div")).toHaveCount(1);
+  // The seed's rows are random by month, and some months have no grocery row but the labeled one.
+  test.beforeEach(() => {
+    takeRowsOut([PLAIN_ROW]);
+    addRows([
+      { id: PLAIN_ROW, lastFour: "2222", postedOn: `${lastMonth()}-10`, minor: -2_150, description: PLAIN_TEXT, category: "Groceries" },
+    ]);
+  });
+  test.afterEach(() => takeRowsOut([PLAIN_ROW]));
+
+  test("a row with no label shows the bank text alone", async ({ page }) => {
+    await openGroceries(page);
+
+    const plain = page
+      .getByRole("table", { name: "Groceries transactions" })
+      .locator("tbody tr")
+      .filter({ hasText: PLAIN_TEXT });
+    await expect(plain).toBeVisible();
+    // One line of text in the Description cell: no caption under it.
+    await expect(plain.locator("td").nth(1).locator("div div")).toHaveCount(1);
+  });
 });
 
 const amountFor = (page: Page, category: string) =>
