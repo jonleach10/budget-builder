@@ -1,4 +1,5 @@
 import { type BrowserContext, expect, type Locator, test as base } from "@playwright/test";
+import { recordTyping, typingRecord } from "./typingRecord.ts";
 
 export * from "@playwright/test";
 
@@ -31,14 +32,26 @@ export function fillIn(field: Locator, text: string): Promise<void> {
   let tries = 0;
   return expect(async () => {
     tries += 1;
-    if (tries > 1) console.log(`Typed again, because the field didn't take it: ${field}`);
+    if (tries > 1) {
+      console.log(`Typed again, because the field didn't take it: ${field}\n${await typingRecord(field.page())}\nEND`);
+    }
     await field.fill(text);
     await expect(field).toHaveValue(text, { timeout: 500 });
   }).toPass({ timeout: 10_000 });
 }
 
 /** Every flow fails if the policy blocked something. A flow that blocks on purpose empties the list. */
-export const test = base.extend<{ blocked: string[] }>({
+export const test = base.extend<{ blocked: string[]; recorded: void }>({
+  recorded: [
+    async ({ context, page }, provide, info) => {
+      await recordTyping(context);
+      await provide();
+      if (info.status === info.expectedStatus) return;
+      const record = await typingRecord(page).catch(() => "The page is gone.");
+      console.log(`What was typed before the failure:\n${record}\nEND`);
+    },
+    { auto: true },
+  ],
   blocked: [
     async ({ context }, provide) => {
       const blocked = await watchPolicy(context);

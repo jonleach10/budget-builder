@@ -81,6 +81,7 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/splitScreens.spec.ts": { tests: 12 },
     "flows/titles.spec.ts": { tests: 13 },
     "flows/transactionFilters.spec.ts": { tests: 6 },
+    "flows/typedText.spec.ts": { tests: 3 },
   },
 };
 
