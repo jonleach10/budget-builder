@@ -109,6 +109,8 @@ describe("the demo's readers", { timeout: 60_000 }, () => {
     const tables = await startTables(TODAY);
     db = await createEmptyDatabase();
     await fillFromDemo(db, tables);
+    // Backwards, so a read that should sort and does not is found out.
+    for (const table of TABLE_NAMES) tables.rows[table].reverse();
     demo = sourceOf(memoryClient(tables));
     real = sourceOf(databaseClient(db));
   }, 60_000);
@@ -131,6 +133,22 @@ describe("the demo's readers", { timeout: 60_000 }, () => {
     const inbox = await readReviewInbox(demo, MONTH, countries);
     expect(inbox?.groups.length).toBeGreaterThan(0);
     expect(inbox).toEqual(await readReviewInbox(real, MONTH, countries));
+  });
+
+  it("sort, limit and page as Postgres does", async () => {
+    const asked = async (source: DataSource) => {
+      const client = await source.connect();
+      const rows = () => client.from("transactions").select("id, posted_on");
+      const answers = [
+        await rows().order("posted_on", { ascending: false }).order("id").limit(5),
+        await rows().order("posted_on").order("id").range(100, 139),
+        await client.from("fx_rates").select("rate_date").order("rate_date", { ascending: false }).limit(1),
+      ];
+      return answers.map(({ data }) => data);
+    };
+    const answers = await asked(demo);
+    expect(answers.map((rows) => rows?.length)).toEqual([5, 40, 1]);
+    expect(answers).toEqual(await asked(real));
   });
 });
 

@@ -77,7 +77,7 @@ for (const width of WIDTHS) {
 
     await page.goto(DEMO);
     await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Demo" })).toContainText("Sample data");
+    await expect(page.getByRole("region", { name: "Demo" })).toContainText("sample data");
     await expect(page.getByRole("link", { name: "View the Code" })).toBeVisible();
     await expect(page.getByRole("link", { name: "US", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(spent(page)).toHaveText(/^\$[1-9]/);
@@ -104,6 +104,18 @@ for (const width of WIDTHS) {
   });
 }
 
+test("DEMO-05 on the first and the last day of a month, the demo opens on the month before, with no date to come", async ({ page }) => {
+  await serveDemo(page);
+  for (const day of ["2027-01-01T00:30:00", "2027-01-31T23:30:00"]) {
+    // No zone, so it's that time where the browser is.
+    await page.clock.setFixedTime(new Date(day));
+    await page.goto(DEMO);
+    await expect(page.locator("header", { has: page.getByRole("heading", { level: 1 }) })).toContainText("December 2026");
+    await expect(spent(page)).toHaveText(/^\$[1-9]/);
+    await expect(page.getByText("As of Dec 4", { exact: true })).toBeVisible();
+  }
+});
+
 test("DEMO-05 inside another page, the bar offers the full screen, and the sample data stays named", async ({ page }) => {
   await serveDemo(page);
   await page.goto(`${DEMO}/?embed`);
@@ -113,7 +125,7 @@ test("DEMO-05 inside another page, the bar offers the full screen, and the sampl
   await page.getByRole("link", { name: /^Previous month/ }).click();
   await expect(page).not.toHaveURL(/embed/);
   await expect(page.getByRole("link", { name: "Open Full Screen" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Demo" })).toContainText("Sample data");
+  await expect(page.getByRole("region", { name: "Demo" })).toContainText("sample data");
 });
 
 /** Goes to another screen the way a visitor does, so the demo isn't started again. */
@@ -121,6 +133,22 @@ const openScreen = async (page: Page, name: string) => {
   await page.getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 };
+
+for (const width of WIDTHS) {
+  test(`DEMO-02 Budget and Transactions open by their addresses, and fit on ${width.name}`, async ({ page }) => {
+    await page.setViewportSize(width.viewport);
+    const wrong = await serveDemo(page);
+    for (const name of ["Budget", "Transactions"]) {
+      await page.goto(`${DEMO}/${name.toLowerCase()}`);
+      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+      await expect(page.getByRole("region", { name: "Demo" })).toContainText("sample data");
+      await expectNoSidewaysScroll(page);
+      mkdirSync("sandbox/.shots", { recursive: true });
+      await page.screenshot({ path: join("sandbox/.shots", `${shotName(`demo-${name.toLowerCase()}`, width)}.png`) });
+    }
+    expect(wrong).toEqual([]);
+  });
+}
 
 test("DEMO-02 a saved budget and an edited row stay from screen to screen, until a reload", async ({ page }) => {
   const wrong = await serveDemo(page);
@@ -153,13 +181,13 @@ test("DEMO-02 a saved budget and an edited row stay from screen to screen, until
 
   await openScreen(page, "Overview");
   await expect(budgeted).not.toHaveText(atFirst);
-  await expect(page.getByText("3 rows need review")).toBeVisible();
+  await expect(page.getByText("7 rows need review")).toBeVisible();
   await openScreen(page, "Transactions");
   await expect(labeled).toBeVisible();
 
   await page.goto(DEMO);
   await expect(budgeted).toHaveText(atFirst);
-  await expect(page.getByText("4 rows need review")).toBeVisible();
+  await expect(page.getByText("8 rows need review")).toBeVisible();
   expect(wrong).toEqual([]);
 });
 
@@ -173,7 +201,22 @@ test("DEMO-02 a row can be split, and the split taken away again", async ({ page
   const form = page.getByRole("dialog", { name: "Split Row" });
   await expect(form.getByText("Looking at earlier bills")).toBeHidden();
   await fillIn(form.getByLabel("Amount of part 1"), "10");
-  await form.getByRole("button", { name: "Add Part" }).click();
-  await expect(form.getByLabel("Amount of part 2")).toBeVisible();
+  await form.getByLabel("Category of part 1").selectOption({ label: "Shopping" });
+  await form.getByRole("button", { name: "Add What's Left" }).click();
+  await form.getByLabel("Category of part 2").selectOption({ label: "Entertainment" });
+  await form.getByRole("button", { name: "Save Split" }).click();
+  await expect(form).toBeHidden();
+  const notice = page.getByRole("main").getByRole("status").last();
+  await expect(notice).toHaveText(/^The row from .+ was split into 2 parts\.$/);
+  await page.getByRole("button", { name: "Show 2 Parts of PINE RIDGE OUTFITTERS" }).click();
+  await expect(
+    page.getByRole("list", { name: "Parts of PINE RIDGE OUTFITTERS" }).getByRole("listitem"),
+  ).toHaveText([/Shopping-\$10\.00$/, /Entertainment-\$\d/]);
+
+  await page.getByRole("button", { name: "Edit Split of PINE RIDGE OUTFITTERS" }).click();
+  await page.getByRole("dialog", { name: "Edit Split" }).getByRole("button", { name: "Remove Split..." }).click();
+  await page.getByRole("alertdialog", { name: "Remove Split" }).getByRole("button", { name: "Remove Split" }).click();
+  await expect(notice).toHaveText(/^The split was removed from the row from .+\. It needs review again\.$/);
+  await expect(page.getByRole("button", { name: "Edit Split of PINE RIDGE OUTFITTERS" })).toHaveCount(0);
   expect(wrong).toEqual([]);
 });
