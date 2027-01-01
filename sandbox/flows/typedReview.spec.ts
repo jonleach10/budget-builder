@@ -1,9 +1,10 @@
 import { test } from "./test.ts";
-import { addTypedRow, openEditRowInReview, takeOutTypedRow, typeAgainAndAgain } from "./typedRounds.ts";
+import { labelDuringAccept, labelInLargeGroup, typeAgainAndAgain } from "./typedRounds.ts";
 
-test.beforeEach(addTypedRow);
-test.afterEach(takeOutTypedRow);
+test("a label typed as Edit Row opens over a large group stays", async ({ browser }) => {
+  await typeAgainAndAgain(browser, "a large group", labelInLargeGroup, 0.5);
+});
 
-test("text typed as Edit Row opens in the Review Inbox stays", async ({ browser }) => {
-  await typeAgainAndAgain(browser, "Edit Row", openEditRowInReview);
+test("a label typed as Edit Row opens while an accept is on its way stays", async ({ browser }) => {
+  await typeAgainAndAgain(browser, "a held accept", labelDuringAccept, 0.5);
 });
