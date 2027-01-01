@@ -95,6 +95,8 @@ export function databaseClient(
     const conditions: string[] = [];
     const joinedFilters: Record<string, string[]> = {};
     const values: unknown[] = [];
+    const orders: string[] = [];
+    let page = "";
 
     /** A filter on a joined row names it first, such as `account.is_savings`. */
     function keep(column: string, operator: string, value: string) {
@@ -125,7 +127,8 @@ export function databaseClient(
       }
       if (remove) return `delete from public.${table} ${where} ${returning}`;
       if (changes === null) {
-        return `select ${columns} from public.${table} ${where}`;
+        const order = orders.length ? `order by ${orders.join(", ")}` : "";
+        return `select ${columns} from public.${table} ${where} ${order} ${page}`;
       }
       const assignments = Object.entries(changes).map(([column, value]) => {
         values.push(value);
@@ -211,9 +214,18 @@ export function databaseClient(
         conditions.push(`(${either.join(" or ")})`);
         return builder;
       },
-      limit: () => builder,
-      order: () => builder,
-      range: () => builder,
+      limit(rows: number) {
+        page = `limit ${rows}`;
+        return builder;
+      },
+      order(column: string, { ascending = true }: { ascending?: boolean } = {}) {
+        orders.push(`public.${table}.${column} ${ascending ? "asc" : "desc"}`);
+        return builder;
+      },
+      range(first: number, last: number) {
+        page = `limit ${last - first + 1} offset ${first}`;
+        return builder;
+      },
       then(onDone: (reply: Reply) => unknown) {
         return ask(async (tx) => {
           const joined = await withJoinedRows(tx, table, columns, joinedFilters);

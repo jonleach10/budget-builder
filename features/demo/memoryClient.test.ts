@@ -82,3 +82,10 @@ describe("a read of the demo's tables", () => {
     await expect(client.rpc("set_split")).rejects.toThrow("there's no function set_split");
   });
 });
+
+it("gives the newest first when it's asked to, and only as many as it's asked for", async () => {
+  const newest = (ascending: boolean) =>
+    client.from("transactions").select("posted_on").order("posted_on", { ascending }).limit(1);
+  expect((await newest(false)).data).toEqual([{ posted_on: "2026-04-01" }]);
+  expect((await newest(true)).data).toEqual([{ posted_on: "2026-03-01" }]);
+});

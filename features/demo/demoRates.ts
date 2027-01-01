@@ -6,22 +6,21 @@ function rateOn(day: number): number {
   return Number((1.09 + 0.02 * Math.sin(turns * 2) + 0.01 * Math.sin(turns * 5)).toFixed(4));
 }
 
-/**
- * Answers the import's request for rates by itself, one for every day it asks for, so
- * the demo never calls the rates service.
- */
+/** One rate for every day from one date to another, both included. */
+export function ratesBetween(from: string, to: string): { date: string; rate: number }[] {
+  const [first, last] = [from, to].map((date) => Date.parse(date));
+  const days = Math.max(0, Math.round((last - first) / MS_PER_DAY) + 1);
+  return Array.from({ length: days }, (_, index) => {
+    const day = first + index * MS_PER_DAY;
+    return { date: new Date(day).toISOString().slice(0, 10), rate: rateOn(day) };
+  });
+}
+
+/** Answers the import's request for rates by itself, so the demo never calls the rates service. */
 export const demoRates: typeof fetch = async (input) => {
   const query = new URL(String(input)).searchParams;
-  const [from, to] = ["from", "to"].map((name) => Date.parse(query.get(name) ?? ""));
-  const days = Math.max(0, Math.round((to - from) / MS_PER_DAY) + 1);
-  const rates = Array.from({ length: days }, (_, index) => {
-    const day = from + index * MS_PER_DAY;
-    return {
-      date: new Date(day).toISOString().slice(0, 10),
-      base: query.get("base"),
-      quote: query.get("quotes"),
-      rate: rateOn(day),
-    };
-  });
-  return Response.json(rates);
+  const rates = ratesBetween(query.get("from") ?? "", query.get("to") ?? "");
+  return Response.json(
+    rates.map((rate) => ({ ...rate, base: query.get("base"), quote: query.get("quotes") })),
+  );
 };

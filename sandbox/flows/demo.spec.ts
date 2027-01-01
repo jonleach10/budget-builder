@@ -24,22 +24,38 @@ test.beforeAll(() => {
   execFileSync("npm", ["run", "demo:build"], { stdio: "pipe" });
 });
 
-/** Gives the demo's files to the page, and lists anything it asks for elsewhere. */
+/** As a host of static files finds the one for an address. */
+function fileFor(address: string): string | undefined {
+  const path = join(BUILT, decodeURIComponent(address));
+  return [path, `${path}.html`, join(path, "index.html")].find(
+    (option) => existsSync(option) && statSync(option).isFile(),
+  );
+}
+
+/** Gives the demo's files to the page, and lists anything it asks for elsewhere and every error. */
 async function serveDemo(page: Page): Promise<string[]> {
-  const elsewhere: string[] = [];
+  const wrong: string[] = [];
+  page.on("pageerror", (error) => wrong.push(error.message));
+  page.on("console", (message) => message.type() === "error" && wrong.push(message.text()));
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== DEMO) {
-      elsewhere.push(url.href);
+      wrong.push(url.href);
       return route.abort();
     }
-    const path = join(BUILT, decodeURIComponent(url.pathname));
-    const file = [path, `${path}.html`, join(path, "index.html")].find(
-      (option) => existsSync(option) && statSync(option).isFile(),
-    );
+    const file = fileFor(url.pathname);
     return file === undefined ? route.fulfill({ status: 404 }) : route.fulfill({ path: file });
   });
-  return elsewhere;
+  return wrong;
+}
+
+/** Every link of the demo's own that is on screen now goes to a page that was built. */
+async function expectBuiltLinks(page: Page): Promise<void> {
+  const addresses = await page
+    .locator('a[href^="/"]')
+    .evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).pathname));
+  expect(addresses.length).toBeGreaterThan(3);
+  expect([...new Set(addresses)].filter((path) => fileFor(path) === undefined)).toEqual([]);
 }
 
 const spent = (page: Page) =>
@@ -57,20 +73,21 @@ test("DEMO-05 the built demo holds no trace of the app's server side", () => {
 for (const width of WIDTHS) {
   test(`DEMO-05 a visitor sees the Overview on sample data, on ${width.name}`, async ({ page, context }) => {
     await page.setViewportSize(width.viewport);
-    const elsewhere = await serveDemo(page);
+    const wrong = await serveDemo(page);
 
     await page.goto(DEMO);
     await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Demo" })).toContainText("Sample data");
     await expect(page.getByRole("link", { name: "View the Code" })).toBeVisible();
     await expect(page.getByRole("link", { name: "US", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(spent(page)).toHaveText(/^\$\d/);
+    await expect(spent(page)).toHaveText(/^\$[1-9]/);
     await expectNoSidewaysScroll(page);
+    await expectBuiltLinks(page);
     mkdirSync("sandbox/.shots", { recursive: true });
     await page.screenshot({ path: join("sandbox/.shots", `${shotName("demo-overview", width)}.png`) });
 
     await page.getByRole("link", { name: "Germany", exact: true }).click();
-    await expect(spent(page)).toHaveText(/^€\d/);
+    await expect(spent(page)).toHaveText(/^€[1-9]/);
     await page.getByRole("link", { name: "Combined", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Since Last Month" })).toBeVisible();
 
@@ -79,7 +96,9 @@ for (const width of WIDTHS) {
     await expect(spent(page)).not.toHaveText(thisMonth);
     await expect(page.getByRole("link", { name: "Combined", exact: true })).toHaveAttribute("aria-current", "page");
 
-    expect(elsewhere).toEqual([]);
+    expect(wrong).toEqual([]);
+    // The app keeps whether its sidebar is open. The demo keeps nothing.
+    await page.keyboard.press("ControlOrMeta+b");
     expect(await context.cookies()).toEqual([]);
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
   });
