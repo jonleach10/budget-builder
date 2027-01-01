@@ -175,6 +175,38 @@ test("DEMO-05 in a frame of the site's page, a visitor can use the demo, and it 
   expect(wrong).toEqual([]);
 });
 
+test("DEMO-05 pointing at a link asks for nothing, so a quick click can't get stuck behind it", async ({ page }) => {
+  const wrong = await serveDemo(page);
+  await page.goto(DEMO);
+  await expect(spent(page)).toBeVisible();
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(request.url()));
+  const link = page.getByRole("link", { name: "Import", exact: true });
+  await link.hover();
+  await link.focus();
+  await page.waitForTimeout(500);
+  expect(asked).toEqual([]);
+  await link.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Import" })).toBeVisible();
+  expect(wrong).toEqual([]);
+});
+
+test("DEMO-05 a click that comes just as the code starts still opens its page", async ({ page }) => {
+  const wrong = await serveDemo(page);
+  // As over a slow line, so the click can land before, while and after the code starts.
+  await page.route(/\.js$/, async (route) => {
+    await new Promise((done) => setTimeout(done, 60));
+    await route.fallback();
+  });
+  for (const wait of [0, 20, 40, 60, 80, 100, 120, 150]) {
+    await page.goto(DEMO, { waitUntil: "commit" });
+    await page.waitForTimeout(wait);
+    await page.getByRole("link", { name: "Import", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Import" }), `after ${wait} ms`).toBeVisible();
+  }
+  expect(wrong).toEqual([]);
+});
+
 test("DEMO-05 Back goes through a visitor's screens, months and views, one at a time", async ({ page }) => {
   const wrong = await serveDemo(page);
   await page.goto(DEMO);
