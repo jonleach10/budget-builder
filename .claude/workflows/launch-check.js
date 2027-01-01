@@ -29,7 +29,8 @@ export const meta = {
  *      the run stopped, if it did, the lines that never ran, and the lines that
  *      aren't finished, each with its reasons. None of those is a pass. Then the
  *      commit, and one table per line with each finding's title, severity, steps
- *      and proof, and both agents' severities where they differ. Then what was
+ *      and proof, and both agents' severities where they differ. Then what each
+ *      line covered, with every package it left for the owner to judge. Then what was
  *      unverified, dropped, not run and not built yet, then every probe file. A
  *      dry run's report says "Dry run" at the top.
  *   4. Delete the files in probesLeft, by name, after checking that git doesn't
