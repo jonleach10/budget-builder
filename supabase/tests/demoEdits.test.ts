@@ -101,7 +101,7 @@ it("saves, and refuses, what the database does, step by step", { timeout: 60_000
   const pay = idOf((row) => row.type === "income" && row.currency === "USD");
   const income = idOf((row) => row.type === "income" && row.currency === "USD" && row.id !== pay);
   const paired = idOf((row) => row.transfer_pair_id !== null);
-  const rents = tables.rows.transactions.filter((row) => String(row.description).startsWith("CEDAR COURT")).slice(0, 2).map(({ id }) => id as string);
+  const rents = both.tables.rows.transactions.filter((row) => String(row.description).startsWith("CEDAR COURT")).slice(0, 2).map(({ id }) => id as string);
   const unknown = idOf((row) => row.type === "spending" && row.category_id === null);
   const minorOf = (id: string) => Number(both.tables.rows.transactions.find((row) => row.id === id)?.amount_minor);
   const rateOf = (id: string) => Number(both.tables.rows.transactions.find((row) => row.id === id)?.base_rate);
