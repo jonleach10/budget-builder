@@ -310,10 +310,11 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Release**: Go-live.
 - **Changes**: Nothing.
 - **Start**: `/`.
+- **Automated in**: `overviewFits.spec.ts`, for the widths.
 
 1. Look at the current month in the US view.
 
-**Result**: the Overview shows Budgeted, Spent and Remaining, a meter for how much is used, and Income, Net Saved, Money Saved and Savings Balance, four across on a desktop and two by two on a phone. A line says how many rows need review and aren't in the budget totals, and it links to the Review Inbox. With none, as in the first days of a month, it says "No rows need review." and isn't a link. The 12-Month Trend shows a chart of Income and Spending ending at the current month, and under it one of Savings, with Brokerage when the view has Saved rows, as OVR-07 checks. On a phone, Remaining comes first.
+**Result**: the Overview shows Budgeted, Spent and Remaining, a meter for how much is used, and Income, Net Saved, Money Saved and Savings Balance, four across on a desktop and two by two on a phone. A line says how many rows need review and aren't in the budget totals, and it links to the Review Inbox. With none, as in the first days of a month, it says "No rows need review." and isn't a link. The 12-Month Trend shows a chart of Income and Spending ending at the current month, and under it one of Savings, with Brokerage when the view has Saved rows, as OVR-07 checks. On a phone, and wherever the first card is narrower than three long amounts need, Remaining comes first. At every window width, each amount stays inside its card.
 
 ### OVR-02 Change the view and the month
 
