@@ -21,7 +21,25 @@ const ROUTES = globSync("app/**/page.tsx").map(
   (file) => file.replace(/^app|\/\([^)]+\)|\/page\.tsx$/g, "") || "/",
 );
 
+/** Whether one of a flow's tests scans the screen, by its name or as `screen` in a list that has the name. */
+function scans(code: string, name: string): boolean {
+  return code
+    .split(/^\s*test\(/m)
+    .some(
+      (test) =>
+        test.includes(`await expectAccessible(page, "${name}")`) ||
+        (test.includes(`"${name}"`) && test.includes("await expectAccessible(page, screen)")),
+    );
+}
+
 describe("the accessibility scan's screens", () => {
+  it("has every page for an error, so a new one can't be left out", () => {
+    const listed = [...ERROR_SCREENS.map(([, , file]) => file), ...SCREENS_IN_FLOWS.map(([, file]) => file)];
+    expect(listed.filter((file) => file.startsWith("app/")).sort()).toEqual(
+      globSync("app/**/{error,global-error,not-found}.tsx").sort(),
+    );
+  });
+
   it("has every route in the app, so a new screen can't be left out", () => {
     const listed = ALL.map(([, address]) => address.split("?")[0]).filter((address) => address.startsWith("/"));
     // Any address that isn't a screen opens the same page.
@@ -42,9 +60,14 @@ describe("the accessibility scan's screens", () => {
   });
 
   it.each(SCREENS_IN_FLOWS)("scans %s (%s) in %s", (name, address, flow) => {
-    const code = readFileSync(`sandbox/flows/${flow}`, "utf8");
-    expect(code).toContain("await expectAccessible(page, ");
-    expect(code).toContain(`"${name}"`);
+    expect(scans(readFileSync(`sandbox/flows/${flow}`, "utf8"), name)).toBe(true);
     if (!address.startsWith("/")) expect(existsSync(address)).toBe(true);
+  });
+
+  it("notices a scan that was taken out of a test that still names the screen", () => {
+    const code = readFileSync("sandbox/flows/demo.spec.ts", "utf8");
+    const without = code.replaceAll("await expectAccessible(page, screen);", "");
+    expect(scans(without, "Demo Overview")).toBe(true);
+    expect(scans(without, "Demo Budget")).toBe(false);
   });
 });

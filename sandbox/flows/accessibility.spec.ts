@@ -1,9 +1,10 @@
-import { problemsOn } from "../accessibility.ts";
+import { type Finding, problemsOn } from "../accessibility.ts";
 import { faintTokens, TOKENS } from "../colorTokens.ts";
+import { faintEdge, isRoughlyBetween } from "../paint.ts";
 import { openLogIn } from "../signIn.ts";
 import { expectAccessible } from "./accessibilityScan.ts";
-import { colorsOf, renderedGlass } from "./glassColors.ts";
-import { KNOWN_FAINT_COLORS } from "./knownFindings.ts";
+import { colorsOf, glassOn, paintsOf } from "./glassColors.ts";
+import { KNOWN_FAINT_COLORS, KNOWN_FAINT_EDGES } from "./knownFindings.ts";
 import { addRows, monthsAgo, sql, takeRowsOut, USER } from "./ownerRows.ts";
 import {
   ERROR_SCREENS,
@@ -12,11 +13,11 @@ import {
   SCREENS,
   type ScreenName,
 } from "./screenList.ts";
-import { expect, test, type Page } from "./test.ts";
+import { expect, type Locator, test, type Page } from "./test.ts";
 import { WIDTHS } from "./widths.ts";
 
 /**
- * A11Y-01 and A11Y-02. The screens that take a flow to reach are scanned in that
+ * A11Y-01 to A11Y-03. The screens that take a flow to reach are scanned in that
  * flow: screenList.ts says which. It's not part of screens.spec.ts, because
  * GitHub opens every screen with that file before each shard, and a scan there
  * would run three times more, and stop the other shards on one fault.
@@ -117,11 +118,13 @@ test.describe("half logged in", () => {
       await page.getByLabel("Password").fill(user.password);
       await page.getByRole("button", { name: "Log In" }).click();
       await page.waitForURL(`**${address}`);
+      // Set Up Authenticator asks the login service for its key first. Opened again before
+      // that's done, it could meet a key it didn't know of, and show an error instead.
+      await expect(page.getByLabel("Code")).toBeVisible();
 
       for (const { viewport } of WIDTHS) {
         await page.setViewportSize(viewport);
         await open(page, address);
-        // Set Up Authenticator asks the login service for its key first.
         await expect(page.getByLabel("Code")).toBeVisible();
         await expectAccessible(page, name);
       }
@@ -129,16 +132,50 @@ test.describe("half logged in", () => {
   }
 });
 
-test("A11Y-02 every text, icon and edge color stands out on the darkest and the lightest glass", async ({ page }) => {
+test("A11Y-02 every text, icon and focus color stands out on the darkest and the lightest glass", async ({ page }) => {
   await open(page, "/");
-  const colors = await colorsOf(page, [...TOKENS, "background"]);
+  const colors = await colorsOf(page, TOKENS);
   // Only a theme color can be missing, when no class uses it.
   expect(TOKENS.filter((token) => !token.startsWith("color-") && !colors.has(token))).toEqual([]);
 
-  const { canvas, darkest, lightest } = await renderedGlass(page);
-  // If the picture changed the colors, this one would differ too.
-  expect(canvas).toEqual(colors.get("background"));
+  const { surfaces, pictured } = await glassOn(page);
+  // The glass is worked out from its styles, and the picture shows that nothing was left out.
+  for (const { name, seen, darkest, lightest } of pictured) {
+    const text = JSON.stringify({ seen, darkest, lightest });
+    expect(isRoughlyBetween(seen, darkest, lightest), `${name}: ${text}`).toBe(true);
+  }
 
-  const problems = problemsOn("The colors", faintTokens(colors, [darkest, lightest]), KNOWN_FAINT_COLORS);
+  const problems = problemsOn("The colors", faintTokens(colors, surfaces), KNOWN_FAINT_COLORS);
+  expect(problems, problems.join("\n\n")).toEqual([]);
+});
+
+test("A11Y-03 the edge of each kind of control stands out from what's around it", async ({ page, context }) => {
+  const faint: Finding[] = [];
+  const measure = async (name: string, control: Locator) => {
+    await expect(control).toBeVisible();
+    faint.push(...faintEdge(name, await paintsOf(control)));
+  };
+
+  await open(page, `/budget?month=${LAST_MONTH}`);
+  const amount = page.getByRole("textbox", { name: "Budget for Dining" });
+  await measure("a field", amount);
+  // Refused, so nothing is saved.
+  await amount.fill("abc");
+  await page.getByRole("button", { name: "Save Budget" }).click();
+  await expect(amount).toHaveAttribute("aria-invalid", "true");
+  await measure("a field with an error", amount);
+
+  await open(page, `/transactions?month=${LAST_MONTH}`);
+  await measure("a select", page.getByLabel("Type", { exact: true }));
+  await open(page, `/?month=${LAST_MONTH}`);
+  await measure("an outlined button", page.getByRole("button", { name: "Show Table" }));
+  await measure("Log Out", page.getByRole("button", { name: "Log Out" }));
+
+  // Only this test's browser forgets the log in.
+  await context.clearCookies();
+  await open(page, "/login");
+  await measure("a field on Log In", page.getByLabel("Email"));
+
+  const problems = problemsOn("The edges", faint, KNOWN_FAINT_EDGES);
   expect(problems, problems.join("\n\n")).toEqual([]);
 });

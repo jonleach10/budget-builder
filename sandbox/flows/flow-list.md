@@ -2326,11 +2326,11 @@ Each screen is scanned with axe against WCAG 2.2 AA, for what a tool can find: c
 
 1. Open the screen, and wait until it has loaded.
 2. Scan it.
-3. Compare the serious and critical faults with the screen's known list.
+3. Compare the serious and critical faults with the screen's known list. Do the same with the text whose contrast axe can't tell, such as text on a gradient.
 
-**Result**: the two are the same. A fault that isn't listed fails the flow, and the message names the rule, the element and what's wrong with it. A listed fault that's gone fails it too, and the message says to take it off the list.
+**Result**: the two are the same. A fault that isn't listed fails the flow, and the message names the rule, the element and what's wrong with it. A listed fault that's gone fails it too, and the message says to take it off the list. Text that axe can't judge for a new reason fails as well, and every such text is in the run's output.
 
-### A11Y-02 Every text, icon and edge color stands out on the glass
+### A11Y-02 Every text, icon and focus color stands out on the glass
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
@@ -2338,11 +2338,26 @@ Each screen is scanned with axe against WCAG 2.2 AA, for what a tool can find: c
 - **Start**: `/`.
 - **Automated in**: `accessibility.spec.ts`, at desktop width. The colors don't depend on the width.
 
-1. Read every color the app has for text, icons and the edges of controls. Lines between rows aren't measured, because nothing depends on seeing them.
-2. Draw a card and a dialog, each with a badge, on the app's background, and read the darkest and the lightest color from a picture of them.
+1. Read every color the app has for text, icons and the focus ring. Lines between rows aren't measured, because nothing depends on seeing them.
+2. Draw a card and a dialog, each with a badge, on the app's background. Work out from their styles the darkest color, with no glow, and the lightest, with the glow at full strength. Take a picture, and check that it lies between the two.
 3. Work out how far each color stands out from both.
 
-**Result**: text is at least 4.5 to 1, and an icon or an edge at least 3 to 1. A color that isn't is on the known list, and the message says its ratio.
+**Result**: text is at least 4.5 to 1, and an icon or a focus ring at least 3 to 1. A color that isn't is on the known list, and the message says its ratio.
+
+### A11Y-03 The edge of each kind of control stands out
+
+- **Session**: Fake owner, then None.
+- **Release**: Go-live.
+- **Changes**: Nothing. The amount it types is refused.
+- **Start**: `/budget` on last month.
+- **Automated in**: `accessibility.spec.ts`, at desktop width.
+
+1. On Budget, look at the amount for Dining. Type "abc", click Save Budget, and look at it again.
+2. On Transactions, look at the Type filter. On the Overview, look at Show Table, and at Log Out in the sidebar.
+3. Logged out, look at Email on Log In.
+4. Work out how far each one's edge, as it's drawn, stands out from what's around it.
+
+**Result**: each edge is at least 3 to 1. A control whose edge isn't is on the known list, by kind, and the message says its ratio.
 
 ## Reimbursements
 

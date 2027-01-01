@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Finding, problemsOn, seriousFindings } from "./accessibility.ts";
+import { type Finding, newlyUndecided, problemsOn, seriousFindings, undecidedText } from "./accessibility.ts";
 
 const WHERE = "Budget on a phone";
 
@@ -35,6 +35,38 @@ describe("seriousFindings", () => {
         elements: ["main button: <button type='button'>. Fix this: No name"],
       },
     ]);
+  });
+});
+
+describe("text that axe can't decide", () => {
+  const node = (html: string, messageKey?: string) => ({ target: ["h2"], html, any: [{ data: messageKey ? { messageKey } : null }] });
+  const incomplete = [
+    { id: "color-contrast", nodes: [node("<h2>None</h2>", "bgGradient"), node("<h2>\n  Yet</h2>", "bgGradient"), node("<b>", undefined)] },
+    { id: "target-size", nodes: [node("<a>", "large")] },
+  ];
+
+  it("is the text alone, each with its reason", () => {
+    expect(undecidedText(incomplete)).toEqual([
+      { reason: "bgGradient", element: "h2: <h2>None</h2>" },
+      { reason: "bgGradient", element: "h2: <h2> Yet</h2>" },
+      { reason: "no reason given", element: "h2: <b>" },
+    ]);
+  });
+
+  it("fails for a reason that isn't known on the screen, once for each", () => {
+    expect(newlyUndecided(WHERE, undecidedText(incomplete), ["no reason given"])).toEqual([
+      [
+        "Budget on a phone: axe can't tell the contrast of 2 texts (bgGradient), so nothing checks them.",
+        "  On h2: <h2>None</h2>",
+        "  On h2: <h2> Yet</h2>",
+        "  Check them by eye or by hand, then add bgGradient for this screen to sandbox/flows/knownFindings.ts.",
+      ].join("\n"),
+    ]);
+    expect(newlyUndecided(WHERE, undecidedText(incomplete), [])).toHaveLength(2);
+  });
+
+  it("is fine when a known reason is gone", () => {
+    expect(newlyUndecided(WHERE, [], ["bgGradient"])).toEqual([]);
   });
 });
 

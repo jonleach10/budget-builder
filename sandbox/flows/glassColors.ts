@@ -1,65 +1,93 @@
 import type { Surface } from "../colorTokens.ts";
 import { type Color, luminance, parseColor } from "../contrast.ts";
+import { type Paint, surfaceIn } from "../paint.ts";
 import { firstPixel } from "../pixel.ts";
-import type { Page } from "./test.ts";
+import type { Locator, Page } from "./test.ts";
 
-/**
- * The app's glass, drawn on top of the open page with the app's own classes and
- * read back from a picture. Its glow makes a card lighter at the top than in the
- * middle, so the fill colors alone would give a surface nobody sees.
- */
+/** An element and everything around it, from the outermost one in, as each is drawn when nothing has the focus. */
+export function paintsOf(element: Locator): Promise<Paint[]> {
+  return element.evaluate(async (node) => {
+    // A focus ring would hide the edge, and a change of color may still be running.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    await Promise.allSettled(node.getAnimations().map(({ finished }) => finished));
 
-/** Where each panel starts, and where its content does, as in a card with `p-6`. */
+    const paints = [];
+    for (let each: Element | null = node; each !== null; each = each.parentElement) {
+      const style = getComputedStyle(each);
+      const hasBorder = style.borderTopStyle !== "none" && parseFloat(style.borderTopWidth) > 0;
+      paints.unshift({
+        background: style.backgroundColor,
+        shadow: style.boxShadow,
+        border: hasBorder ? style.borderTopColor : "",
+      });
+    }
+    return paints;
+  });
+}
+
+/** The app's two kinds of glass: a card, and a dialog. */
 const PANELS = [
-  { classes: "bg-card shadow-glass", left: 40 },
-  { classes: "bg-popover shadow-modal", left: 560 },
+  { name: "card", classes: "bg-card shadow-glass", left: 40 },
+  { name: "dialog", classes: "bg-popover shadow-modal", left: 560 },
 ] as const;
 const TOP = 40;
+/** A badge starts here in a card on a laptop. */
 const PADDING = 24;
 
+/** Draws both on top of the open page, each with a badge in its top corner, where the glow is strongest. */
 async function drawGlass(page: Page): Promise<void> {
   await page.evaluate(
     ({ panels, top, padding }) => {
-      const box = (parent: Element, classes: string, style: Record<string, string>) => {
+      const box = (parent: Element, name: string, classes: string, style: Record<string, string>) => {
         const element = document.createElement("div");
         element.className = classes;
+        element.dataset.glass = name;
         Object.assign(element.style, { position: "absolute", ...style });
         parent.append(element);
         return element;
       };
-      const canvas = box(document.body, "bg-background", { position: "fixed", inset: "0", zIndex: "2147483647" });
-      for (const { classes, left } of panels) {
-        const panel = box(canvas, classes, { left: `${left}px`, top: `${top}px`, width: "480px", height: "400px" });
-        // A badge, or a button under the mouse: the lightest thing text stands on.
-        box(panel, "bg-accent", { left: `${padding}px`, top: `${padding}px`, width: "100px", height: "22px" });
+      const canvas = box(document.body, "canvas", "bg-background", { position: "fixed", inset: "0", zIndex: "2147483647" });
+      for (const { name, classes, left } of panels) {
+        const panel = box(canvas, name, classes, { left: `${left}px`, top: `${top}px`, width: "480px", height: "400px" });
+        const badge = { left: `${padding}px`, top: `${padding}px`, width: "100px", height: "22px" };
+        box(panel, `${name} badge`, "bg-accent", badge);
       }
     },
     { panels: PANELS, top: TOP, padding: PADDING },
   );
 }
 
-async function colorAt(page: Page, x: number, y: number): Promise<Color> {
-  return firstPixel(await page.screenshot({ clip: { x, y, width: 1, height: 1 }, scale: "css" }));
-}
+export type Glass = {
+  /** What text and icons are measured on. */
+  surfaces: readonly Surface[];
+  /** The same badges in a picture, each with the colors it has to lie between. */
+  pictured: readonly { name: string; seen: Color; darkest: Color; lightest: Color }[];
+};
 
-export type Glass = { canvas: Color; darkest: Surface; lightest: Surface };
-
-/** Covers the open page, so it comes last in a test. */
-export async function renderedGlass(page: Page): Promise<Glass> {
+/**
+ * The darkest glass is a panel with no glow, and the lightest a badge with the glow
+ * at full strength, which is a little more than any card's padding lets through.
+ * Covers the open page, so it comes last in a test.
+ */
+export async function glassOn(page: Page): Promise<Glass> {
   await drawGlass(page);
   const colors: Color[] = [];
-  for (const { left } of PANELS) {
-    // On the badge, beside it where a heading goes, and in the middle of the panel.
-    colors.push(await colorAt(page, left + PADDING + 8, TOP + PADDING + 4));
-    colors.push(await colorAt(page, left + 240, TOP + PADDING + 4));
-    colors.push(await colorAt(page, left + 240, TOP + 200));
+  const pictured = [];
+  for (const { name, left } of PANELS) {
+    const badge = await paintsOf(page.locator(`[data-glass="${name} badge"]`));
+    const [darkest, lightest] = [surfaceIn(badge, "none"), surfaceIn(badge, "full")];
+    const clip = { x: left + PADDING + 8, y: TOP + PADDING + 4, width: 1, height: 1 };
+    pictured.push({ name: `${name} badge`, seen: firstPixel(await page.screenshot({ clip, scale: "css" })), darkest, lightest });
+    colors.push(surfaceIn(badge.slice(0, -1), "none"), lightest);
   }
   colors.sort((a, b) => luminance(a) - luminance(b));
 
   return {
-    canvas: await colorAt(page, 10, 10),
-    darkest: { name: "darkest glass", color: colors[0] },
-    lightest: { name: "lightest glass", color: colors[colors.length - 1] },
+    surfaces: [
+      { name: "darkest glass", color: colors[0] },
+      { name: "lightest glass", color: colors[colors.length - 1] },
+    ],
+    pictured,
   };
 }
 

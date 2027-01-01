@@ -1,6 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import { problemsOn, seriousFindings } from "../accessibility.ts";
-import { KNOWN_ON_SCREENS } from "./knownFindings.ts";
+import { newlyUndecided, problemsOn, seriousFindings, undecidedText } from "../accessibility.ts";
+import { KNOWN_ON_SCREENS, KNOWN_UNDECIDED } from "./knownFindings.ts";
 import type { ScreenName } from "./screenList.ts";
 import { expect, type Page } from "./test.ts";
 import { type Width, WIDTHS } from "./widths.ts";
@@ -31,13 +31,20 @@ export async function expectAccessible(page: Page, screen: ScreenName): Promise<
   const width = widthOf(page);
   await settle(page);
   // In development mode, Next's own badge and crash report sit on top of the app.
-  const { violations, passes } = await new AxeBuilder({ page }).exclude("nextjs-portal").withTags(STANDARD).analyze();
+  const axe = new AxeBuilder({ page }).exclude("nextjs-portal").withTags(STANDARD);
+  const { violations, passes, incomplete } = await axe.analyze();
   // No faults on a page where nothing was checked would look the same as a good screen.
   expect(passes.map(({ id }) => id)).toContain("color-contrast");
+
+  const where = `${screen} on a ${width}`;
+  const undecided = undecidedText(incomplete);
+  for (const { reason, element } of undecided) console.log(`${where}: axe can't tell the contrast (${reason}) of ${element}`);
+  const unchecked = newlyUndecided(where, undecided, KNOWN_UNDECIDED[screen] ?? []);
+  expect.soft(unchecked, unchecked.join("\n\n")).toEqual([]);
 
   const known = Object.entries(KNOWN_ON_SCREENS[screen] ?? {})
     .filter(([, widths]) => widths.includes(width))
     .map(([rule]) => rule);
-  const problems = problemsOn(`${screen} on a ${width}`, seriousFindings(violations), known);
+  const problems = problemsOn(where, seriousFindings(violations), known);
   expect.soft(problems, problems.join("\n\n")).toEqual([]);
 }

@@ -41,6 +41,44 @@ export function seriousFindings(violations: readonly AxeViolation[]): Finding[] 
     }));
 }
 
+/** The parts of axe's own result that are read here, for a rule it couldn't decide. */
+type AxeUndecided = {
+  id: string;
+  nodes: readonly { target: readonly unknown[]; html: string; any: readonly { data?: { messageKey?: string } | null }[] }[];
+};
+
+export type Undecided = {
+  /** axe's name for what was in the way, such as `bgGradient`. */
+  reason: string;
+  element: string;
+};
+
+/** The text whose contrast axe couldn't work out. It isn't a fault, and nobody has checked it either. */
+export function undecidedText(incomplete: readonly AxeUndecided[]): Undecided[] {
+  return incomplete
+    .filter(({ id }) => id === "color-contrast")
+    .flatMap(({ nodes }) => nodes)
+    .map(({ target, html, any }) => ({
+      reason: any.map(({ data }) => data?.messageKey).find((key) => key !== undefined) ?? "no reason given",
+      element: `${target.join(" ")}: ${oneLine(html)}`,
+    }));
+}
+
+/**
+ * One message for each new reason. A known reason that's gone is fine, because an
+ * empty screen can fill up during a month, and its text is then decided.
+ */
+export function newlyUndecided(where: string, found: readonly Undecided[], known: readonly string[]): string[] {
+  const unknown = found.filter(({ reason }) => !known.includes(reason));
+  return [...Map.groupBy(unknown, ({ reason }) => reason)].map(([reason, texts]) =>
+    [
+      `${where}: axe can't tell the contrast of ${texts.length} texts (${reason}), so nothing checks them.`,
+      ...texts.slice(0, ELEMENTS_SHOWN).map(({ element }) => `  On ${element}`),
+      `  Check them by eye or by hand, then add ${reason} for this screen to ${KNOWN_LIST}.`,
+    ].join("\n"),
+  );
+}
+
 function newFault(where: string, { rule, says, elements }: Finding): string {
   const more = elements.length - ELEMENTS_SHOWN;
   return [

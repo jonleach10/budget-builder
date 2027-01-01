@@ -2,7 +2,7 @@ import type { Finding } from "./accessibility.ts";
 import { type Color, contrastRatio } from "./contrast.ts";
 
 /**
- * The colors in app/globals.css that draw text or an edge, and how far each has
+ * The colors in app/globals.css that draw text, an icon or a focus ring, and how far each has
  * to stand out (WCAG 2.2, 1.4.3 and 1.4.11). Body text sets the bar for every
  * text color, because no color is kept for large text, which needs only 3.
  *
@@ -34,19 +34,21 @@ const USES = {
   },
   // Signal blue marks information with an icon. The words beside it have a text color.
   icon: { called: "an icon", needs: 3, tokens: ["color-signal-blue"] },
-  edge: {
-    called: "a control's edge",
-    needs: 3,
-    // `destructive` is the edge of a field with an error. Error text is ember glow.
-    tokens: ["input", "ring", "destructive", "sidebar-ring"],
-  },
+  focus: { called: "a focus ring", needs: 3, tokens: ["ring", "sidebar-ring"] },
 } as const;
 
 /** Every color measured. */
 export const TOKENS: readonly string[] = Object.values(USES).flatMap(({ tokens }) => [...tokens]);
 
-/** The rest of the colors: lines between things, which have nothing to meet, what text is drawn on, and the charts' own. */
+/**
+ * The rest of the colors. `input` and `destructive` are for the edges of controls, and
+ * most controls draw theirs with a shadow that has a color of its own. So A11Y-03
+ * measures the controls themselves. Then come lines between things, which have
+ * nothing to meet, what text is drawn on, and the charts' own colors.
+ */
 export const NOT_MEASURED: readonly string[] = [
+  "input",
+  "destructive",
   "border",
   "sidebar-border",
   "color-glass-edge",

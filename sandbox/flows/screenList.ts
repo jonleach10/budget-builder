@@ -23,10 +23,10 @@ export const SCREENS = [
   ["Settings", "/settings"],
 ] as const;
 
-/** Opened by address, logged in, and answered with an error on purpose. */
+/** Opened by address, logged in, and answered with an error on purpose. The file is the page that shows. */
 export const ERROR_SCREENS = [
-  ["Page Not Found", "/no-such-page"],
-  ["Test Error", "/test-error"],
+  ["Page Not Found", "/no-such-page", "app/(app)/not-found.tsx"],
+  ["Test Error", "/test-error", "app/(app)/error.tsx"],
 ] as const;
 
 /** Opened by address, logged out. */

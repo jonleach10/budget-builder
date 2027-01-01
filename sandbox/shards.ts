@@ -27,7 +27,7 @@ export const IN_EVERY_SHARD: FlowFiles = {
 /** Balanced by how many tests each has. The names are the ones in ci.yml. */
 export const SHARDS: Readonly<Record<string, FlowFiles>> = {
   accounts: {
-    "flows/accessibility.spec.ts": { tests: 39 },
+    "flows/accessibility.spec.ts": { tests: 40 },
     "flows/accounts.spec.ts": { tests: 33 },
     "flows/authOutage.spec.ts": { tests: 7 },
     "flows/errorPages.spec.ts": { tests: 14 },

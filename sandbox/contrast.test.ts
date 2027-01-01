@@ -12,7 +12,14 @@ describe("parseColor", () => {
     expect(parseColor("rgba(186, 215, 247, 0.12)")).toEqual({ red: 186, green: 215, blue: 247, alpha: 0.12 });
   });
 
-  it.each(["", "#05060f", "oklab(0.5 0 0)", "color(srgb 1 1 1)"])("refuses %j, rather than guess", (text) => {
+  // The published OKLab values of pure red and pure blue.
+  it("reads the form a color with an opacity of its own comes in", () => {
+    expect(parseColor("oklab(0.627955 0.224863 0.125846 / 0.25)")).toEqual({ red: 255, green: 0, blue: 0, alpha: 0.25 });
+    expect(parseColor("oklab(0.452014 -0.032457 -0.311528)")).toEqual({ red: 0, green: 0, blue: 255, alpha: 1 });
+    expect(parseColor("color(srgb 1 0.2 0 / 0.5)")).toEqual({ red: 255, green: 51, blue: 0, alpha: 0.5 });
+  });
+
+  it.each(["", "#05060f", "lab(50 0 0)", "color(display-p3 1 1 1)"])("refuses %j, rather than guess", (text) => {
     expect(() => parseColor(text)).toThrow("Can't read the color");
   });
 });
