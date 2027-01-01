@@ -154,7 +154,7 @@ An owner-made match that gives a row a transaction type or a category at import.
 _In code_: the `rules` table, with `match_on` values `ppdId`, `orderingPartyId`, `descriptionStartsWith` and `descriptionContains`.
 
 **Merchant key**:
-What a merchant's rows share: the PPD ID, else the Ordering Party ID, else the bank text ignoring case. Past categories and the Review inbox's merchant groups go by it. A merchant with two confirmed categories, or with a row that was split, is a mixed one: it has no past category and no suggestion, so its new rows wait in review unless a rule decides them. A row with no key is listed under No Merchant.
+What a merchant's rows share: the PPD ID, else the Ordering Party ID, else the bank text ignoring case. Past categories, the Review inbox's merchant groups and recurring charges go by it. A merchant with two confirmed categories, or with a row that was split, is a mixed one: it has no past category and no suggestion, so its new rows wait in review unless a rule decides them. A row with no key is listed under No Merchant.
 _Avoid_: merchant ID, payee
 _In code_: `merchantKey`, with `ppdId:`, `orderingPartyId:` and `description:` prefixes. It's worked out from stored fields and never stored.
 
@@ -261,6 +261,57 @@ _In code_: `left` from `checkSplit` and from `viewSplitForm`, `spreadLeft`.
 Said of a purchase last seen on an earlier bill from the same shop 25 to 35 days ago, or 350 to 380 days for a yearly one. A due purchase is filled in if it was on last month's bill and on one a month before that. Otherwise it's only offered, as a yearly one always is. Three are never suggested: one that's also on a bill up to 24 days later, because this month's is there, one as large as the charge, because a split needs two parts, and a whole bill with no label, because it can hold several purchases. The same purchase means the same name, ignoring capitals and extra spaces. With no name, it means the same amount and category.
 _Avoid_: recurring, expected
 _In code_: `suggestParts`, with `filledIn` and `offered`. `loadShopBills` reads the bills it goes by. `choiceForName` gives the category a typed name had on any of the shop's bills, due or not.
+
+## Recurring
+
+The Recurring page lists the charges that come every month or every year. All of it is worked out from stored rows on each load, and none of it is stored.
+
+**Recurring charge**:
+One merchant's charges on one account that come every month or every year, by merchant key. A charge is money out that isn't hidden, a possible duplicate, or a Transfer, Saved, Income or Reimbursement row. It counts at what the bank took, so a split row is one charge, and one in a trip or partly paid back counts whole. Two with the same posted date and amount are one. Its latest charge gives its name and its category.
+_Avoid_: subscription (rent and insurance are on the list too), bill
+_In code_: `RecurringSeries`, `detectRecurring`, in `features/recurring/`.
+
+**Repeats**:
+Whether a recurring charge is Monthly or Yearly. Monthly takes three charges in a row, 25 to 35 days apart, and Yearly two, 350 to 380 days apart. Two charges in one month end the row, so a shop visited often is never Monthly. The exception is one late or missed payment after three in a row. The charge carries on when the late one comes up to 70 days after the last, and when the next one then follows soon after it, 50 days or more after the last usual one. With fewer than three before it, it starts over. Charges before a longer break aren't counted, so one that starts again after two missed payments is on the page from its third new charge. Any two charges about a year apart are Yearly, such as two hotel stays. One that comes every 28 days is Monthly. It counts 12 times a year, not 13, and its next expected date can be about a week late.
+_Avoid_: frequency, interval
+_In code_: `cadence`, with the values `monthly` and `yearly`.
+
+**Next expected date**:
+When the next charge should come. For a monthly one it's the middle day of its last three charges, about a month after the latest, and for a yearly one a year after it. A late payment, 36 to 49 days after the last, was for the day it missed, so the next is expected a month after that day.
+_Avoid_: due date (Due is said of a purchase on a shop's bill)
+_In code_: `nextExpected`.
+
+**Yearly cost**:
+What a recurring charge costs in a year: the latest amount times 12, or the latest amount of a yearly one. When a monthly amount varies, it's 12 times the average of up to 12 charges, with "about" before it. In Combined it comes from the USD amounts saved with the charges. The page's total adds up the charges that haven't stopped, aren't out of date and whose latest charge has a type, Personal ones included, so it isn't a budget figure.
+_Avoid_: annual spend, budget
+_In code_: `yearly`, `yearlyBase`, `counted`.
+
+**Amount varies**:
+Said of a monthly charge whose amount moved more than once in its last six. A move is more than 2% from the charge before. The step from its very first charge isn't one, once there are four or more, because that can be a trial month. One that moved once is a fixed price that changed.
+_In code_: `varies`.
+
+**Price change**:
+A recurring charge whose latest amount is more than 2% from the one before, which was settled. A monthly one is under Needs a Look until the next charge, and a yearly one for 30 days. A yearly one keeps the words after that.
+_In code_: `priceChange`.
+
+**Missed charge**:
+A recurring charge that didn't come, on an account whose rows go past the date: by more than 5 days for a monthly one, or 15 for a yearly one. When the rows don't go that far, it's Not Imported Yet instead. Hidden rows count here, because they show that the statement got there too. Only an account's newest row is looked at, so a charge in a statement that was skipped in between reads as missed.
+_Avoid_: late, overdue
+_In code_: the status `missed`, and `not-imported`.
+
+**Out of date**:
+A recurring charge that isn't imported yet, while another account's rows go past the day it would have stopped. Its account may have ended, such as a card that was replaced, and the same charge can be on the new one. So it's listed as Not Imported Yet, and isn't in the total. When no account's rows go that far, only an import is missing, and it stays in the total.
+_In code_: `outOfDate`.
+
+**Stopped**:
+A recurring charge that's well past its date, by the account's rows: a monthly one that missed two in a row, or a yearly one 60 days after its date. It's listed last and isn't in the total. It leaves the page once too few of its charges are in the last three years or so.
+_Avoid_: cancelled, which claims more than anyone knows
+_In code_: the status `stopped`, `READ_DAYS`.
+
+**Needs a Look**:
+The Recurring page's first group: missed charges and price changes that are still news.
+_Avoid_: Needs Review, which is a row with no type or no category
+_In code_: `needsLook`.
 
 ## Budgets and money
 

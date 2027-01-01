@@ -9,6 +9,7 @@ import { recordingClient } from "@/lib/__fixtures__/recordingClient";
 import AccountsPage from "./accounts/page";
 import BudgetPage from "./budget/page";
 import OverviewPage from "./page";
+import RecurringPage from "./recurring/page";
 import ReviewPage from "./review/page";
 import RulesPage from "./rules/page";
 import SettingsPage from "./settings/page";
@@ -108,6 +109,7 @@ const PAGES = [
     "Accounts",
     () => AccountsPage({ searchParams: searchParams({ account: "acct-card" }) }),
   ],
+  ["Recurring", () => RecurringPage({ searchParams: searchParams({ view: "germany" }) })],
   ["Trips", () => TripsPage()],
   ["Trip", () => TripPage({ params: Promise.resolve({ id: TRIP }) })],
 ] as const;
@@ -234,4 +236,19 @@ describe("an app page", () => {
       }
     },
   );
+
+  it.each([
+    ["us-only", ["us"], "us"],
+    ["us-and-germany", ["us", "germany", "combined"], "combined"],
+  ] as const)("gives Recurring every view the owner has, for %s", async (countries, views, view) => {
+    setUp(countries);
+
+    const { props } = (await RecurringPage({ searchParams: searchParams({ view: "combined" }) })) as {
+      props: { view: string; page: { views: string[]; screens: { view: string }[] | null } };
+    };
+
+    expect(props.page.views).toEqual(views);
+    expect(props.page.screens?.map((screen) => screen.view)).toEqual(views);
+    expect(props.view).toBe(view);
+  });
 });

@@ -38,6 +38,7 @@ export type DatabaseOperation =
   | "read-nearest-budget-amounts"
   | "read-payments"
   | "read-rates"
+  | "read-recurring-rows"
   | "read-reimbursement-links"
   | "read-reimbursements"
   | "read-review-rows"

@@ -46,7 +46,8 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-12, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10, TRP-12 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05, TRP-09 to TRP-11 |
+| `/recurring` | Recurring | NAV-01, NAV-03, REC-01 to REC-07, EMPTY-01, CTY-06, RMB-02, SPL-01 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05, TRP-09 to TRP-11, REC-06 |
 | `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-11, SPL-08, SPL-12, TRP-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
@@ -218,7 +219,7 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Start**: `/`.
 - **Automated in**: `screens.spec.ts` (each screen loads at both widths).
 
-1. Click each sidebar item in turn: Overview, Budget, Trips, Accounts, Transactions, Review Inbox, Import, Rules and Settings.
+1. Click each sidebar item in turn: Overview, Budget, Trips, Accounts, Recurring, Transactions, Review Inbox, Import, Rules and Settings.
 2. On a phone, open the menu at the top left before each click.
 3. On a desktop, use Toggle Sidebar at the top of the sidebar to fold it to icons, then open it again.
 
@@ -1762,7 +1763,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 1. Look at the current month.
 2. Go to `/?view=germany`, then `/?view=combined`.
 
-**Result**: the Overview shows the US figures in USD, as OVR-01 does, with the month control and no US, Germany and Combined switcher. Step 2 shows the US view, as an address with no view does. No screen text names Germany, Commerzbank, the Combined view or EUR. On a phone, the menu at the top left lists the same eight screens and names no country either, and nothing scrolls sideways.
+**Result**: the Overview shows the US figures in USD, as OVR-01 does, with the month control and no US, Germany and Combined switcher. Step 2 shows the US view, as an address with no view does. No screen text names Germany, Commerzbank, the Combined view or EUR. On a phone, the menu at the top left lists the same ten screens and names no country either, and nothing scrolls sideways.
 
 ### CTY-03 Budget with US Only
 
@@ -1803,7 +1804,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 
 **Result**: the list holds rows on the three Chase accounts alone, and the Account filter offers All Accounts and those three. The checking account's foreign purchase still shows the euro amount the bank recorded under its USD amount, as TXN-01 does: a Chase card used abroad isn't a German account. On a phone, the rows are cards with the same facts, the euro amount included, and nothing scrolls sideways.
 
-### CTY-06 The Review Inbox, Rules and Trips with US Only
+### CTY-06 The Review Inbox, Rules, Trips and Recurring with US Only
 
 - **Session**: US Only owner.
 - **Release**: Go-live.
@@ -1812,9 +1813,10 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 - **Automated in**: `countriesUsOnly.spec.ts`.
 
 1. Click each tab in turn.
-2. Open Rules, then Trips.
+2. Open Rules, Trips, then Recurring.
+3. Go to `/recurring?view=germany`.
 
-**Result**: every tab, Rules and Trips show Chase rows alone, and no screen text names Germany. For an owner who switched to US Only with German rows still in review, those rows don't count in the rows left, and a rule added from the inbox never sorts them. On a phone, the same, and nothing scrolls sideways.
+**Result**: every tab, Rules, Trips and Recurring show Chase rows alone, and no screen text names Germany. Recurring has its charges in USD and no view switcher, in step 3 too, and nothing on it is in euros. For an owner who switched to US Only with German rows still in review, those rows don't count in the rows left, and a rule added from the inbox never sorts them. On a phone, the same, and nothing scrolls sideways.
 
 ### CTY-07 Import a Commerzbank file with US Only
 
@@ -2820,6 +2822,99 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 
 **Result**: step 1 says "A trip with this name already exists." In step 2 the dialog says the server can't be reached. In step 3 Taken Trip is refused again, and the other name opens the trip made in step 2, which is stored once. Step 4 says again that the name exists.
 
+## Recurring
+
+What the page says of a charge depends on the day, so these flows put rows of their own straight into the sandbox's database, dated back from today, and take them out again. Each also has one payment on Sandbox Card from yesterday, so that account's rows reach that far. The seed's own charges are on the page too. Which ones changes with the day of the month, because a monthly charge needs three in a row.
+
+### REC-01 Open Recurring from the sidebar
+
+- **Session**: Fake owner, with a $40.00 phone bill 70, 40 and 10 days ago.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/`.
+- **Automated in**: `recurring.spec.ts`, at both widths.
+
+1. Click Recurring in the sidebar, between Accounts and Transactions. On a phone, open the menu at the top left first.
+
+**Result**: the page opens at `/recurring` with the US view, and lists the phone bill. The sidebar marks Recurring as the current item.
+
+### REC-02 Read what charges cost in a year
+
+- **Session**: Fake owner, with REC-01's phone bill, a power bill of $80.00, $100.00 and $90.00 a month apart, and $600.00 of insurance a year apart.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/recurring`.
+- **Automated in**: `recurring.spec.ts`, at both widths.
+
+1. Read the summary, then the list.
+
+**Result**: the phone bill is Monthly, on Sandbox Card, Ending 2222, at $480.00 a year. The power bill says "Amount varies" and "about $1,080.00". The insurance is Yearly, at $600.00. Together they add $2,160.00 and three charges to the summary, which says that the total is an estimate. Each charge has its last date and amount, its next expected date and its category. The grocer and the coffee shop aren't listed, because they come several times a month. On a phone, each charge is a card with the same facts, and nothing scrolls sideways.
+
+### REC-03 Germany, Combined and US Only
+
+- **Session**: Fake owner, with REC-01's phone bill, and two monthly charges on Sandbox Commerzbank Savings: €20.00 for a mobile contract, last charged 10 days ago, and €15.00 for a club, last charged 40 days ago. Countries is switched to US Only for step 4, and back after it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/recurring`.
+- **Automated in**: `recurring.spec.ts`, at both widths.
+
+1. Click Germany.
+2. Click Combined.
+3. Use the browser's Back button.
+4. With Countries on US Only, go to `/recurring?view=germany`.
+
+**Result**: step 1 lists the German charges alone, in EUR: €240.00 a year for the mobile contract. The club says "Not imported yet" with the date it was due, because the account's rows don't reach that date. Step 2 lists both countries' charges with yearly costs in USD: $259.20 for the mobile contract, with €240.00 under it. The summary says that euro charges are added at the rate saved with each charge. Step 3 shows Germany again. Step 4 shows the US charges with no view switcher. Nothing names Germany, Commerzbank, Combined or EUR, and in production mode nothing of a German row is in the page's data.
+
+### REC-04 A price that changed
+
+- **Session**: Fake owner, with a streaming service at $11.99, $11.99, then $13.99, and a yearly charge that went from $17.00 to $15.00 55 days ago.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/recurring`.
+- **Automated in**: `recurring.spec.ts`, at both widths.
+
+1. Look at both.
+
+**Result**: the streaming service is under Needs a Look, with "Price went from $11.99 to $13.99, up $2.00", and costs $167.88 a year at the new price. The yearly charge says "Price went from $17.00 to $15.00, down $2.00", and is under Recurring, because a yearly change needs a look for about a month. Each has an arrow that points the way the price went.
+
+### REC-05 A missed charge, one that stopped, and one with no type
+
+- **Session**: Fake owner, with a $42.00 gym last charged 45 days ago, a $64.00 meal kit last charged 100 days ago, $3.00 of storage that has no type yet, and a $25.00 garage that missed one payment and came again 10 days ago, all monthly.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/recurring`.
+- **Automated in**: `recurring.spec.ts`, at both widths.
+
+1. Read the summary, then the list.
+
+**Result**: the gym is under Needs a Look, with "Expected ..., not charged" and the date. The meal kit is muted under Stopped at the end, with "No charge since ..." and no yearly cost. The storage is under Recurring, says "Needs Review", which opens the Review Inbox, and "Not in the total". The garage is under Recurring at $300.00 a year, as if it had missed nothing. Only the gym's $504.00 and the garage's $300.00 are added to the total. The summary says that a stopped charge, and one with no type yet, aren't counted.
+
+### REC-06 A charge's rows in Transactions
+
+- **Session**: Fake owner, with REC-01's phone bill.
+- **Release**: Go-live.
+- **Changes**: hides one of the flow's own rows. Nothing, once it's done.
+- **Start**: `/recurring`.
+- **Automated in**: `recurring.spec.ts`, at both widths.
+
+1. Click the phone bill's name.
+2. Click Edit on the row, select Hide this row from totals, and click Save Row.
+3. Click Recurring in the sidebar.
+
+**Result**: step 1 opens Transactions for Sandbox Card, in the month of the last charge, filtered to its category. After step 2 two charges are left, which is too few, so step 3 doesn't list the phone bill any more, without a reload.
+
+### REC-07 No recurring charges yet
+
+- **Session**: Second user.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/recurring`.
+- **Automated in**: `secondUser.spec.ts`, at desktop width.
+
+1. Look at the page.
+
+**Result**: it says "No Recurring Charges Yet", and that a monthly charge shows after its third charge and a yearly one after its second. Go to Import opens Import. None of the fake owner's charges show.
+
 ## A user with no rows
 
 ### EMPTY-01 Every screen, empty
@@ -2837,6 +2932,7 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 - Budget says "No categories yet. Add one in Settings to set a budget."
 - Trips says "No Trips Yet", with New Trip.
 - Accounts says "Add Your First Account", with the Add Account form and no Account picker. Run it before the ACT flows, which add the second user's accounts.
+- Recurring says "No Recurring Charges Yet", with Go to Import.
 - Transactions says there are no rows in the month, with Go to Import.
 - Review Inbox says "Nothing to review yet", with Go to Import.
 - Import shows the file picker, as for the owner.
