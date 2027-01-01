@@ -18,7 +18,7 @@ const ROUNDS_FOR_MS = Number(process.env.SANDBOX_TYPING_MS ?? 720_000);
 const WAYS = ["fill", "fill", "fill", "keys"] as const;
 type Way = (typeof WAYS)[number];
 
-export type Typed = { field: Locator; text: string };
+type Typed = { field: Locator; text: string };
 
 async function enter({ field, text }: Typed, way: Way): Promise<void> {
   if (way === "fill") await field.fill(text);
