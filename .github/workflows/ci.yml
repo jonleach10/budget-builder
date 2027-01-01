@@ -83,7 +83,7 @@ jobs:
           # what's there. The installation comes after, where no time limit can cut it off.
           install_deps() { sudo env "PATH=$PATH" timeout --kill-after=10 "$1" npx playwright install-deps webkit; }
           echo 'APT::Get::Download-Only "true";' | sudo tee /etc/apt/apt.conf.d/99download-only
-          install_deps 180 || {
+          install_deps 1 || {
             sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
             install_deps 600
           }
