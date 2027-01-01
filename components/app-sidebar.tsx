@@ -1,4 +1,5 @@
 'use client';
+import type { ReactNode } from "react"
 import { useLinkStatus } from "next/link"
 import { usePathname } from "next/navigation"
 import {
@@ -30,16 +31,15 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { ACCOUNTS_PATH, useAccountsHref } from "@/features/accounts/rememberedAccount"
-import { LogOutButton } from "@/features/auth/LogOutButton"
 
-type Item = {
+export type SidebarItem = {
   title: string
   url: string
   icon: LucideIcon
 }
 
 /** Each is fetched in full when the owner reaches for its link. */
-export const items: Item[] = [
+export const items: readonly SidebarItem[] = [
   { title: "Overview", url: "/", icon: LayoutDashboard },
   { title: "Budget", url: "/budget", icon: Wallet },
   { title: "Trips", url: "/trips", icon: Plane },
@@ -61,7 +61,7 @@ export const PENDING_ICON =
   "animate-pulse [animation-delay:100ms] motion-reduce:animate-none motion-reduce:opacity-50"
 
 /** The item's icon and title, inside its link, where the link's status is known. */
-function ItemContent({ title, icon: Icon }: Pick<Item, "title" | "icon">) {
+function ItemContent({ title, icon: Icon }: Pick<SidebarItem, "title" | "icon">) {
   const { pending } = useLinkStatus()
   return (
     <>
@@ -76,7 +76,16 @@ function isCurrent(pathname: string, url: string): boolean {
   return pathname === url || pathname.startsWith(`${url}/`)
 }
 
-export function AppSidebar() {
+/** The app shows every screen. The demo names the ones it has. */
+export function AppSidebar({
+  screens = items,
+  footer = null,
+  className,
+}: {
+  screens?: readonly SidebarItem[]
+  footer?: ReactNode
+  className?: string
+}) {
   const pathname = usePathname()
   const { setOpenMobile } = useSidebar()
   // Accounts' link names the account shown last, so a page kept by address is
@@ -84,7 +93,7 @@ export function AppSidebar() {
   const accountsHref = useAccountsHref()
 
   return (
-    <Sidebar collapsible="icon" variant="inset">
+    <Sidebar collapsible="icon" variant="inset" className={className}>
       <SidebarHeader>
         <SidebarTrigger />
       </SidebarHeader>
@@ -93,7 +102,7 @@ export function AppSidebar() {
           <SidebarGroupLabel>Budget Builder</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {items.map((item) => {
+              {screens.map((item) => {
                 const href = item.url === ACCOUNTS_PATH ? accountsHref : item.url
                 return (
                   <SidebarMenuItem key={item.title}>
@@ -111,9 +120,7 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter>
-        <LogOutButton />
-      </SidebarFooter>
+      {footer !== null && <SidebarFooter>{footer}</SidebarFooter>}
     </Sidebar>
   )
 }

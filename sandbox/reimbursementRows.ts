@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addMonths } from "@/features/budget/months";
-import { type BankRow, chaseBankFile, type SandboxFile } from "./generate.ts";
+import { type BankRow, chaseBankFile } from "../features/demo/statements.ts";
+import type { SandboxFile } from "./generate.ts";
 
 /**
  * Made-up dinners a friend paid part of, for the screens that show both sides.
