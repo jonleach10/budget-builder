@@ -396,6 +396,10 @@ describe("a new transaction", () => {
     ["a stored row", inOwnersAccount("seeded")],
     ["a new row, skipping duplicates", `${inOwnersAccount("new-row")} on conflict do nothing`],
     ["a stored row, skipping duplicates", `${inOwnersAccount("seeded")} on conflict do nothing`],
+    [
+      "a stored row, changing it instead",
+      `${inOwnersAccount("seeded")} on conflict (account_id, fingerprint) do update set note = 'x'`,
+    ],
   ])("is refused by the same rule in another user's account: %s", async (_name, sql) => {
     await expect(runAs(db, withMfa(OTHER), (tx) => tx.query(sql))).rejects.toThrow(
       'new row violates row-level security policy "account_is_visible" for table "transactions"',
@@ -430,7 +434,7 @@ describe("a new transaction", () => {
       {
         on_table: "transactions",
         name: "account_is_visible",
-        what: expect.stringMatching(/^falsea\{authenticated\}.*account_id IN \( SELECT accounts\.id\s+FROM accounts\)/),
+        what: expect.stringMatching(/^falsea\{authenticated\}\|\(account_id IN \( SELECT accounts\.id\s+FROM accounts\)/),
       },
     ]);
     expect(await stored()).toEqual(rows);
