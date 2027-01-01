@@ -228,7 +228,7 @@ To turn the site back on, delete the "Off switch" rule and publish again.
 2. Under the project's availability, click **Pause project** and confirm.
 3. Wait until the dashboard says the project is paused. Every row stays. The app can't log you in or read anything until you restore it.
 
-To turn the data back on, follow "Paused project" below. On Free, a paused project can be restored from the dashboard for 90 days.
+To turn the data back on, follow "Paused project" below. On Free, a paused project can be restored from the dashboard for [1 year](https://supabase.com/docs/guides/platform/free-project-pausing).
 
 ## Roll back a bad deploy
 
@@ -293,7 +293,7 @@ If the warning email arrives, follow what it says to keep the project active.
 To restore it:
 
 1. In the Supabase dashboard, open the project. It says the project is paused.
-2. Click **Restore project** and confirm.
+2. Click **Resume project** and confirm.
 3. Wait until the dashboard shows the project as healthy. It can take several minutes.
 4. Open your app in Safari and log in with MFA. Pass: Overview shows your budget.
 5. Run S1, S3 and G1 again. Pass: all three pass.
@@ -303,4 +303,4 @@ The project keeps its address and keys, so Vercel needs no change.
 If restoring fails:
 
 - **Too many active projects.** Free allows only 2 active projects. Delete the spare project from the restore test (#67), or pause another Free project, then try again.
-- **No Restore project button.** After 90 days paused, the dashboard can't restore it. Restore your last backup into a new project, following the [restore steps](restore.md#restore-a-backup) to the end.
+- **No Resume project button.** After 1 year paused, the dashboard can't restore it. Restore your last backup into a new project, following the [restore steps](restore.md#restore-a-backup) to the end.

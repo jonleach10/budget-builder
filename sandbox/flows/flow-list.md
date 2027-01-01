@@ -29,7 +29,7 @@ The first two rules are also review criteria in `CLAUDE.md`, so a review checks 
 - **Widths**: every flow runs at a phone width (390 wide) and a desktop width (1280 wide). Where the phone shows something different, the flow says so. The sandbox flows run in desktop Safari, so phone width there is a narrow window with a mouse. Only Import tells the two apart: it decides by the pointer, so a touch phone gets IMP-05 and a narrow laptop window gets IMP-06.
 - **Automated in**: the sandbox flow file that already covers it, if one does.
 
-Months in the sandbox: the seed fills the 12 months up to the current one. "Last month" means the month before the current one, which is complete. Before them, the 14th and 13th months back hold the dinners and reimbursements of RMB-04 and nothing else.
+Months in the sandbox: for the fake owner, the seed fills the 5 months up to the current one and leaves the second of them empty. For the US Only owner, it fills the 12 months up to it. It has no row after today, so the current month has few rows or none in its first days. "Last month" means the month before the current one, which is complete. Before the 5 months, the 14th and 13th months back hold the dinners and reimbursements of RMB-04 and nothing else.
 
 ## Routes and their flows
 
@@ -300,7 +300,7 @@ A lost connection still says "The server can't be reached. Check your connection
 
 1. Look at the current month in the US view.
 
-**Result**: the Overview shows Budgeted, Spent and Remaining, a meter for how much is used, and Income, Net Saved, Money Saved and Savings Balance, four across on a desktop and two by two on a phone. A line says how many rows need review and aren't in the budget totals, and it links to the Review Inbox. The 12-Month Trend shows a chart of Income and Spending ending at the current month, and under it one of Savings, with Brokerage when the view has Saved rows, as OVR-07 checks. On a phone, Remaining comes first.
+**Result**: the Overview shows Budgeted, Spent and Remaining, a meter for how much is used, and Income, Net Saved, Money Saved and Savings Balance, four across on a desktop and two by two on a phone. A line says how many rows need review and aren't in the budget totals, and it links to the Review Inbox. With none, as in the first days of a month, it says "No rows need review." and isn't a link. The 12-Month Trend shows a chart of Income and Spending ending at the current month, and under it one of Savings, with Brokerage when the view has Saved rows, as OVR-07 checks. On a phone, Remaining comes first.
 
 ### OVR-02 Change the view and the month
 
@@ -332,7 +332,7 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Session**: Fake owner.
 - **Release**: Go-live.
 - **Changes**: Nothing.
-- **Start**: `/`, with the address set to Combined and a month before the seeded 12 months.
+- **Start**: `/`, with the address set to Combined and a month before the seed's first row, such as 15 months ago.
 
 1. Open Combined for that month.
 
@@ -495,7 +495,7 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Session**: Fake owner.
 - **Release**: Go-live.
 - **Changes**: Nothing.
-- **Start**: `/budget`, with the address set to Combined and a month before the seeded 12 months.
+- **Start**: `/budget`, with the address set to Combined and a month before the seed's first row, such as 15 months ago.
 
 1. Open Combined for that month.
 
