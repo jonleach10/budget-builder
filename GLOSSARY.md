@@ -374,7 +374,7 @@ _Avoid_: Net saved, savings
 _In code_: `moneySaved`, from rows with the `type` `saved` and `netChangeByMonth` in `features/savings/`.
 
 **Savings line**:
-In the Overview's trend, what the view's savings accounts held together at each month's end. It starts at the first month where every one of them has a savings balance. After its last known balance an account counts at that, and the note gives the day up to which every account's is known. When even the current month lacks one, it's the running total of their net change since the first of the 12 months, and a note says so and why. Combined converts Germany's balances at the newest saved rate on or before each month's end.
+In the Overview's trend, what the view's savings accounts held together at each month's end. It starts at the first month where every one of them has a savings balance. After its last known balance an account counts at that, and the note gives the day up to which every account's is known. When even the current month lacks one, it's the running total of their net change since the first of the 12 months, or since the month of their first row when that's later. The months before that row show no figure. A note says from which month and why. Combined converts Germany's balances at the newest saved rate on or before each month's end.
 _Avoid_: Money saved, Net saved
 _In code_: `buildSavingsTrend` in `features/savings/savingsChart.ts`.
 
