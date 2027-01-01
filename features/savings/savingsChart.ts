@@ -30,8 +30,8 @@ export type SavingsTrend = { note: string; layout: ChartLayout };
 type Series = ChartInput["series"][number];
 
 type SavingsLine = {
-  /** Whether it shows balances, and not the change since the first month. */
-  balances: boolean;
+  /** The month its change is counted from. Null when it shows balances, or no figure at all. */
+  changeFrom: string | null;
   sentence: string;
   series: Series;
 };
@@ -44,6 +44,11 @@ const BEFORE_THE_LINE: Record<Exclude<MonthEnd, number>, ChartValue> = {
   "no-balance": { missing: "No balance yet", plotted: false },
   "no-rate": { missing: "No EUR rate", plotted: false },
 };
+
+/** Before the first row there's nothing to count, which isn't the same as no change. */
+const BEFORE_THE_ROWS: ChartValue = { missing: "No rows yet", plotted: false };
+
+const LINE = { key: "savings", label: "Savings", color: "chart-3" } as const;
 
 // Joins names as "A, B and C".
 const NAMES = new Intl.ListFormat("en-GB");
@@ -111,10 +116,45 @@ function runningTotal(values: readonly number[]): number[] {
 }
 
 /**
+ * The change since the window's start, or since the accounts' first row when that's
+ * later. `why` is what keeps the line from showing balances.
+ */
+function changeLine(
+  view: BudgetView,
+  months: readonly string[],
+  data: SavingsData,
+  why: string,
+): SavingsLine {
+  const ids = new Set(data.accounts.map(({ id }) => id));
+  const rowMonths = data.rows.flatMap(({ accountId, postedOn }) =>
+    ids.has(accountId) ? [postedOn.slice(0, 7)] : [],
+  );
+  const start = months.findIndex((month) => rowMonths.some((rowMonth) => rowMonth <= month));
+  if (start === -1) {
+    return {
+      changeFrom: null,
+      sentence: `Savings has no figures, because ${why} and there are no rows to count.`,
+      series: { ...LINE, values: months.map(() => BEFORE_THE_ROWS) },
+    };
+  }
+
+  const totals = runningTotal(months.map(netChangeByMonth(data, view)));
+  return {
+    changeFrom: months[start],
+    sentence: `Savings shows the change since ${firstDayName(months[start])}, because ${why}.`,
+    series: {
+      ...LINE,
+      values: totals.map((total, index) => (index < start ? BEFORE_THE_ROWS : total)),
+      signed: true,
+    },
+  };
+}
+
+/**
  * Month-end balances, from the first month that has one for every savings account
  * in the view. Once an account has a balance, it has one at every later month's
  * end, so the line never breaks. When even the last month lacks one, or a rate to
- * convert it, the line is the change since the window's start, which needs neither.
+ * convert it, the line is the change over the months, which needs neither.
  */
 function savingsLine(
   view: BudgetView,
@@ -130,12 +170,11 @@ function savingsLine(
   const start = ends.findIndex(isFigure);
   const last = months.length - 1;
   const newest = at(lastDayOf(months[last]));
-  const line = { key: "savings", label: "Savings", color: "chart-3" } as const;
   if (start !== -1) {
     return {
-      balances: true,
+      changeFrom: null,
       sentence: balanceSentence(months, ends, start) + completeUpTo(newest, months[last]),
-      series: { ...line, values: ends.map((end) => (isFigure(end) ? end : BEFORE_THE_LINE[end])) },
+      series: { ...LINE, values: ends.map((end) => (isFigure(end) ? end : BEFORE_THE_LINE[end])) },
     };
   }
 
@@ -144,18 +183,12 @@ function savingsLine(
     ends[last] === "no-rate"
       ? "no EUR rate was found"
       : `${NAMES.format(names)} ${names.length === 1 ? "has" : "have"} no balance yet`;
-  const netChange = netChangeByMonth({ accounts: shown, ...stored }, view);
-  return {
-    balances: false,
-    sentence: `Savings shows the change since ${firstDayName(months[0])}, because ${why}.`,
-    series: { ...line, values: runningTotal(months.map(netChange)), signed: true },
-  };
+  return changeLine(view, months, { accounts: shown, ...stored }, why);
 }
 
-/** The start is only said once, so change mode's sentence for Savings has it already. */
+/** A start both lines share is only said once, by the sentence for Savings. */
 function brokerageSentence(savings: SavingsLine | null, firstMonth: string): string {
-  const since =
-    savings !== null && !savings.balances ? "" : ` since ${firstDayName(firstMonth)}`;
+  const since = savings?.changeFrom === firstMonth ? "" : ` since ${firstDayName(firstMonth)}`;
   return `Brokerage shows money moved in${since}, not market value.`;
 }
 

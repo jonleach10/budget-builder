@@ -4,7 +4,7 @@ import { addAccountAction } from "@/features/accounts/accountActions";
 import { serverClient } from "@/features/auth/requireSession";
 import { orNull } from "@/features/budget/readScreens";
 import { acceptGroupAction, sortByRuleAction, undoRuleSortAction } from "@/features/review/actions";
-import { loadRulesScreen } from "@/features/rules/ruleStore";
+import { loadRulesScreen } from "@/features/rules/loadRulesScreen";
 import { replyingClient } from "@/lib/__fixtures__/replyingClient";
 import { ReadRowsError } from "@/lib/readAllRows";
 import { fakeSender, linesOf, PLANTED, PLANTED_MESSAGE, plantedError } from "./__fixtures__/plantedError";

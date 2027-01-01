@@ -40,6 +40,14 @@ function trendStart(): string {
 
 const START = firstDayOf(trendStart());
 
+/** Where Combined's change starts: the first savings row's month, or the trend's own start when that's later. */
+function changeStart(): string {
+  const first = sql(`
+    select min(posted_on) from public.transactions
+    where account_id in (${accountId("4444")}, ${accountId("5555")})`).slice(0, 7);
+  return firstDayOf(first > trendStart() ? first : trendStart());
+}
+
 /**
  * What the note says of the US balances. They go back to the seed's first month, or
  * further once another flow has imported an older row. The current month has one only
@@ -136,7 +144,8 @@ for (const width of WIDTHS) {
 
       // $1,003.12 more in the savings account, and $500.00 into brokerage.
       let trend = await openTrend(page, "us");
-      await expect(tileOf(page, "Money Saved")).toHaveText(
+      // What it says after that depends on the day, as OVR-05 checks.
+      await expect(tileOf(page, "Money Saved")).toContainText(
         "Money Saved$1,503.12Brokerage plus the change in savings accounts",
       );
       const usNote = trend.getByText(
@@ -158,15 +167,16 @@ for (const width of WIDTHS) {
       await picture(page, tableRow, shotName("ovr-07-table", width));
 
       // No balance to draw, so the line is the change. No Saved row, so there's one line.
+      // The account's only row is last month's, so the line has nothing before it.
       trend = await openTrend(page, "germany");
       await expect(tileOf(page, "Money Saved")).toContainText("€100.00");
       await expect(
         trend.getByText(
-          `Savings shows the change since ${START}, because Sandbox Commerzbank Savings has no balance yet.`,
+          `Savings shows the change since ${firstDayOf(LAST)}, because Sandbox Commerzbank Savings has no balance yet.`,
           { exact: true },
         ),
       ).toBeVisible();
-      await expect(monthIn(trend, monthsAgo(2), "savings €0.00")).toBeVisible();
+      await expect(monthIn(trend, monthsAgo(2), "savings no rows yet")).toBeVisible();
       await expect(monthIn(trend, LAST, "savings +€100.00")).toBeVisible();
       await expectNoSidewaysScroll(page);
       await picture(page, monthIn(trend, LAST, "savings +€100.00"), shotName("ovr-07-germany", width));
@@ -174,8 +184,11 @@ for (const width of WIDTHS) {
       // The German row at the $108.00 saved with it. The US has a balance and Germany doesn't.
       trend = await openTrend(page, "combined");
       await expect(tileOf(page, "Money Saved")).toContainText("$1,611.12");
+      const start = changeStart();
+      // Said once when both lines start together.
+      const since = start === START ? "" : ` since ${START}`;
       const note = trend.getByText(
-        `Savings shows the change since ${START}, because Germany has no balance yet. Brokerage shows money moved in, not market value.`,
+        `Savings shows the change since ${start}, because Germany has no balance yet. Brokerage shows money moved in${since}, not market value.`,
         { exact: true },
       );
       await expect(note).toBeVisible();
