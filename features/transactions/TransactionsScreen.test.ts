@@ -7,6 +7,7 @@ import {
 } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ROW_ACTIONS } from "./__fixtures__/rowEditActions";
 import { NO_FILTERS, type TransactionFilters } from "./filterTransactions";
 import {
   EditButton,
@@ -18,11 +19,6 @@ import type {
   TransactionLine,
   TransactionsScreenData,
 } from "./transactionsScreenData";
-
-vi.mock("@/features/auth/requireSession", () => ({
-  requireSession: vi.fn(),
-  serverClient: vi.fn(),
-}));
 
 /** The page's URL, as the screen reads it. */
 const url = vi.hoisted(() => ({ search: new URLSearchParams() }));
@@ -77,7 +73,11 @@ function data(lines: TransactionLine[]): TransactionsScreenData {
 
 function render(screen: TransactionsScreenData | null, month = "2026-10") {
   return renderToStaticMarkup(
-    createElement(TransactionsScreen, { month, screen }),
+    createElement(TransactionsScreen, {
+      month,
+      screen,
+      actions: { rows: ROW_ACTIONS, trips: { loadRowsForTrip: vi.fn(), addRowsToTrip: vi.fn() } },
+    }),
   );
 }
 

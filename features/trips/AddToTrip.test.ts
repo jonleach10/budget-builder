@@ -8,11 +8,6 @@ import { AddToTripForm } from "./AddToTripDialog";
 import type { RowsForTrip } from "./bulkTrip";
 import type { OpenRowsForTrip } from "./useRowsForTrip";
 
-vi.mock("@/features/auth/requireSession", () => ({
-  requireSession: vi.fn(),
-  serverClient: vi.fn(),
-}));
-
 /** Only what the dialog lists of a row. Every name and amount is made up. */
 const line = (id: string, title: string, amount: string, original: string | null = null) =>
   ({ id, title, date: "Jul 12", account: "Sandbox Card", amount, original }) as TransactionLine;
@@ -41,6 +36,7 @@ function renderForm(open: Partial<OpenRowsForTrip>) {
       { open: true },
       createElement(AddToTripForm, {
         open: { lines: LINES, read: null, error: null, ...open },
+        addRows: vi.fn(),
         onClose: () => {},
         onAdded: () => {},
       }),

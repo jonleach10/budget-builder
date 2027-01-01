@@ -6,17 +6,13 @@ import { currentCountries } from "@/features/settings/currentCountries";
 import { rowEditStore } from "@/features/transactions/rowEditStore";
 import type { ActionResult } from "@/lib/actionResult";
 import { refreshRowScreens } from "@/lib/refreshScreens";
-import type { PaymentsToChoose } from "./choosePayments";
+import type { PaymentsResult } from "./choosePayments";
 import { loadPaymentsToChoose } from "./loadPayments";
 import { reimbursementStore } from "./reimbursementStore";
 import { saveReimbursement, type ReimbursementSave } from "./saveReimbursement";
 
 /** Review opens these too, and its reports name Transactions, as Edit Row's do. */
 const report = reportFrom("/transactions");
-
-type PaymentsResult =
-  | { ok: true; payments: PaymentsToChoose }
-  | { ok: false; message: string };
 
 /** What Choose Payment shows for a row. It changes nothing. */
 export async function loadPaymentsAction(id: string): Promise<PaymentsResult> {

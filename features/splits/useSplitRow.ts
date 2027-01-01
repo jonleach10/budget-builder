@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useState } from "react";
 import { useSave } from "@/hooks/use-save";
+import { useRowEditActions } from "@/features/transactions/rowEditActions";
 import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
-import { saveSplitAction } from "./actions";
 import { changeSplitForm, openSplitForm, partsToSave, type SplitForm } from "./splitForm";
 import { splitSavedNotice } from "./splitTexts";
 import { useShopBills } from "./useShopBills";
@@ -51,6 +51,7 @@ export function useSplitRow(
   const bills = useShopBills(line.id, change);
   const [saveError, setSaveError] = useState<string | null>(null);
   const { saving, run } = useSave();
+  const { saveSplit } = useRowEditActions();
   const { focus } = form;
 
   // A button that did its work can be gone, and a new part is typed in next.
@@ -68,7 +69,7 @@ export function useSplitRow(
     // A new part gets the row's own trip, so that's the one the form read.
     const rowTrip = isNew && trips !== null ? trips.forNew : undefined;
     run(
-      () => saveSplitAction(line.id, { parts, shown, rowTrip }),
+      () => saveSplit(line.id, { parts, shown, rowTrip }),
       (result) => {
         if (result.ok) onSaved(splitSavedNotice(line.date, parts.length, shown !== null));
         else setSaveError(result.message);

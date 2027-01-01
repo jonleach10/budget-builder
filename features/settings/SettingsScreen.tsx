@@ -16,16 +16,13 @@ import { Label } from "@/components/ui/label";
 import { glassField } from "@/components/ui/native-select";
 import { FieldError, Notice, useNotice, type NoticeMessage } from "@/components/ui/notice";
 import { DataSection } from "@/features/data/DataSection";
+import type { BalanceActions } from "@/features/savings/BalanceDialogs";
 import { SavingsSection } from "@/features/savings/SavingsSection";
 import type { SavingsSectionData } from "@/features/savings/savingsLines";
 import { useServerAction } from "@/hooks/use-server-action";
+import type { ActionResult } from "@/lib/actionResult";
 import { clearSent } from "@/lib/clearSent";
-import {
-  addCategoryAction,
-  deleteCategoryAction,
-  moveCategoryAction,
-  renameCategoryAction,
-} from "./actions";
+import type { Direction } from "@/lib/ordering";
 import type { CategoryRow } from "./categories";
 import type { Countries } from "./countries";
 import { CountriesCard } from "./CountriesCard";
@@ -40,10 +37,14 @@ import {
 /** Fixed, because stored USD amounts are locked at import. */
 const BASE_CURRENCY = "USD";
 
-const SENDS = {
-  move: moveCategoryAction,
-  rename: renameCategoryAction,
-  remove: deleteCategoryAction,
+/** What the screen asks for. Its page says who answers. */
+export type SettingsActions = {
+  addCategory: (name: string) => Promise<ActionResult>;
+  moveCategory: (id: string, direction: Direction) => Promise<ActionResult>;
+  renameCategory: (id: string, name: string) => Promise<ActionResult>;
+  deleteCategory: (id: string) => Promise<ActionResult>;
+  chooseCountries: (choice: Countries) => Promise<ActionResult>;
+  balances: BalanceActions;
 };
 
 /** One object, so a re-render behind a dialog doesn't make it a new failure. */
@@ -54,9 +55,11 @@ const NOT_LOADED: NoticeMessage = {
 
 function AddCategoryForm({
   className,
+  addCategory,
   onAdding,
 }: {
   className: string;
+  addCategory: SettingsActions["addCategory"];
   /** Shows the new category in the list while it's being added. */
   onAdding: (name: string) => void;
 }) {
@@ -70,7 +73,7 @@ function AddCategoryForm({
     setError(null);
 
     run(
-      () => addCategoryAction(name),
+      () => addCategory(name),
       (result) => {
         if (result.ok) setName(clearSent(name));
         else setError(result.message);
@@ -142,10 +145,12 @@ function BaseCurrencyCard({ countries }: { countries: Countries | null }) {
 function OwnerCards({
   countries,
   savings,
+  actions,
   show,
 }: {
   countries: Countries | null;
   savings: SavingsSectionData | null;
+  actions: SettingsActions;
   show: (message: NoticeMessage | null) => void;
 }) {
   return (
@@ -153,11 +158,12 @@ function OwnerCards({
       {countries !== null && (
         <CountriesCard
           countries={countries}
+          chooseCountries={actions.chooseCountries}
           onSwitched={(text) => show({ tone: "done", text })}
         />
       )}
       <BaseCurrencyCard countries={countries} />
-      <SavingsSection savings={savings} />
+      <SavingsSection savings={savings} actions={actions.balances} />
       <DataSection show={show} />
     </>
   );
@@ -167,11 +173,13 @@ export function SettingsScreen({
   categories,
   savings,
   countries,
+  actions,
 }: {
   categories: readonly CategoryRow[] | null;
   savings: SavingsSectionData | null;
   /** Null only before setup, which the layout sends the owner to first. */
   countries: Countries | null;
+  actions: SettingsActions;
 }) {
   const { message: notice, show: setNotice, region } = useNotice();
   // A change shows at once and lasts until the server's list arrives. If the
@@ -181,14 +189,21 @@ export function SettingsScreen({
     withCategoryChange,
   );
 
-  const actions = useNamedList(SENDS, { change, show: setNotice });
+  const list = useNamedList(
+    {
+      move: actions.moveCategory,
+      rename: actions.renameCategory,
+      remove: actions.deleteCategory,
+    },
+    { change, show: setNotice },
+  );
   const subtitle = settingsSubtitle(countries);
 
   if (categories === null) {
     return (
       <PageFrame title="Settings" subtitle={subtitle}>
         <Notice message={notice ?? NOT_LOADED} region={region} />
-        <OwnerCards countries={countries} savings={savings} show={setNotice} />
+        <OwnerCards countries={countries} savings={savings} actions={actions} show={setNotice} />
       </PageFrame>
     );
   }
@@ -206,10 +221,11 @@ export function SettingsScreen({
           Categories
         </h2>
         <ListOrEmpty categories={shown}>
-          <NamedTable caption="Categories" categories={shown} actions={actions} />
+          <NamedTable caption="Categories" categories={shown} actions={list} />
         </ListOrEmpty>
         <AddCategoryForm
           className="flex flex-wrap items-end gap-x-3 gap-y-1.5 border-t border-border px-6 py-5"
+          addCategory={actions.addCategory}
           onAdding={add}
         />
       </section>
@@ -218,13 +234,17 @@ export function SettingsScreen({
         aria-label="Categories"
         className="flex flex-col gap-3 md:hidden">
         <h2 className="text-body font-medium text-ice-highlight">Categories</h2>
-        <AddCategoryForm className="flex flex-col gap-3" onAdding={add} />
+        <AddCategoryForm
+          className="flex flex-col gap-3"
+          addCategory={actions.addCategory}
+          onAdding={add}
+        />
         <ListOrEmpty categories={shown}>
-          <NamedCards categories={shown} actions={actions} />
+          <NamedCards categories={shown} actions={list} />
         </ListOrEmpty>
       </section>
 
-      <OwnerCards countries={countries} savings={savings} show={setNotice} />
+      <OwnerCards countries={countries} savings={savings} actions={actions} show={setNotice} />
     </PageFrame>
   );
 }

@@ -4,7 +4,7 @@ import { useOptimistic, useState } from "react";
 import { OutlineButton } from "@/components/ui/action-buttons";
 import { Notice, type NoticeMessage } from "@/components/ui/notice";
 import { AmountWithOriginal } from "@/features/budget/ScreenParts";
-import { editRowAction } from "@/features/transactions/actions";
+import { useRowEditActions } from "@/features/transactions/rowEditActions";
 import type { RowEdit } from "@/features/transactions/rowEdits";
 import type { ShownLine } from "./shownLines";
 import { useServerAction } from "@/hooks/use-server-action";
@@ -149,6 +149,7 @@ function DuplicateList({
 export function PossibleDuplicates({ rows }: { rows: readonly ShownLine[] }) {
   const [message, setMessage] = useState<NoticeMessage | null>(null);
   const { pending, run } = useServerAction();
+  const { editRow } = useRowEditActions();
   // Dismiss and Hide Row both take the row out of this list. It goes at once,
   // and comes back if the server refuses the save.
   const [leaving, leave] = useOptimistic<ReadonlySet<string>, string[]>(
@@ -160,7 +161,7 @@ export function PossibleDuplicates({ rows }: { rows: readonly ShownLine[] }) {
   function decide(line: ShownLine, edit: RowEdit) {
     setMessage(null);
     run(
-      () => editRowAction(line.id, edit),
+      () => editRow(line.id, edit),
       (result) => {
         if (!result.ok) setMessage({ tone: "error", text: result.message });
       },

@@ -6,7 +6,7 @@ import {
   readList,
   TRANSACTION_COLUMNS,
   type CountriesRead,
-} from "@/features/budget/loadScreens";
+} from "@/features/budget/readScreens";
 import { addMonths } from "@/features/budget/months";
 import { reportFrom } from "@/features/monitoring/report";
 import { readReimbursementLinks } from "@/features/reimbursements/readLinks";

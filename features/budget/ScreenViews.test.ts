@@ -1,16 +1,11 @@
 import { createElement, isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BudgetScreen } from "./BudgetScreen";
+import { BudgetScreen, type BudgetActions } from "./BudgetScreen";
 import type { BudgetScreenData } from "./budgetScreenData";
 import type { OverviewScreenData } from "./overviewScreenData";
 import { VIEW_LABELS, VIEWS, viewsFor, type BudgetView } from "./screenParams";
 import { BudgetViews, OverviewViews } from "./ScreenViews";
-
-vi.mock("@/features/auth/requireSession", () => ({
-  requireSession: vi.fn(),
-  serverClient: vi.fn(),
-}));
 
 vi.mock("@/hooks/use-server-action", () => ({
   useServerAction: () => ({ pending: false, run: vi.fn() }),
@@ -29,6 +24,7 @@ afterEach(() => {
 });
 
 const MONTH = "2026-10";
+const ACTIONS: BudgetActions = { saveBudget: vi.fn(), copyMonth: vi.fn() };
 
 /** A screen per view, each saying which view it is, so the shown one can be told apart. */
 function overviewScreens(views: readonly BudgetView[]) {
@@ -142,6 +138,7 @@ describe("the views' keys", () => {
         view: "us",
         views: VIEWS,
         screens: budgetScreens(VIEWS),
+        actions: ACTIONS,
       }),
     );
 
@@ -162,6 +159,7 @@ describe("the views' keys", () => {
         view: "us",
         views: VIEWS,
         screens: budgetScreens(VIEWS),
+        actions: ACTIONS,
       }),
     );
 

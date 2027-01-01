@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { readAccounts, type CountriesRead } from "@/features/budget/loadScreens";
+import { readAccounts, type CountriesRead } from "@/features/budget/readScreens";
 import { addMonths } from "@/features/budget/months";
 import type { CategorySource } from "@/features/categorize/pastCategories";
 import { reportFrom } from "@/features/monitoring/report";

@@ -10,11 +10,6 @@ import type {
 } from "./budgetScreenData";
 import { type BudgetView, VIEWS, viewsFor } from "./screenParams";
 
-vi.mock("@/features/auth/requireSession", () => ({
-  requireSession: vi.fn(),
-  serverClient: vi.fn(),
-}));
-
 const action = vi.hoisted(() => ({ pending: false }));
 
 vi.mock("@/hooks/use-server-action", () => ({
@@ -82,6 +77,7 @@ function render(
       params: { month: "2026-10", view },
       views,
       screen,
+      actions: { saveBudget: vi.fn(), copyMonth: vi.fn() },
     }),
   );
 }

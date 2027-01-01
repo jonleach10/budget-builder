@@ -1,15 +1,10 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Dialog } from "@/components/ui/dialog";
 import { ChoosePaymentForm } from "./ChoosePayment";
 import type { PaymentsToChoose, PaymentToChoose } from "./choosePayments";
 import type { OpenPayments } from "./usePaymentsToChoose";
-
-vi.mock("@/features/auth/requireSession", () => ({
-  requireSession: vi.fn(),
-  serverClient: vi.fn(),
-}));
 
 function payment(id: string, minor: number, extra: Partial<PaymentToChoose> = {}): PaymentToChoose {
   const dollars = `$${(minor / 100).toFixed(2)}`;

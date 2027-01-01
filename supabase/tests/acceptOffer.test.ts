@@ -10,7 +10,7 @@ import { acceptGroupAction } from "@/features/review/actions";
 import {
   readReviewSource,
   readReviewSourceAround,
-} from "@/features/review/loadReviewInbox";
+} from "@/features/review/readInbox";
 import { buildReviewInbox } from "@/features/review/reviewInbox";
 import { inboxRuleOffer } from "@/features/review/ruleFromCorrection";
 import { ruleStore } from "@/features/rules/ruleStore";

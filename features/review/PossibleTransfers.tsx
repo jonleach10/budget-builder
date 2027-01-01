@@ -6,18 +6,19 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Notice, type NoticeMessage } from "@/components/ui/notice";
 import { AmountWithOriginal } from "@/features/budget/ScreenParts";
 import type { TransactionType } from "@/features/categorize/transactionType";
-import { editRowAction } from "@/features/transactions/actions";
+import { useRowEditActions } from "@/features/transactions/rowEditActions";
 import { EDIT_TYPE_OPTIONS } from "@/features/transactions/rowEdits";
 import type { ShownLine, ShownMatch } from "./shownLines";
 import { useServerAction } from "@/hooks/use-server-action";
 import type { ActionResult } from "@/lib/actionResult";
-import { confirmTransferAction } from "./actions";
 import { withLeaving } from "./optimisticInbox";
 
 /** Giving a row Transfer would keep it in the match, so it isn't offered here. */
 const TYPES_OUT_OF_A_MATCH = EDIT_TYPE_OPTIONS.filter(({ value }) => value !== "transfer");
 
 type Report = (result: ActionResult) => void;
+/** Marks the two rows the owner picked as one transfer. */
+export type ConfirmTransfer = (ids: string[]) => Promise<ActionResult>;
 
 function rowName(line: ShownLine): string {
   return `${line.title} from ${line.date}`;
@@ -80,6 +81,7 @@ function MatchRow({
 
 function MatchCard({
   match,
+  confirmTransfer,
   pending,
   run,
   report,
@@ -87,6 +89,7 @@ function MatchCard({
   leave,
 }: {
   match: ShownMatch;
+  confirmTransfer: ConfirmTransfer;
   pending: boolean;
   run: ReturnType<typeof useServerAction>["run"];
   report: Report;
@@ -94,6 +97,7 @@ function MatchCard({
   leaving: ReadonlySet<string>;
   leave: (ids: string[]) => void;
 }) {
+  const { editRow } = useRowEditActions();
   const [picked, setPicked] = useState<string[]>(match.picked);
   // A row that left the match can't stay picked.
   const shownPicked = picked.filter((id) => match.rows.some((line) => line.id === id));
@@ -124,7 +128,7 @@ function MatchCard({
           disabled={shownPicked.length !== 2 || pending}
           onClick={() =>
             run(
-              () => confirmTransferAction(shownPicked),
+              () => confirmTransfer(shownPicked),
               report,
               () => leave(shownPicked),
             )
@@ -142,7 +146,7 @@ function MatchCard({
             onToggle={() => toggle(line.id)}
             onType={(type) =>
               run(
-                () => editRowAction(line.id, { type }),
+                () => editRow(line.id, { type }),
                 report,
                 () => leave([line.id]),
               )
@@ -158,7 +162,13 @@ function MatchCard({
  * Rows that may be one transfer. Nothing here is stored until the owner marks
  * two rows, or gives a row a type, which takes it out of the match.
  */
-export function PossibleTransfers({ matches }: { matches: readonly ShownMatch[] }) {
+export function PossibleTransfers({
+  matches,
+  confirmTransfer,
+}: {
+  matches: readonly ShownMatch[];
+  confirmTransfer: ConfirmTransfer;
+}) {
   const [message, setMessage] = useState<NoticeMessage | null>(null);
   const { pending, run } = useServerAction();
   // Marked rows, and a row given a type, leave the match at once. They come
@@ -198,6 +208,7 @@ export function PossibleTransfers({ matches }: { matches: readonly ShownMatch[] 
         <MatchCard
           key={match.key}
           match={match}
+          confirmTransfer={confirmTransfer}
           pending={pending}
           run={run}
           report={report}

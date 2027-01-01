@@ -16,17 +16,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { glassField, NativeSelect } from "@/components/ui/native-select";
 import { FieldError } from "@/components/ui/notice";
-import {
-  addRuleFromInboxAction,
-  sortByRuleAction,
-} from "@/features/review/actions";
 import { ruleDialogView, valueHint } from "@/features/review/ruleDialogView";
 import type { InboxRuleOffer } from "@/features/review/ruleFromCorrection";
 import { RuleSortBox } from "@/features/review/RuleSortBox";
-import type { SortNotice } from "@/features/review/ruleSort";
+import type { SaveRuleResult, SortNotice } from "@/features/review/ruleSort";
 import { useSave } from "@/hooks/use-save";
+import type { ActionResult } from "@/lib/actionResult";
 import { cn } from "@/lib/utils";
-import { addRuleAction, editRuleAction } from "./actions";
 import {
   EMPTY_RULE_FORM,
   MATCH_OPTIONS,
@@ -41,6 +37,10 @@ const LABEL = "text-caption text-moon-mist";
 
 /** A rule offered in the Review inbox: filled in, with an outcome fixed by the accept. */
 export type InboxRule = {
+  /** Adds the rule, and sorts the rows in review it wins if asked. */
+  addRule: (form: RuleForm, sourceId: string, alsoSort: boolean) => Promise<SaveRuleResult>;
+  /** Sorts rows with a rule that was already stored. */
+  sortByRule: (ruleId: string, created: boolean) => Promise<SortNotice>;
   offer: InboxRuleOffer;
   onSaved: (notice: SortNotice) => void;
   onEditEarlier: (ruleId: string) => void;
@@ -48,7 +48,14 @@ export type InboxRule = {
 
 type Categories = readonly { id: string; name: string }[];
 
+/** What saving the dialog asks for. */
+export type RuleFormActions = {
+  addRule: (form: RuleForm) => Promise<ActionResult>;
+  editRule: (id: string, form: RuleForm) => Promise<ActionResult>;
+};
+
 type RuleEditorProps = {
+  actions: RuleFormActions;
   /** The rule being edited, or null when adding one. */
   rule: RuleItem | null;
   categories: Categories;
@@ -137,6 +144,7 @@ function Gives({ offer }: { offer: InboxRuleOffer }) {
 }
 
 function RuleEditor({
+  actions,
   rule,
   categories,
   onClose,
@@ -160,7 +168,7 @@ function RuleEditor({
     if (view?.kind === "exists" && view.sortLabel !== null) {
       const ruleId = view.ruleId;
       run(
-        async () => ({ ok: true as const, sorted: await sortByRuleAction(ruleId, false) }),
+        async () => ({ ok: true as const, sorted: await offered.sortByRule(ruleId, false) }),
         (result) => {
           if (result.ok) offered.onSaved(result.sorted);
           else setSaveError(result.message);
@@ -171,7 +179,7 @@ function RuleEditor({
     if (view?.kind !== "new") return;
     const sorts = alsoSort && view.sort !== null;
     run(
-      () => addRuleFromInboxAction(form, offered.offer.sourceId, sorts),
+      () => offered.addRule(form, offered.offer.sourceId, sorts),
       (result) => {
         if (result.ok) offered.onSaved(result.outcome);
         else setSaveError(result.message);
@@ -193,7 +201,7 @@ function RuleEditor({
     }
     run(
       () =>
-        rule === null ? addRuleAction(form) : editRuleAction(rule.id, form),
+        rule === null ? actions.addRule(form) : actions.editRule(rule.id, form),
       (result) => {
         if (result.ok) onClose();
         else setSaveError(result.message);
@@ -305,6 +313,7 @@ type RuleDialogProps = Omit<RuleEditorProps, "rule"> & {
 };
 
 export function RuleDialog({
+  actions,
   target,
   categories,
   onClose,
@@ -326,6 +335,7 @@ export function RuleDialog({
             // The form is state, so a different target needs a fresh editor:
             // Edit Earlier Rule swaps the inbox's offer for a stored rule.
             key={target === "new" ? (inbox === undefined ? "new" : "offer") : target.id}
+            actions={actions}
             rule={target === "new" ? null : target}
             categories={categories}
             onClose={onClose}

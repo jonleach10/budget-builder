@@ -17,9 +17,9 @@ import { AmountWithOriginal, InfoNotice } from "@/features/budget/ScreenParts";
 import { RowTripFields } from "@/features/transactions/RowTripFields";
 import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
 import { useSave } from "@/hooks/use-save";
-import { addRowsToTripAction } from "./bulkTripActions";
 import { addedText, addRowsTitle } from "./bulkTripTexts";
 import { bulkTripView, type BulkTripView } from "./bulkTripView";
+import type { AddRowsResult, RowInTrip } from "./bulkTrip";
 import type { RowTrip } from "./rowTrip";
 import { STILL_IN_BUDGET } from "./tripTexts";
 import type { OpenRowsForTrip } from "./useRowsForTrip";
@@ -66,7 +66,13 @@ function CountedTotal({ total }: { total: NonNullable<BulkTripView["total"]> }) 
   );
 }
 
+export type AddRowsToTrip = (
+  rows: readonly RowInTrip[],
+  trip: RowTrip,
+) => Promise<AddRowsResult>;
+
 type AddToTripProps = {
+  addRows: AddRowsToTrip;
   onClose: () => void;
   /** Called with what the page can say. */
   onAdded: (notice: string) => void;
@@ -74,6 +80,7 @@ type AddToTripProps = {
 
 export function AddToTripForm({
   open: { lines, read, error },
+  addRows,
   onClose,
   onAdded,
 }: AddToTripProps & { open: OpenRowsForTrip }) {
@@ -94,7 +101,7 @@ export function AddToTripForm({
     const category = trip.categories.find(({ id }) => id === chosen.tripCategoryId);
     setSaveError(null);
     run(
-      () => addRowsToTripAction(read.rows, chosen),
+      () => addRows(read.rows, chosen),
       (result) => {
         if (result.ok) onAdded(addedText(result, trip.name, category?.name));
         else setSaveError(result.message);

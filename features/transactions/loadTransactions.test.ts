@@ -14,7 +14,8 @@ import type { Countries } from "@/features/settings/countries";
 import { withShownAccounts } from "@/features/settings/shownCountries";
 import { recordingClient } from "@/lib/__fixtures__/recordingClient";
 import { inPositionOrder } from "@/lib/ordering";
-import { loadTransactionsScreen, monthRange } from "./loadTransactions";
+import { loadTransactionsScreen } from "./loadTransactions";
+import { monthRange } from "./readTransactions";
 import { buildTransactionsScreen } from "./transactionsScreenData";
 
 const session = vi.hoisted(() => ({ client: null as unknown }));
