@@ -63,6 +63,8 @@ flowchart TD
     lib -.->|types only| features
 ```
 
+The public demo in `demo/` is a second, small set of routes on the same features. It isn't online yet.
+
 The dotted arrows point the wrong way: A few shared parts still use a feature. Features also import each other. No automated check limits these imports yet, and [issue 101](https://github.com/jonleach10/budget-builder/issues/101) covers adding one.
 
 The [product definition](docs/product.md) says what the first version does and how every kind of row is counted. Two parts of Settings aren't built yet: Delete All Data and the dates of the last backup.
@@ -96,6 +98,7 @@ The rest, by topic:
 | Data | [A restore only adds rows, to an empty project](docs/adr/0017-a-restore-only-adds-to-an-empty-project.md), so it can't change a row that's already stored. |
 | Data | [Delete All Data will keep what the next import needs](docs/adr/0023-delete-all-data-keeps-what-an-import-needs.md), such as accounts and categories. Its database function runs as one step, and its button isn't built yet. |
 | Code | [Features by domain, with thin routes](docs/adr/0008-domain-features-thin-routes.md), so business logic can be tested without a page. |
+| Code | [The demo runs the app's own code on made-up rows in the browser](docs/adr/0025-the-demo-runs-the-real-code-on-tables-in-the-browser.md), so the two can't drift apart, and no database or login is behind it. |
 | Code | [Structure checks run inside the required check](docs/adr/0012-ci-gates-run-in-the-required-job.md), so a break blocks the merge. |
 | Code | [Size limits are lint rules](docs/adr/0013-size-limits-in-lint-with-recorded-offenders.md), and older breaks are on a list that only shrinks. |
 | Process | [AI agents run only in the owner's local sessions](docs/adr/0009-how-ai-agents-work-on-this-repo.md), with no bot, workflow or token on GitHub. |
