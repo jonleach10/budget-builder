@@ -9,11 +9,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import { AppSidebar, items } from "@/components/app-sidebar";
 import { Notice } from "@/components/ui/notice";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { ownersToday } from "@/features/savings/balanceInput";
 import type { DataSource } from "@/lib/dataSource";
+import { CrashCatcher } from "./CrashCatcher";
 import { DemoBar } from "./DemoBar";
 import { SCREENS } from "./settings";
 import { startDemo, type Demo } from "./startDemo";
@@ -30,6 +32,15 @@ export type RunningDemo = Demo & {
 const StartedDemo = createContext<RunningDemo | null>(null);
 
 type Start = { demo: RunningDemo; embedded: boolean } | "starting" | "stopped";
+
+const STOPPED = (
+  <Notice
+    message={{
+      tone: "error",
+      text: "The demo stopped working. Reload the page to start it again.",
+    }}
+  />
+);
 
 /** The demo with its screens told of each change. */
 function runningDemo(demo: Demo, stop: () => void): RunningDemo {
@@ -53,13 +64,14 @@ function runningDemo(demo: Demo, stop: () => void): RunningDemo {
  */
 export function DemoShell({ children }: { children: ReactNode }) {
   const [start, setStart] = useState<Start>("starting");
+  const path = usePathname();
 
   const stop = useCallback(() => setStart("stopped"), []);
 
   useEffect(() => {
     let isShown = true;
-    // Kept from the first address, because the links inside the demo leave it out.
-    const embedded = new URLSearchParams(window.location.search).has("embed");
+    // The address can say so too, but the links inside the demo leave that out, and a reload then asks again.
+    const embedded = window.self !== window.top || new URLSearchParams(window.location.search).has("embed");
     startDemo(ownersToday()).then(
       (demo) => isShown && setStart({ demo: runningDemo(demo, stop), embedded }),
       () => isShown && stop(),
@@ -85,16 +97,11 @@ export function DemoShell({ children }: { children: ReactNode }) {
             <span className="text-body-sm font-medium text-moon-mist">Budget Builder</span>
           </header>
           <main className="flex-1 overflow-auto p-8">
-            {start === "stopped" && (
-              <Notice
-                message={{
-                  tone: "error",
-                  text: "The demo stopped working. Reload the page to start it again.",
-                }}
-              />
-            )}
+            {start === "stopped" && STOPPED}
             {isReady && (
-              <StartedDemo value={start.demo}>{children}</StartedDemo>
+              <CrashCatcher key={path} instead={STOPPED}>
+                <StartedDemo value={start.demo}>{children}</StartedDemo>
+              </CrashCatcher>
             )}
           </main>
         </SidebarInset>
