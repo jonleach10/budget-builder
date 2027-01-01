@@ -229,8 +229,8 @@ export function ratesByDate(
 }
 
 /**
- * The rates saved from one date to another, a year and a month apart at most, so
- * they fit in one page. Rendering a screen never fetches one.
+ * The rates saved from one date to another, two years apart at most, so they fit
+ * in one page. Rendering a screen never fetches one.
  */
 async function readRates(
   client: SupabaseClient,
@@ -478,10 +478,33 @@ type OverviewReads = {
 };
 
 /**
- * The trend's rows hold the month's when the month is in the trend, so it isn't
- * read twice. Every read starts at once. The rates go back a year before the month,
+ * The saved rates Overview converts at. They go back a year before the month shown,
  * because a savings balance can be that old, and its date isn't known until the
- * same round trip is back.
+ * same round trip is back. They go on to the current month, for the balances at
+ * the trend's month-ends. A month before the trend has a request of its own beside
+ * the trend's, so neither can pass a page, however far back the month is.
+ */
+async function readOverviewRates(
+  client: SupabaseClient,
+  month: string,
+  current: string,
+): Promise<RatesByDate> {
+  const readAround = (first: string, last: string) =>
+    readRates(client, `${addMonths(first, -SAVINGS_RATE_MONTHS)}-01`, lastDayOf(last));
+
+  if (month >= addMonths(current, 1 - TREND_MONTHS)) {
+    return readAround(month < current ? month : current, month < current ? current : month);
+  }
+  const [forMonth, forTrend] = await Promise.all([
+    readAround(month, month),
+    readAround(current, current),
+  ]);
+  return { ...forMonth, ...forTrend };
+}
+
+/**
+ * The trend's rows hold the month's when the month is in the trend, so it isn't
+ * read twice. Every read starts at once.
  */
 async function readOverview(
   month: string,
@@ -497,7 +520,7 @@ async function readOverview(
       readOverviewAccounts(client),
       readCategories(client),
       readMonthAmounts(client, month),
-      settle(readRates(client, `${addMonths(month, -SAVINGS_RATE_MONTHS)}-01`, lastDayOf(month))),
+      settle(readOverviewRates(client, month, current)),
       readShownRowsInParts<FigureRow>(
         client,
         FIGURE_COLUMNS,

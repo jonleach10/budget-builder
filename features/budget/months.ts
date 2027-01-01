@@ -51,6 +51,11 @@ export function monthName(month: string): string {
   return `${nameOf(month)} ${month.slice(0, 4)}`;
 }
 
+/** Such as "December 1, 2025", for a sentence. */
+export function firstDayName(month: string): string {
+  return `${nameOf(month)} 1, ${month.slice(0, 4)}`;
+}
+
 export function shortMonthName(month: string): string {
   return nameOf(month).slice(0, 3);
 }

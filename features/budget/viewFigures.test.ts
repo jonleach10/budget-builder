@@ -310,8 +310,8 @@ describe("trendPoints", () => {
     const points = trendPoints(ledger, "us", "2026-10");
 
     expect(points.slice(-2)).toEqual([
-      { month: "2026-09", income: 900000, spending: 0 },
-      { month: "2026-10", income: 0, spending: 8000 },
+      { month: "2026-09", income: 900000, spending: 0, saved: 0 },
+      { month: "2026-10", income: 0, spending: 8000, saved: 0 },
     ]);
   });
 

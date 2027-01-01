@@ -15,6 +15,7 @@ const rowsOn = (accountId: string, moves: readonly Move[]): SavingsRow[] =>
     accountId,
     postedOn,
     amountMinor,
+    baseMinor: amountMinor,
     balanceMinor,
   }));
 

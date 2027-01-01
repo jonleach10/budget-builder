@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RatesByDate } from "@/features/fx/findRate";
-import type { SavingsData, SavingsRow } from "@/features/savings/balancesAt";
+import type { SavingsRow } from "@/features/savings/balancesAt";
+import type { NamedSavingsData } from "@/features/savings/savingsChart";
 import { unlinked } from "./__fixtures__/unlinked";
 import {
   buildOverviewScreen,
@@ -50,8 +51,13 @@ const LEDGER: LedgerRow[] = [
   }),
 ];
 
-const US_SAVINGS = { id: "acct-us", country: "US", currency: "USD" } as const;
-const GERMAN_SAVINGS = { id: "acct-de", country: "DE", currency: "EUR" } as const;
+const US_SAVINGS = { id: "acct-us", name: "Chase Savings", country: "US", currency: "USD" } as const;
+const GERMAN_SAVINGS = {
+  id: "acct-de",
+  name: "Commerzbank Savings",
+  country: "DE",
+  currency: "EUR",
+} as const;
 
 function savingsRow(
   postedOn: string,
@@ -59,11 +65,11 @@ function savingsRow(
   balanceMinor: number | null,
   accountId: string = US_SAVINGS.id,
 ): SavingsRow {
-  return { accountId, postedOn, amountMinor, balanceMinor };
+  return { accountId, postedOn, amountMinor, baseMinor: amountMinor, balanceMinor };
 }
 
 /** The US account's rows start in September. The bank gives no German balance. */
-const SAVINGS: SavingsData = {
+const SAVINGS: NamedSavingsData = {
   accounts: [GERMAN_SAVINGS, US_SAVINGS],
   rows: [
     savingsRow("2026-09-30", 312, 700312),
@@ -158,12 +164,36 @@ describe("buildOverviewScreen", () => {
 
   it("shows income, net saved and money saved", () => {
     // Net saved is 5,000.00 less spending of 450.00. That spending includes the
-    // uncategorized spending row, and leaves out the row with no type.
+    // uncategorized spending row, and leaves out the row with no type. Money saved
+    // is the 1,000.00 to brokerage, and October's 250.00 and 750.00 into savings.
     expect(ready("us")).toMatchObject({
       income: "$5,000.00",
       netSaved: "$4,550.00",
-      moneySaved: "$1,000.00",
+      moneySaved: "$2,000.00",
     });
+  });
+
+  it("draws the savings chart under the trend, for its months, with a note", () => {
+    const { trend, savingsTrend } = ready("us");
+
+    expect(savingsTrend?.note).toBe(
+      "Savings shows month-end balances from September 2026, the first month with one for every savings account. " +
+        "Brokerage shows money moved in since November 1, 2025, not market value.",
+    );
+    expect(savingsTrend?.layout.columns.map(({ name }) => name)).toEqual(
+      trend.columns.map(({ name }) => name),
+    );
+  });
+
+  it("has no savings chart with no savings account and no Saved row, and no Brokerage line with no Saved row", () => {
+    const none = { ...SAVINGS, accounts: [] };
+
+    expect(ready("germany", data({ savings: none })).savingsTrend).toBeNull();
+    // The one Saved row is on a US account.
+    expect(ready("germany").savingsTrend?.layout.series.map(({ key }) => key)).toEqual(["savings"]);
+    expect(ready("us", data({ savings: none })).savingsTrend?.layout.series.map(({ key }) => key)).toEqual([
+      "brokerage",
+    ]);
   });
 
   it("can show a negative net saved", () => {
@@ -294,7 +324,7 @@ describe("the savings balance", () => {
   };
 
   /** The tile for a month, seen in October 2026. */
-  function tile(view: BudgetView, month: string, savings: SavingsData = SAVINGS, rates = RATES) {
+  function tile(view: BudgetView, month: string, savings: NamedSavingsData = SAVINGS, rates = RATES) {
     const screen = build(view, data({ savings, rates }), month);
     if (screen.status !== "ready") throw new Error("Expected a ready screen.");
     return screen.savings;
@@ -366,7 +396,7 @@ describe("the savings balance", () => {
       savingsRow("2026-09-10", 1000, null, GERMAN_SAVINGS.id),
       savingsRow("2026-10-04", -20000, null, GERMAN_SAVINGS.id),
     ];
-    const entered: SavingsData = {
+    const entered: NamedSavingsData = {
       ...SAVINGS,
       rows: [...SAVINGS.rows, ...germanRows],
       entries: [entry("2026-10-01", 985000)],

@@ -7,6 +7,7 @@ type StoredSavingsRow = {
   account_id: string;
   posted_on: string;
   amount_minor: number;
+  base_amount_minor: number;
   balance_minor: number | null;
 };
 
@@ -16,7 +17,7 @@ type StoredSavingsRow = {
  * key it goes by, so the read fails if the key ever changes.
  */
 const COLUMNS =
-  "id, account_id, posted_on, amount_minor, balance_minor, " +
+  "id, account_id, posted_on, amount_minor, base_amount_minor, balance_minor, " +
   "account:accounts!transactions_user_id_account_id_fkey!inner(id)";
 
 /**
@@ -39,6 +40,7 @@ export async function readSavingsRows(client: SupabaseClient): Promise<SavingsRo
     accountId: row.account_id,
     postedOn: row.posted_on,
     amountMinor: row.amount_minor,
+    baseMinor: row.base_amount_minor,
     balanceMinor: row.balance_minor,
   }));
 }

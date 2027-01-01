@@ -8,6 +8,8 @@ export type SavingsRow = {
   accountId: string;
   postedOn: string;
   amountMinor: number;
+  /** The USD amount locked at import, which Combined adds up. */
+  baseMinor: number;
   /** The bank's running balance after the row, or null when it gave none. */
   balanceMinor: number | null;
 };

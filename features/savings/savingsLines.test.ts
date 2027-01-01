@@ -27,7 +27,7 @@ const row = (
   postedOn: string,
   amountMinor: number,
   balanceMinor: number | null = null,
-): SavingsRow => ({ accountId: id, postedOn, amountMinor, balanceMinor });
+): SavingsRow => ({ accountId: id, postedOn, amountMinor, baseMinor: amountMinor, balanceMinor });
 
 const entry = ({ id }: NamedSavingsAccount, on: string, amountMinor: number): SavingsEntry => ({
   id: `entry-${on}`,
