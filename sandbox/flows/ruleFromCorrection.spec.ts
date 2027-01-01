@@ -62,10 +62,16 @@ async function shortenRule(page: Page): Promise<number> {
   await expect(
     dialog.getByText("Shorten the text so later purchases match. Case doesn't matter."),
   ).toBeVisible();
-  await expect(dialog.getByText("No other rows in review match this rule.")).toBeVisible();
+  await expect(dialog.getByText("This rule wouldn't sort any other rows in review.")).toBeVisible();
   await expect(dialog.getByRole("checkbox")).toHaveCount(0);
 
+  // An error about the value goes as soon as the owner types another.
+  await value.fill("");
+  await dialog.getByRole("button", { name: "Save Rule" }).click();
+  await expect(dialog.getByText("Enter a value.")).toBeVisible();
   await value.fill("PARCELPOINT MKTPL");
+  await expect(dialog.getByText("Enter a value.")).toHaveCount(0);
+  await expect(value).toHaveAttribute("aria-invalid", "false");
   const box = dialog.getByRole("checkbox", { name: /^Also sort \d+ rows? in review$/ });
   await expect(box).toBeVisible();
   await expect(box).not.toBeChecked();

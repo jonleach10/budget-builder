@@ -258,7 +258,11 @@ function RuleEditor({
             value={form.value}
             aria-invalid={valueError !== null}
             aria-describedby={`${ids}-value-error${inbox === undefined ? "" : ` ${ids}-value-hint`}`}
-            onChange={(event) => setForm({ ...form, value: event.target.value })}
+            onChange={(event) => {
+              setForm({ ...form, value: event.target.value });
+              // The error was about the value before. Save Rule checks this one.
+              setValueError(null);
+            }}
           />
           {inbox !== undefined && (
             <p id={`${ids}-value-hint`} className="text-caption text-muted-foreground">

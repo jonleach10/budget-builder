@@ -1333,7 +1333,7 @@ These flows run as the second user, in this order, because each builds on the ac
 2. Reload.
 3. On a row, select a category and click Save Row.
 
-**Result**: each row shows its own bank facts and has its own Save Row. There's no Accept. After step 1, the row keeps its label and stays to be decided. After step 3, the row leaves the list and the rows-left count drops by one.
+**Result**: each row shows its own bank facts and has its own Save Row. There's no Accept. Each save says the row from that date was saved. After step 1, the row keeps its label and stays to be decided. After step 3, the row leaves the list and the rows-left count drops by one.
 
 ### REV-09 Mark possible transfers
 
@@ -1347,7 +1347,7 @@ These flows run as the second user, in this order, because each builds on the ac
 2. On a Card Payment match with three rows, it asks to select the two rows that belong together. Select two, then click Mark as Transfer.
 3. On another Card Payment match with three rows, use Set Type on one row and select Spending.
 
-**Result**: step 1 says "The rows are marked as a transfer." and the match leaves the tab. In step 2, Mark as Transfer stays unavailable until two rows are selected, and the row left over waits under Merchants. In step 3, that row leaves the match and the two left show as a pair, already selected. Nothing is stored for the pair until Mark as Transfer.
+**Result**: step 1 says "The rows are marked as a transfer." and the match leaves the tab. In step 2, Mark as Transfer stays unavailable until two rows are selected, and the row left over waits under Merchants. In step 3, a message says the row from that date was saved, it leaves the match, and the two left show as a pair, already selected. Nothing is stored for the pair until Mark as Transfer.
 
 ### REV-10 Possible duplicates
 
@@ -1357,11 +1357,11 @@ These flows run as the second user, in this order, because each builds on the ac
 - **Start**: `/review?section=duplicates`.
 - **Automated in**: `review.spec.ts`.
 
-1. On one row, click Hide Row.
+1. On one row, click Hide Row. Click Undo in the message, then click Hide Row on it again.
 2. On another row, click Dismiss.
 3. On Transactions, for that row's month, select Show Hidden.
 
-**Result**: each row leaves the tab, and a reload keeps them gone. In step 3, the hidden row shows, marked Hidden. The dismissed row stays in every total.
+**Result**: each row leaves the tab, a message says what was done with the row from that date, and a reload keeps them gone. Undo puts the hidden row back on the tab. Dismiss has no Undo, because only an import marks a row as a possible duplicate. In step 3, the hidden row shows, marked Hidden. The dismissed row stays in every total.
 
 ### REV-11 Move between tabs
 
@@ -1545,7 +1545,7 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 2. Leave Value empty and click Save Rule.
 3. Select Starts With in Match, type a value, select Spending in Type and a category, and click Save Rule.
 
-**Result**: step 2 says "Enter a value." and saves nothing. Step 3 closes the dialog and lists the rule last in Text Rules, with its type and category. Category shows only while Type is Spending.
+**Result**: step 2 says "Enter a value." and saves nothing. The error goes as soon as a value is typed. Step 3 closes the dialog and lists the rule last in Text Rules, with its type and category. Category shows only while Type is Spending.
 
 ### RUL-03 Edit a rule
 

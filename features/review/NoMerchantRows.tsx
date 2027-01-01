@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { glassField } from "@/components/ui/native-select";
-import { FieldError, Notice } from "@/components/ui/notice";
+import { FieldError, Notice, type NoticeMessage } from "@/components/ui/notice";
 import { useRowEditActions } from "@/features/transactions/rowEditActions";
 import { LABEL_LIMIT } from "@/features/transactions/rowEdits";
 import { useServerAction } from "@/hooks/use-server-action";
@@ -22,6 +22,7 @@ import {
   noMerchantForm,
   noticeForGone,
   refusedSave,
+  rowSavedNotice,
   showsUse,
   type NoMerchantForm,
   type RefusedSave,
@@ -30,6 +31,9 @@ import type { NoMerchantRow, ReviewInbox } from "./reviewInbox";
 
 const GHOST_PILL =
   "h-11 bg-frost-wash text-white shadow-hairline hover:bg-accent md:h-9";
+
+/** What came of a card's save: a message to show, or a refusal the card shows while it's there. */
+type SaveResult = { saved?: NoticeMessage; refused?: RefusedSave };
 
 function Fact({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -43,12 +47,12 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
 function NoMerchantCard({
   row,
   categories,
-  onRefused,
+  onResult,
 }: {
   row: NoMerchantRow;
   categories: ReviewInbox["categories"];
-  /** Called with a refused save, and with null as another one is sent. */
-  onRefused: (refused: RefusedSave | null) => void;
+  /** Called with what came of a save, and with null as another one is sent. */
+  onResult: (result: SaveResult | null) => void;
 }) {
   const { line, suggestion, redacted } = row;
   const [form, setForm] = useState<NoMerchantForm>(() => noMerchantForm(line));
@@ -67,13 +71,16 @@ function NoMerchantCard({
     event.preventDefault();
     if (edit === null) return;
     setSaveError(null);
-    onRefused(null);
+    onResult(null);
     run(
       () => editRow(line.id, edit),
       (result) => {
-        if (result.ok) return;
+        if (result.ok) {
+          onResult({ saved: rowSavedNotice(line) });
+          return;
+        }
         setSaveError(result.message);
-        onRefused(refusedSave(line, result.message));
+        onResult({ refused: refusedSave(line, result.message) });
       },
       () => leave(leavesReview(edit)),
     );
@@ -166,11 +173,11 @@ export function NoMerchantRows({
   categories: ReviewInbox["categories"];
 }) {
   // Kept here, because a refresh can take the card away with its own message.
-  const [refused, setRefused] = useState<RefusedSave | null>(null);
+  const [result, setResult] = useState<SaveResult | null>(null);
 
   return (
     <div className="flex flex-col gap-4">
-      <Notice message={noticeForGone(refused, rows)} />
+      <Notice message={result?.saved ?? noticeForGone(result?.refused ?? null, rows)} />
       {rows.length === 0 ? (
         <p className="rounded-2xl bg-card px-6 py-12 text-center text-body-sm text-moon-mist shadow-glass">
           No rows here.
@@ -186,7 +193,7 @@ export function NoMerchantRows({
           key={row.line.id}
           row={row}
           categories={categories}
-          onRefused={setRefused}
+          onResult={setResult}
         />
       ))}
     </div>

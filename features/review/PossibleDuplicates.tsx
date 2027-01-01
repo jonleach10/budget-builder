@@ -2,6 +2,7 @@
 
 import { useOptimistic, useState } from "react";
 import { OutlineButton } from "@/components/ui/action-buttons";
+import { Button } from "@/components/ui/button";
 import { Notice, type NoticeMessage } from "@/components/ui/notice";
 import { AmountWithOriginal } from "@/features/budget/ScreenParts";
 import { useRowEditActions } from "@/features/transactions/rowEditActions";
@@ -15,6 +16,15 @@ type Decide = (line: ShownLine, edit: RowEdit) => void;
 
 const DISMISS: RowEdit = { possibleDuplicate: false };
 const HIDE: RowEdit = { hidden: true };
+
+/** A message, and the row it hid, which Undo brings back while the message shows. */
+type DecidedNotice = NoticeMessage & { hidden?: ShownLine };
+
+function decidedNotice(line: ShownLine, edit: RowEdit): DecidedNotice {
+  return edit.hidden
+    ? { tone: "done", text: `The row from ${line.date} was hidden.`, hidden: line }
+    : { tone: "done", text: `The row from ${line.date} was kept.` };
+}
 
 function rowName(line: ShownLine): string {
   return `${line.title} from ${line.date}`;
@@ -147,7 +157,7 @@ function DuplicateList({
  * hidden, so Dismiss keeps it and Hide Row takes it out.
  */
 export function PossibleDuplicates({ rows }: { rows: readonly ShownLine[] }) {
-  const [message, setMessage] = useState<NoticeMessage | null>(null);
+  const [message, setMessage] = useState<DecidedNotice | null>(null);
   const { pending, run } = useServerAction();
   const { editRow } = useRowEditActions();
   // Dismiss and Hide Row both take the row out of this list. It goes at once,
@@ -162,12 +172,25 @@ export function PossibleDuplicates({ rows }: { rows: readonly ShownLine[] }) {
     setMessage(null);
     run(
       () => editRow(line.id, edit),
-      (result) => {
-        if (!result.ok) setMessage({ tone: "error", text: result.message });
-      },
+      (result) =>
+        setMessage(result.ok ? decidedNotice(line, edit) : { tone: "error", text: result.message }),
       () => leave([line.id]),
     );
   }
+
+  function undoHide(line: ShownLine) {
+    run(
+      () => editRow(line.id, { hidden: false }),
+      (result) =>
+        setMessage(
+          result.ok
+            ? { tone: "done", text: `The row from ${line.date} is no longer hidden.` }
+            : { tone: "error", text: result.message },
+        ),
+    );
+  }
+
+  const hidden = message?.hidden;
 
   return (
     <div className="flex flex-col gap-4">
@@ -175,7 +198,21 @@ export function PossibleDuplicates({ rows }: { rows: readonly ShownLine[] }) {
         These rows match another row in the same file. They stay in your totals
         until you hide one. A row can appear here and under Merchants.
       </p>
-      <Notice message={message} />
+      <Notice
+        message={message}
+        actions={
+          hidden && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-11 md:h-9"
+              disabled={pending}
+              onClick={() => undoHide(hidden)}>
+              Undo
+            </Button>
+          )
+        }
+      />
       <section
         aria-label="Possible duplicates"
         // Busy while a save that already shows is still on its way to the server.

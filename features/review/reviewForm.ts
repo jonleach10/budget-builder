@@ -34,10 +34,10 @@ export function acceptLabel(count: number): string {
 }
 
 /**
- * What the notice says after Save Row in the inbox. It takes the place of any
- * earlier notice, so a count from an earlier Accept can't read as this save's.
+ * What the notice says after Save Row or Set Type in the inbox. It takes the place of
+ * any earlier notice, so a count from an earlier Accept can't read as this save's.
  */
-export function rowSavedNotice(line: TransactionLine): {
+export function rowSavedNotice(line: Pick<TransactionLine, "date">): {
   tone: "done";
   text: string;
 } {
