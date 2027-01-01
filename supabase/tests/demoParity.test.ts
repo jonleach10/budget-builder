@@ -11,7 +11,6 @@ import {
   TABLE_NAMES,
   type MemoryTables,
   type Row,
-  type TableName,
 } from "@/features/demo/memoryTables";
 import { startTables } from "@/features/demo/startDemo";
 import { importStatements } from "@/features/import/importStatements";
@@ -19,7 +18,8 @@ import { readReviewInbox } from "@/features/review/readInbox";
 import { readTransactionsScreen } from "@/features/transactions/readTransactions";
 import type { DataSource } from "@/lib/dataSource";
 import { databaseClient } from "./databaseClient";
-import { createEmptyDatabase, OWNER } from "./harness";
+import { FILL_ORDER, fillFromDemo } from "./demoRows";
+import { createEmptyDatabase } from "./harness";
 
 /**
  * The demo answers the app's reads, and its import, from arrays. These tests give the same
@@ -28,35 +28,6 @@ import { createEmptyDatabase, OWNER } from "./harness";
 
 const TODAY = "2027-01-20";
 const MONTH = "2027-01";
-
-/** Filled in this order, because a row's foreign keys have to be there first. */
-const FILL_ORDER: readonly TableName[] = [
-  "settings",
-  "accounts",
-  "categories",
-  "rules",
-  "budget_amounts",
-  "fx_rates",
-  "savings_balances",
-  "transactions",
-  "transaction_parts",
-  "reimbursement_links",
-];
-
-/** As the database's admin, so the rows go in whole, with every check on them. */
-async function fill(db: PGlite, tables: MemoryTables): Promise<void> {
-  await db.query("insert into auth.users (id) values ($1)", [OWNER.id]);
-  for (const table of FILL_ORDER) {
-    const rows = tables.rows[table];
-    if (rows.length === 0) continue;
-    const columns = Object.keys(rows[0]).join(", ");
-    await db.query(
-      `insert into public.${table} (user_id, ${columns})
-       select $1, ${columns} from jsonb_populate_recordset(null::public.${table}, $2)`,
-      [OWNER.id, JSON.stringify(rows)],
-    );
-  }
-}
 
 const sourceOf = (client: Awaited<ReturnType<DataSource["connect"]>>): DataSource => ({
   connect: async () => client,
@@ -94,6 +65,7 @@ describe("the demo's tables", () => {
       "settings.backup_succeeded_at",
       "settings.base_currency",
       "transactions.created_at",
+      "trips.created_at",
     ]);
   });
 
@@ -136,7 +108,7 @@ describe("the demo's readers", { timeout: 60_000 }, () => {
   beforeAll(async () => {
     const tables = await startTables(TODAY);
     db = await createEmptyDatabase();
-    await fill(db, tables);
+    await fillFromDemo(db, tables);
     demo = sourceOf(memoryClient(tables));
     real = sourceOf(databaseClient(db));
   }, 60_000);
@@ -183,7 +155,7 @@ describe("the demo's import", { timeout: 60_000 }, () => {
     const started = await startTables(TODAY);
     const choices: MemoryTables = { ...emptyTables(), rows: { ...started.rows, transactions: [], fx_rates: [] } };
     const db = await createEmptyDatabase();
-    await fill(db, choices);
+    await fillFromDemo(db, choices);
     const run = (client: ReturnType<typeof memoryClient>, lastDay: string) =>
       importStatements({
         files: statementsUpTo(lastDay, TODAY).map(({ name, text }) => ({

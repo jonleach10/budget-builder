@@ -6,6 +6,7 @@ import { commitAs, OWNER, withMfa, type Session } from "./harness";
 const DATE_TYPE = 1082;
 
 type Reply = { data: unknown; error: unknown };
+type Row = Readonly<Record<string, unknown>>;
 
 /**
  * `name:table!foreign_key(columns)`: how the API is asked for the row a key points
@@ -91,6 +92,7 @@ export function databaseClient(
     let changes: Readonly<Record<string, unknown>> | null = null;
     let insert: Readonly<Record<string, unknown>> | null = null;
     let remove = false;
+    let upsert: { rows: readonly Row[]; onConflict: string; ignoreDuplicates?: boolean } | null = null;
     let single = false;
     const conditions: string[] = [];
     const joinedFilters: Record<string, string[]> = {};
@@ -125,6 +127,16 @@ export function databaseClient(
         return `insert into public.${table} (${Object.keys(insert).join(", ")})
           values (${placeholders(insert).join(", ")}) ${returning}`;
       }
+      if (upsert !== null) {
+        const named = Object.keys(upsert.rows[0]);
+        values.push(JSON.stringify(upsert.rows));
+        const change = upsert.ignoreDuplicates
+          ? "nothing"
+          : `update set ${named.map((column) => `${column} = excluded.${column}`).join(", ")}`;
+        return `insert into public.${table} (${named.join(", ")})
+          select ${named.join(", ")} from jsonb_populate_recordset(null::public.${table}, $${values.length})
+          on conflict (${upsert.onConflict}) do ${change} ${returning}`;
+      }
       if (remove) return `delete from public.${table} ${where} ${returning}`;
       if (changes === null) {
         const order = orders.length ? `order by ${orders.join(", ")}` : "";
@@ -145,6 +157,10 @@ export function databaseClient(
       },
       update(patch: Readonly<Record<string, unknown>>) {
         changes = patch;
+        return builder;
+      },
+      upsert(rows: readonly Row[], options: { onConflict: string; ignoreDuplicates?: boolean }) {
+        upsert = { rows, ...options };
         return builder;
       },
       insert(row: Readonly<Record<string, unknown>>) {

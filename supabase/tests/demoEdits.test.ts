@@ -1,0 +1,158 @@
+import type { PGlite } from "@electric-sql/pglite";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { copyMonth, saveBudget } from "@/features/budget/budgetChanges";
+import { budgetStore } from "@/features/budget/budgetStore";
+import { memoryClient } from "@/features/demo/memoryClient";
+import { TABLE_NAMES, type MemoryTables, type Row, type TableName } from "@/features/demo/memoryTables";
+import { startTables } from "@/features/demo/startDemo";
+import { reimbursementStore } from "@/features/reimbursements/reimbursementStore";
+import { saveReimbursement } from "@/features/reimbursements/saveReimbursement";
+import { removeSplit, saveSplit } from "@/features/splits/saveSplit";
+import { splitStore } from "@/features/splits/splitStore";
+import { editRow } from "@/features/transactions/rowEdits";
+import { rowEditStore } from "@/features/transactions/rowEditStore";
+import { bulkTripStore } from "@/features/trips/bulkTripStore";
+import { addRowsToTrip } from "@/features/trips/saveBulkTrip";
+import { fillFromDemo } from "./demoRows";
+import { databaseClient } from "./databaseClient";
+import { createEmptyDatabase } from "./harness";
+
+/**
+ * The demo's saves go through the app's own functions, and end in arrays instead of in
+ * Postgres. Each step here runs on both, and every table is compared after it, whether
+ * the step was saved or refused.
+ */
+
+const TODAY = "2027-01-20";
+
+let db: PGlite;
+let tables: MemoryTables;
+let demo: SupabaseClient;
+let real: SupabaseClient;
+
+beforeAll(async () => {
+  tables = await startTables(TODAY);
+  db = await createEmptyDatabase();
+  await fillFromDemo(db, tables);
+  demo = memoryClient(tables);
+  real = databaseClient(db);
+}, 60_000);
+afterAll(() => db.close());
+
+/** A part gets a new ID of its own with each save, so the rest of it is what's compared. */
+const comparable = (table: TableName, rows: readonly Row[]) =>
+  rows
+    .map((row) => JSON.stringify(table === "transaction_parts" ? { ...row, id: null } : row))
+    .sort();
+
+async function expectTheSame(step: string): Promise<void> {
+  for (const table of TABLE_NAMES) {
+    const held = tables.rows[table];
+    if (held.length === 0) {
+      const { rows } = await db.query(`select 1 from public.${table}`);
+      expect(rows, `${step}: ${table}`).toEqual([]);
+      continue;
+    }
+    const columns = Object.keys(held[0]);
+    const { rows } = await db.query<{ row: Row }>(`select to_jsonb(stored) as row from public.${table} as stored`);
+    const stored = rows.map(({ row }) => Object.fromEntries(columns.map((column) => [column, row[column]])));
+    expect(comparable(table, held), `${step}: ${table}`).toEqual(comparable(table, stored));
+  }
+}
+
+const ignore = () => {};
+
+function saves(client: SupabaseClient) {
+  const rows = rowEditStore(client, ignore);
+  const splits = splitStore(client, ignore);
+  return {
+    budget: (amounts: Record<string, string>, month = "2027-01") =>
+      saveBudget(budgetStore(client, ignore), { month, country: "US", amounts }),
+    copy: (from: string, month: string) => copyMonth(budgetStore(client, ignore), { from, month, country: "US" }),
+    edit: (...args: Parameters<typeof editRow> extends [unknown, ...infer Rest] ? Rest : never) =>
+      editRow(rows, ...args),
+    reimburse: (id: string, links: { paymentId: string; amountMinor: number; countedMinor: number }[]) =>
+      saveReimbursement({ rows, reimbursements: reimbursementStore(client, ignore) }, id, { links }),
+    split: async (id: string, amounts: readonly number[], isNew = true) => {
+      const stored = await splits.read(id);
+      const shown = isNew || typeof stored !== "object" ? null : stored.parts.map((part) => part.id);
+      return saveSplit(splits, id, {
+        shown,
+        parts: amounts.map((amountMinor, index) => ({
+          storedId: null,
+          amountMinor,
+          type: "personal",
+          categoryId: null,
+          name: `Part ${index + 1}`,
+        })) as never,
+      });
+    },
+    unsplit: async (id: string) => {
+      const stored = await splits.read(id);
+      return removeSplit(splits, id, typeof stored === "object" ? stored.parts.map((part) => part.id) : null);
+    },
+    toTrip: (ids: readonly string[], trip: { tripId: string; tripCategoryId: string | null }) =>
+      addRowsToTrip(bulkTripStore(client, ignore), ids.map((id) => ({ id, trip: null })), trip),
+  };
+}
+
+type Saves = ReturnType<typeof saves>;
+
+it("saves, and refuses, what the database does, step by step", { timeout: 60_000 }, async () => {
+  const idOf = (test: (row: Row) => boolean) => {
+    const row = tables.rows.transactions.find(test);
+    if (row === undefined) throw new Error("The sample data has no such row.");
+    return row.id as string;
+  };
+  const category = (name: string) => tables.rows.categories.find((row) => row.name === name)?.id as string;
+  const trip = tables.rows.trips[0].id as string;
+  const tripCategory = tables.rows.trip_categories[1].id as string;
+
+  const market = idOf((row) => row.description === "MAPLE STREET MARKET" && row.posted_on === maxDay("MAPLE STREET MARKET"));
+  const noodles = idOf((row) => row.description === "LUCKY FORK NOODLES");
+  const bakery = idOf((row) => row.currency === "EUR" && row.type === "spending");
+  const pay = idOf((row) => row.type === "income" && row.currency === "USD");
+  const paired = idOf((row) => row.transfer_pair_id !== null);
+  const unknown = idOf((row) => row.type === "spending" && row.category_id === null);
+  const minorOf = (id: string) => Number(tables.rows.transactions.find((row) => row.id === id)?.amount_minor);
+  function maxDay(text: string) {
+    return tables.rows.transactions
+      .filter((row) => row.description === text)
+      .map((row) => String(row.posted_on))
+      .sort()
+      .at(-1);
+  }
+
+  const steps: [name: string, saved: boolean, run: (save: Saves) => Promise<{ ok: boolean }>][] = [
+    ["a budget amount", true, (save) => save.budget({ [category("Dining")]: "275.50", [category("Gas")]: "" })],
+    ["a budget for a month without one", true, (save) => save.copy("2027-01", "2027-02")],
+    ["a bad budget amount", false, (save) => save.budget({ [category("Dining")]: "lots" })],
+    ["a label", true, (save) => save.edit(market, { label: "Party snacks" })],
+    ["a category", true, (save) => save.edit(unknown, { type: "spending", categoryId: category("Shopping") })],
+    ["no category again", true, (save) => save.edit(unknown, { categoryId: null })],
+    ["a hidden row", true, (save) => save.edit(noodles, { hidden: true })],
+    ["a split of a hidden row", false, (save) => save.split(noodles, [-100, minorOf(noodles) + 100])],
+    ["a row shown again", true, (save) => save.edit(noodles, { hidden: false })],
+    ["a pair broken by a new type", true, (save) => save.edit(paired, { type: "personal" })],
+    ["rows in a trip", true, (save) => save.toTrip([market, noodles], { tripId: trip, tripCategoryId: tripCategory })],
+    ["a row out of its trip", true, (save) => save.edit(noodles, { trip: null })],
+    ["a split", true, (save) => save.split(market, [-1_000, minorOf(market) + 1_000])],
+    ["a split changed", true, (save) => save.split(market, [-2_000, -500, minorOf(market) + 2_500], false)],
+    ["a split that doesn't add up", false, (save) => save.split(market, [-2_000, -1], false)],
+    ["a split gone", true, (save) => save.unsplit(market)],
+    ["money back in one currency", true, (save) => save.reimburse(pay, [{ paymentId: noodles, amountMinor: 1_000, countedMinor: 1_000 }])],
+    ["a split of a payment that was paid back", false, (save) => save.split(noodles, [-100, minorOf(noodles) + 100])],
+    ["more back than was paid", false, (save) => save.reimburse(pay, [{ paymentId: noodles, amountMinor: 90_000, countedMinor: 90_000 }])],
+    ["amounts that aren't worth the same", false, (save) => save.reimburse(pay, [{ paymentId: bakery, amountMinor: 100, countedMinor: 1_000 }])],
+    ["no payment any more", true, (save) => save.reimburse(pay, [])],
+    ["income again", true, (save) => save.edit(pay, { type: "income" })],
+  ];
+
+  for (const [name, saved, run] of steps) {
+    const result = await run(saves(demo));
+    expect(result, name).toEqual(await run(saves(real)));
+    expect(result.ok, `${name}: ${JSON.stringify(result)}`).toBe(saved);
+    await expectTheSame(name);
+  }
+});

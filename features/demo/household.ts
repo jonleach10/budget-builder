@@ -41,6 +41,16 @@ export const CATEGORIES = [
 
 type Category = (typeof CATEGORIES)[number];
 
+/** One trip with a plan, so a row's dialog has one to choose. */
+export const TRIP = {
+  name: "Lake Weekend",
+  categories: [
+    ["Lodging", 48_000],
+    ["Food", 20_000],
+    ["Activities", 12_000],
+  ],
+} as const;
+
 export const BUDGET: Readonly<Record<"US" | "DE", Partial<Record<Category, number>>>> = {
   US: {
     Housing: 195_000,
