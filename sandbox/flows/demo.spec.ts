@@ -49,6 +49,8 @@ function fileFor(address: string): string | undefined {
  * error, a script that the page's policy refuses included. `around` is the page at AROUND.
  */
 async function serveDemo(page: Page, around?: string): Promise<string[]> {
+  // The sample data goes by the month, so a day of its own keeps every count the same. No zone: it's noon where the browser is.
+  await page.clock.setFixedTime(new Date("2027-01-15T12:00:00"));
   const wrong: string[] = [];
   page.on("pageerror", (error) => wrong.push(error.message));
   page.on("console", (message) => message.type() === "error" && wrong.push(message.text()));
@@ -96,6 +98,8 @@ for (const width of WIDTHS) {
   test(`DEMO-05 a visitor sees the Overview on sample data, on ${width.name}`, async ({ page, context }) => {
     await page.setViewportSize(width.viewport);
     const wrong = await serveDemo(page);
+    // This one opens on the day it runs, as a visitor does.
+    await page.clock.setFixedTime(new Date());
 
     await page.goto(DEMO);
     await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
@@ -163,7 +167,33 @@ test("DEMO-05 in a frame of the site's page, a visitor can use the demo, and it 
   await expect(demo.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
   await expect(demo.getByRole("region", { name: "Month summary" })).toContainText("$4,205.00");
   await expect(demo.getByRole("link", { name: "Open Full Screen" })).toBeVisible();
+  // The address has lost its ?embed by now, and the demo still knows that it's in a frame.
+  await demo.locator("body").evaluate(() => window.location.reload());
+  await expect(demo.getByRole("region", { name: "Month summary" })).toContainText("$4,025.00");
+  await expect(demo.getByRole("link", { name: "Open Full Screen" })).toBeVisible();
   expect(page.url()).toBe(AROUND);
+  expect(wrong).toEqual([]);
+});
+
+test("DEMO-05 Back goes through a visitor's screens, months and views, one at a time", async ({ page }) => {
+  const wrong = await serveDemo(page);
+  await page.goto(DEMO);
+  const month = page.getByRole("link", { name: /^Previous month/ }).locator("xpath=following-sibling::span");
+  const germany = page.getByRole("link", { name: "Germany", exact: true });
+  await germany.click();
+  await page.getByRole("link", { name: /^Previous month/ }).click();
+  await expect(month).toHaveText("November 2026");
+  await openScreen(page, "Transactions");
+
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(month).toHaveText("November 2026");
+  await page.goBack();
+  await expect(month).toHaveText("December 2026");
+  await expect(germany).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(page.getByRole("link", { name: "US", exact: true })).toHaveAttribute("aria-current", "page");
+  expect(page.url()).toBe(DEMO);
   expect(wrong).toEqual([]);
 });
 

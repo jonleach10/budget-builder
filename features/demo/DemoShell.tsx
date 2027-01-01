@@ -70,8 +70,8 @@ export function DemoShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let isShown = true;
-    // Kept from the first address, because the links inside the demo leave it out.
-    const embedded = new URLSearchParams(window.location.search).has("embed");
+    // The address can say so too, but the links inside the demo leave that out, and a reload then asks again.
+    const embedded = window.self !== window.top || new URLSearchParams(window.location.search).has("embed");
     startDemo(ownersToday()).then(
       (demo) => isShown && setStart({ demo: runningDemo(demo, stop), embedded }),
       () => isShown && stop(),

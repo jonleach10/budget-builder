@@ -47,6 +47,11 @@ function saves(client: SupabaseClient) {
     }),
     edit: (...args: Parameters<typeof editRow> extends [unknown, ...infer Rest] ? Rest : never) =>
       editRow(rows, ...args),
+    /** What `edit` writes first when the screen says what it showed: nothing lands on a row that changed since. */
+    asShown: async (...args: Parameters<typeof rows.updateAsShown>) => {
+      const write = await rows.updateAsShown(...args);
+      return { ok: write === "done", write };
+    },
     reimburse: (id: string, links: { paymentId: string; amountMinor: number; countedMinor: number }[]) =>
       saveReimbursement({ rows, reimbursements: reimbursementStore(client, ignore) }, id, { links }),
     split: async (id: string, amounts: readonly number[], isNew = true) => {
@@ -113,6 +118,8 @@ it("saves, and refuses, what the database does, step by step", { timeout: 60_000
       .at(-1);
   }
 
+  const inReview = { type: "spending", categoryId: null, paired: false, tripId: null } as const;
+
   const steps: [name: string, saved: boolean, run: (save: Saves) => Promise<{ ok: boolean }>][] = [
     ["a budget amount", true, (save) => save.budget({ [category("Dining")]: "275.50", [category("Gas")]: "" })],
     ["a budget for a month without one", true, (save) => save.copy("2027-01", "2027-02")],
@@ -122,11 +129,18 @@ it("saves, and refuses, what the database does, step by step", { timeout: 60_000
     ["a label", true, (save) => save.edit(market, { label: "Party snacks" })],
     ["a category", true, (save) => save.edit(unknown, { type: "spending", categoryId: category("Shopping") })],
     ["no category again", true, (save) => save.edit(unknown, { categoryId: null })],
+    ["a category on the row as shown", true, (save) => save.edit(unknown, { categoryId: category("Shopping") }, inReview)],
+    ["a write on a row that has a category by now", false, (save) => save.asShown(unknown, { type: "spending", category_id: null, transfer_pair_id: null }, { note: "Late" })],
+    ["a category from a screen that is behind", true, (save) => save.edit(unknown, { categoryId: category("Health") }, inReview)],
+    ["back to review from the row as shown", true, (save) => save.edit(unknown, { categoryId: null }, { ...inReview, categoryId: category("Health") })],
     ["a hidden row", true, (save) => save.edit(noodles, { hidden: true })],
     ["a split of a hidden row", false, (save) => save.split(noodles, [-100, minorOf(noodles) + 100])],
     ["a row shown again", true, (save) => save.edit(noodles, { hidden: false })],
     ["a pair broken by a new type", true, (save) => save.edit(paired, { type: "personal" })],
     ["rows in a trip", true, (save) => save.toTrip([market, noodles], { tripId: trip, tripCategoryId: tripCategory })],
+    ["no trip category on the row as shown", true, (save) => save.edit(market, { trip: { tripId: trip, tripCategoryId: null } }, { ...inReview, categoryId: category("Groceries"), tripId: trip })],
+    ["a write on a row that is in a trip by now", false, (save) => save.asShown(noodles, { type: "spending", category_id: category("Dining"), transfer_pair_id: null, trip_id: null }, { note: "Late" })],
+    ["another trip from a screen that is behind", false, (save) => save.edit(noodles, { trip: { tripId: trip, tripCategoryId: null } }, { ...inReview, categoryId: category("Dining"), tripId: null })],
     ["a row out of its trip", true, (save) => save.edit(noodles, { trip: null })],
     ["a split", true, (save) => save.split(market, [-1_000, minorOf(market) + 1_000])],
     ["a split changed", true, (save) => save.split(market, [-2_000, -500, minorOf(market) + 2_500], false)],
