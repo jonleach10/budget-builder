@@ -212,7 +212,7 @@ describe("a country with nothing in one of the months", () => {
     expect(change).toMatchObject({
       amount: "-$74.65",
       lines: [],
-      leftOut: "No euro spending is counted in either month, so all of it is US spending.",
+      leftOut: "No Germany spending is counted in either month, so all of it is US spending.",
       hint: null,
     });
   });

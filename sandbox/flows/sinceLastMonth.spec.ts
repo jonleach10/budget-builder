@@ -189,7 +189,7 @@ for (const width of WIDTHS) {
       await expect(card).toContainText("-$74.65Spent is lower");
       await expect(linesOf(page)).toHaveCount(0);
       await expect(card).toContainText(
-        "No euro spending is counted in either month, so all of it is US spending.",
+        "No Germany spending is counted in either month, so all of it is US spending.",
       );
       await expectNoSidewaysScroll(page);
       await picture(page, shotName("ovr-08-us-alone", width));

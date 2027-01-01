@@ -158,7 +158,7 @@ function shownChange(now: MonthSpent, before: MonthSpent, months: Months): Shown
  */
 function leftOutText(now: MonthSpent, before: MonthSpent, { month, last }: Months): string | null {
   if (now.germany === null && before.germany === null) {
-    return "No euro spending is counted in either month, so all of it is US spending.";
+    return "No Germany spending is counted in either month, so all of it is US spending.";
   }
   if (now.us === null && before.us === null) return "No US spending is counted in either month.";
   if (now.us === null) return `No US spending is counted in ${nameOf(month)}.`;
