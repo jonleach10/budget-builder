@@ -81,6 +81,8 @@ jobs:
           # they're only downloaded first. A try on Azure ends after 3 minutes, and the next
           # uses Ubuntu's own servers, which are already on the machine's list, and keeps
           # what's there. The installation comes after, where no time limit can cut it off.
+          # This only replaces Azure's server. Some machines start with Ubuntu's copy at
+          # Amazon, and for those the second try uses the same server again.
           install_deps() { sudo env "PATH=$PATH" timeout --kill-after=10 "$1" npx playwright install-deps webkit; }
           echo 'APT::Get::Download-Only "true";' | sudo tee /etc/apt/apt.conf.d/99download-only
           install_deps 180 || {
