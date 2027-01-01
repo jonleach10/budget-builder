@@ -21,9 +21,11 @@ export const KNOWN_ON_SCREENS: Readonly<
  * way. These were checked by hand. An entry that's no longer found may stay.
  */
 export const KNOWN_UNDECIDED: Readonly<Partial<Record<ScreenName, readonly string[]>>> = {
-  // The percentages on the donut. donutLayout.ts has their contrast, slice by slice: 4.9 to 1 or more.
+  // The donut's text. donutLayout.ts has the contrast of the percentages, slice by slice: 4.9 to 1 or more.
+  // "Spending" and the total are in the hole, on the card itself, in colors that A11Y-02 measures.
   Accounts: ["imgNode"],
-  // All four are EmptyPanel. The grid behind it is a tint of 6%, and the text on it is the app's brightest two.
+  // All four are EmptyPanel, whose grid is a tint of 6%. On it are its title, its text and, on Recurring,
+  // a white link. On the lightest glass, with a line of the grid behind them, each is about 8 to 1 or more.
   Trips: ["bgGradient"],
   Recurring: ["bgGradient"],
   "Page Not Found": ["bgGradient"],
