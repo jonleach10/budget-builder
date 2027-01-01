@@ -272,12 +272,12 @@ _Avoid_: subscription (rent and insurance are on the list too), bill
 _In code_: `RecurringSeries`, `detectRecurring`, in `features/recurring/`.
 
 **Repeats**:
-Whether a recurring charge is Monthly or Yearly. Monthly takes three charges in a row, 25 to 35 days apart, and Yearly two, 350 to 380 days apart. Two charges in one month end the row, so a shop visited often is never Monthly. A Monthly charge carries on over one missed payment, a gap of 50 to 70 days, when three came in a row before it. Charges before a longer break aren't counted, so one that starts again after two missed payments is on the page from its third new charge. Any two charges about a year apart are Yearly, such as two hotel stays. One that comes every 28 days is Monthly. It counts 12 times a year, not 13, and its next expected date can be about a week late.
+Whether a recurring charge is Monthly or Yearly. Monthly takes three charges in a row, 25 to 35 days apart, and Yearly two, 350 to 380 days apart. Two charges in one month end the row, so a shop visited often is never Monthly. The exception is one late or missed payment after three in a row. The charge carries on when the late one comes up to 70 days after the last, and when the next one then follows soon after it, 50 days or more after the last usual one. With fewer than three before it, it starts over. Charges before a longer break aren't counted, so one that starts again after two missed payments is on the page from its third new charge. Any two charges about a year apart are Yearly, such as two hotel stays. One that comes every 28 days is Monthly. It counts 12 times a year, not 13, and its next expected date can be about a week late.
 _Avoid_: frequency, interval
 _In code_: `cadence`, with the values `monthly` and `yearly`.
 
 **Next expected date**:
-When the next charge should come. For a monthly one it's the middle day of its last three charges, about a month after the latest, and for a yearly one a year after it.
+When the next charge should come. For a monthly one it's the middle day of its last three charges, about a month after the latest, and for a yearly one a year after it. A late payment, 36 to 49 days after the last, was for the day it missed, so the next is expected a month after that day.
 _Avoid_: due date (Due is said of a purchase on a shop's bill)
 _In code_: `nextExpected`.
 

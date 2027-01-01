@@ -108,6 +108,19 @@ describe("a cadence", () => {
     ["the shortest gap that leaves", [30, 30, 50], 4],
     ["the longest gap that leaves", [30, 30, 70], 4],
     ["another one, after three more in a row", [30, 30, 61, 30, 30, 61], 7],
+    ["a payment 36 days after the last", [30, 30, 36], 4],
+    ["a payment 49 days after the last", [30, 30, 49], 4],
+    ["one 36 days after, and the next on its usual day", [30, 30, 36, 24], 5],
+    ["one 49 days after, and the next on its usual day", [30, 30, 49, 11], 5],
+    ["one 50 days after, and the next on its usual day", [30, 30, 50, 10], 5],
+    ["one the day before the next", [30, 30, 59, 1], 5],
+    // The last usual one and the next are three months apart, or a little less.
+    ["a missed payment and then a late one, and the next on its usual day", [30, 30, 66, 24], 5],
+    ["the longest gap, and the next on its usual day", [30, 30, 70, 20, 30], 6],
+    ["the shortest time from the last usual one to the next", [30, 30, 36, 14], 5],
+    ["a late payment that moved the usual day", [30, 30, 45, 30, 30], 6],
+    ["a late payment, for as long as the next ones come", [30, 30, 45, 15, 30, 30, 30], 8],
+    ["another late one, after three more in a row", [30, 30, 45, 15, 30, 30, 45, 15], 9],
   ])("carries on over %s", (_name, gaps, charges) => {
     const rows = apart(...gaps);
     // Every price differs, so the yearly cost shows which charges are in it.
@@ -122,8 +135,17 @@ describe("a cadence", () => {
     ["again after two more", [30, 30, 61, 30, 61]],
     ["for a charge that comes every two months", [61, 61, 61]],
     ["of two payments", [30, 30, 91]],
-    ["shorter than one missed payment leaves", [30, 30, 49]],
     ["longer than one missed payment leaves", [30, 30, 71]],
+    ["longer than that, with the next soon after", [30, 30, 71, 10]],
+    // With fewer than three in a row before it, it isn't known to be monthly yet.
+    ["of a late payment after two charges", [30, 45]],
+    ["of a late payment after two charges, and the next on its usual day", [30, 45, 15]],
+    ["of a second late payment soon after the first", [30, 30, 45, 15, 45]],
+    ["of a payment that came early", [30, 30, 15]],
+    ["of a late payment and two more in the next month", [30, 30, 45, 15, 12]],
+    ["of a late payment, when the next comes before two months are over", [30, 30, 36, 13]],
+    ["of a second charge in the month, after one that wasn't late", [30, 30, 35, 15]],
+    ["of a late payment and then a long break", [30, 30, 45, 200]],
   ])("ends at a break %s", (_name, gaps) => {
     expect(detect(apart(...gaps))).toEqual([]);
   });
@@ -323,6 +345,14 @@ describe("the next expected date", () => {
     ["the last day of a longer month", ["2026-12-31", "2027-01-31", "2027-02-28"], "2027-03-31"],
     ["the same month's, after a charge that slipped over its start", ["2026-12-30", "2027-01-30", "2027-03-02"], "2027-03-30"],
     ["the usual day, after one that came a day late", ["2026-11-15", "2026-12-15", "2027-01-16"], "2027-02-15"],
+    // 36 and 49 days after 16 December. Both were for 16 January.
+    ["the usual day, after a payment 5 days late", ["2026-10-16", "2026-11-16", "2026-12-16", "2027-01-21"], "2027-02-16"],
+    ["the usual day, after a payment 18 days late", ["2026-10-16", "2026-11-16", "2026-12-16", "2027-02-03"], "2027-02-16"],
+    // From 50 days on it reads as February's, come early, so the date skips a month.
+    ["a month further on, after a payment 50 days after the last", ["2026-10-16", "2026-11-16", "2026-12-16", "2027-02-04"], "2027-03-16"],
+    // 62 days after, it was for 16 February, and January's was missed.
+    ["a month on, after a missed payment", ["2026-10-16", "2026-11-16", "2026-12-16", "2027-02-16"], "2027-03-16"],
+    ["the usual day, once a late payment is followed by one on time", ["2026-10-16", "2026-11-16", "2026-12-16", "2027-01-30", "2027-02-16"], "2027-03-16"],
     ["the middle day of the last three", ["2026-08-03", "2026-09-03", "2026-10-05", "2026-11-05"], "2026-12-05"],
     ["the usual day, after one taken on the last day of the month before", ["2026-08-01", "2026-09-01", "2026-10-01", "2026-10-31"], "2026-12-01"],
     [
@@ -373,6 +403,22 @@ describe("the status", () => {
     const rows = [...monthly([1199, 1199, 1199]), reaching("2027-03-01", "acct-checking")];
 
     expect(only(rows, "2026-12-22").status).toBe("not-imported");
+  });
+
+  // The late one was for 16 January. Expected on 16 February, then on 16 March.
+  it.each([
+    ["2027-02-21", "expected", true],
+    ["2027-02-22", "missed", true],
+    ["2027-03-21", "missed", true],
+    ["2027-03-22", "stopped", false],
+  ])("after a late payment that was the last, with rows to %s, is %s", (covered, status, counted) => {
+    const late = charge("2027-02-03");
+
+    expect(only([...monthly([1199, 1199]), charge("2026-12-16"), late, reaching(covered)], covered)).toMatchObject({
+      status,
+      counted,
+      yearly: usd(14_388),
+    });
   });
 
   it("stays counted when nothing has been imported on any account for months", () => {

@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { allowAll, refuse } from "./databaseFaults.ts";
 import { holdNextSave, loseNextReply } from "./heldSaves.ts";
 import { addRows, choosePayments, monthsAgo, splitRow, sql, takeRowsOut, USER } from "./ownerRows.ts";
 import { expect, fillIn, test, type Locator, type Page } from "./test.ts";
@@ -334,7 +335,20 @@ test.describe("at desktop width", () => {
     await expect(dialog.getByLabel("Category of part 1, Musicbox Family")).toHaveValue(/.+/);
     await dialog.getByRole("button", { name: "Cancel" }).click();
 
+    // With only the trips missing, the bills still fill in their parts.
     await page.unroute(BILLS);
+    refuse("reading the trips");
+    try {
+      await splitButton(page).click();
+      await expect(dialog).toContainText(
+        /Filled in \d parts from earlier bills\. Check before you save\. Trips can't be loaded\. Every part gets the row's trip, if it has one\./,
+      );
+      await picture(page, "spl-13-no-trips");
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+    } finally {
+      allowAll();
+    }
+
     await page.route(BILLS, (route) => route.abort());
     await splitButton(page).click();
     await expect(dialog).toContainText(

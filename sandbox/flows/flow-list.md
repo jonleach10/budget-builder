@@ -43,8 +43,8 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-09, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
 | `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09 to TRP-11 |
-| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-11, EMPTY-01, CTY-06, RMB-02, SPL-01 |
-| `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10 |
+| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-12, EMPTY-01, CTY-06, RMB-02, SPL-01 |
+| `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10, TRP-12 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
 | `/recurring` | Recurring | NAV-01, NAV-03, REC-01 to REC-07, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05, TRP-09 to TRP-11, REC-06 |
@@ -1590,7 +1590,7 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 
 1. Scroll to the end of the screen.
 
-**Result**: Sorted Automatically is last, after Text Rules, and always open. It shows the current month's name, the share of its categorized Spending rows sorted automatically as a percentage, and "N of N rows so far". A bar splits the share into Rule, Past Category and Bank Type, and four keys give each part and Chosen by You a percentage. Last 12 Months lists the current month, tagged "so far", and the 11 before it, newest first, each with Sorted, its own bar, Rule, Past Category, Bank Type and Rows Counted. A month with no categorized Spending rows says "Nothing to count. No Spending rows have a category." and shows no percentage. The screen never says "history". On a phone, the keys are two by two, and the months are a list: each month with its row count and share, its bar, then its parts as text. Nothing scrolls sideways.
+**Result**: Sorted Automatically is last, after Text Rules, and always open. It shows the current month's name, the share of its categorized Spending rows sorted automatically as a percentage, and "N of N rows so far". Until one of the month's rows has a category, as on the first day of a month, it says "Nothing to count yet" instead, and the flow adds a row of today to see the share. A bar splits the share into Rule, Past Category and Bank Type, and four keys give each part and Chosen by You a percentage. Last 12 Months lists the current month, tagged "so far", and the 11 before it, newest first, each with Sorted, its own bar, Rule, Past Category, Bank Type and Rows Counted. A month with no categorized Spending rows says "Nothing to count. No Spending rows have a category." and shows no percentage. The screen never says "history". On a phone, the keys are two by two, and the months are a list: each month with its row count and share, its bar, then its parts as text. Nothing scrolls sideways.
 
 ## Settings
 
@@ -2651,12 +2651,12 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 - **Start**: `/transactions`, 41 months ago.
 - **Automated in**: `splitForm.spec.ts`, at desktop width.
 
-1. Hold the read of the earlier bills. Click Split... on the third bill, type Musicbox Family, and let the read through. Click Cancel.
-2. Lose that read. Click Split... again, fill in two parts by hand, and click Save Split.
+1. Hold the read of the earlier bills. Click Split... on the third bill, type Musicbox Family, and let the read through. Click Cancel. Refuse the read of the trips in the sandbox's database, click Split... again, then Cancel, and allow it again.
+2. Lose the read of the earlier bills. Click Split... again, fill in two parts by hand, and click Save Split.
 3. With the row not split again, fill in the form, lose the reply to Save Split, and click it again.
 4. With the row not split again, fill in the form. Split the row in the sandbox's database, as another tab would, and click Save Split twice.
 
-**Result**: in step 1 the form can be used while it says it's looking at earlier bills, and that every part gets the row's trip. What was typed stays and gets its category, and the other purchases are only offered. In step 2 the form says that earlier bills and trips can't be loaded, that the row can still be split by hand, and that every part gets the row's trip. The split is saved. In step 3 the form stays open and says the server can't be reached. The second click closes it, and the parts are the ones stored the first time. In step 4 the save is refused both times, because the split has changed since the form opened. The other tab's parts are untouched, and opening the form again shows them.
+**Result**: in step 1 the form can be used while it says it's looking at earlier bills, and that every part gets the row's trip. What was typed stays and gets its category, and the other purchases are only offered. With only the trips missing, the parts are filled in from earlier bills, and the form says that trips can't be loaded and that every part gets the row's trip. In step 2 the form says that earlier bills and trips can't be loaded, that the row can still be split by hand, and that every part gets the row's trip. The split is saved. In step 3 the form stays open and says the server can't be reached. The second click closes it, and the parts are the ones stored the first time. In step 4 the save is refused both times, because the split has changed since the form opened. The other tab's parts are untouched, and opening the form again shows them.
 
 ### SPL-14 A payment that was paid back
 
@@ -2832,8 +2832,24 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 3. Type part of one row's name in Search this month, then clear the search.
 4. Click Add to Trip... Select the second trip and its category Errands, and click Add to Trip. Look at the trips and at Budget again.
 5. On Transactions, select the $41.20 and the $52.00 row, and click Add to Trip... Take the $41.20 row out of its trip in the sandbox's database, as another tab would. Select the first trip and click Add to Trip. Look at the trips and at Budget again.
+6. With the keyboard, on Transactions, select the $52.00 row, and press Return on Add to Trip... Split the row in the sandbox's database, as another tab would. Select the second trip, click Add to Trip, then press Return on Cancel.
 
-**Result**: the split row's checkbox can't be used. In step 1 a bar at the foot of the screen says "1 row selected", and it goes both times. In step 2 it says "3 rows selected", and it's below the last row. In step 3 it says "1 row selected" while the search hides the other two, then 3 again. In step 4 the dialog lists the three rows, says that one is in the first trip now and that adding moves it, and counts $151.60. It can't be saved until a trip is selected. After it, Transactions says "3 rows added to Sample City Trip." and nothing is selected. In step 5 one row is added, and the notice says that the other wasn't, because its trip has changed. The trips spent $58.40 and $0.00 before step 1, $0.00 and $151.60 after step 4, and $52.00 and $58.40 after step 5. Budget shows $171.60 for the month each time. Nothing scrolls sideways.
+**Result**: the split row's checkbox can't be used. In step 1 a bar at the foot of the screen says "1 row selected", and it goes both times. In step 2 it says "3 rows selected", and it's below the last row. In step 3 it says "1 row selected" while the search hides the other two, then 3 again. In step 4 the dialog lists the three rows, says that one is in the first trip now and that adding moves it, and counts $151.60. It can't be saved until a trip is selected. After it, Transactions says "3 rows added to Sample City Trip.", the keyboard is on that message, and nothing is selected. In step 5 one row is added, and the notice says that the other wasn't, because its trip has changed. In step 6 the dialog says that the row is split, and adds nothing. After Cancel nothing is selected, and the keyboard goes on from the foot of the list. The trips spent $58.40 and $0.00 before step 1, $0.00 and $151.60 after step 4, and $52.00 and $58.40 after step 5. Budget shows $171.60 for the month each time. Nothing scrolls sideways.
+
+### TRP-12 A new trip whose reply was lost
+
+- **Session**: Fake owner, with a trip called Taken Trip.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `lostReplies.spec.ts`, at desktop width.
+
+1. Click New Trip, type Taken Trip and click Create Trip.
+2. Type another name, click Create Trip, and lose the reply after the trip is stored.
+3. Type Taken Trip and click Create Trip. Then type the name from step 2 in capitals, and click Create Trip.
+4. Open Trips, click New Trip, and type that name once more.
+
+**Result**: step 1 says "A trip with this name already exists." In step 2 the dialog says the server can't be reached. In step 3 Taken Trip is refused again, and the other name opens the trip made in step 2, which is stored once. Step 4 says again that the name exists.
 
 ## Recurring
 

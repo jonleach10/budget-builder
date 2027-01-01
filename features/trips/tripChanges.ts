@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { checkAmount } from "@/features/budget/amountInput";
 import { currencyFor } from "@/features/budget/budget";
 import { isStoredId } from "@/features/import/storedTransactions";
-import { checkName, duplicateName } from "@/features/settings/names";
+import { checkName, duplicateName, nameKey } from "@/features/settings/names";
 import type { ActionResult, WriteResult } from "@/lib/actionResult";
 import { inPositionOrder, nextPosition } from "@/lib/ordering";
+import type { TripRecord } from "./tripsList";
 import type { TripStore } from "./tripStore";
 
 type Failure = Extract<ActionResult, { ok: false }>;
@@ -64,17 +66,42 @@ const isText = (value: unknown): value is string => typeof value === "string";
 
 export type CreateTripResult = { ok: true; tripId: string } | Failure;
 
-export async function createTrip(store: TripStore, name: string): Promise<CreateTripResult> {
-  if (!isText(name)) return TRIP_NOT_SAVED;
+/** Another ID from this one, the same each time, so a try that's sent again finds its trip. */
+function secondId(id: string): string {
+  const hex = createHash("sha256").update(id).digest("hex");
+  return [hex.slice(0, 8), hex.slice(8, 12), `4${hex.slice(12, 15)}`, `8${hex.slice(15, 18)}`, hex.slice(18, 30)].join("-");
+}
+
+/**
+ * The form gives the new trip its ID, and the same one when it sends it again after a
+ * lost reply. So a trip with that ID is the one it made, and not another with its name.
+ * Once that one has been renamed, the name is asked for again and goes to a second trip.
+ */
+export async function createTrip(
+  store: TripStore,
+  id: string,
+  name: string,
+): Promise<CreateTripResult> {
+  if (!isStoredId(id) || !isText(name)) return TRIP_NOT_SAVED;
+  const ids = [id, secondId(id)];
+  const madeAmong = (trips: readonly TripRecord[]) =>
+    trips.find((trip) => ids.includes(trip.id) && nameKey(trip.name) === nameKey(name));
+
   const trips = await store.trips();
   if (trips === null) return TRIP_NOT_SAVED;
+  const made = madeAmong(trips);
+  if (made !== undefined) return { ok: true, tripId: made.id };
 
   const check = checkName(name, trips, { noun: TRIP });
   if (!check.ok) return check;
 
-  const added = await store.addTrip(check.name);
-  if (added === "duplicate") return failure(duplicateName(TRIP));
-  return added === "failed" ? TRIP_NOT_SAVED : { ok: true, tripId: added.id };
+  const tripId = trips.some((trip) => trip.id === id) ? ids[1] : id;
+  const added = await store.addTrip(tripId, check.name);
+  if (added === "done") return { ok: true, tripId };
+  if (added === "failed") return TRIP_NOT_SAVED;
+  // The first try can have been stored since the names were read.
+  const late = madeAmong((await store.trips()) ?? []);
+  return late === undefined ? failure(duplicateName(TRIP)) : { ok: true, tripId: late.id };
 }
 
 export async function renameTrip(

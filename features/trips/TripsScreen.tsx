@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plane } from "lucide-react";
 import { IntentLink } from "@/components/intent-link";
@@ -8,6 +8,7 @@ import { PageFrame } from "@/components/page-frame";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { EmptyPanel, InfoNotice, RemainingAmount } from "@/features/budget/ScreenParts";
+import { nameKey } from "@/features/settings/names";
 import { createTripAction } from "./actions";
 import { TripNameDialog } from "./TripDialogs";
 import type { TripsList } from "./tripsList";
@@ -140,13 +141,36 @@ function EmptyTrips({ onNew }: { onNew: () => void }) {
   );
 }
 
+/**
+ * Creates a trip under an ID made here. A name sent again after its reply was lost goes
+ * with the same ID, so the server gives the trip it made and doesn't call the name taken.
+ * Other names can be tried in between.
+ */
+function useCreateTrip() {
+  const ids = useRef(new Map<string, string>());
+  return {
+    create(name: string) {
+      const key = nameKey(name);
+      const id = ids.current.get(key) ?? crypto.randomUUID();
+      ids.current.set(key, id);
+      return createTripAction(id, name);
+    },
+    /** Once one is made and answered, every name is for a new trip again. */
+    done() {
+      ids.current.clear();
+    },
+  };
+}
+
 function ReadyTrips({ list: { subtitle, notice, trips } }: { list: TripsList }) {
   const router = useRouter();
+  const newTrip = useCreateTrip();
   const [isNaming, setIsNaming] = useState(false);
   const openNew = () => setIsNaming(true);
 
   /** An owner who went Back before the reply stays where they are. */
   function openTrip(id?: string) {
+    newTrip.done();
     setIsNaming(false);
     if (id !== undefined && window.location.pathname === TRIPS_PATH) router.push(tripHref(id));
   }
@@ -178,7 +202,7 @@ function ReadyTrips({ list: { subtitle, notice, trips } }: { list: TripsList }) 
           hint="Add trip categories and planned amounts after you create it."
           submitText="Create Trip"
           onClose={() => setIsNaming(false)}
-          send={createTripAction}
+          send={newTrip.create}
           onSaved={openTrip}
         />
       )}
