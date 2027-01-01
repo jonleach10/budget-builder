@@ -162,7 +162,7 @@ function cardRows(month: string, isNewest: boolean): CardRow[] {
 
 const sumOf = (rows: readonly { minor: number }[]) => rows.reduce((sum, { minor }) => sum + minor, 0);
 
-/** Pays off last month's card in full, so both sides of each payment match. */
+/** Pays off last month's card, all but what `undecidedCardRows` adds to it, so both sides of each payment match. */
 function cardPayment(month: string, firstMonth: string): number | null {
   return month === firstMonth ? null : -sumOf(cardRows(addMonths(month, -1), false));
 }
