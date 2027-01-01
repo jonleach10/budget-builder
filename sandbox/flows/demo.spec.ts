@@ -167,6 +167,25 @@ test("DEMO-05 in a frame of the site's page, a visitor can use the demo, and it 
   expect(wrong).toEqual([]);
 });
 
+test("DEMO-05 a screen that crashes says so, and the others still work", async ({ page }) => {
+  await serveDemo(page);
+  await page.goto(DEMO);
+  await expect(spent(page)).toBeVisible();
+  // Import makes its files as it's drawn, so this breaks that screen alone.
+  await page.evaluate(() => {
+    window.File = class {
+      constructor() {
+        throw new Error("Broken on purpose.");
+      }
+    } as unknown as typeof File;
+  });
+  await page.getByRole("link", { name: "Import", exact: true }).click();
+  await expect(page.getByText("The demo stopped working. Reload the page to start it again.")).toBeVisible();
+  await page.getByRole("link", { name: "Budget", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Budget" })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe(`${BASE_PATH}/budget`);
+});
+
 test("DEMO-05 each page refuses a script that isn't its own", async ({ page, blocked }) => {
   await serveDemo(page);
   const paths = ["", "/budget", "/transactions", "/review", "/import", "/404"];
