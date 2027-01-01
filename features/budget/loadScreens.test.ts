@@ -127,6 +127,7 @@ function before(tables: ScreenTables) {
                 amountMinor: Number(row.amount_minor),
                 balanceMinor: Number(row.balance_minor),
               })),
+            entries: [],
           },
         });
       }, ignoreReports),

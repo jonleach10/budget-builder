@@ -16,6 +16,8 @@ import { Label } from "@/components/ui/label";
 import { glassField } from "@/components/ui/native-select";
 import { FieldError, Notice, useNotice, type NoticeMessage } from "@/components/ui/notice";
 import { DataSection } from "@/features/data/DataSection";
+import { SavingsSection } from "@/features/savings/SavingsSection";
+import type { SavingsSectionData } from "@/features/savings/savingsLines";
 import { useServerAction } from "@/hooks/use-server-action";
 import { clearSent } from "@/lib/clearSent";
 import {
@@ -139,9 +141,11 @@ function BaseCurrencyCard({ countries }: { countries: Countries | null }) {
 /** The cards after the categories, shown even when the categories can't be read. */
 function OwnerCards({
   countries,
+  savings,
   show,
 }: {
   countries: Countries | null;
+  savings: SavingsSectionData | null;
   show: (message: NoticeMessage | null) => void;
 }) {
   return (
@@ -153,6 +157,7 @@ function OwnerCards({
         />
       )}
       <BaseCurrencyCard countries={countries} />
+      <SavingsSection savings={savings} />
       <DataSection show={show} />
     </>
   );
@@ -160,9 +165,11 @@ function OwnerCards({
 
 export function SettingsScreen({
   categories,
+  savings,
   countries,
 }: {
   categories: readonly CategoryRow[] | null;
+  savings: SavingsSectionData | null;
   /** Null only before setup, which the layout sends the owner to first. */
   countries: Countries | null;
 }) {
@@ -181,7 +188,7 @@ export function SettingsScreen({
     return (
       <PageFrame title="Settings" subtitle={subtitle}>
         <Notice message={notice ?? NOT_LOADED} region={region} />
-        <OwnerCards countries={countries} show={setNotice} />
+        <OwnerCards countries={countries} savings={savings} show={setNotice} />
       </PageFrame>
     );
   }
@@ -217,7 +224,7 @@ export function SettingsScreen({
         </ListOrEmpty>
       </section>
 
-      <OwnerCards countries={countries} show={setNotice} />
+      <OwnerCards countries={countries} savings={savings} show={setNotice} />
     </PageFrame>
   );
 }

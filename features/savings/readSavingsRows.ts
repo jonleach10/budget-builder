@@ -1,5 +1,4 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { StatementFormat } from "@/features/import/types";
 import { readAllRows, type CountOption, type RowQuery } from "@/lib/readAllRows";
 import type { SavingsRow } from "./balancesAt";
 
@@ -11,9 +10,6 @@ type StoredSavingsRow = {
   balance_minor: number | null;
 };
 
-/** The one format whose statements carry a running balance. */
-const WITH_BALANCES: StatementFormat = "chase-bank";
-
 /**
  * Joining each row to its account lets the request pick the savings accounts by
  * itself, so it needn't wait for the accounts to be read. It names the foreign
@@ -24,21 +20,18 @@ const COLUMNS =
   "account:accounts!transactions_user_id_account_id_fkey!inner(id)";
 
 /**
- * The rows on savings accounts whose bank gives a balance, up to and on a date.
- * Hidden and split rows are among them, because the bank's balance counts them.
+ * Every row on the savings accounts, both banks'. Hidden and split rows are among
+ * them, because the money moved whatever the owner made of the row. So are rows
+ * after the month a screen shows, because a balance entered later is worked back
+ * through them, and the entries come in the same round trip.
  */
-export async function readSavingsRows(
-  client: SupabaseClient,
-  date: string,
-): Promise<SavingsRow[]> {
+export async function readSavingsRows(client: SupabaseClient): Promise<SavingsRow[]> {
   const rows = await readAllRows(
     (options: CountOption) =>
       client
         .from("transactions")
         .select(COLUMNS, options)
-        .eq("account.is_savings", true)
-        .eq("account.format", WITH_BALANCES)
-        .lte("posted_on", date) as unknown as RowQuery<StoredSavingsRow>,
+        .eq("account.is_savings", true) as unknown as RowQuery<StoredSavingsRow>,
     ["id"],
     { operation: "read-savings-rows" },
   );

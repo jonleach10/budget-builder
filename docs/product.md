@@ -36,7 +36,9 @@ Screens: Overview, Budget, Trips, Accounts, Transactions, Review Inbox, Import, 
 - Moves between our own accounts are transfers. Every card payment is excluded.
 - Personal purchases sit in one bucket and don't count against the budget.
 - Savings and brokerage contributions show as money saved.
-- The savings balance is the bank's own figure, from Chase's running balance at the end of the newest day with rows, and it carries that day's date. Commerzbank gives no balance, so a German savings account has none yet.
+- The savings balance is the bank's own figure, from Chase's running balance at the end of the newest day with rows, and it carries that day's date. Commerzbank gives no balance, so a German savings account's is worked out from one entered for a day, and the rows before or after it. Settings shows each account's balance and which of the two it comes from.
+- Combined converts a German savings balance at the newest saved rate on or before its date.
+- A missing Commerzbank statement can't be detected, so a balance worked out across it is off by the missing rows until a newer one is entered. The same goes for days that aren't imported yet: a balance entered after the newest row is worked back as if nothing moved in between, until the next import.
 - Income is tracked and shown with net saved, but not budgeted.
 - Refunds reduce their category in the month they post.
 - A reimbursement is money another person pays back. The part linked to a payment comes off that payment, in the payment's month. The part not linked counts as income in the month it posts.

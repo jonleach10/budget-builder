@@ -27,7 +27,7 @@ export type OverviewData = ViewData & {
   /** The rows of the 12 months the trend covers, whichever month is selected. */
   trendLedger: readonly LedgerRow[];
   hasTransactions: boolean;
-  /** Both countries' savings accounts, and their rows up to the end of the month. */
+  /** Both countries' savings accounts, with every row on them and every balance entered. */
   savings: SavingsData;
 };
 
@@ -130,7 +130,7 @@ export function buildOverviewScreen(
     incomeHint: leftOverHint(leftOverInView(data.ledger, view, month), money),
     netSaved: money(sumMinor([flows.income, -flows.spending])),
     moneySaved: money(flows.saved),
-    savings: buildSavingsTile({ month, view }, current, data.savings),
+    savings: buildSavingsTile({ month, view }, current, data.savings, data.rates),
     trend: layoutLineChart({
       columns: points.map((point) => ({
         name: monthName(point.month),

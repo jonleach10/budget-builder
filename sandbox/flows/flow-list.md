@@ -41,7 +41,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
-| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-05, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
+| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-06, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
 | `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09 to TRP-11 |
 | `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-12, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10, TRP-12 |
@@ -50,7 +50,7 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-11, SPL-08, SPL-12, TRP-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
-| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, OVR-05, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09 to LATE-11, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13, SPL-07 |
+| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, OVR-05, SET-01 to SET-10, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09 to LATE-11, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13, SPL-07 |
 | `/test-error` | Test Error, which no screen links to | ERR-03, ERR-05, ERR-09 |
 | Any other address | Page Not Found | NAV-02, ERR-09, SEC-01 |
 
@@ -352,6 +352,20 @@ A lost connection still says "The server can't be reached. Check your connection
 5. Open last month in Germany, then click Enter a balance in Settings.
 
 **Result**: in step 1 the tile shows the newest balance the bank gave Sandbox Savings, then the one at last month's end, each with its own date, such as "As of Oct 27". The year is added when it isn't this year. In step 2 the figure and its date change with the month. The second month back has no rows, so it shows the balance from the month before it, with that date. In step 3 the tile shows the US balance and says "US only, as of Oct 27. Germany has no balance yet.", with the link Enter a balance in Settings. Steps 4 and 5 show "No balance yet" and the same link, which opens Settings. Nothing scrolls sideways.
+
+### OVR-06 A savings balance that was entered
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: rows and entered balances on Sandbox Commerzbank Savings, put straight into the database and taken out again.
+- **Start**: `/`, in Germany, for last month. The account holds €9,850.00 at the end of the 10th, as the owner entered it, with one row before that day in the month and two after. One of the two is hidden.
+- **Automated in**: `savingsEntries.spec.ts`.
+
+1. Read Savings Balance.
+2. Click Previous month.
+3. Open last month in Combined.
+
+**Result**: step 1 shows €9,662.40, which is the entry and both rows after it, dated by the newer one. Step 2 shows €9,750.00, which is the entry less the row before it, dated by that month's own row. Step 3 shows $18,444.75, both accounts in USD, and says "US as of Oct 27, Germany as of Oct 20" with last month's dates. No view has the link to Settings. Nothing scrolls sideways.
 
 ## Budget
 
@@ -1656,6 +1670,20 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 
 **Result**: step 1 says "The app is older than its database, so no file was made. Update the app, then try the backup again." at the top, scrolled into view. Step 2 says "The app is newer than its database, so no file was made. Run the new migrations, then try the backup again." Neither downloads anything. Step 3 downloads the file, as in SET-06.
 
+### SET-10 Read the savings balances
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: the rows and entered balances of OVR-06, and the owner's countries, all put back.
+- **Start**: `/settings`, with nothing entered.
+- **Automated in**: `savingsEntries.spec.ts`.
+
+1. Look at Savings Balances, after Base Currency and before Data.
+2. Put the balances and rows of OVR-06 into the database, and an entry from five months earlier, then reload the page.
+3. Change to US Only, then open Settings again.
+
+**Result**: in step 1 the section says that Commerzbank files have no balance, so enter one for a date. Sandbox Savings, "Ending 4444 · USD", shows the bank's newest balance and "From the bank" with its date. Sandbox Commerzbank Savings, "Ending 5555 · EUR", says "No balance yet" and "Enter the balance from your banking app for any recent date." In step 2 it shows €9,662.40, "From your entry on Oct 10, plus 2 rows" with last month's date, and both entries under Balances You Entered, newest first. In step 3 only Sandbox Savings is listed, and nothing in the section names Germany, Commerzbank or euros. On a phone, the heading is above the card, and each entry's amount is under its date. Nothing scrolls sideways.
+
 ## Countries
 
 An owner budgets in the US alone or in the US and Germany, and chooses once, at first log in. US Only hides every trace of Germany and deletes nothing. The fake owner has chosen US and Germany, so every flow above runs as before.
@@ -1762,9 +1790,9 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 - **Start**: `/settings`.
 - **Automated in**: `countriesUsOnly.spec.ts`.
 
-1. Look at the subtitle, Countries and Base Currency.
+1. Look at the subtitle, Countries, Base Currency and Savings Balances.
 
-**Result**: the subtitle says "Categories group spending in the US budget." Countries shows US Only, "Chase accounts and one budget in USD.", and a Switch to US and Germany... button, the one place the screen names Germany. Base Currency says "Every budget and amount uses this currency." With US and Germany, Countries shows US and Germany and a Switch to US Only... button, and the subtitle and Base Currency read as in SET-05. On a phone, Settings opens from the menu at the top left, the switch button fills the Countries card's width, and nothing scrolls sideways.
+**Result**: the subtitle says "Categories group spending in the US budget." Countries shows US Only, "Chase accounts and one budget in USD.", and a Switch to US and Germany... button, the one place the screen names Germany. Base Currency says "Every budget and amount uses this currency." Savings Balances says "Chase files have a balance, so enter one only to correct it. The newer of the two is used, and yours if they're from the same day.", and lists Sandbox Savings alone. With US and Germany, Countries shows US and Germany and a Switch to US Only... button, and the subtitle and Base Currency read as in SET-05. On a phone, Settings opens from the menu at the top left, the switch button fills the Countries card's width, and nothing scrolls sideways.
 
 ### CTY-09 Switch countries in Settings
 
@@ -2766,7 +2794,7 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 - Review Inbox says "Nothing to review yet", with Go to Import.
 - Import shows the file picker, as for the owner.
 - Rules says "No Rules Yet", and Sorted Automatically says there's nothing to count yet.
-- Settings says "No categories yet.", shows US and Germany under Countries, shows USD, and still offers Back Up.
+- Settings says "No categories yet.", shows US and Germany under Countries, shows USD, says under Savings Balances "No accounts are marked as savings accounts, so there's no balance to show.", and still offers Back Up.
 
 ### EMPTY-02 A first budget
 
@@ -2893,5 +2921,5 @@ These go-live features aren't built yet. Each ticket adds its flows here when it
 | --- | --- | --- |
 | #64 | Last backup dates on Settings | When a backup was last tried, and when one last worked |
 | #66 | Delete All Data on Settings | Delete all with `DELETE` and a fresh code, a wrong code, and the empty screens after |
-| #94 | Savings Balances on Settings | Balances the owner enters, corrects and deletes, and the German balance on the Overview |
+| #94 | Changes to the balances on Settings | Entering, replacing, correcting and deleting a savings balance |
 | #95 | Savings and Brokerage on the Overview | The chart, and Money Saved with the month's change in savings |

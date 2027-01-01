@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Countries } from "@/features/settings/countries";
 import { recordingClient } from "@/lib/__fixtures__/recordingClient";
-import { linkedTables, storedRow, type StoredRow } from "./__fixtures__/linkedTables";
+import { linkedTables, storedEntry, storedRow, type StoredRow } from "./__fixtures__/linkedTables";
 import { loadOverviewViews } from "./loadScreens";
 import type { BudgetView } from "./screenParams";
 
@@ -42,8 +42,10 @@ const checking: StoredRow = {
 };
 const ROWS = [...october, november, checking];
 
-function readFrom(rows: readonly StoredRow[]) {
-  const recording = recordingClient(linkedTables(rows, []));
+type Entries = readonly ReturnType<typeof storedEntry>[];
+
+function readFrom(rows: readonly StoredRow[], entries: Entries = []) {
+  const recording = recordingClient(linkedTables(rows, [], entries));
   session.client = recording.client;
   return recording;
 }
@@ -53,8 +55,9 @@ async function tile(
   rows: readonly StoredRow[] = ROWS,
   view: BudgetView = "us",
   countries: Countries = "us-and-germany",
+  entries: Entries = [],
 ) {
-  readFrom(rows);
+  readFrom(rows, entries);
   const screen = (await loadOverviewViews(month, NOVEMBER, countries)).screens[view];
   if (screen?.status !== "ready") throw new Error("Expected a ready screen.");
   return screen.savings;
@@ -114,38 +117,107 @@ describe("the savings balance on Overview", () => {
   });
 });
 
-describe("the savings balance's read", () => {
+describe("a German balance from an entry", () => {
+  const germanRow = (id: string, postedOn: string, minor: number, extra: Partial<StoredRow> = {}) => ({
+    ...storedRow(id, { postedOn, minor, type: "transfer", account: "acct-de-empty", rate: "1.08" }),
+    ...extra,
+  });
+  const german = [
+    germanRow("early", "2026-09-10", 1000),
+    // Money that moved, whatever the owner made of the row.
+    germanRow("hidden", "2026-10-20", -20000, { hidden: true }),
+    germanRow("november", "2026-11-04", 5000),
+  ];
+  const entry = storedEntry("acct-de-empty", "2026-10-31", 965000);
+
+  it("follows the month, forward from the entry and back through later rows", async () => {
+    const rows = [...ROWS, ...german];
+
+    expect(await tile(NOVEMBER, rows, "germany", "us-and-germany", [entry])).toEqual(
+      held("€9,700.00", "Nov 4"),
+    );
+    expect(await tile(OCTOBER, rows, "germany", "us-and-germany", [entry])).toEqual(
+      held("€9,650.00", "Oct 31"),
+    );
+    // The hidden row's €200.00 was still there at the end of September.
+    expect(await tile("2026-09", rows, "germany", "us-and-germany", [entry])).toEqual(
+      held("€9,850.00", "Sep 10"),
+    );
+  });
+
+  it("adds to the US one in Combined, at the saved rate", async () => {
+    // €9,700.00 at 1.08 is $10,476.00.
+    expect(await tile(NOVEMBER, [...ROWS, ...german], "combined", "us-and-germany", [entry])).toEqual(
+      expect.objectContaining({
+        value: "$15,829.12",
+        hint: "US as of Nov 3, Germany as of Nov 4",
+      }),
+    );
+  });
+
+  it("is never sent to the browser with US Only", async () => {
+    readFrom([...ROWS, ...german], [entry]);
+    const { screens } = await loadOverviewViews(NOVEMBER, NOVEMBER, "us-only");
+
+    expect(Object.keys(screens)).toEqual(["us"]);
+    expect(JSON.stringify(screens)).not.toMatch(/German|Commerzbank|EUR|€|acct-|9,700|15,829/);
+  });
+});
+
+describe("the savings balance's reads", () => {
+  const savingsReads = (recording: ReturnType<typeof readFrom>) =>
+    recording.requests.filter(
+      ({ table, columns }) => table === "savings_balances" || columns.includes("balance_minor"),
+    );
+
   it.each([
-    ["the current month", NOVEMBER, "2026-11-30"],
-    ["a month outside the trend", "2024-02", "2024-02-29"],
-  ])("is one request, in the same round trip as the rest, for %s", async (_name, month, end) => {
-    const recording = readFrom(ROWS);
+    ["the current month", NOVEMBER],
+    ["a month outside the trend", "2024-02"],
+  ])("are the rows and the entries, in the same round trip as the rest, for %s", async (_name, month) => {
+    const recording = readFrom(ROWS, [storedEntry("acct-savings", "2026-10-31", 1)]);
 
     await loadOverviewViews(month, NOVEMBER, "us-and-germany");
 
-    const reads = recording.requests.filter(({ columns }) => columns.includes("balance_minor"));
-    expect(reads.map(({ table, wave, counted }) => [table, wave, counted])).toEqual([
-      ["transactions", 1, true],
-    ]);
     // Hidden rows aren't left out, and no bank text is asked for or named.
-    expect(reads[0].filters).toEqual([
-      "account.is_savings=eq.true",
-      "account.format=eq.chase-bank",
-      `posted_on=lte.${end}`,
+    expect(savingsReads(recording).map(({ table, columns, filters, wave, counted }) => ({
+      table, columns, filters, wave, counted,
+    }))).toEqual([
+      {
+        table: "transactions",
+        columns:
+          "id, account_id, posted_on, amount_minor, balance_minor, " +
+          "account:accounts!transactions_user_id_account_id_fkey!inner(id)",
+        filters: ["account.is_savings=eq.true"],
+        wave: 1,
+        counted: true,
+      },
+      {
+        table: "savings_balances",
+        columns: "id, account_id, balance_on, amount_minor",
+        filters: [],
+        wave: 1,
+        counted: true,
+      },
     ]);
-    expect(reads[0].columns).toBe(
-      "id, account_id, posted_on, amount_minor, balance_minor, " +
-        "account:accounts!transactions_user_id_account_id_fkey!inner(id)",
-    );
     expect(recording.serialRoundTrips()).toBe(1);
   });
 
-  it("reads only the savings account's rows, up to the month's end", async () => {
+  it("read only the savings accounts' rows, later months' too", async () => {
     const recording = readFrom(ROWS);
 
     await loadOverviewViews(OCTOBER, NOVEMBER);
 
-    const reads = recording.requests.filter(({ columns }) => columns.includes("balance_minor"));
-    expect(reads.map(({ rows }) => rows)).toEqual([october.length]);
+    expect(savingsReads(recording).map(({ rows }) => rows)).toEqual([october.length + 1, 0]);
+  });
+
+  it("read a year of saved rates, up to the month's end, in one request", async () => {
+    const recording = readFrom(ROWS);
+
+    await loadOverviewViews(OCTOBER, NOVEMBER);
+
+    const rates = recording.requests.filter(({ table }) => table === "fx_rates");
+    expect(rates.map(({ filters }) => filters.slice(2))).toEqual([
+      ["rate_date=gte.2025-10-01", "rate_date=lte.2026-10-31"],
+    ]);
   });
 });

@@ -308,9 +308,14 @@ _Avoid_: Net saved, savings
 _In code_: `moneySaved`, from rows with the `type` `saved`.
 
 **Savings balance**:
-What a savings account held at the end of a day. Overview shows it for the end of the month shown, or the newest one in the current month, dated by the day it's from. For a Chase account it's the bank's own running balance on the newest day with rows, hidden and split ones included. It counts every row, so reviewing or categorizing rows never changes it. Commerzbank's statements carry none, so a German account has no balance yet.
+What a savings account held at the end of a day. Overview shows it for the end of the month shown, or the newest one in the current month, and Settings shows today's, each dated by the newest day it knows of. It's the bank's own running balance on the newest day with rows, which Chase's files carry, or it's worked out from an entered balance. The newer of the two is used, and the entered one on the same day. It counts every row, hidden and split ones included, so reviewing or categorizing rows never changes it. There's none before the account's first row or entry, whichever is earlier. Combined adds both countries' in USD, the German one at the newest saved rate on or before its date.
 _Avoid_: Money saved, Net saved, savings (alone)
-_In code_: `balancesAt` in `features/savings/`, from accounts with `is_savings` and the `balance_minor` of their rows. `buildSavingsTile` gives Overview's text.
+_In code_: `balancesAt` in `features/savings/`, from accounts with `is_savings`, the `balance_minor` of their rows, and `savings_balances`. `buildSavingsTile` gives Overview's text, and `buildSavingsSection` Settings'.
+
+**Entered balance**:
+What the owner says a savings account held at the end of a day, with that day's rows already in it. There's one a day at most on each account. A later date is the entry plus the rows after it, and an earlier one is the entry less the rows since. With several, the closest to the date is used, and the newer when two are as close. It never changes a date the bank's own balance settles before it. Settings lists them under Balances You Entered.
+_Avoid_: opening balance, adjustment, manual balance
+_In code_: `SavingsEntry`, from the `savings_balances` table, where its day is `balance_on`.
 
 **One chain**:
 Said of a day whose rows, put in some order, each start at the balance the one before left. Stored rows don't keep the statement's order, so the day's balance is where the chain ends. When money went in and out again, the day ends where the day before did. A day that isn't one chain, or that has the same row twice, gives no balance, and the newest earlier day that does is used, with that day's date.

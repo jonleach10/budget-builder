@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { loadOverviewViews } from "@/features/budget/loadScreens";
 import { expectReports } from "@/features/monitoring/__fixtures__/expectReports";
 import { takeReports } from "@/features/monitoring/__fixtures__/reportsByRoute";
-import { readSavingsRows } from "@/features/savings/readSavingsRows";
+import { readSavings, readSavingsAccounts } from "@/features/savings/savingsStore";
 import { databaseClient } from "./databaseClient";
 import { createTestDatabase, insertTransaction, OTHER, OWNER, passwordOnly, type TestUser } from "./harness";
 
@@ -43,6 +43,11 @@ function insertRow(user: TestUser, account: string, { on, minor, balance, hidden
   });
 }
 
+/** The day, the amount and its currency, as SQL. */
+const insertEntry = (user: TestUser, account: string, balance: string) =>
+  `insert into public.savings_balances (user_id, account_id, balance_on, amount_minor, currency)
+    values ('${user.id}', '${account}', ${balance})`;
+
 let db: PGlite;
 
 beforeAll(async () => {
@@ -62,6 +67,8 @@ beforeAll(async () => {
       insertRow(OTHER, OTHERS_SAVINGS, { on: "2026-10-31", minor: 1, balance: 999999 }),
       // A checking account's rows carry a balance too.
       insertRow(OWNER, OWNER.accountId, { on: "2026-10-31", minor: -100, balance: 777777 }),
+      insertEntry(OWNER, GERMAN_SAVINGS, "'2026-10-01', 100000, 'EUR'"),
+      insertEntry(OTHER, OTHERS_SAVINGS, "'2026-10-31', 888888, 'USD'"),
     ].join(";\n"),
   );
 }, 60_000);
@@ -73,30 +80,54 @@ beforeEach(() => {
   takeReports();
 });
 
-async function tile(month: string, view: "us" | "germany" = "us") {
+async function tile(month: string, view: "us" | "germany" | "combined" = "us") {
   const screen = (await loadOverviewViews(month, "2026-11")).screens[view];
   if (screen?.status !== "ready") throw new Error("Expected a ready screen.");
   return screen.savings;
 }
 
-describe("the savings rows' read", () => {
-  it("gives the owner's Chase savings rows up to the date, hidden ones too, and no others", async () => {
-    const rows = await readSavingsRows(session.client, "2026-10-31");
+describe("the savings reads", () => {
+  it("give the owner's rows on savings accounts, hidden ones too, and no others", async () => {
+    const { rows } = await readSavings(session.client);
 
-    expect(rows).toHaveLength(4);
-    expect(new Set(rows.map(({ accountId }) => accountId))).toEqual(new Set([SAVINGS]));
+    expect(rows).toHaveLength(6);
+    expect(new Set(rows.map(({ accountId }) => accountId))).toEqual(
+      new Set([SAVINGS, GERMAN_SAVINGS]),
+    );
     expect(rows).toEqual(
       expect.arrayContaining([
         { accountId: SAVINGS, postedOn: "2026-09-30", amountMinor: 100, balanceMinor: 50000 },
         { accountId: SAVINGS, postedOn: "2026-10-31", amountMinor: -2000, balanceMinor: 58000 },
+        { accountId: GERMAN_SAVINGS, postedOn: "2026-10-15", amountMinor: 5000, balanceMinor: null },
       ]),
     );
   });
 
-  it("gives nothing to a session that hasn't passed MFA", async () => {
+  it("give the balances the owner entered, and no one else's", async () => {
+    const { entries } = await readSavings(session.client);
+
+    expect(entries).toEqual([
+      { id: expect.any(String), accountId: GERMAN_SAVINGS, on: "2026-10-01", amountMinor: 100000 },
+    ]);
+  });
+
+  it("give the savings accounts with what Settings calls them", async () => {
+    const accounts = await readSavingsAccounts(session.client);
+
+    expect(accounts).toHaveLength(2);
+    expect(accounts).toEqual(
+      expect.arrayContaining([
+        { id: SAVINGS, name: "Synthetic Savings", last_four: "4444", country: "US", currency: "USD" },
+        { id: GERMAN_SAVINGS, name: "Synthetic Savings", last_four: "4444", country: "DE", currency: "EUR" },
+      ]),
+    );
+  });
+
+  it("give nothing to a session that hasn't passed MFA", async () => {
     const client = databaseClient(db, passwordOnly(OWNER));
 
-    expect(await readSavingsRows(client, "2026-10-31")).toEqual([]);
+    expect(await readSavings(client)).toEqual({ rows: [], entries: [] });
+    expect(await readSavingsAccounts(client)).toEqual([]);
   });
 });
 
@@ -108,8 +139,20 @@ describe("the savings balance on Overview", () => {
     expectReports(takeReports().reported, []);
   });
 
-  it("is none before the first row, and none for a bank that gives no balance", async () => {
+  it("is none before the first row", async () => {
     expect((await tile("2026-08")).hasBalance).toBe(false);
-    expect((await tile("2026-10", "germany")).hasBalance).toBe(false);
+    expect((await tile("2026-08", "germany")).hasBalance).toBe(false);
+  });
+
+  it("comes from the entry for a bank that gives none, and adds up in Combined", async () => {
+    expect(await tile("2026-10", "germany")).toMatchObject({
+      value: "€1,050.00",
+      hint: "As of Oct 15",
+    });
+    // At 1.08, the one saved rate.
+    expect(await tile("2026-10", "combined")).toMatchObject({
+      value: "$1,717.12",
+      hint: "US as of Oct 31, Germany as of Oct 15",
+    });
   });
 });

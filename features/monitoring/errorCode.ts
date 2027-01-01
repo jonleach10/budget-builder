@@ -128,6 +128,7 @@ const DATABASE: Record<DatabaseOperation, boolean> = {
   "read-row": true,
   "read-rows-by-id": true,
   "read-rules": true,
+  "read-savings-balances": true,
   "read-savings-rows": true,
   "read-settings": true,
   "read-share-rows": true,
