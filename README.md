@@ -1,76 +1,176 @@
-## Getting Started
+# Budget Builder
 
-First, run the development server:
+Budget Builder is a budget for joint money held at two banks, in two countries and two currencies. It answers one question: How does this month's spending compare with the plan?
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Part of the money is in dollars at Chase, a US bank. The rest is in euros at Commerzbank, a German one. Each bank shows only its own accounts, and a credit card payment or a move between accounts looks like spending. Budget Builder reads both banks' statements, separates real spending from money that only moved, and compares it with a US budget, a Germany budget and a Combined view in dollars.
+
+- **Past months don't change when rates move.** Each euro transaction keeps the exchange rate it got at import.
+- **A change in spending is explained.** The Combined view shows how much came from spending more or less, and how much from the euro's rate.
+- **Unclear transactions wait for a decision.** They stay out of the budget until the owner, the app's only user, decides. A suggestion never applies itself.
+- **Full IBANs and card numbers aren't stored.** An IBAN is a European account number. Both are removed from the bank's text during import, and the owner's own accounts are identified by their last four digits.
+
+<!-- Demo link: when the demo is live, replace this whole line with: **[Try the demo](https://DEMO-ADDRESS)**, which runs on made-up rows. -->
+
+![The Overview in the US view, on sample data: the month's budget, spending and what remains, then income, savings and the start of a 12-month trend](docs/images/overview.png)
+
+Every row in the picture is made up. The app is built with Next.js, React, TypeScript, Tailwind CSS and Supabase, which provides the Postgres database and the login.
+
+## How it works
+
+The owner downloads a statement from each bank and imports it. A row is sorted on the way in if a saved rule, a matching transfer, an earlier choice for the same merchant or the bank's own type decides it. The rest go to the Review inbox.
+
+```mermaid
+flowchart TD
+    statement["Statement<br/>a CSV file from the bank"]
+    adapter["Adapter<br/>reads one bank's format"]
+    clean["Clean<br/>removes IBANs and card numbers, locks the exchange rate"]
+    categorize["Categorize<br/>gives each row a type and a category"]
+    review["Review inbox<br/>the owner decides"]
+    budget["Budget<br/>spending against the plan"]
+    overview["Overview<br/>US, Germany and Combined"]
+
+    statement --> adapter
+    adapter --> clean
+    clean --> categorize
+    categorize -->|decided| budget
+    categorize -->|unclear| review
+    review --> budget
+    budget --> overview
 ```
 
-## Local sandbox
+The two banks' files have little in common. Chase writes US dates and decimal points. Commerzbank writes the day first, uses decimal commas and has different columns. So each format has its own adapter, and a file that no adapter recognizes is refused.
 
-The sandbox runs the real app on a local Supabase with made-up rows, so a screen can be checked without touching real data. On a Mac it needs Colima and Docker (`brew install colima docker`), and `npx playwright install webkit` once.
+The code is grouped by what it does for the budget, such as `import`, `categorize` and `review`, not by technical type. An arrow means "imports from":
 
-Run it from a worktree that has no `.env.local`. The commands refuse to start if it has one, because that file points at the hosted project.
+```mermaid
+flowchart TD
+    app["app<br/>thin routes"]
+    features["features<br/>business logic and screens, by domain"]
+    components["components<br/>shared interface parts"]
+    hooks["hooks<br/>shared React hooks"]
+    lib["lib<br/>money, database reads and other utilities"]
 
-```bash
-npm run sandbox:start   # starts everything from cold, on http://127.0.0.1:3100
-npm run sandbox:flows   # resets the rows and runs the browser checks
-npm run sandbox:flows -- budget.spec.ts   # runs one spec file, after the sign-in step
-npm run sandbox:shot -- "/transactions?month=2026-10" --phone
-npm run sandbox:code -- owner   # copies the owner's current sign-in code, for signing in by hand
-npm run sandbox:restore # from a running sandbox: restores made-up rows as docs/restore.md says, then logs in
-npm run sandbox:down    # stops it and frees its memory
+    app --> features
+    app --> components
+    app --> hooks
+    features --> components
+    features --> hooks
+    features --> lib
+    components --> hooks
+    components --> lib
+    hooks --> lib
+    components -.->|exceptions| features
+    lib -.->|types only| features
 ```
 
-The default seed ends with a copy of its rows, and of the fake users' authenticators, inside the local database. `sandbox:flows` puts that copy back in about a second, and checks every table's row count and checksum against the seed's, instead of resetting the database and seeding again. It seeds afresh when there's no copy, when the copy was made on another day or by different seed, import or migration code, when the check fails, or with `--reseed`. Any reset, such as `sandbox:seed` or `sandbox:weird`, drops the copy.
+The public demo in `demo/` is a second, small set of routes on the same features. It isn't online yet.
 
-Rows come from `sandbox/generate.ts` and go through the real import. A fake owner signs in at the real login and MFA pages. A second fake user, `second-user@sandbox.invalid`, has its own MFA and owns no rows, so the owner's rows can be tried as someone else. A third, `setup-user@sandbox.invalid`, has only a password, so MFA setup can be tried. Nothing here changes hosted.
+The dotted arrows point the wrong way: A few shared parts still use a feature. Features also import each other. No automated check limits these imports yet, and [issue 101](https://github.com/jonleach10/budget-builder/issues/101) covers adding one.
 
-GitHub runs every sandbox flow on each pull request too, in development and production mode, on its own Linux machines ([ADR 0018](docs/adr/0018-browser-flows-run-on-github.md)). The flow files are split into shards, listed in `sandbox/shards.ts` with the number of tests each file has. A new flow file, or a test added or removed, needs its line there, or the check fails. To run one shard against a sandbox that's already serving, use `npm run sandbox:shard -- accounts development`, with `production` once `npm run sandbox:prod -- --reports` serves the build. When a flow fails on GitHub, the run keeps its screenshots for 3 days. Like the repo, they're public, and they show only made-up rows.
+The [product definition](docs/product.md) says what the first version does and how every kind of row is counted. Two parts of Settings aren't built yet: Delete All Data and the dates of the last backup.
 
-`sandbox:code` takes `owner`, `second-user`, `us-only-owner` or `new-owner`. It reads the key file that this worktree's last seed or flows run wrote, so run it from the worktree that seeded last: a seed from another worktree makes new keys, and the old file then gives a wrong code.
+## Decisions
 
-The sandbox never has a Sentry key, so a crash in it is reported nowhere, even if your shell has a key set. To see what a report holds, build with a made-up key whose address is a collector on this machine, on port 3101:
+Decisions that are hard to reverse have a short record with the reason, and many say what was rejected. With two minutes, read these four:
+
+- **[Lock the exchange rate on each row](docs/adr/0001-money-in-minor-units-rates-locked-on-the-row.md).** Money is whole cents plus a currency, never a floating-point number, and a row's rate can't be updated.
+- **[Throw away the bank's raw text](docs/adr/0003-discard-raw-bank-text-keep-a-fingerprint.md).** Only cleaned fields and a one-way fingerprint are kept. That protects the data, and it means the cleaning can't change once rows are stored.
+- **[Build error reports from an allowlist](docs/adr/0015-errors-go-to-sentry-from-an-allowlist.md).** A crash report is rebuilt from a short list of safe fields, because a list of things to remove misses what nobody thought of.
+- **[Count a browser test that didn't run as a failure](docs/adr/0018-browser-flows-run-on-github.md).** Playwright passes a skipped test, so each run on GitHub is checked against a list of the tests that should have run.
+
+The rest, by topic:
+
+| Topic | Decision |
+| --- | --- |
+| Budget | [Two country budgets share one set of categories](docs/adr/0002-two-country-budgets-shared-categories.md), and a row follows its account's country. |
+| Budget | [US Only hides Germany and never deletes it](docs/adr/0011-us-only-hides-germany-never-deletes.md), so switching back shows everything again. |
+| Budget | [Money paid back is linked to its payment](docs/adr/0019-money-paid-back-is-linked-to-its-payment.md), so a friend's half of a dinner comes off the dinner. |
+| Budget | [A split row keeps its parts in a table of their own](docs/adr/0020-a-split-row-keeps-its-parts-in-a-table.md), and the parts always add up to the bank's amount. |
+| Budget | [A trip is a label on rows](docs/adr/0021-a-trip-is-a-label-on-rows.md), so a row can't count in two trips and no budget changes. |
+| Budget | [Savings balances the owner enters have their own table](docs/adr/0022-entered-savings-balances-have-their-own-table.md), so no total counts one as money that moved. |
+| Budget | [Recurring charges are worked out on each load](docs/adr/0024-recurring-charges-are-worked-out-never-stored.md) and never stored, so the page is right after any edit. |
+| Import | [One adapter for each bank format](docs/adr/0004-statements-only-one-adapter-per-format.md), and an upload is stored whole or not at all. |
+| Import | [Euro and dollar rows never pair as a transfer](docs/adr/0005-eur-and-usd-rows-never-pair-as-transfers.md), because a check found no real pair to match. |
+| Import | [Rows with a removed number only get a suggestion](docs/adr/0010-redacted-merchant-key.md), because that number may have told two payees apart. |
+| Privacy | [One owner, with MFA and row-level security](docs/adr/0006-one-owner-supabase-mfa-row-level-security.md), so a stolen password alone can't reach the data through the API. |
+| Privacy | [No transaction data goes to AI services or analytics](docs/adr/0007-no-transaction-data-to-ai-or-analytics.md), and tests use made-up rows. |
+| Data | [The owner takes backups from Settings](docs/adr/0014-the-owner-takes-backups-from-settings.md), and everything is read twice to catch an edit made in between. |
+| Data | [A restore only adds rows, to an empty project](docs/adr/0017-a-restore-only-adds-to-an-empty-project.md), so it can't change a row that's already stored. |
+| Data | [Delete All Data will keep what the next import needs](docs/adr/0023-delete-all-data-keeps-what-an-import-needs.md), such as accounts and categories. Its database function runs as one step, and its button isn't built yet. |
+| Code | [Features by domain, with thin routes](docs/adr/0008-domain-features-thin-routes.md), so business logic can be tested without a page. |
+| Code | [The demo runs the app's own code on made-up rows in the browser](docs/adr/0025-the-demo-runs-the-real-code-on-tables-in-the-browser.md), so the two can't drift apart, and no database or login is behind it. |
+| Code | [Structure checks run inside the required check](docs/adr/0012-ci-gates-run-in-the-required-job.md), so a break blocks the merge. |
+| Code | [Size limits are lint rules](docs/adr/0013-size-limits-in-lint-with-recorded-offenders.md), and older breaks are on a list that only shrinks. |
+| Process | [AI agents run only in the owner's local sessions](docs/adr/0009-how-ai-agents-work-on-this-repo.md), with no bot, workflow or token on GitHub. |
+| Process | [Only `main` will deploy to Vercel](docs/adr/0016-hosted-on-vercel-main-only.md), with no preview sites. The app isn't online yet. |
+
+The [glossary](GLOSSARY.md) defines each term the screens use and gives its name in the code.
+
+## How it's built
+
+AI agents write most of this code, under rules the owner sets:
+
+- **The owner decides what merges.** An agent can open a pull request but never approve one. It merges only on the owner's word, which can be a label the owner put on the ticket before the work began.
+- **Changes that are hard to undo need the owner's go first.** They include database migrations, access policies, login and deleting data.
+- **Claims need proof.** A pull request shows its test results, and one that changes a screen shows a picture of it. When the owner has approved a ticket in advance, an agent merges its pull request only after every check passes, a review has run and every finding it verified is fixed. A finding the agent wants to decline waits for the owner.
+- **Agents build and test with made-up rows.** They look at screens only in a local copy of the app that holds no real data. One optional test runs the file parsers on real statements on the owner's computer, and it reports only counts. No GitHub workflow uses a secret.
+
+[CLAUDE.md](CLAUDE.md) has the full rules.
+
+Every pull request goes through these checks:
+
+- **Unit tests** cover the domain logic, such as money, exchange rates, rules and transfers.
+- **Access tests** run the real migrations on a Postgres database. They try each table while logged out, as another user, with a password but no MFA code, and as the owner. A table without these tests fails the run.
+- **Browser flows** use the real app in WebKit, the engine behind Safari, in development and production mode. They automate part of the [flow list](sandbox/flows/flow-list.md), which describes the app's user flows step by step.
+- **Type and structure checks** fail on type errors, new dead code, and new functions or files that are too long.
+- **A secret scan** reads the whole git history.
+
+For speed, a [benchmark](bench/README.md) times most of the app's pages before and after a performance change, on the same machine. It adds a delay to each database call, because a local database hides the cost of slow round trips.
+
+## Development
+
+Use the Node.js version in `.nvmrc`, then install the packages:
 
 ```bash
-npm run sandbox:prod -- --reports                                  # in one terminal, from a running sandbox
-npm run sandbox:flows -- --prod --reports errorReports.spec.ts     # in another
+npm ci
 ```
 
-What the collector got is at `http://127.0.0.1:3101/reports` until the server stops.
+### Run it on made-up rows
 
-Odd states come on request, and the normal seed never has them:
+The sandbox runs the whole app on your machine with its own database, and needs no account or key. On a Mac with [Homebrew](https://brew.sh), install what it needs once:
 
 ```bash
-npm run sandbox:weird -- leap-day zero-rate      # writes statements to sandbox/.weird to import by hand
-npm run sandbox:weird -- missing-rate            # reseeds, then changes stored rows the import can't
+brew install colima docker
+npx playwright install webkit
 ```
 
-Statements: `semicolon-purpose`, `leap-day`, `long-transfer-number`, `zero-rate`, `decomposed-unicode`, `empty-month`, `rows-today`. Stored rows: `missing-rate`, `half-failed-move`. `SANDBOX_WEIRD_DIR` changes where statements go.
+Then start it from a folder with no `.env.local`. It keeps running, so use a second terminal for the other commands:
 
-For the import flows: `seeded` writes the seed's own statements, which import as all skipped, and `fresh` writes new rows from last month, which import as new without asking the rates service.
+```bash
+npm run sandbox:start           # starts everything, on http://127.0.0.1:3100
+npm run sandbox:code -- owner   # copies a login code for the made-up owner
+npm run sandbox:flows           # resets the rows and runs the browser flows
+npm run sandbox:down            # stops it and frees its memory
+```
 
-### Launch check
+The made-up owner's email and password are in [sandbox/users.ts](sandbox/users.ts). [The sandbox guide](docs/sandbox.md) covers screenshots, production mode, unusual data and the launch check, where agents attack the app and a second agent has to reproduce each finding.
 
-Agents attack the whole app in the sandbox: features, bugs, security and performance. A second agent then has to reproduce each finding. It runs only when the owner asks Claude for it, one agent at a time, and it takes the sandbox for hours. From a clean worktree with the sandbox up (`npm run sandbox:up`) and no app server running:
+### Run it on your own Supabase project
 
-1. Run `npm run sandbox:guard`. It prints one line if this is the sandbox, its port is free, everything is committed, and no probe file (`launch-probe-*`) is left from an earlier run. It refuses otherwise.
-2. Start a new session of Claude in this worktree, and ask it to run the `launch-check` workflow with that line. The agents start in the session's folder, and stop if it's another one. A session that was open before can still hold an older version of the workflow. To run some of it only, name the parts, such as security. Ask for a dry run to try a small piece of each.
+Set up the project first, with [step 6 of the deploy steps](docs/deploy-steps.md#6-only-for-an-empty-supabase-project): It closes signups, creates the tables and adds your login. Then copy `.env.example` to `.env.local`, fill in the two Supabase values and leave the Sentry ones empty. `npm run dev` starts the app. The same page covers putting it online.
 
-The run stops early if a guard refuses, or if any row looks real. A part that stopped, or that couldn't do all its work, is reported as not finished, with the reason, never as a pass. If Claude isn't allowed to delete a probe file, the report lists it for you to delete before the next run. Claude writes the report outside this repo. Findings never go in an issue, a pull request or a commit.
+### Check a change
 
-## Backups
+```bash
+npm run lint
+npm run typecheck
+npm run test
+npm run gates   # lint again, then the dead-code check
+```
 
-Back Up on Settings downloads one zip. `npm run restore` loads it into a new, empty Supabase project. The steps are in [docs/restore.md](docs/restore.md). A backup holds real bank text, so it never goes in this repo, in a folder Claude works in, or in an issue or a pull request.
+### Backups
 
-History
-- January 20th, 2026 => 0.1: first working version
+Back Up on Settings downloads one zip, and `npm run restore` loads it into a new, empty Supabase project. The [restore steps](docs/restore.md) explain how. A backup holds real bank text, so never put one in this repo, an issue or a pull request.
 
 ## License
 
