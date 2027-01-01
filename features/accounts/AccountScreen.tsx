@@ -391,7 +391,7 @@ function SideLines({
 }
 
 /**
- * The donut sits beside the list on a desktop and above it on a phone, with the
+ * The donut sits beside the list where the card has room for both, or else above it, with the
  * Personal and needs-review lines under it. With no Spending, a plain line takes
  * the donut's place, and the list stays only when a category dropped to zero,
  * since it's then the only thing to show. With every row in review, a panel takes
@@ -405,7 +405,7 @@ function CategoryCard({ screen }: { screen: ReadyAccount }) {
     <>
       <section
         aria-labelledby="spending-by-category"
-        className="rounded-2xl bg-card px-4 pt-4 pb-2 shadow-glass md:px-6 md:pt-5 md:pb-4">
+        className="@container rounded-2xl bg-card px-4 pt-4 pb-2 shadow-glass md:px-6 md:pt-5 md:pb-4">
         <h2
           id="spending-by-category"
           className="text-body font-medium text-ice-highlight">
@@ -418,7 +418,7 @@ function CategoryCard({ screen }: { screen: ReadyAccount }) {
           className={cn(
             "mt-4 mb-2 md:mb-2",
             listed &&
-              "grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[296px_minmax(0,1fr)] md:items-start md:gap-8",
+              "grid grid-cols-[minmax(0,1fr)] gap-4 md:gap-8 @3xl:grid-cols-[296px_minmax(0,1fr)] @3xl:items-start",
           )}>
           <div className="flex flex-col gap-4 md:gap-6">
             {chart && <SpendingDonut chart={chart} />}
