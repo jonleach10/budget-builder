@@ -133,6 +133,7 @@ it("saves, and refuses, what the database does, step by step", { timeout: 60_000
   const pay = idOf((row) => row.type === "income" && row.currency === "USD");
   const income = idOf((row) => row.type === "income" && row.currency === "USD" && row.id !== pay);
   const paired = idOf((row) => row.transfer_pair_id !== null);
+  const rents = tables.rows.transactions.filter((row) => String(row.description).startsWith("CEDAR COURT")).slice(0, 2).map(({ id }) => id as string);
   const unknown = idOf((row) => row.type === "spending" && row.category_id === null);
   const minorOf = (id: string) => Number(tables.rows.transactions.find((row) => row.id === id)?.amount_minor);
   const rateOf = (id: string) => Number(tables.rows.transactions.find((row) => row.id === id)?.base_rate);
@@ -174,10 +175,14 @@ it("saves, and refuses, what the database does, step by step", { timeout: 60_000
     ["a reimbursement that is nowhere", false, (save) => save.call("set_reimbursement", { p_reimbursement_id: NOWHERE, p_links: [] })],
     ["a payment that is nowhere", false, (save) => save.call("set_reimbursement", { p_reimbursement_id: pay, p_links: [{ payment_id: NOWHERE, amount_minor: 1, counted_minor: 1 }] })],
     ["income as the payment", false, (save) => save.call("set_reimbursement", { p_reimbursement_id: pay, p_links: [{ payment_id: income, amount_minor: 1, counted_minor: 1 }] })],
+    ["more back in all than came in", false, (save) => save.call("set_reimbursement", { p_reimbursement_id: pay, p_links: rents.map((payment_id) => ({ payment_id, amount_minor: 195_000, counted_minor: 195_000 })) })],
     ["a split that is nowhere", false, (save) => save.call("set_split", { p_transaction_id: NOWHERE, p_parts: [] })],
     ["the split of a row without one", false, (save) => save.call("set_split", { p_transaction_id: market, p_parts: [] })],
     ["a split of income", false, (save) => save.call("set_split", { p_transaction_id: income, p_parts: [{ amount_minor: 1, type: "personal" }] })],
     ["a part that names half a trip", false, (save) => save.call("set_split", { p_transaction_id: market, p_parts: [{ amount_minor: -1, type: "personal", trip_id: trip }] })],
+    ["parts with a trip for one of them", true, (save) => save.call("set_split", { p_transaction_id: market, p_parts: [{ amount_minor: -1_000, type: "personal", trip_id: trip, trip_category_id: tripCategory }, { amount_minor: minorOf(market) + 1_000, type: "personal", trip_id: null, trip_category_id: null }] })],
+    ["new parts that leave the trip open", false, (save) => save.splitUnchecked(market, [-2_000, minorOf(market) + 2_000])],
+    ["that split gone", true, (save) => save.unsplit(market)],
     ["no payment any more", true, (save) => save.reimburse(pay, [])],
     ["income again", true, (save) => save.edit(pay, { type: "income" })],
   ];

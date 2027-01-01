@@ -1,5 +1,6 @@
 import { addDays } from "@/features/fx/dates";
 import { addMonths } from "@/features/budget/months";
+import { seededRandom } from "@/lib/seededRandom";
 import { MONTHS } from "./settings";
 import {
   chaseBankFile,
@@ -125,13 +126,7 @@ const TO_SAVINGS = 60_000;
 
 /** Seeded by the month and the shop, so the same month always has the same rows. */
 function randomFor(seed: string): () => number {
-  let state = [...seed].reduce((sum, letter) => Math.imul(sum ^ letter.charCodeAt(0), 16_777_619), 2_166_136_261);
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
-  };
+  return seededRandom([...seed].reduce((sum, letter) => Math.imul(sum ^ letter.charCodeAt(0), 16_777_619), 2_166_136_261));
 }
 
 const on = (month: string, day: number) => `${month}-${String(day).padStart(2, "0")}`;

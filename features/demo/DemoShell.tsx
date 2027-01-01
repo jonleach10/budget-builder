@@ -12,6 +12,7 @@ import {
 import { AppSidebar, items } from "@/components/app-sidebar";
 import { Notice } from "@/components/ui/notice";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { ownersToday } from "@/features/savings/balanceInput";
 import type { DataSource } from "@/lib/dataSource";
 import { DemoBar } from "./DemoBar";
 import { SCREENS } from "./settings";
@@ -46,13 +47,6 @@ function runningDemo(demo: Demo, stop: () => void): RunningDemo {
   };
 }
 
-/** The day where the visitor is, so nobody sees next month on the last evening of this one. */
-function visitorsDay(): string {
-  const now = new Date();
-  const [month, day] = [now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, "0"));
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
 /**
  * The demo around its screens. It starts the sample data once for the whole visit, so a
  * change lasts from screen to screen, and a reload starts over.
@@ -66,7 +60,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
     let isShown = true;
     // Kept from the first address, because the links inside the demo leave it out.
     const embedded = new URLSearchParams(window.location.search).has("embed");
-    startDemo(visitorsDay()).then(
+    startDemo(ownersToday()).then(
       (demo) => isShown && setStart({ demo: runningDemo(demo, stop), embedded }),
       () => isShown && stop(),
     );

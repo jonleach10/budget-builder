@@ -7,6 +7,7 @@ import {
   type CardRow,
   type GermanRow,
 } from "../features/demo/statements.ts";
+import { seededRandom } from "../lib/seededRandom.ts";
 import type { StatementFormat } from "@/features/import/types";
 
 /**
@@ -235,14 +236,7 @@ function monthsUpTo(today: string, monthCount: number): Month[] {
 
 /** Seeded by the month, so a month's rows don't change as the days go by. */
 function randomFor({ year, number }: Month): () => number {
-  let state = year * 100 + number;
-
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
-  };
+  return seededRandom(year * 100 + number);
 }
 
 function pick<T>(items: readonly T[], random: () => number): T {

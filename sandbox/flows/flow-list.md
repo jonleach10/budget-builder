@@ -3076,9 +3076,11 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 3. Go to Overview, then back to Transactions.
 4. Reload.
 5. On Transactions, split a row into two parts, then take the split away.
-6. On Rules, add a rule. On Settings, add a category.
+6. Edit a row with money in: select Reimbursement, choose a payment and save. Then select a row and add it to the trip Lake Weekend.
+7. Select Income in the Type filter.
+8. On Rules, add a rule. On Settings, add a category.
 
-**Result**: each change shows as it would in the app, and stays while moving between screens. In step 3 the Overview's budget has changed, and one row fewer needs review. Step 4 starts the demo over, without the changes. In step 5 the row shows its two parts, then needs review again. Settings has no Data section. Budget and Transactions also open by their own addresses, and fit a phone. In a month outside the sample data, Transactions says which months there are and links to the newest one.
+**Result**: each change shows as it would in the app, and stays while moving between screens. In step 3 the Overview's budget has changed, and one row fewer needs review. Step 4 starts the demo over, without the changes. In step 5 the row shows its two parts, then needs review again. In step 6 the payment says what was paid back. In step 7 the address stays in the demo's folder, as it does after a click on Germany or Combined. Settings has no Data section. Budget and Transactions also open by their own addresses, and fit a phone. In a month outside the sample data, Transactions says which months there are and links to the newest one.
 
 ### DEMO-03 Sample import and review in the demo
 
