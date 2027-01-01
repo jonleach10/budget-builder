@@ -17,7 +17,11 @@ const IN_STYLES = ["tailwindcss", "tailwindcss-animate", "tw-animate-css"];
 const KEPT = join(import.meta.dirname, "licenses");
 const NO_PACKAGE: readonly (readonly [name: string, file: string])[] = [
   ["Inter, Space Grotesk and JetBrains Mono (the fonts)", "fonts.txt"],
-  ["core-js (in Next's script for older browsers)", "core-js.txt"],
+  // Next's script for older browsers is one finished file, so it names none of the three in it.
+  ["core-js", "core-js.txt"],
+  ["object-assign", "object-assign.txt"],
+  ["whatwg-fetch", "whatwg-fetch.txt"],
+  ["Node.js (a part of its url module, in Next)", "node-url.txt"],
 ];
 
 const LINE = `\n\n${"-".repeat(80)}\n\n`;

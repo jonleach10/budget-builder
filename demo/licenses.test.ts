@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { licenseOf, licensesText, packagesIn } from "./licenses";
 
@@ -18,7 +19,7 @@ describe("the demo's licenses", () => {
       expect(section, section.slice(0, 80)).toMatch(/Copyright|©|APPENDIX/i);
     }
     const all = sections.join("\n");
-    for (const name of [...packagesIn(PAGES), "Inter, Space Grotesk and JetBrains Mono", "core-js"]) {
+    for (const name of [...packagesIn(PAGES), "Inter, Space Grotesk and JetBrains Mono", "core-js", "object-assign", "whatwg-fetch", "Node.js"]) {
       expect(all.split("\n").filter((line) => line.startsWith(name.replace("next/dist/compiled/", ""))).length, name).toBeGreaterThan(0);
     }
     const texts = sections.map((section) => section.trim().split("\n\n").slice(1).join("\n\n"));
@@ -28,5 +29,19 @@ describe("the demo's licenses", () => {
   it("stop the build for a package with no text", () => {
     expect(licenseOf("react-remove-scroll-bar")).toContain("Anton Korzunov");
     expect(() => licenseOf("next/dist")).toThrow("has no license text");
+  });
+
+  it("were looked up by hand for these, so look again when one of them changes", () => {
+    const next = JSON.parse(readFileSync("node_modules/next/package.json", "utf8"));
+    // What Next carries into a page: IN_NEXT, and what NO_PACKAGE says is in its files.
+    expect(next.version).toBe("16.5.3");
+
+    const styles = readFileSync("app/globals.css", "utf8");
+    const named = [...styles.matchAll(/^@(?:import|plugin) "([^"]+)"/gm)].map(([, name]) => name);
+    expect(named).toEqual(["tailwindcss", "tailwindcss-animate", "tw-animate-css"]);
+    expect(packagesIn(PAGES)).toEqual(expect.arrayContaining(named));
+
+    const layout = readFileSync("demo/app/layout.tsx", "utf8");
+    expect(layout).toContain('import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";');
   });
 });
