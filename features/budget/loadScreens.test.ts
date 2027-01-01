@@ -3,7 +3,7 @@ import type { Countries } from "@/features/settings/countries";
 import { shownAccounts } from "@/features/settings/shownCountries";
 import { recordingClient, type Tables } from "@/lib/__fixtures__/recordingClient";
 import { ignoreReports } from "@/features/monitoring/__fixtures__/fakeReporter";
-import { inPositionOrder } from "@/lib/ordering";
+import { byName, inPositionOrder } from "@/lib/ordering";
 import { addDays } from "@/features/fx/dates";
 import {
   CURRENT,
@@ -118,7 +118,7 @@ function before(tables: ScreenTables) {
             tables.transactions as unknown as TransactionRow[]
           ).some((row) => shown.has(row.account_id)),
           savings: {
-            accounts: tables.accounts.filter(({ is_savings }) => is_savings),
+            accounts: tables.accounts.filter(({ is_savings }) => is_savings).sort(byName),
             rows: tables.transactions
               .filter(({ account_id }) => account_id === "acct-savings")
               .map((row) => ({

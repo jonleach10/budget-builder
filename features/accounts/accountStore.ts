@@ -4,6 +4,7 @@ import type { Reporter } from "@/features/monitoring/reporter";
 import { readCountries } from "@/features/settings/countries";
 import { changedRows } from "@/lib/actionResult";
 import { DatabaseError } from "@/lib/databaseError";
+import { byName } from "@/lib/ordering";
 import type { AccountRow, AccountStore } from "./accountChanges";
 
 const UNIQUE_VIOLATION = "23505";
@@ -65,10 +66,6 @@ export function accountStore(client: SupabaseClient, report: Reporter): AccountS
       return changedRows({ data, error }, "rename-account", report);
     },
   };
-}
-
-function byName(a: AccountRow, b: AccountRow): number {
-  return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 }
 
 /** By name, as the account picker lists them, for the setup step. Null means the read failed. */
