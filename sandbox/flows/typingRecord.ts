@@ -48,16 +48,15 @@ export async function recordTyping(context: BrowserContext): Promise<void> {
       },
     });
 
-    // When a form's background read arrives, such as a row's trips.
-    const fetched = window.fetch;
-    window.fetch = async (...request: Parameters<typeof fetch>) => {
-      const address = request[0] instanceof Request ? request[0].url : String(request[0]);
-      const path = new URL(address, location.href).pathname;
-      add(`fetch ${path}`);
-      const reply = await fetched(...request);
-      add(`reply ${path}`);
-      return reply;
-    };
+    // When a form's background read went and arrived, such as a row's trips. Only observed:
+    // the error reports send nothing through a `fetch` that isn't the browser's own.
+    new PerformanceObserver((list) => {
+      for (const { name, startTime, duration } of list.getEntries()) {
+        const { pathname } = new URL(name, location.href);
+        if (pathname.startsWith("/_next/static/")) continue;
+        add(`read ${pathname} from ${startTime.toFixed(1)} to ${(startTime + duration).toFixed(1)}`);
+      }
+    }).observe({ type: "resource", buffered: true });
   }, KEPT);
 }
 
