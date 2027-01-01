@@ -107,8 +107,7 @@ const isAt = (screen: Screen, address: Address) => (url: URL) =>
 
 /** The page shows just what its address shows when it's opened on its own. */
 async function expectAsOpenedAlone(page: Page): Promise<void> {
-  // The app's frame is a main too, around the page's own.
-  const everything = async () => [page.url(), await page.getByRole("main").last().innerText()];
+  const everything = async () => [page.url(), await page.getByRole("main").innerText()];
   const shown = await everything();
   await page.goto(page.url());
   await expect.poll(everything).toEqual(shown);

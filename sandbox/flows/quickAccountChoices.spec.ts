@@ -67,8 +67,7 @@ async function everything(page: Page) {
     account: await picker(page).inputValue(),
     from: await monthSelect(page, "From").inputValue(),
     to: await monthSelect(page, "To").inputValue(),
-    // The app's frame is a main too, around the page's own.
-    page: await page.getByRole("main").last().innerText(),
+    page: await page.getByRole("main").innerText(),
   };
 }
 

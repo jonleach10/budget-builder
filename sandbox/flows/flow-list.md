@@ -268,7 +268,7 @@ A lost connection still says "The server can't be reached. Check your connection
 5. Log in with the setup user's email and password, and stop at Set Up Authenticator.
 6. Log in as the new owner, choose countries, and stop at Add Your Accounts.
 
-**Result**: the browser's tab reads the screen's name, then the app's, such as "Budget · Budget Builder". The name is the one in the sidebar, or the screen's heading where the sidebar doesn't list it: "Enter Code", "Set Up Authenticator", "Choose Your Countries" and "Add Your Accounts". Log In's tab reads "Log In · Budget Builder". After each click in step 2, a screen reader hears the new screen's name, with or without the app's name after it. Step 3 brings back the title of the screen before. No title names an account, a month or an amount.
+**Result**: each screen in step 1 has one main area, so a screen reader that lists the page's areas names it once. The browser's tab reads the screen's name, then the app's, such as "Budget · Budget Builder". The name is the one in the sidebar, or the screen's heading where the sidebar doesn't list it: "Enter Code", "Set Up Authenticator", "Choose Your Countries" and "Add Your Accounts". Log In's tab reads "Log In · Budget Builder". After each click in step 2, a screen reader hears the new screen's name, with or without the app's name after it. Step 3 brings back the title of the screen before. No title names an account, a month or an amount.
 
 ### NAV-04 A page change whose request is lost
 

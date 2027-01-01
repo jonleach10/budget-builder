@@ -14,9 +14,11 @@ async function expectTab(page: Page, screen: string): Promise<void> {
 }
 
 for (const [name, path] of SCREENS) {
-  test(`NAV-03 ${path} opened by its address names its tab ${name}`, async ({ page }) => {
+  test(`NAV-03 ${path} opened by its address names its tab ${name}, and has one main area`, async ({ page }) => {
     await page.goto(path);
     await expectTab(page, name);
+    // A screen reader lists the page by its areas, so a second main area is a wrong turn.
+    await expect(page.getByRole("main")).toHaveCount(1);
   });
 }
 
