@@ -5,7 +5,7 @@ import { behind } from "@/lib/__fixtures__/importGraph";
 
 /**
  * The demo is public and stands alone, so nothing of the real app's server side may come
- * along. This follows every import from its pages. `checkDemoBuild` reads the built files.
+ * along. This follows every import from its pages. `demo.spec.ts` searches the built files.
  */
 
 /** Packages that run on a server, reach a database or send a report. */
