@@ -75,8 +75,8 @@ function idFrom(text: string): string {
 /**
  * The new trip's ID comes from its name and a key the tab keeps, the same one when it
  * sends the name again after a lost reply or a reload. So a trip with that ID is the one
- * the tab made, and not another with its name. Once that one has been renamed, the name
- * is asked for again and goes to a second trip.
+ * the tab made, and not another with its name. Two cases take the next ID in line: the
+ * trip with the first one has been renamed, or it's another user's, who used the tab before.
  */
 export async function createTrip(
   store: TripStore,
@@ -84,10 +84,11 @@ export async function createTrip(
   name: string,
 ): Promise<CreateTripResult> {
   if (!isStoredId(tabKey) || !isText(name)) return TRIP_NOT_SAVED;
-  const id = idFrom(`${tabKey} ${nameKey(name)}`);
-  const ids = [id, idFrom(id)];
+  const first = idFrom(`${tabKey} ${nameKey(name)}`);
+  const ids = [first, idFrom(first), idFrom(idFrom(first))];
+  const hasTheName = (trip: TripRecord) => nameKey(trip.name) === nameKey(name);
   const madeAmong = (trips: readonly TripRecord[]) =>
-    trips.find((trip) => ids.includes(trip.id) && nameKey(trip.name) === nameKey(name));
+    trips.find((trip) => ids.includes(trip.id) && hasTheName(trip));
 
   const trips = await store.trips();
   if (trips === null) return TRIP_NOT_SAVED;
@@ -97,13 +98,18 @@ export async function createTrip(
   const check = checkName(name, trips, { noun: TRIP });
   if (!check.ok) return check;
 
-  const tripId = trips.some((trip) => trip.id === id) ? ids[1] : id;
-  const added = await store.addTrip(tripId, check.name);
-  if (added === "done") return { ok: true, tripId };
-  if (added === "failed") return TRIP_NOT_SAVED;
-  // The first try can have been stored since the names were read.
-  const late = madeAmong((await store.trips()) ?? []);
-  return late === undefined ? failure(duplicateName(TRIP)) : { ok: true, tripId: late.id };
+  for (const tripId of ids.filter((id) => !trips.some((trip) => trip.id === id))) {
+    const added = await store.addTrip(tripId, check.name);
+    if (added === "done") return { ok: true, tripId };
+    if (added === "failed") return TRIP_NOT_SAVED;
+    // The first try can have been stored since the names were read.
+    const now = await store.trips();
+    const late = madeAmong(now ?? []);
+    if (late !== undefined) return { ok: true, tripId: late.id };
+    // No trip of this user's has the name, so what's taken is the ID.
+    if (now === null || now.some(hasTheName)) break;
+  }
+  return failure(duplicateName(TRIP));
 }
 
 export async function renameTrip(

@@ -1,3 +1,5 @@
+import { isStoredId } from "@/features/import/storedTransactions";
+
 const STORED_AS = "new-trip-key";
 
 /**
@@ -8,7 +10,8 @@ const STORED_AS = "new-trip-key";
  */
 export function newTripKey(): string {
   const kept = sessionStorage.getItem(STORED_AS);
-  if (kept !== null) return kept;
+  // The server takes only an ID, so anything else there would block every new trip.
+  if (isStoredId(kept)) return kept;
   const key = crypto.randomUUID();
   sessionStorage.setItem(STORED_AS, key);
   return key;

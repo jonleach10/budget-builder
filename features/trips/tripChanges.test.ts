@@ -148,6 +148,16 @@ describe("creating a trip", () => {
     expect(await createTrip(fakeStore({ trips: async () => both }), KEY, "Ski Week")).toEqual(created);
   });
 
+  it("takes another ID when the first one is another user's trip", async () => {
+    const store = fakeStore({ trips: async () => [], addTrip: vi.fn(async (id) => (id === NEW ? "duplicate" : "done")) });
+
+    const created = await createTrip(store, KEY, "Ski Week");
+
+    const [, second] = store.addTrip.mock.calls;
+    expect(second).toEqual([expect.not.stringContaining(NEW), "Ski Week"]);
+    expect(created).toEqual({ ok: true, tripId: second[0] });
+  });
+
   it("still refuses a name that another trip has", async () => {
     const store = fakeStore({ trips: async () => [{ id: LAKE, name: "Ski Week" }] });
 

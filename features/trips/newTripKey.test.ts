@@ -41,4 +41,12 @@ describe("the tab's key for a new trip", () => {
 
     expect(newTripKey()).not.toBe(mine);
   });
+
+  it("replaces what isn't a key, so New Trip still works", async () => {
+    kept.set("new-trip-key", "lake");
+    const key = (await loadPage()).newTripKey();
+
+    expect(isStoredId(key)).toBe(true);
+    expect((await loadPage()).newTripKey()).toBe(key);
+  });
 });

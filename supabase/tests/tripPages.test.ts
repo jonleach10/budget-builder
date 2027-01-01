@@ -192,6 +192,20 @@ describe("a trip on the real tables", () => {
     expect(await renameTrip(store, other.tripId, "lake weekend")).toMatchObject({ ok: false });
   });
 
+  it("doesn't tell the next user of the tab that a name is taken, and leaves the first one's trip alone", async () => {
+    const tabKey = randomUUID();
+    const others = tripStore(databaseClient(db, withMfa(OTHER)), ignoreReports);
+    const mine = await createTrip(store, tabKey, "Ski Week");
+    const theirs = await createTrip(others, tabKey, "Ski Week");
+
+    expect([mine.ok, theirs.ok]).toEqual([true, true]);
+    expect((await others.trips())?.map(({ name }) => name)).toEqual(["Ski Week"]);
+    expect((await store.trips())?.filter(({ name }) => name === "Ski Week")).toHaveLength(1);
+    // Each of them finds their own again after a lost reply.
+    expect(await createTrip(store, tabKey, "Ski Week")).toEqual(mine);
+    expect(await createTrip(others, tabKey, "Ski Week")).toEqual(theirs);
+  });
+
   it("can't be changed or seen by another user", async () => {
     await fill();
     const rival = tripStore(databaseClient(db, withMfa(OTHER)), ignoreReports);
