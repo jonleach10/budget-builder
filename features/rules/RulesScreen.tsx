@@ -31,7 +31,7 @@ export type RulesActions = RuleFormActions & {
   deleteRule: (id: string) => Promise<ActionResult>;
 };
 
-type RuleActions = {
+type RuleButtons = {
   busy: boolean;
   move: (rule: RuleItem, direction: Direction) => void;
   edit: (rule: RuleItem) => void;
@@ -43,7 +43,7 @@ type RowProps = {
   rule: ShownRule;
   isFirst: boolean;
   isLast: boolean;
-  actions: RuleActions;
+  actions: RuleButtons;
 };
 
 function applyChange(data: ShownRules | null, change: RuleChange): ShownRules | null {
@@ -103,7 +103,7 @@ function RuleTable({
 }: {
   caption: string;
   rules: readonly ShownRule[];
-  actions: RuleActions;
+  actions: RuleButtons;
 }) {
   return (
     <div className="hidden overflow-x-auto md:block">
@@ -161,7 +161,7 @@ function RuleCards({
   actions,
 }: {
   rules: readonly ShownRule[];
-  actions: RuleActions;
+  actions: RuleButtons;
 }) {
   return (
     <Card className="overflow-hidden md:hidden">
@@ -208,7 +208,7 @@ function RuleGroup({
   hint: string;
   emptyText: string;
   rules: readonly ShownRule[];
-  actions: RuleActions;
+  actions: RuleButtons;
 }) {
   return (
     <section
@@ -288,7 +288,7 @@ export function RulesScreen({
   const { idRules, textRules, categories, share } = shown;
   const hasRules = idRules.length + textRules.length > 0;
 
-  const buttons: RuleActions = {
+  const buttons: RuleButtons = {
     busy: pending,
     edit: setEditing,
     remove: (rule) => setDeleting(rule.id),

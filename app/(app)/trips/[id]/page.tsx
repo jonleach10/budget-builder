@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireSession } from "@/features/auth/requireSession";
 import { currentCountries } from "@/features/settings/currentCountries";
+import { ROW_SERVER_ACTIONS } from "@/features/transactions/rowServerActions";
 import { loadTrip } from "@/features/trips/loadTrips";
 import { TripScreen } from "@/features/trips/TripScreen";
 
@@ -19,5 +20,5 @@ export default async function TripPage({ params }: PageProps) {
   if (trip === "missing") notFound();
 
   // Keyed by trip, so nothing typed for one is left on the page of another.
-  return <TripScreen key={id} trip={trip} />;
+  return <TripScreen key={id} trip={trip} rowActions={ROW_SERVER_ACTIONS} />;
 }
