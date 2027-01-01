@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -17,14 +18,34 @@ import { DemoBar } from "./DemoBar";
 import { SCREENS } from "./settings";
 import { startDemo, type Demo } from "./startDemo";
 
-type RunningDemo = Demo & {
+export type RunningDemo = Demo & {
+  /** Reads again what is on screen now, after a change. It waits until every read is done. */
+  changed: () => Promise<void>;
+  /** Has a screen read again after each change, until it calls what this gives back. */
+  onChange: (readAgain: () => Promise<void>) => () => void;
   /** Shows that the demo has to be started again. */
   stop: () => void;
 };
 
 const StartedDemo = createContext<RunningDemo | null>(null);
 
-type Start = { demo: Demo; embedded: boolean } | "starting" | "stopped";
+type Start = { demo: RunningDemo; embedded: boolean } | "starting" | "stopped";
+
+/** The demo with its screens told of each change. */
+function runningDemo(demo: Demo, stop: () => void): RunningDemo {
+  const screens = new Set<() => Promise<void>>();
+  return {
+    ...demo,
+    stop,
+    async changed() {
+      await Promise.all([...screens].map((readAgain) => readAgain()));
+    },
+    onChange(readAgain) {
+      screens.add(readAgain);
+      return () => screens.delete(readAgain);
+    },
+  };
+}
 
 /**
  * The demo around its screens. It starts the sample data once for the whole visit, so a
@@ -33,20 +54,21 @@ type Start = { demo: Demo; embedded: boolean } | "starting" | "stopped";
 export function DemoShell({ children }: { children: ReactNode }) {
   const [start, setStart] = useState<Start>("starting");
 
+  const stop = useCallback(() => setStart("stopped"), []);
+
   useEffect(() => {
     let isShown = true;
     // Kept from the first address, because the links inside the demo leave it out.
     const embedded = new URLSearchParams(window.location.search).has("embed");
     startDemo(ownersToday()).then(
-      (demo) => isShown && setStart({ demo, embedded }),
-      () => isShown && setStart("stopped"),
+      (demo) => isShown && setStart({ demo: runningDemo(demo, stop), embedded }),
+      () => isShown && stop(),
     );
     return () => {
       isShown = false;
     };
-  }, []);
+  }, [stop]);
 
-  const stop = useCallback(() => setStart("stopped"), []);
   const isReady = typeof start === "object";
   return (
     <>
@@ -72,7 +94,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
               />
             )}
             {isReady && (
-              <StartedDemo value={{ ...start.demo, stop }}>{children}</StartedDemo>
+              <StartedDemo value={start.demo}>{children}</StartedDemo>
             )}
           </main>
         </SidebarInset>
@@ -92,12 +114,16 @@ export function useDemo(): RunningDemo {
  * What a screen shows, read the way its real page reads it. `key` names what was asked
  * for, such as a month. Until a new answer is in, the last one stays on screen, because
  * an empty moment would take the screen's own state with it.
+ *
+ * After a change it reads again, and shows the answer in a transition. So React keeps what
+ * the screen shows early, such as a saved amount, until both are ready, and swaps them at
+ * once, as with the app's own replies.
  */
 export function useDemoScreen<Screen>(
   load: (source: DataSource, today: string) => Promise<Screen>,
   key: string,
 ): Screen | undefined {
-  const { client, today, stop } = useDemo();
+  const { client, today, stop, onChange } = useDemo();
   const [shown, setShown] = useState<Screen>();
 
   useEffect(() => {
@@ -107,18 +133,25 @@ export function useDemoScreen<Screen>(
       // The screen says what is missing, as in the app. This says why, to whoever looks.
       report: (failure) => console.error(failure),
     };
-    load(source, today).then((screen) => {
-      if (isWanted) setShown(screen);
-    }, (failure: unknown) => {
-      console.error(failure);
-      if (isWanted) stop();
-    });
+    async function read(show: (screen: Screen) => void): Promise<void> {
+      try {
+        const screen = await load(source, today);
+        if (isWanted) show(screen);
+      } catch (failure) {
+        console.error(failure);
+        if (isWanted) stop();
+      }
+    }
+
+    void read(setShown);
+    const leave = onChange(() => read((screen) => startTransition(() => setShown(screen))));
     return () => {
       isWanted = false;
+      leave();
     };
     // The key stands for everything `load` reads from the address.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new function each render asks for nothing new
-  }, [client, today, stop, key]);
+  }, [client, today, stop, onChange, key]);
 
   return shown;
 }

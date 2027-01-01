@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SquareArrowOutUpRight } from "lucide-react";
 import { OutlineButton } from "@/components/ui/action-buttons";
 import { Badge } from "@/components/ui/badge";
@@ -20,10 +21,10 @@ export function DemoBar({ embedded }: { embedded: boolean }) {
         </p>
         <OutlineButton asChild className="ml-auto md:h-8 md:px-3">
           {/* A new tab, because the portfolio's page stays open behind the demo. */}
-          <a href={embedded ? "/" : CODE_URL} target="_blank" rel="noopener">
+          <Link href={embedded ? "/" : CODE_URL} target="_blank" rel="noopener" prefetch={false}>
             <SquareArrowOutUpRight strokeWidth={1.5} aria-hidden="true" />
             {embedded ? "Open Full Screen" : "View the Code"}
-          </a>
+          </Link>
         </OutlineButton>
       </div>
     </div>

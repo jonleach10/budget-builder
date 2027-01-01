@@ -1,15 +1,21 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { importRows } from "./importRows";
 import { compare, readOr, readSelect, type SelectList, type Test } from "./memoryQuery";
+
 import {
+  addRow,
+  changeRow,
   checkColumn,
+  copyRows,
   JOINS,
   MemoryTableError,
+  Refused,
   tableNamed,
   type MemoryTables,
   type Row,
   type TableName,
 } from "./memoryTables";
+import { setReimbursement, setSplit } from "./rowFunctions";
 
 /**
  * Answers the calls the app's readers and import make to Supabase, from the demo's own
@@ -18,7 +24,12 @@ import {
  * wrong figure.
  */
 
-type Reply = { data: unknown; error: null; count: number | null };
+type Reply = { data: unknown; error: { message: string } | null; count: number | null };
+
+type Conflict = { onConflict: string; ignoreDuplicates?: boolean };
+type Write =
+  | ({ kind: "upsert"; rows: readonly Row[] } & Conflict)
+  | { kind: "update"; changes: Row };
 type Order = { column: string; ascending: boolean };
 
 /** A filter on a joined row names it first, such as `account.is_savings`. */
@@ -31,7 +42,8 @@ class MemoryQuery implements PromiseLike<Reply> {
   private readonly orders: Order[] = [];
   private window: [from: number, to: number] = [0, Number.POSITIVE_INFINITY];
   private counts = false;
-  private one: "one" | "one-or-none" | null = null;
+  private oneAtMost = false;
+  private write: Write | null = null;
 
   constructor(
     private readonly tables: MemoryTables,
@@ -64,6 +76,13 @@ class MemoryQuery implements PromiseLike<Reply> {
   lte = (column: string, value: unknown) => this.keep(column, "lte", value);
   lt = (column: string, value: unknown) => this.keep(column, "lt", value);
 
+  /** The app only ever tests for null this way. */
+  is(column: string, value: null): this {
+    checkColumn(this.table, column);
+    this.tests.push((row) => row[column] === value);
+    return this;
+  }
+
   in(column: string, values: readonly string[]): this {
     checkColumn(this.table, column);
     this.tests.push((row) => values.includes(row[column] as string));
@@ -89,7 +108,18 @@ class MemoryQuery implements PromiseLike<Reply> {
   limit = (count: number) => this.range(0, count - 1);
 
   maybeSingle(): this {
-    this.one = "one-or-none";
+    this.oneAtMost = true;
+    return this;
+  }
+
+  upsert(rows: Row | readonly Row[], conflict: Conflict): this {
+    this.write = { kind: "upsert", rows: [rows].flat(), ...conflict };
+    return this;
+  }
+
+  update(changes: Row): this {
+    for (const column of Object.keys(changes)) checkColumn(this.table, column);
+    this.write = { kind: "update", changes };
     return this;
   }
 
@@ -128,14 +158,28 @@ class MemoryQuery implements PromiseLike<Reply> {
     return { ...pick(row, this.list.columns), ...Object.fromEntries(joined) };
   }
 
+  /** Changes the tables, and gives back the rows it changed. */
+  private written(write: Write): Row[] {
+    const { tables, table } = this;
+    if (write.kind === "upsert") return upsertRows(tables, table, write);
+    const found = tables.rows[table].filter((row) => this.matches(row));
+    for (const row of found) changeRow(tables, table, row, write.changes);
+    return found;
+  }
+
   private answer(): Reply {
-    const found = this.tables.rows[this.table].filter((row) => this.matches(row));
+    const found =
+      this.write === null
+        ? this.tables.rows[this.table].filter((row) => this.matches(row))
+        : this.written(this.write);
     if (this.orders.length > 0) found.sort((a, b) => this.inOrder(a, b));
     const [from, to] = this.window;
     const rows = found.slice(from, to + 1).map((row) => this.shown(row));
     const count = this.counts ? found.length : null;
-    if (this.one === null) return { data: rows, error: null, count };
-    if (rows.length > 1) throw new MemoryTableError("more than one row matches");
+    if (!this.oneAtMost) return { data: rows, error: null, count };
+    if (rows.length > 1) {
+      return { data: null, error: { message: "Expected one row at most" }, count };
+    }
     return { data: rows[0] ?? null, error: null, count };
   }
 
@@ -145,13 +189,53 @@ class MemoryQuery implements PromiseLike<Reply> {
     onFailed?: ((reason: unknown) => Failed | PromiseLike<Failed>) | null,
   ): Promise<Done | Failed> {
     return Promise.resolve()
-      .then(() => this.answer())
+      .then(() =>
+        this.write === null ? this.answer() : attempt(this.tables, () => this.answer()),
+      )
       .then(onDone as (reply: Reply) => Done, onFailed);
   }
 }
 
-/** The database functions the demo's screens call. */
-const FUNCTIONS = { import_transactions: importRows } as const;
+/** A change is made whole or not at all: a refusal puts every row back as it was. */
+function attempt(tables: MemoryTables, change: () => Reply): Reply {
+  const before = copyRows(tables);
+  try {
+    return change();
+  } catch (error) {
+    if (!(error instanceof Refused)) throw error;
+    tables.rows = before;
+    return { data: null, error: { message: error.message }, count: null };
+  }
+}
+
+function upsertRows(
+  tables: MemoryTables,
+  table: TableName,
+  { rows, onConflict, ignoreDuplicates = false }: Extract<Write, { kind: "upsert" }>,
+): Row[] {
+  // The demo has one owner, so a key's owner column is always the same.
+  const key = onConflict.split(",").filter((column) => column !== "user_id");
+  for (const column of key) checkColumn(table, column);
+  return rows.flatMap((values) => {
+    const stored = tables.rows[table].find((row) => key.every((column) => row[column] === values[column]));
+    if (stored === undefined) return [addRow(tables, table, values)];
+    if (ignoreDuplicates) return [];
+    changeRow(tables, table, stored, values);
+    return [stored];
+  });
+}
+
+/**
+ * The database functions the demo's screens call. Each can refuse, and then nothing it did
+ * stays, as in a transaction.
+ */
+const FUNCTIONS: Readonly<
+  Record<string, (tables: MemoryTables, args: never) => unknown>
+> = {
+  import_transactions: importRows,
+  set_reimbursement: setReimbursement,
+  set_split: setSplit,
+};
 
 export function memoryClient(tables: MemoryTables): SupabaseClient {
   const client = {
@@ -160,8 +244,11 @@ export function memoryClient(tables: MemoryTables): SupabaseClient {
       if (!Object.hasOwn(FUNCTIONS, name)) {
         throw new MemoryTableError(`there's no function ${name}`);
       }
-      const answer = FUNCTIONS[name as keyof typeof FUNCTIONS];
-      return { data: answer(tables, args as Parameters<typeof importRows>[1]), error: null };
+      return attempt(tables, () => ({
+        data: FUNCTIONS[name](tables, args as never) ?? null,
+        error: null,
+        count: null,
+      }));
     },
   };
   // The one cast. The readers and the import are typed against Supabase's whole

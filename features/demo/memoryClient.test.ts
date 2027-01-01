@@ -79,7 +79,7 @@ describe("a read of the demo's tables", () => {
   });
 
   it("refuses a function it doesn't have", async () => {
-    await expect(client.rpc("set_split")).rejects.toThrow("there's no function set_split");
+    await expect(client.rpc("made_up")).rejects.toThrow("there's no function made_up");
   });
 });
 

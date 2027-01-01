@@ -2996,7 +2996,7 @@ What the page says of a charge depends on the day, so these flows put rows of th
 
 ## Before public launch
 
-The demo's Overview is built (DEMO-05), as a site of its own. The other screens here aren't yet, and the addresses in the table are from before the demo got its own site. Each ticket below writes or corrects its flows when it's built. Until then, these describe what its spec asks for.
+The demo's Overview (DEMO-05), Budget and Transactions (DEMO-02) are built, as a folder of files that the portfolio site serves. The other screens here aren't yet, and the addresses in the table are from before the demo moved there. Each ticket below writes or corrects its flows when it's built. Until then, these describe what its spec asks for.
 
 When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-01, AUTH-03, AUTH-05, AUTH-08, NAV-01 and the route table change with it.
 
@@ -3005,9 +3005,10 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 | `/` (logged out) | Public intro | PUB-01, PUB-03 |
 | `/overview` | Overview | PUB-02 |
 | The demo's `/` | Demo Overview | DEMO-05 |
+| The demo's `/budget`, `/transactions` | Demo Budget and Transactions | DEMO-02 |
 | `/demo`, `/demo/login`, `/demo/login/mfa` | Demo log in and code | DEMO-01, DEMO-04 |
 | `/demo/overview` | Demo Overview | DEMO-01, PUB-03 |
-| `/demo/budget`, `/demo/transactions`, `/demo/rules`, `/demo/settings` | Demo screens | DEMO-02 |
+| `/demo/rules`, `/demo/settings` | Demo Rules and Settings | DEMO-02, second half |
 | `/demo/review`, `/demo/import` | Demo review and import | DEMO-03 |
 
 ### PUB-01 The public intro
@@ -3039,7 +3040,7 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 - **Session**: None.
 - **Release**: Before public launch (#82).
 - **Changes**: Nothing stored. The demo keeps its data in the page only.
-- **Start**: the demo's own address, which is a site of its own (#79).
+- **Start**: the demo's folder on the portfolio site (#79).
 - **Automated in**: `demo.spec.ts`, which builds the demo first.
 
 1. Look at the Overview.
@@ -3066,15 +3067,20 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 
 - **Session**: None.
 - **Release**: Before public launch (#83).
-- **Changes**: Nothing stored.
-- **Start**: the demo Overview, after DEMO-01.
+- **Changes**: Nothing stored. The demo keeps its data in the page only.
+- **Start**: the demo's Overview.
+- **Automated in**: `demo.spec.ts`, for Budget and Transactions. Rules and Settings come with the second half of #83.
 
-1. On Budget, change an amount and save it.
-2. On Transactions, edit a row. On Rules, add a rule. On Settings, add a category.
-3. Move between demo screens.
+1. On Budget, change an amount and click Save Budget.
+2. On Transactions, edit a row that needs review: give it a category and a label.
+3. Go to Overview, then back to Transactions.
 4. Reload.
+5. On Transactions, split a row into two parts, then take the split away.
+6. Edit a row with money in: select Reimbursement, choose a payment and save. Then select a row and add it to the trip Lake Weekend.
+7. Select Income in the Type filter.
+8. On Rules, add a rule. On Settings, add a category.
 
-**Result**: each change shows as it would in the app, and stays while moving between screens. Settings has no Data section. The reload starts the demo over, without the changes.
+**Result**: each change shows as it would in the app, and stays while moving between screens. In step 3 the Overview's budget has changed, and one row fewer needs review. Step 4 starts the demo over, without the changes. In step 5 the row shows its two parts, then needs review again. In step 6 the payment says what was paid back. In step 7 the address stays in the demo's folder, as it does after a click on Germany or Combined. Settings has no Data section. Budget and Transactions also open by their own addresses, and fit a phone. In a month outside the sample data, Transactions says which months there are and links to the newest one.
 
 ### DEMO-03 Sample import and review in the demo
 

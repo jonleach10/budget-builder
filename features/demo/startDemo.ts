@@ -11,6 +11,7 @@ import {
   monthsUpTo,
   RULES,
   statementsUpTo,
+  TRIP,
 } from "./household";
 import { memoryClient } from "./memoryClient";
 import { addRow, emptyTables, type MemoryTables } from "./memoryTables";
@@ -69,6 +70,10 @@ function addChoices(tables: MemoryTables, today: string): void {
       position,
       ...(gives === "income" ? { type: gives } : { category_id: idOf.get(gives) }),
     }),
+  );
+  const trip = addRow(tables, "trips", { name: TRIP.name });
+  TRIP.categories.forEach(([name, planned_minor], position) =>
+    addRow(tables, "trip_categories", { trip_id: trip.id, name, position, planned_minor }),
   );
   for (const month of monthsUpTo(today)) {
     for (const country of ["US", "DE"] as const) {
