@@ -111,7 +111,7 @@ function DialogContent({
           next?.focus()
         }}
         className={cn(
-          "data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-2xl bg-popover p-6 text-popover-foreground shadow-modal outline-none",
+          "data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-2xl bg-popover p-6 md:scroll-pb-24 text-popover-foreground shadow-modal outline-none",
           className
         )}
         {...props}>
@@ -145,11 +145,16 @@ function DialogDescription({
   );
 }
 
+/** The buttons. On a computer they stay in view while a long dialog scrolls behind them. */
 function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-footer"
-      className={cn("mt-2 flex justify-end gap-2", className)}
+      className={cn(
+        "mt-2 flex justify-end gap-2",
+        "md:sticky md:-bottom-6 md:z-10 md:-mx-6 md:-mt-1 md:-mb-6 md:bg-popover md:px-6 md:pt-3 md:pb-6",
+        className,
+      )}
       {...props} />
   );
 }
