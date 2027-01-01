@@ -70,6 +70,12 @@ function saves(client: SupabaseClient) {
     budget: (amounts: Record<string, string>, month = "2027-01") =>
       saveBudget(budgetStore(client, ignore), { month, country: "US", amounts }),
     copy: (from: string, month: string) => copyMonth(budgetStore(client, ignore), { from, month, country: "US" }),
+    insertMissing: async (category_id: string) => ({
+      ok:
+        (await budgetStore(client, ignore).insertMissing([
+          { month: "2027-01", country: "US", category_id, amount_minor: 1 },
+        ])) === "done",
+    }),
     edit: (...args: Parameters<typeof editRow> extends [unknown, ...infer Rest] ? Rest : never) =>
       editRow(rows, ...args),
     reimburse: (id: string, links: { paymentId: string; amountMinor: number; countedMinor: number }[]) =>
@@ -128,6 +134,7 @@ it("saves, and refuses, what the database does, step by step", { timeout: 60_000
     ["a budget amount", true, (save) => save.budget({ [category("Dining")]: "275.50", [category("Gas")]: "" })],
     ["a budget for a month without one", true, (save) => save.copy("2027-01", "2027-02")],
     ["a copy into a month with amounts of its own", true, (save) => save.copy("2026-12", "2027-01")],
+    ["an amount that another tab stored first", true, (save) => save.insertMissing(category("Dining"))],
     ["a bad budget amount", false, (save) => save.budget({ [category("Dining")]: "lots" })],
     ["a label", true, (save) => save.edit(market, { label: "Party snacks" })],
     ["a category", true, (save) => save.edit(unknown, { type: "spending", categoryId: category("Shopping") })],

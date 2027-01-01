@@ -13,6 +13,6 @@ export const DAYS_TO_IMPORT = 10;
 export const MONTHS = 12;
 
 /** The screens the demo has so far, by address. The sidebar lists only these. */
-export const SCREENS: readonly string[] = ["/"];
+export const SCREENS: readonly string[] = ["/", "/budget", "/transactions"];
 
 export const CODE_URL = "https://github.com/jonleach10/budget-builder";
