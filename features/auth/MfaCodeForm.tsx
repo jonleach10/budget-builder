@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useEarlyText } from "@/hooks/use-early-text";
 import { AuthError } from "./AuthCard";
 import type { AuthResult } from "./mfa";
 import { HOME_PATH } from "./routeFor";
@@ -13,7 +14,7 @@ type MfaCodeFormProps = {
 };
 
 export function MfaCodeForm({ submit }: MfaCodeFormProps) {
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(useEarlyText("#code"));
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
