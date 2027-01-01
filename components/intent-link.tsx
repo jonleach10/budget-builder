@@ -15,9 +15,9 @@ export function prefetchFor(intent: boolean, fetchesAhead: boolean): boolean {
 }
 
 /**
- * Off in the demo. In a static build, a click that comes while Next is still fetching the
- * same page ahead can leave it waiting forever: it asks for the page's data at an address
- * that has only the page itself. The demo's pages are small files, so a click fetches them.
+ * Off in the demo. In a static build, Next fetches a page ahead from an address that has only
+ * the web page, not its data, and then waits forever for that data. Every later click on the
+ * link waits with it. The demo's pages are small files, so a click fetches them.
  */
 export const FetchesAhead = createContext(true);
 

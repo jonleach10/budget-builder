@@ -3057,7 +3057,7 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 - **Release**: Before public launch (#82).
 - **Changes**: Nothing stored. The demo keeps its data in the page only.
 - **Start**: the demo's folder on the portfolio site (#79).
-- **Automated in**: `demo.spec.ts`, which builds the demo first.
+- **Automated in**: `demo.spec.ts` and `demoLinks.spec.ts`, which build the demo first.
 
 1. Look at the Overview.
 2. Click Germany, then Combined.
@@ -3065,7 +3065,7 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 4. Go to Transactions, then click Back three times.
 5. Open the demo with `?embed` in its address, as the portfolio's page does. Click inside it, then reload the frame.
 
-**Result**: the US view opens first, on the month before the visitor's, also on the first and the last day of a month. So the month is over, and no row or balance has a date still to come. A bar says it's sample data, that the household is in the US and Germany, and that reloading the page resets it. Its button opens the code. Step 2 shows euros, then both in dollars with Since Last Month. Step 3 keeps the view. Step 4 goes back to the month, the view and the US view, one at a time. In step 5 the button is Open Full Screen instead, and stays that after a click and after the reload. If a screen crashes, a notice in its place asks for a reload, and the other screens still open. The demo asks no other site for anything, and sets no cookie and no storage. Its folder has a `licenses.txt` for the packages and fonts in it. A link asks for nothing until it's clicked, and a click that comes just as the demo starts still opens its page.
+**Result**: the US view opens first, on the month before the visitor's, also on the first and the last day of a month. So the month is over, and no row or balance has a date still to come. A bar says it's sample data, that the household is in the US and Germany, and that reloading the page resets it. Its button opens the code. Step 2 shows euros, then both in dollars with Since Last Month. Step 3 keeps the view. Step 4 goes back to the month, the view and the US view, one at a time. In step 5 the button is Open Full Screen instead, and stays that after a click and after the reload. If a screen crashes, a notice in its place asks for a reload, and the other screens still open. The demo asks no other site for anything, and sets no cookie and no storage. Its folder has a `licenses.txt` for the packages and fonts in it. Every link of every screen opens its page after a rest on it, by mouse, keyboard or finger, and asks for nothing until then. A click that comes just as the demo starts works too.
 
 ### DEMO-01 Demo log in and code
 

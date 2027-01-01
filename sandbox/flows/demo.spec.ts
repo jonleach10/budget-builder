@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { BASE_PATH } from "../../features/demo/settings.ts";
+import { AROUND, buildDemo, BUILT, DEMO, fileFor, serveDemo } from "./demoSite.ts";
 import { expect, fillIn, test, type Page } from "./test.ts";
 import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
@@ -10,65 +10,12 @@ import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
  * them. Nothing else may be asked for, and nothing of the app's server side may be in them.
  */
 
-const BUILT = "demo/out";
-
-/** No server listens here. The browser takes it for a safe address, as the portfolio's site is. */
-const SITE = "http://localhost:3199";
-
-/** The demo is a folder on that site, so an address outside the folder isn't the demo's. */
-const DEMO = `${SITE}${BASE_PATH}`;
-
-/** The page of the site that shows the demo in a frame. */
-const AROUND = `${SITE}/budget-builder`;
-
 /** A call to a server action names it by a long ID. The rest is a database, a report or the real log in. */
 const SERVER_TRACES = /createServerReference\)?\("[0-9a-f]{20,}"|supabase|sentry|requireSession/i;
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test.beforeAll(() => {
-  test.setTimeout(180_000);
-  execFileSync("npm", ["run", "demo:build"], { stdio: "pipe" });
-});
-
-/**
- * As the site finds the file for an address: /budget is budget.html. For the way back to the
- * first screen, Next asks for a file beside the folder, so the site keeps a copy of index.txt there.
- */
-function fileFor(address: string): string | undefined {
-  if (address === `${BASE_PATH}.txt`) return join(BUILT, "index.txt");
-  if (address !== BASE_PATH && !address.startsWith(`${BASE_PATH}/`)) return undefined;
-  const path = join(BUILT, decodeURIComponent(address.slice(BASE_PATH.length)));
-  return [path, `${path}.html`, join(path, "index.html")].find(
-    (option) => existsSync(option) && statSync(option).isFile(),
-  );
-}
-
-/**
- * Gives the demo's files to the page, and lists anything it asks for elsewhere and every
- * error, a script that the page's policy refuses included. `around` is the page at AROUND.
- */
-async function serveDemo(page: Page, around?: string): Promise<string[]> {
-  // The sample data goes by the month, so a day of its own keeps every count the same. No zone: it's noon where the browser is.
-  await page.clock.setFixedTime(new Date("2027-01-15T12:00:00"));
-  const wrong: string[] = [];
-  page.on("pageerror", (error) => wrong.push(error.message));
-  page.on("console", (message) => message.type() === "error" && wrong.push(message.text()));
-  // Some screens write the address themselves, which asks for no file. A reload would.
-  page.on("framenavigated", (frame) => {
-    const { origin, pathname, href } = new URL(frame.url());
-    if (origin === SITE && href !== AROUND && fileFor(pathname) === undefined) wrong.push(`moved to ${href}`);
-  });
-  await page.route("**/*", (route) => {
-    const url = new URL(route.request().url());
-    if (around !== undefined && url.href === AROUND) return route.fulfill({ contentType: "text/html", body: around });
-    const file = url.origin === SITE ? fileFor(url.pathname) : undefined;
-    if (file !== undefined) return route.fulfill({ path: file });
-    wrong.push(url.href);
-    return url.origin === SITE ? route.fulfill({ status: 404 }) : route.abort();
-  });
-  return wrong;
-}
+test.beforeAll(buildDemo);
 
 /** Every link of the demo's own that is on screen now goes to a page that was built. */
 async function expectBuiltLinks(page: Page): Promise<void> {
@@ -172,38 +119,6 @@ test("DEMO-05 in a frame of the site's page, a visitor can use the demo, and it 
   await expect(demo.getByRole("region", { name: "Month summary" })).toContainText("$4,025.00");
   await expect(demo.getByRole("link", { name: "Open Full Screen" })).toBeVisible();
   expect(page.url()).toBe(AROUND);
-  expect(wrong).toEqual([]);
-});
-
-test("DEMO-05 pointing at a link asks for nothing, so a quick click can't get stuck behind it", async ({ page }) => {
-  const wrong = await serveDemo(page);
-  await page.goto(DEMO);
-  await expect(spent(page)).toBeVisible();
-  const asked: string[] = [];
-  page.on("request", (request) => asked.push(request.url()));
-  const link = page.getByRole("link", { name: "Import", exact: true });
-  await link.hover();
-  await link.focus();
-  await page.waitForTimeout(500);
-  expect(asked).toEqual([]);
-  await link.click();
-  await expect(page.getByRole("heading", { level: 1, name: "Import" })).toBeVisible();
-  expect(wrong).toEqual([]);
-});
-
-test("DEMO-05 a click that comes just as the code starts still opens its page", async ({ page }) => {
-  const wrong = await serveDemo(page);
-  // As over a slow line, so the click can land before, while and after the code starts.
-  await page.route(/\.js$/, async (route) => {
-    await new Promise((done) => setTimeout(done, 60));
-    await route.fallback();
-  });
-  for (const wait of [0, 20, 40, 60, 80, 100, 120, 150]) {
-    await page.goto(DEMO, { waitUntil: "commit" });
-    await page.waitForTimeout(wait);
-    await page.getByRole("link", { name: "Import", exact: true }).click();
-    await expect(page.getByRole("heading", { level: 1, name: "Import" }), `after ${wait} ms`).toBeVisible();
-  }
   expect(wrong).toEqual([]);
 });
 
