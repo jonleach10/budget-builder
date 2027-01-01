@@ -1,7 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import ts from "typescript";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { behind, isServerActions, namesIn, parse } from "@/lib/__fixtures__/importGraph";
 
 /** The screens that take their actions as an input. Their pages pass the server's. */
 const SCREENS = [
@@ -13,63 +13,16 @@ const SCREENS = [
   "features/transactions/TransactionsScreen.tsx",
 ];
 
-const parse = (text: string) => ts.createSourceFile("file.tsx", text, ts.ScriptTarget.Latest);
+/** What builds these screens' data, and the import. They take their client as an input. */
+const READERS = [
+  "features/budget/readScreens.ts",
+  "features/import/importStatements.ts",
+  "features/review/readInbox.ts",
+  "features/transactions/readTransactions.ts",
+];
 
-/** The names a file imports when it runs, `import()` included. A type's import is gone by then. */
-function namesIn(source: ts.SourceFile): string[] {
-  const names: string[] = [];
-  const add = (name: ts.Node | undefined) => {
-    if (name !== undefined && ts.isStringLiteral(name)) names.push(name.text);
-  };
-  const visit = (node: ts.Node): void => {
-    if (ts.isImportDeclaration(node)) {
-      if (node.importClause?.phaseModifier !== ts.SyntaxKind.TypeKeyword) add(node.moduleSpecifier);
-    } else if (ts.isExportDeclaration(node)) {
-      if (!node.isTypeOnly) add(node.moduleSpecifier);
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      add(node.arguments[0]);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return names;
-}
-
-/** Whether the file's first statement says so, after any comment. */
-function isServerActions(source: ts.SourceFile): boolean {
-  const first = source.statements.at(0);
-  return (
-    first !== undefined &&
-    ts.isExpressionStatement(first) &&
-    ts.isStringLiteral(first.expression) &&
-    first.expression.text === "use server"
-  );
-}
-
-/** The repo's own file an import names, or null for a package. */
-function fileOf(name: string, from: string): string | null {
-  if (!/^(@|\.\.?)\//.test(name)) return null;
-  const path = name.startsWith("@/") ? name.slice(2) : join(dirname(from), name);
-  const file = [path, `${path}.ts`, `${path}.tsx`, `${path}/index.ts`].find((option) => /\.\w+$/.test(option) && existsSync(option));
-  if (file === undefined) throw new Error(`${from} imports ${name}, which isn't there`);
-  return file;
-}
-
-/** Every file a screen or page brings along, its own included, and which of them are server actions. */
-function behind(start: string): { files: Set<string>; serverActions: string[] } {
-  const files = new Set([start]);
-  const serverActions: string[] = [];
-  for (const file of files) {
-    if (!/\.tsx?$/.test(file)) continue;
-    const source = parse(readFileSync(file, "utf8"));
-    if (isServerActions(source)) serverActions.push(file);
-    for (const name of namesIn(source)) {
-      const found = fileOf(name, file);
-      if (found !== null) files.add(found);
-    }
-  }
-  return { files, serverActions };
-}
+/** Packages that only work on a server, or that reach a database. */
+const SERVER_PACKAGES = /^(next\/(headers|server|cache)|server-only|@supabase\/.*|@sentry\/.*)$/;
 
 describe("a screen that takes its actions as an input", () => {
   it.each(SCREENS)("brings no server action along: %s", (screen) => {
@@ -94,6 +47,22 @@ describe("a screen that takes its actions as an input", () => {
     ).toEqual(["./b", "./d", "./e"]);
     expect(isServerActions(parse(`/* A reason. */\n"use server";\nexport const a = 1;`))).toBe(true);
     expect(isServerActions(parse(`"use client";\n// "use server"\nexport const a = 1;`))).toBe(false);
+  });
+});
+
+describe("a reader that takes its client as an input", () => {
+  const serverSide = (start: string) =>
+    [...behind(start).packages].filter((name) => SERVER_PACKAGES.test(name)).sort();
+
+  it.each(READERS)("needs no server and no database of its own: %s", (reader) => {
+    expect(behind(reader).files.size).toBeGreaterThan(10);
+    expect(serverSide(reader)).toEqual([]);
+  });
+
+  it("would be found out if it did", () => {
+    expect(serverSide("features/budget/loadScreens.ts")).toEqual(
+      expect.arrayContaining(["@supabase/ssr", "next/headers", "next/server"]),
+    );
   });
 });
 

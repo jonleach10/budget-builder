@@ -7,7 +7,7 @@ import { MerchantGroups } from "@/features/review/MerchantGroups";
 import { NoMerchantRows } from "@/features/review/NoMerchantRows";
 import { PossibleDuplicates } from "@/features/review/PossibleDuplicates";
 import { PossibleTransfers } from "@/features/review/PossibleTransfers";
-import { readReviewSource } from "@/features/review/loadReviewInbox";
+import { readReviewSource } from "@/features/review/readInbox";
 import { buildReviewInbox, type ReviewInbox } from "@/features/review/reviewInbox";
 import { ReviewScreen } from "@/features/review/ReviewScreen";
 import type { ReviewSection } from "@/features/review/sections";

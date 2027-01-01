@@ -2,7 +2,7 @@ import * as Sentry from "@sentry/nextjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addAccountAction } from "@/features/accounts/accountActions";
 import { serverClient } from "@/features/auth/requireSession";
-import { orNull } from "@/features/budget/loadScreens";
+import { orNull } from "@/features/budget/readScreens";
 import { acceptGroupAction, sortByRuleAction, undoRuleSortAction } from "@/features/review/actions";
 import { loadRulesScreen } from "@/features/rules/ruleStore";
 import { replyingClient } from "@/lib/__fixtures__/replyingClient";
