@@ -80,7 +80,7 @@ jobs:
           # its own limit of 40 minutes. A try is ended after 5 minutes, with everything it
           # started, and there's one more. If that fails too, the job fails here.
           for try in 1 2; do
-            sudo env "PATH=$PATH" timeout --kill-after=10 $((try == 1 ? 4 : 300)) npx playwright install-deps webkit && break
+            sudo env "PATH=$PATH" timeout --kill-after=10 300 npx playwright install-deps webkit && break
             test "$try" -lt 2
             sudo dpkg --configure -a
           done
@@ -101,7 +101,7 @@ jobs:
           while read -r image digest; do
             tries=0
             copy="ghcr.io/${image#*/}"
-            until timeout --kill-after=10 $((tries == 0 ? 1 : 300)) docker pull --quiet "${copy%:*}@${digest}"; do
+            until timeout --kill-after=10 300 docker pull --quiet "${copy%:*}@${digest}"; do
               tries=$((tries + 1))
               test "$tries" -lt 8
               sleep $((tries * 5))
