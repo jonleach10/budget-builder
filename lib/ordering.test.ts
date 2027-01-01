@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inPositionOrder, isDirection, moveWithin, nextPosition } from "./ordering";
+import { byName, inPositionOrder, isDirection, moveWithin, nextPosition } from "./ordering";
 
 const row = (id: string, position: number) => ({ id, position });
 
@@ -73,5 +73,16 @@ describe("isDirection", () => {
 
   it.each(["left", "", "UP"])("refuses %j", (direction) => {
     expect(isDirection(direction)).toBe(false);
+  });
+});
+
+describe("byName", () => {
+  it("orders by name, and by ID where two share one", () => {
+    const rows = [
+      { id: "3", name: "Savings" },
+      { id: "2", name: "Checking" },
+      { id: "1", name: "Savings" },
+    ];
+    expect([...rows].sort(byName).map(({ id }) => id)).toEqual(["2", "1", "3"]);
   });
 });

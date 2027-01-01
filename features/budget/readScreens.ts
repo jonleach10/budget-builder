@@ -20,7 +20,7 @@ import { TripError } from "@/features/trips/errors";
 import type { DatabaseOperation } from "@/lib/databaseError";
 import type { DataSource } from "@/lib/dataSource";
 import { MoneyError } from "@/lib/money";
-import { inPositionOrder } from "@/lib/ordering";
+import { byName, inPositionOrder } from "@/lib/ordering";
 import {
   readAllRows,
   ReadRowsError,
@@ -456,11 +456,13 @@ export async function readBudgetViews(
 /** An account as Overview reads it, which also says whose savings it adds up. */
 type OverviewAccount = AccountRow & { currency: string; is_savings: boolean };
 
-function readOverviewAccounts(client: SupabaseClient): Promise<OverviewAccount[]> {
-  return readList(
+/** By name, as Accounts lists them, so a sentence that names several keeps its order. */
+async function readOverviewAccounts(client: SupabaseClient): Promise<OverviewAccount[]> {
+  const accounts = await readList<OverviewAccount>(
     client.from("accounts").select("id, name, country, currency, is_savings"),
     "read-accounts",
   );
+  return accounts.sort(byName);
 }
 
 type OverviewReads = {
