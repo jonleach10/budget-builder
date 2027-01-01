@@ -45,12 +45,13 @@ function scrubbed<Options>(makeTransport: (options: Options) => Transport) {
 
 /**
  * What the server and the browser share: errors only, nothing collected, and
- * every report scrubbed. `routeOf` finds the route the error happened on.
+ * every report scrubbed. `routeOf` finds the route the error happened on, and gets
+ * what was thrown too.
  */
 export function reportOptions<Options>(
   key: string,
   makeTransport: (options: Options) => Transport,
-  routeOf: (event: ErrorEvent) => string,
+  routeOf: (event: ErrorEvent, thrown: unknown) => string,
 ) {
   return {
     dsn: key,
@@ -67,7 +68,7 @@ export function reportOptions<Options>(
     // Only adds the two values the SDK doesn't. The transport scrubs.
     beforeSend: (event: ErrorEvent, hint: { originalException?: unknown }): ErrorEvent => ({
       ...event,
-      transaction: routeOf(event),
+      transaction: routeOf(event, hint.originalException),
       tags: { code: errorCode(hint.originalException) },
     }),
     transport: scrubbed(makeTransport),

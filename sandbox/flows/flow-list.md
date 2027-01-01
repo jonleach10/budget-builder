@@ -42,12 +42,12 @@ Months in the sandbox: for the fake owner, the seed fills the 5 months up to the
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-09, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
-| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09 to TRP-11 |
+| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, ERR-15, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09 to TRP-11 |
 | `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-12, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10, TRP-12 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
 | `/recurring` | Recurring | NAV-01, NAV-03, REC-01 to REC-07, EMPTY-01, CTY-06, RMB-02, SPL-01 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05, TRP-09 to TRP-11, REC-06 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, ERR-15, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05, TRP-09 to TRP-11, REC-06 |
 | `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-11, SPL-08, SPL-12, TRP-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
@@ -2102,7 +2102,7 @@ What a save does to the form that sent it while it runs, and when its reply is l
 
 ## When something crashes
 
-ERR-05 to ERR-08 check what a crash shows, and the others what leaves the app. A crash shows one of three pages: beside the sidebar when a screen crashed, on its own when something around the screens did, and a global page when the whole app did. A crash in a click or a save shows none of them, because the page is already drawn. The build for ERR-01, ERR-02 and ERR-09 to ERR-14 has a made-up Sentry key whose address is a collector on this machine: start it with `npm run sandbox:prod -- --reports`, and add `--reports` to the flows. Nothing in the sandbox ever reaches Sentry.
+ERR-05 to ERR-08 check what a crash shows, and the others what leaves the app. A crash shows one of three pages: beside the sidebar when a screen crashed, on its own when something around the screens did, and a global page when the whole app did. A crash in a click or a save shows none of them, because the page is already drawn. The build for ERR-01, ERR-02 and ERR-09 to ERR-15 has a made-up Sentry key whose address is a collector on this machine: start it with `npm run sandbox:prod -- --reports`, and add `--reports` to the flows. Nothing in the sandbox ever reaches Sentry.
 
 ### ERR-01 A crash in the browser sends a scrubbed report
 
@@ -2290,6 +2290,19 @@ If a run is stopped halfway, imports, adding a category, the Rules screen or eve
 3. Log in with the service back, and enter a wrong code.
 
 **Result**: steps 1 and 3 show the messages from AUTH-02 and AUTH-03, and nothing is sent. Step 2 says "The login service can't be reached. Check your connection and try again.", and the collector gets one report from the browser, for the route `/login`. It says the class of error and `log-in`. It holds no email address, no password and no code.
+
+### ERR-15 A crash before Sentry's code is here is reported
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: any page, on a server with `--reports`.
+- **Automated in**: `errorReports.spec.ts`, at desktop width, which holds back or cuts off the download of the script with Sentry's code.
+
+1. Hold that script back. Make Transactions fail while the browser draws it, as in ERR-09, and go to `/transactions`. Then let the script through.
+2. Cut the script off each time it's asked for, and open `/budget`. Do step 1 of ERR-01. Then let the script through.
+
+**Result**: in step 1 the page shows "Something Went Wrong", and nothing is sent until the script is through. Then the collector gets one report, for the route `/transactions`. In step 2 nothing is sent while the script is cut off. The page asks for it again by itself, and the collector gets one report, for the route `/budget`. Both have the same limits as ERR-01.
 
 ## Security headers
 
