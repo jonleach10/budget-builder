@@ -13,6 +13,18 @@
   // System commands that no package provides: macOS's clipboard, for sandbox:code,
   // and Linux's ss, which finds the sandbox's server.
   "ignoreBinaries": ["pbcopy", "ss"],
+  // The demo is a Next app of its own, in a folder that knip does not look for by itself.
+  "next": {
+    "entry": [
+      "next.config.mjs",
+      "app/**/{layout,page,route,error,global-error,not-found}.tsx",
+      "app/**/route.ts",
+      "{proxy,instrumentation,instrumentation-client}.ts",
+      "demo/next.config.mjs",
+      "demo/postcss.config.mjs",
+      "demo/app/**/{layout,page}.tsx"
+    ]
+  },
   "playwright": {
     // The sandbox's and the benchmark's browser runs. Their CLIs pass these with
     // --config, so knip can't find them by name, and through them it finds the
