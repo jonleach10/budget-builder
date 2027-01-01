@@ -79,6 +79,6 @@ describe("a read of the demo's tables", () => {
   });
 
   it("refuses a function it doesn't have", async () => {
-    await expect(client.rpc("delete_all_data")).rejects.toThrow("there's no function delete_all_data");
+    await expect(client.rpc("set_split")).rejects.toThrow("there's no function set_split");
   });
 });
