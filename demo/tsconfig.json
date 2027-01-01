@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": { "@/*": ["../*"] }
+  },
+  "include": ["app/**/*.ts", "app/**/*.tsx", "../global.d.ts", ".next/types/**/*.ts"],
+  "exclude": ["node_modules"]
+}

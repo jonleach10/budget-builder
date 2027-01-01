@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { onThisPage } from "@/lib/urlChoice";
 import { clearFilters, NO_FILTERS, type TransactionFilters } from "./filterTransactions";
 import { paramsOf, readTransactionFilters, transactionsHref } from "./transactionsParams";
 import type { TransactionsScreenData } from "./transactionsScreenData";
@@ -31,7 +32,7 @@ export function useTransactionFilters(month: string, screen: TransactionsScreenD
       const href = transactionsHref(month, next);
       // Replaced, not pushed, so Back leaves Transactions rather than undoing a filter.
       if (href !== transactionsHref(month, filters)) {
-        window.history.replaceState(null, "", href);
+        window.history.replaceState(null, "", onThisPage(href, window.location.pathname));
       }
     },
     /** For a page that opens for one row, so no filter may leave it out. */

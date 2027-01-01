@@ -3,7 +3,7 @@ import { loadAccounts } from "@/features/accounts/accountStore";
 import { loadAccountScreen } from "@/features/accounts/loadAccountScreen";
 import { shortcutPeriod } from "@/features/accounts/period";
 import { CURRENT, SEED, TODAY, screenTables } from "@/features/budget/__fixtures__/screenTables";
-import { loadRulesScreen } from "@/features/rules/ruleStore";
+import { loadRulesScreen } from "@/features/rules/loadRulesScreen";
 import { loadSettingsScreen } from "@/features/settings/loadSettingsScreen";
 import { loadTransactionsScreen } from "@/features/transactions/loadTransactions";
 import { recordingClient, type RecordingOptions } from "@/lib/__fixtures__/recordingClient";

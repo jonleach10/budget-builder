@@ -74,3 +74,13 @@ export function chooseOnClick(event: Click, pick: () => void): boolean {
   pick();
   return true;
 }
+
+/**
+ * The address of the page that's open, with what `href` has behind its path. The browser's
+ * own history takes an address as it is, and only the router knows when the app sits in a
+ * folder of its site, as the demo does.
+ */
+export function onThisPage(href: string, pathname: string): string {
+  const query = href.indexOf("?");
+  return query === -1 ? pathname : pathname + href.slice(query);
+}

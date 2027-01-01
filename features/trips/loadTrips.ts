@@ -12,7 +12,6 @@ import { reportFrom } from "@/features/monitoring/report";
 import { readNamedLinks, readReimbursementLinks } from "@/features/reimbursements/readLinks";
 import type { Countries } from "@/features/settings/countries";
 import { withShownAccounts } from "@/features/settings/shownCountries";
-import { PART_TRIP_COLUMNS } from "@/features/splits/readParts";
 import {
   ROW_COLUMNS,
   toListRow,
@@ -26,28 +25,21 @@ import { readAllRows, type CountOption, type RowQuery } from "@/lib/readAllRows"
 import { settle, unsettle } from "@/lib/settled";
 import { buildTripPage, type TripPage } from "./tripPage";
 import { rowsIn, type StoredTripRow } from "./tripLedger";
+import {
+  FIGURE_COLUMNS,
+  TRIP_COLUMNS,
+  withoutText,
+  type FigureRow,
+} from "./tripRowColumns";
 import { buildTripsList, type TripsList } from "./tripsList";
 import { readTripCategories, readTrips } from "./tripStore";
 
 const reportList = reportFrom("/trips");
 const reportTrip = reportFrom("/trips/[id]");
 
-const TRIP_COLUMNS = `trip_id, trip_category_id, ${PART_TRIP_COLUMNS}`;
-
-/** What a trip's figures need, with none of a row's text. */
-export const FIGURE_COLUMNS =
-  "id, account_id, posted_on, amount_minor, currency, base_amount_minor, " +
-  `base_currency, type, category_id, hidden, ${TRIP_COLUMNS}`;
-
 const PAGE_COLUMNS = `${ROW_COLUMNS}, ${TRIP_COLUMNS}`;
 
-export type FigureRow = Omit<StoredTripRow, "description" | "note">;
 type PageRow = ListRow & StoredTripRow;
-
-/** For a read that shows no row's text, such as the list's, so it's left empty. */
-export function withoutText(row: FigureRow): StoredTripRow {
-  return { ...row, description: "", note: null };
-}
 
 /**
  * The rows with something in one trip, or in any, whatever month they're in. A split
