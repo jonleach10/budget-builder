@@ -4,14 +4,47 @@ import type { AccountRow, CategoryRow } from "@/features/budget/rows";
 import { needsReview } from "@/features/categorize/needsReview";
 import type { TransactionType } from "@/features/categorize/transactionType";
 import type { StoredTransaction } from "@/features/import/storedTransactions";
-import { TYPE_OPTIONS } from "@/features/rules/rules";
+import { TYPE_LABELS } from "@/features/rules/rules";
 import { formatMoney, type Money } from "@/lib/money";
+import { inPositionOrder } from "@/lib/ordering";
 import { keptPaymentsFrom, type KeptPayments } from "@/features/reimbursements/keptPayments";
 import type { NamedLink } from "@/features/reimbursements/readLinks";
+import { checkSplit } from "@/features/splits/checkSplit";
+import { partsOfRows, type StoredPart } from "@/features/splits/readParts";
+import { sharedParts } from "@/features/splits/splitRows";
 import { rowLinksFrom, type RowLinks } from "./rowLinks";
+import { splitFactsFrom, type SplitFacts } from "./rowSplitting";
 import { rowTitle, type RowTitle } from "./rowTitle";
 
-export type TransactionLine = RowTitle & KeptPayments & {
+/** One part of a split row, as the list shows it under the row. */
+type PartLine = {
+  id: string;
+  /** The owner's name for it. */
+  name: string | null;
+  type: string;
+  categoryId: string | null;
+  /** Its category, or that it's Personal. */
+  detail: string;
+  /** Its own amount, in the row's currency. */
+  minor: number;
+  /** Shown as the row's amounts are, and adding up to them. */
+  amount: string;
+  original: string | null;
+};
+
+export type RowSplit = {
+  /** In the owner's order. */
+  parts: PartLine[];
+  /** The IDs of the parts a filter or the search found. Left out while nothing looks for one. */
+  found?: readonly string[];
+  /**
+   * The parts are stored wrong. This list adds nothing up, so it still shows the
+   * row and says so, where a figure would stop.
+   */
+  doesntAddUp?: true;
+};
+
+export type TransactionLine = RowTitle & KeptPayments & SplitFacts & {
   id: string;
   date: string;
   purpose: string | null;
@@ -35,6 +68,8 @@ export type TransactionLine = RowTitle & KeptPayments & {
   moneyIn: boolean;
   /** What it says about reimbursements: a payment paid back, or a reimbursement. */
   links: RowLinks | null;
+  /** Only on a split row, and left out where the parts weren't read, as in Review. */
+  split?: RowSplit;
   hidden: boolean;
 };
 
@@ -65,7 +100,12 @@ export type TransactionsRow = Pick<
   | "categoryId"
   | "hidden"
   | "transferPairId"
->;
+  | "ppdId"
+  | "orderingPartyId"
+> & {
+  /** What a split row was divided into. Review shows no parts, so it leaves them out. */
+  parts?: readonly StoredPart[];
+};
 
 export type TransactionsSource = {
   rows: readonly TransactionsRow[];
@@ -73,11 +113,9 @@ export type TransactionsSource = {
   links: readonly NamedLink[];
   accounts: readonly AccountRow[];
   categories: readonly CategoryRow[];
+  /** The merchant keys of the shops with a row that was split. */
+  splitShops: ReadonlySet<string>;
 };
-
-const TYPE_LABELS = new Map(
-  TYPE_OPTIONS.map(({ value, label }) => [value, label]),
-);
 
 function toOption({ id, name }: FilterOption): FilterOption {
   return { id, name };
@@ -102,7 +140,10 @@ function amountsOf({
   amount,
   base,
   original,
-}: TransactionsRow): Pick<TransactionLine, "amount" | "original"> {
+}: Pick<TransactionsRow, "amount" | "base" | "original">): Pick<
+  TransactionLine,
+  "amount" | "original"
+> {
   if (amount.currency !== base.currency) {
     return { amount: formatMoney(base), original: formatMoney(amount) };
   }
@@ -112,16 +153,53 @@ function amountsOf({
   };
 }
 
+const PERSONAL_PART = "Personal, not in the budget";
+
+/** Nothing for a row that isn't split. */
+function splitOf(
+  { id, type, amount, base, parts }: TransactionsRow,
+  categoryNames: ReadonlyMap<string, string>,
+): Pick<TransactionLine, "split"> {
+  if (type !== "split" || parts === undefined) return {};
+
+  const stored = partsOfRows([{ id, currency: amount.currency, parts }], (category) => category);
+  const { problem } = checkSplit(amount, stored.map((part) => part.amount));
+  // Only parts that add up have a share of a foreign row's dollars.
+  const shown =
+    problem === null
+      ? sharedParts({ amount, base }, stored)
+      : inPositionOrder(stored).map((part) => ({ ...part, base: part.amount }));
+  return {
+    split: {
+      ...(problem === null ? {} : { doesntAddUp: true as const }),
+      parts: shown.map((part) => ({
+        id: part.id,
+        name: part.name,
+        type: part.type,
+        categoryId: part.category,
+        minor: part.amount.minor,
+        detail:
+          part.category === null
+            ? PERSONAL_PART
+            : (categoryNames.get(part.category) ?? "-"),
+        ...amountsOf(part),
+      })),
+    },
+  };
+}
+
 export function buildTransactionsScreen({
   rows,
   links,
   accounts,
   categories,
+  splitShops,
 }: TransactionsSource): TransactionsScreenData {
   const accountsById = new Map(accounts.map((row) => [row.id, row]));
   const namesById = new Map(categories.map((row) => [row.id, row.name]));
   const linksOf = rowLinksFrom(links, accounts);
   const keptPaymentsOf = keptPaymentsFrom(links, accounts);
+  const splitFactsOf = splitFactsFrom(links, splitShops);
 
   function accountOf({ accountId }: TransactionsRow): AccountRow {
     const account = accountsById.get(accountId);
@@ -169,6 +247,8 @@ export function buildTransactionsScreen({
       moneyIn: row.amount.minor > 0,
       links: linksOf(row),
       ...keptPaymentsOf(row),
+      ...splitFactsOf(row),
+      ...splitOf(row, namesById),
       hidden: row.hidden,
     };
   }

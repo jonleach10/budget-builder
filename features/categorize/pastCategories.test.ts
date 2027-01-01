@@ -304,6 +304,30 @@ describe("mixedMerchants", () => {
     );
   });
 
+  describe("with a row the owner split", () => {
+    const split = (row = transaction()): CategorizedRow => ({ transaction: row, isSplit: true });
+    const key = merchantKey(transaction()) as string;
+
+    it("lists its merchant once, whatever categories its other rows have", () => {
+      expect(mixedMerchants([split()])).toStrictEqual([key]);
+      expect(mixedMerchants([split(), confirmed("Groceries")])).toStrictEqual([key]);
+      expect(
+        mixedMerchants([split(), split(), confirmed("Groceries"), confirmed("Dining")]),
+      ).toStrictEqual([key]);
+    });
+
+    it("gives that merchant no past category, and leaves the others theirs", () => {
+      const cafe = transaction({ description: "EXAMPLE CAFE" });
+      const rows = [confirmed("Groceries"), split(), confirmed("Dining", cafe)];
+
+      expect(pastCategories(rows)).toEqual({ [merchantKey(cafe) as string]: "Dining" });
+    });
+
+    it("lists nothing for a split row with no key", () => {
+      expect(mixedMerchants([split(transaction({ description: "  " }))])).toStrictEqual([]);
+    });
+  });
+
   it("gives plain data that survives JSON", () => {
     const list = mixedMerchants([confirmed("Groceries"), confirmed("Dining")]);
 

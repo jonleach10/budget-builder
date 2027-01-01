@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import type { StoredTransactionRow } from "@/features/import/storedTransactions";
+import {
+  TEACHES_CATEGORIES,
+  type StoredTransactionRow,
+} from "@/features/import/storedTransactions";
 import { expectReports } from "@/features/monitoring/__fixtures__/expectReports";
 import { takeReports } from "@/features/monitoring/__fixtures__/reportsByRoute";
 import { DatabaseError } from "@/lib/databaseError";
@@ -60,8 +63,8 @@ function storedRow(
 
 /**
  * Reads stored rows in one page, or fails with row text in the error. It keeps
- * `eq` and `in` filters and ignores the `or` list, which only ever narrows the
- * rows further: the inbox picks its own rows from whatever it's given. `failing`
+ * `eq` and `in` filters, and the `or` list of the confirmed rows. It ignores the
+ * open rows' list, because the inbox picks its own from whatever it's given. `failing`
  * can name one read: a table, or what tells apart the reads of transactions.
  */
 function fakeClient(rows: readonly StoredTransactionRow[], failing: boolean | string = false) {
@@ -96,8 +99,10 @@ function fakeClient(rows: readonly StoredTransactionRow[], failing: boolean | st
           filters.push((row) => values.includes(row[column]));
           return builder;
         },
-        or() {
-          read = "open rows";
+        or(list: string) {
+          if (list === TEACHES_CATEGORIES) {
+            filters.push((row) => row.category_source === "manual" || row.type === "split");
+          } else read = "open rows";
           return builder;
         },
         limit() {
@@ -136,6 +141,40 @@ describe("loadReviewInbox", () => {
       ["open-old", "Nov 30, 2025"],
     ]);
     expect(inbox?.groups[0].suggestion?.name).toBe("Groceries");
+  });
+
+  describe("with a split row", () => {
+    const decided = { category_id: null, type: "split" };
+
+    it("leaves it out, and suggests nothing for its shop's other rows", async () => {
+      const confirmed = storedRow("confirmed", "2025-03-02", {
+        type: "spending",
+        category_id: "cat-groceries",
+        category_source: "manual",
+      });
+      session.client = fakeClient([
+        confirmed,
+        storedRow("bill", "2026-09-05", decided),
+        storedRow("open", "2026-10-05"),
+      ]);
+
+      const inbox = await loadReviewInbox("2026-11", "us-and-germany");
+
+      expect(inbox?.left).toBe(1);
+      expect(inbox?.groups.flatMap(({ rows }) => rows.map(({ id }) => id))).toEqual(["open"]);
+      expect(inbox?.groups[0].suggestion).toBeNull();
+    });
+
+    it("keeps it under Possible Duplicates alone", async () => {
+      session.client = fakeClient([
+        storedRow("bill", "2026-10-05", { ...decided, possible_duplicate: true }),
+      ]);
+
+      const inbox = await loadReviewInbox("2026-11", "us-and-germany");
+
+      expect(inbox).toMatchObject({ left: 0, groups: [], noMerchant: [], transfers: [], empty: null });
+      expect(inbox?.duplicates.map(({ id, typeLabel }) => [id, typeLabel])).toEqual([["bill", "Split"]]);
+    });
   });
 
   it("reads each account's format, so rows on two accounts can match", async () => {

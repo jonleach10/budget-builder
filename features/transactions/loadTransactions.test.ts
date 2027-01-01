@@ -92,6 +92,10 @@ function fakeClient(rows: readonly StoredTransactionRow[], failing = false) {
         tests.push((row) => row.posted_on >= value);
         return builder;
       },
+      eq(column: "type", value: string) {
+        tests.push((row) => row[column] === value);
+        return builder;
+      },
       lte(_column: "posted_on", value: string) {
         tests.push((row) => row.posted_on <= value);
         return builder;
@@ -227,6 +231,7 @@ describe("loadTransactionsScreen's reads", () => {
           accounts: tables.accounts.map(({ id, name, country }) => ({ id, name, country })),
           categories: inPositionOrder(tables.categories),
           links: [],
+          splitShops: new Set<string>(),
         },
         countries,
       ),
@@ -255,6 +260,6 @@ describe("loadTransactionsScreen's reads", () => {
     await loadTransactionsScreen(CURRENT, "us-and-germany");
 
     const [read] = recording.requests.filter(({ table }) => table === "transactions");
-    expect(read.columns).not.toMatch(/fingerprint|balance|suggested|ppd_id|possible_duplicate/);
+    expect(read.columns).not.toMatch(/fingerprint|balance|suggested|transfer_number|possible_duplicate/);
   });
 });

@@ -1,5 +1,13 @@
 import type { TransactionType } from "@/features/categorize/transactionType";
+import { isStoredId } from "@/features/import/storedTransactions";
 import { isTransactionType, RULE_TYPE_OPTIONS } from "@/features/rules/rules";
+import {
+  isRowTrip,
+  isSameTrip,
+  toRowTrip,
+  toStoredTrip,
+  type RowTrip,
+} from "@/features/trips/rowTrip";
 import type { ActionResult, WriteResult } from "@/lib/actionResult";
 
 export const LABEL_LIMIT = 100;
@@ -26,6 +34,8 @@ export type RowEdit = {
   hidden?: boolean;
   /** Dismisses the import's possible-duplicate flag. Only import sets it. */
   possibleDuplicate?: false;
+  /** The trip and its category together, so one can't be left behind. Null is no trip. */
+  trip?: RowTrip | null;
 };
 
 /** What a stored row holds that decides how an edit lands on it. */
@@ -33,6 +43,9 @@ export type RowState = {
   type: TransactionType | null;
   category_id: string | null;
   transfer_pair_id: string | null;
+  /** Both left out where the trip isn't part of what decides an edit. */
+  trip_id?: string | null;
+  trip_category_id?: string | null;
 };
 
 export type RowChanges = {
@@ -43,7 +56,12 @@ export type RowChanges = {
   note?: string | null;
   hidden?: boolean;
   possible_duplicate?: false;
+  trip_id?: string | null;
+  trip_category_id?: string | null;
 };
+
+/** "trip-gone" is a trip or trip category that was deleted since it was chosen. */
+export type RowWrite = WriteResult | "trip-gone";
 
 /** The part of the transactions table this needs. */
 export type RowEditStore = {
@@ -56,12 +74,13 @@ export type RowEditStore = {
     id: string,
     pairId: string | null,
     changes: RowChanges,
-  ): Promise<WriteResult>;
+  ): Promise<RowWrite>;
   /**
-   * Lands only while the row still holds `row`'s type, category and pair, so
-   * it writes what `update` would after reading `row`.
+   * Lands only while the row still holds `row`'s type, category and pair, and
+   * its trip when `row` names one, so it writes what `update` would after
+   * reading `row`.
    */
-  updateAsShown(id: string, row: RowState, changes: RowChanges): Promise<WriteResult>;
+  updateAsShown(id: string, row: RowState, changes: RowChanges): Promise<RowWrite>;
   /**
    * Lands only on rows that still need review, have no pair and hold one of
    * the given kinds, in one write. Gives the IDs of the rows it changed.
@@ -158,6 +177,7 @@ const EDIT_FIELDS: ReadonlySet<string> = new Set([
   "label",
   "hidden",
   "possibleDuplicate",
+  "trip",
 ] satisfies (keyof RowEdit)[]);
 
 const OK: ActionResult = { ok: true };
@@ -175,6 +195,36 @@ const ONLY_PAIR_REMOVED: ActionResult = {
   ok: false,
   message:
     "The pair was removed, but the rest of this edit wasn't saved. Both rows are back in review. Try again.",
+};
+
+const SPLIT_ROW: Failure = {
+  ok: false,
+  message:
+    "This row wasn't saved, because it's split into parts and each part has its own type and category. You can see the parts on Transactions.",
+};
+
+const SPLIT_TRIP: Failure = {
+  ok: false,
+  message:
+    "This row wasn't saved, because it's split into parts and each part has its own trip. You can see the parts on Transactions.",
+};
+
+const TRIP_CHANGED: Failure = {
+  ok: false,
+  message:
+    "This row wasn't saved, because its trip has changed since you opened it. Open the row on Transactions to see its trip.",
+};
+
+const TRIP_GONE: Failure = {
+  ok: false,
+  message:
+    "This row wasn't saved, because the trip or trip category you selected no longer exists. Select another, then try again.",
+};
+
+const PAIR_REMOVED_TRIP_GONE: Failure = {
+  ok: false,
+  message:
+    "The pair was removed, but the rest of this edit wasn't saved, because the trip or trip category you selected no longer exists. Both rows are back in review. Select another, then try again.",
 };
 
 /** What `clearPair` leaves on a row. */
@@ -204,6 +254,7 @@ function isValidEdit({
   label,
   hidden,
   possibleDuplicate,
+  trip,
 }: RowEdit): boolean {
   const hasCategory = typeof categoryId === "string";
   return (
@@ -214,6 +265,7 @@ function isValidEdit({
     (label === undefined || typeof label === "string") &&
     (hidden === undefined || typeof hidden === "boolean") &&
     (possibleDuplicate === undefined || possibleDuplicate === false) &&
+    (trip === undefined || isRowTrip(trip)) &&
     (!hasCategory || type === undefined || type === "spending")
   );
 }
@@ -231,6 +283,19 @@ export function isAcceptedEdit(edit: RowEdit): boolean {
 export function typeAfter(row: RowState, edit: RowEdit): TransactionType | null {
   if (typeof edit.categoryId === "string") return "spending";
   return edit.type === undefined ? row.type : edit.type;
+}
+
+function namesSorting({ type, categoryId }: RowEdit): boolean {
+  return type !== undefined || categoryId !== undefined;
+}
+
+/**
+ * Whether the edit names a type, a category or a trip for a split row, even the one it
+ * has. Its parts hold them, and a new type would leave them on a row that isn't
+ * split. The database refuses that too.
+ */
+export function overridesParts(row: Pick<RowState, "type">, edit: RowEdit): boolean {
+  return row.type === "split" && (namesSorting(edit) || edit.trip !== undefined);
 }
 
 /** The schema refuses a category on any type but spending. */
@@ -256,6 +321,7 @@ export function changesFor(row: RowState, edit: RowEdit): RowChanges {
     ...(edit.label === undefined ? {} : { note: cleanLabel(edit.label) }),
     ...(edit.hidden === undefined ? {} : { hidden: edit.hidden }),
     ...(edit.possibleDuplicate === false ? { possible_duplicate: false } : {}),
+    ...(edit.trip === undefined ? {} : toStoredTrip(edit.trip)),
   };
 }
 
@@ -264,13 +330,23 @@ export type ShownRow = {
   type: TransactionType | null;
   categoryId: string | null;
   paired: boolean;
+  /** The trip it was in, or null. An edit of the trip is refused when it's in another by now. */
+  tripId?: string | null;
+  /** Every trip this form sent before, null for none. Any of those saves can have landed. */
+  sentTrips?: readonly (RowTrip | null)[];
 };
+
+/** The trip the screen showed, as a stored row has it. Left out when the screen didn't say. */
+function shownTrip(shown: ShownRow | undefined): Pick<RowState, "trip_id"> {
+  if (typeof shown !== "object" || shown === null || shown.tripId === undefined) return {};
+  return { trip_id: isStoredId(shown.tripId) ? shown.tripId : null };
+}
 
 /** The screen's row as a stored state, or null for a paired row or anything else. */
 function unpairedState(shown: unknown): RowState | null {
   if (typeof shown !== "object" || shown === null) return null;
   const { type, categoryId, paired } = shown as Record<string, unknown>;
-  const validType = type === null || isTransactionType(type);
+  const validType = type === null || type === "split" || isTransactionType(type);
   const validCategory =
     categoryId === null ||
     (typeof categoryId === "string" && categoryId !== "" && type === "spending");
@@ -279,14 +355,69 @@ function unpairedState(shown: unknown): RowState | null {
 }
 
 /**
+ * Whether something else put the row in another trip than the one shown. An edit
+ * names a trip with its category, so changing the category alone would move the row
+ * back. A row that's exactly where this form put it, or wants it, wasn't moved: that's
+ * a save whose reply was lost, or one that landed in part. Another tab can have chosen
+ * the same trip, so its category has to match too.
+ */
+function movedTrip(row: RowState, { trip }: RowEdit, shown: ShownRow | undefined): boolean {
+  const before = shownTrip(shown).trip_id;
+  if (trip === undefined || before === undefined) return false;
+  const now = toRowTrip(row);
+  if ((now?.tripId ?? null) === before || isSameTrip(now, trip)) return false;
+  // A server action can be sent anything.
+  const sent: unknown = shown?.sentTrips;
+  return !Array.isArray(sent) || !sent.some((one) => isRowTrip(one) && isSameTrip(now, one));
+}
+
+/** Why this edit can't be saved on this row, whatever else it changes, or null. */
+function refusalFor(row: RowState, edit: RowEdit, shown: ShownRow | undefined): Failure | null {
+  if (overridesParts(row, edit)) return namesSorting(edit) ? SPLIT_ROW : SPLIT_TRIP;
+  return movedTrip(row, edit, shown) ? TRIP_CHANGED : null;
+}
+
+/**
+ * Writes an unpaired row with no read, guarded on the type, category and pair
+ * shown, and on the trip when the edit names one, so it lands only where reading
+ * first would have found that state and written the same. Null when it didn't
+ * land, and the row has to be read.
+ */
+async function editAsShown(
+  store: RowEditStore,
+  id: string,
+  edit: RowEdit,
+  shown: ShownRow | undefined,
+): Promise<ActionResult | null> {
+  const unpaired = unpairedState(shown);
+  if (unpaired === null) return null;
+  const row = edit.trip === undefined ? unpaired : { ...unpaired, ...shownTrip(shown) };
+  const refusal = refusalFor(row, edit, shown);
+  if (refusal !== null) return refusal;
+
+  const changes = changesFor(row, edit);
+  if (Object.keys(changes).length === 0) return null;
+  const write = await store.updateAsShown(id, row, changes);
+  if (write === "trip-gone") return TRIP_GONE;
+  return write === "done" ? OK : null;
+}
+
+/** What a write after a read says. A pair it had to remove first stays removed. */
+function savedResult(write: RowWrite, brokePair: boolean): ActionResult {
+  if (write === "done") return OK;
+  if (write === "trip-gone") return brokePair ? PAIR_REMOVED_TRIP_GONE : TRIP_GONE;
+  return brokePair ? ONLY_PAIR_REMOVED : NOT_SAVED;
+}
+
+/**
  * The one way a stored row's review columns change. Changing a paired row's
  * type clears the pair from both rows first, in one update, so a failure can't
  * leave one row holding half a pair. The owner's choice then lands on a row
- * that's back in review.
+ * that's back in review. A split row takes a label or hiding, and no type,
+ * category or trip, because its parts have those. A trip is refused when the row
+ * is in another one by now than `shown` says.
  *
- * With `shown`, an unpaired row is first written with no read, guarded on the
- * type, category and pair shown, so it lands only where reading first would
- * have found that state and written the same. If the row changed since the
+ * With `shown`, the row is first written with no read. If it changed since the
  * screen loaded, that write finds nothing and the edit goes on as without it.
  */
 export async function editRow(
@@ -301,19 +432,13 @@ export async function editRow(
   }
   if (!isValidEdit(edit)) return NOT_SAVED;
 
-  const asShown = unpairedState(shown);
-  if (asShown !== null) {
-    const changes = changesFor(asShown, edit);
-    if (
-      Object.keys(changes).length > 0 &&
-      (await store.updateAsShown(id, asShown, changes)) === "done"
-    ) {
-      return OK;
-    }
-  }
+  const quick = await editAsShown(store, id, edit, shown);
+  if (quick !== null) return quick;
 
   const row = await store.read(id);
   if (row === null) return NOT_SAVED;
+  const refusal = refusalFor(row, edit, shown);
+  if (refusal !== null) return refusal;
 
   const pairId = row.transfer_pair_id;
   const breaksPair = pairId !== null && typeAfter(row, edit) !== row.type;
@@ -325,9 +450,7 @@ export async function editRow(
   const changes = changesFor(start, edit);
   if (Object.keys(changes).length === 0) return OK;
 
-  const write = await store.update(id, start.transfer_pair_id, changes);
-  if (write === "done") return OK;
-  return breaksPair ? ONLY_PAIR_REMOVED : NOT_SAVED;
+  return savedResult(await store.update(id, start.transfer_pair_id, changes), breaksPair);
 }
 
 export function count(rows: number): string {

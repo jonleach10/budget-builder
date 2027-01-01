@@ -11,6 +11,7 @@ import {
   type ReadOptions,
   type RowQuery,
 } from "@/lib/readAllRows";
+import { readByIds } from "@/lib/readByIds";
 import type { OriginalAmount, Transaction } from "./types";
 
 export const STORED_COLUMNS =
@@ -225,9 +226,6 @@ export async function readReimbursementRows(
   return rows.map(fromReviewRow);
 }
 
-/** IDs per request, so the request's address stays short. */
-const IDS_PER_READ = 100;
-
 /** How Postgres writes a UUID, the only form a stored row's ID comes in. */
 const STORED_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -245,32 +243,30 @@ export async function readReviewRowsById(
   client: SupabaseClient,
   ids: readonly string[],
 ): Promise<StoredTransaction[]> {
-  const wanted = [...new Set(ids.filter(isStoredId))];
-  const batches: string[][] = [];
-  for (let start = 0; start < wanted.length; start += IDS_PER_READ) {
-    batches.push(wanted.slice(start, start + IDS_PER_READ));
-  }
-  const pages = await Promise.all(
-    batches.map((batch) =>
-      readAllRows(
-        () =>
-          client
-            .from("transactions")
-            .select(REVIEW_COLUMNS)
-            .in("id", batch) as unknown as RowQuery<ReviewRow>,
-        ["id"],
-        { operation: "read-rows-by-id" },
-      ),
-    ),
+  const rows = await readByIds(
+    ids.filter(isStoredId),
+    (batch) =>
+      client
+        .from("transactions")
+        .select(REVIEW_COLUMNS)
+        .in("id", batch) as unknown as RowQuery<ReviewRow>,
+    "read-rows-by-id",
   );
-  return pages.flat().map(fromReviewRow);
+  return rows.map(fromReviewRow);
 }
 
-/** A row whose category the owner confirmed, with what past categories read. */
+/**
+ * The rows past categories learn from, as PostgREST filters: a category the owner
+ * confirmed, or a split, which has no category of its own and makes its merchant
+ * a mixed one.
+ */
+export const TEACHES_CATEGORIES = "category_source.eq.manual,type.eq.split";
+
+/** A row whose category the owner confirmed, or a split one, with what past categories read. */
 export type ConfirmedRow = Pick<
   Transaction,
   "accountId" | "description" | "ppdId" | "orderingPartyId"
-> & { categoryId: string | null };
+> & { categoryId: string | null; type: string | null };
 
 type ConfirmedRowColumns = {
   account_id: string;
@@ -278,13 +274,15 @@ type ConfirmedRowColumns = {
   ppd_id: string | null;
   ordering_party_id: string | null;
   category_id: string | null;
+  type: string | null;
 };
 
 /**
- * Every row whose category the owner confirmed (a `manual` source), in every
- * month, with only the columns past categories read. It doesn't read `id`, so a
- * row that a save during the read pushes onto the next page can come back
- * twice, as with a page-by-page read. Throws `ReadRowsError` if any page fails.
+ * Every row whose category the owner confirmed (a `manual` source) or that they
+ * split, in every month, with only the columns past categories read. It doesn't
+ * read `id`, so a row that a save during the read pushes onto the next page can
+ * come back twice, as with a page-by-page read. Throws `ReadRowsError` if any page
+ * fails.
  */
 export async function readConfirmedRows(
   client: SupabaseClient,
@@ -294,10 +292,10 @@ export async function readConfirmedRows(
       client
         .from("transactions")
         .select(
-          "account_id, description, ppd_id, ordering_party_id, category_id",
+          "account_id, description, ppd_id, ordering_party_id, category_id, type",
           options,
         )
-        .eq("category_source", "manual") as unknown as RowQuery<ConfirmedRowColumns>,
+        .or(TEACHES_CATEGORIES) as unknown as RowQuery<ConfirmedRowColumns>,
     ["id"],
     // Every confirmed row of every date, so it often passes a page.
     { ...LONG_READ, operation: "read-confirmed-rows" },
@@ -308,6 +306,7 @@ export async function readConfirmedRows(
     ppdId: row.ppd_id ?? undefined,
     orderingPartyId: row.ordering_party_id ?? undefined,
     categoryId: row.category_id,
+    type: row.type,
   }));
 }
 

@@ -1,3 +1,5 @@
+import { addDays } from "@/features/fx/dates";
+
 const MONTH_NAMES = [
   "January",
   "February",
@@ -30,6 +32,10 @@ export function addMonths(month: string, count: number): string {
   return `${year}-${monthNumber}`;
 }
 
+export function lastDayOf(month: string): string {
+  return addDays(`${addMonths(month, 1)}-01`, -1);
+}
+
 /** Lists count months in order, ending at the given month. */
 export function lastMonths(end: string, count: number): string[] {
   return Array.from({ length: count }, (_, index) =>
@@ -37,12 +43,18 @@ export function lastMonths(end: string, count: number): string[] {
   );
 }
 
-function nameOf(month: string): string {
+/** Such as "October", beside a text that already gives the year. */
+export function nameOf(month: string): string {
   return MONTH_NAMES[Number(month.slice(5, 7)) - 1];
 }
 
 export function monthName(month: string): string {
   return `${nameOf(month)} ${month.slice(0, 4)}`;
+}
+
+/** Such as "December 1, 2025", for a sentence. */
+export function firstDayName(month: string): string {
+  return `${nameOf(month)} 1, ${month.slice(0, 4)}`;
 }
 
 export function shortMonthName(month: string): string {

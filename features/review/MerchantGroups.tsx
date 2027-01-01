@@ -12,8 +12,10 @@ import { AmountWithOriginal } from "@/features/budget/ScreenParts";
 import type { TransactionType } from "@/features/categorize/transactionType";
 import { RuleDialog } from "@/features/rules/RuleDialog";
 import type { RuleItem } from "@/features/rules/rules";
+import { SplitRowDialog } from "@/features/splits/SplitRow";
 import { EditRowDialog } from "@/features/transactions/EditRow";
 import { EDIT_TYPE_OPTIONS, type RowEdit } from "@/features/transactions/rowEdits";
+import { SplitButton } from "@/features/transactions/SplitSection";
 import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
 import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/utils";
@@ -49,6 +51,8 @@ const FIELD_LABEL = "text-caption text-moon-mist";
 
 type Categories = ReviewInbox["categories"];
 type ChangeRow = (line: TransactionLine) => void;
+/** What the owner can open for one row of a group. */
+type RowActions = { onChange: ChangeRow; onSplit: ChangeRow };
 
 export function SuggestionLine({
   suggestion,
@@ -179,16 +183,26 @@ function Muted({ text }: { text: string | null }) {
 
 const HEAD = "py-2 px-2 text-left font-medium";
 
+function RowButtons({
+  line,
+  onChange,
+  onSplit,
+}: RowActions & { line: TransactionLine }) {
+  return (
+    <div className="flex shrink-0 flex-col items-end gap-1.5">
+      <ChangeButton line={line} onChange={onChange} />
+      <SplitButton line={line} onSplit={() => onSplit(line)} />
+    </div>
+  );
+}
+
 function GroupTable({
   rows,
-  onChange,
-}: {
-  rows: readonly TransactionLine[];
-  onChange: ChangeRow;
-}) {
+  ...actions
+}: RowActions & { rows: readonly TransactionLine[] }) {
   return (
     <div className="hidden overflow-x-auto rounded-xl bg-background shadow-hairline md:block">
-      <table className="w-full min-w-[880px] table-fixed text-body-sm">
+      <table className="w-full min-w-[896px] table-fixed text-body-sm">
         <caption className="sr-only">Rows in this group, newest first</caption>
         <thead className="text-caption text-muted-foreground">
           <tr className="border-b border-border">
@@ -199,7 +213,7 @@ function GroupTable({
             <th scope="col" className={cn(HEAD, "w-24")}>Bank Type</th>
             <th scope="col" className={cn(HEAD, "w-28")}>Bank Category</th>
             <th scope="col" className={cn(HEAD, "w-28 text-right")}>Amount</th>
-            <th scope="col" className={cn(HEAD, "w-[96px] pr-4 text-right")}>
+            <th scope="col" className={cn(HEAD, "w-[112px] pr-4 text-right")}>
               Actions
             </th>
           </tr>
@@ -227,7 +241,7 @@ function GroupTable({
                 <AmountWithOriginal line={line} />
               </td>
               <td className="py-1.5 pr-4 pl-2 text-right">
-                <ChangeButton line={line} onChange={onChange} />
+                <RowButtons line={line} {...actions} />
               </td>
             </tr>
           ))}
@@ -245,11 +259,8 @@ function bankDetails(line: TransactionLine): string {
 
 function GroupList({
   rows,
-  onChange,
-}: {
-  rows: readonly TransactionLine[];
-  onChange: ChangeRow;
-}) {
+  ...actions
+}: RowActions & { rows: readonly TransactionLine[] }) {
   return (
     <ul aria-label="Rows in this group" className="divide-y divide-border text-body-sm md:hidden">
       {rows.map((line) => (
@@ -265,7 +276,7 @@ function GroupList({
               <div>{`${line.date} · ${line.account}`}</div>
               {bankDetails(line) !== "" && <div>{bankDetails(line)}</div>}
             </div>
-            <ChangeButton line={line} onChange={onChange} />
+            <RowButtons line={line} {...actions} />
           </div>
         </li>
       ))}
@@ -331,14 +342,14 @@ function OpenGroup({
   onAccept,
   onChangeAll,
   onChange,
-}: {
+  onSplit,
+}: RowActions & {
   group: MerchantGroup;
   categories: Categories;
   panelId: string;
   pending: boolean;
   onAccept: (edit: RowEdit) => void;
   onChangeAll: () => void;
-  onChange: ChangeRow;
 }) {
   const [decision, setDecision] = useState(START_DECISION);
   const fieldId = useId();
@@ -381,8 +392,8 @@ function OpenGroup({
           </Button>
         </div>
       </div>
-      <GroupTable rows={group.rows} onChange={onChange} />
-      <GroupList rows={group.rows} onChange={onChange} />
+      <GroupTable rows={group.rows} onChange={onChange} onSplit={onSplit} />
+      <GroupList rows={group.rows} onChange={onChange} onSplit={onSplit} />
     </div>
   );
 }
@@ -487,6 +498,7 @@ export function MerchantGroups({
     undefined,
   );
   const [changing, setChanging] = useState<TransactionLine | null>(null);
+  const [splitting, setSplitting] = useState<TransactionLine | null>(null);
   // The key of the group Change All is open for.
   const [labeling, setLabeling] = useState<string | null>(null);
   const { message, show: setMessage, region } = useNotice<InboxNotice>();
@@ -513,8 +525,8 @@ export function MerchantGroups({
     setOpenPlace((place) => (place?.key === group.key ? place : placeOf(group)));
   }
 
-  // Both looked up each time, so a save shows what's now stored.
-  const changingLine = openLine(groups.flatMap(({ rows }) => rows), changing);
+  // All looked up each time, so a save shows what's now stored.
+  const storedRows = groups.flatMap(({ rows }) => rows);
   const labelingGroup =
     labeling === null ? null : (groups.find(({ key }) => key === labeling) ?? null);
 
@@ -638,6 +650,10 @@ export function MerchantGroups({
                         hold(group);
                         setChanging(line);
                       }}
+                      onSplit={(line) => {
+                        hold(group);
+                        setSplitting(line);
+                      }}
                     />
                   )}
                 </li>
@@ -646,14 +662,24 @@ export function MerchantGroups({
           </ul>
         )}
       </section>
-      {/* Both dialogs stay open, saving, until the server answers. The rows
-          behind them show the new title as it's sent. */}
+      {/* These dialogs stay open, saving, until the server answers. The rows
+          behind them show a new title as it's sent. */}
       <EditRowDialog
-        line={changingLine}
+        line={openLine(storedRows, changing)}
         categories={categories}
         onClose={() => setChanging(null)}
         onSaved={(line) => setMessage(rowSavedNotice(line))}
         onSaving={({ id, edit }) => change({ kind: "edit", id, edit })}
+        onSplit={(notice) => setMessage({ tone: "done", text: notice })}
+      />
+      <SplitRowDialog
+        line={openLine(storedRows, splitting)}
+        categories={categories}
+        onClose={() => setSplitting(null)}
+        onDone={(notice) => {
+          setMessage({ tone: "done", text: notice });
+          setSplitting(null);
+        }}
       />
       <ChangeAllDialog
         group={labelingGroup}

@@ -5,6 +5,8 @@ import {
   decisionEdit,
   noMerchantEdit,
   noMerchantForm,
+  noticeForGone,
+  refusedSave,
   rowSavedNotice,
   showsUse,
   START_DECISION,
@@ -34,6 +36,7 @@ function line(extra: Partial<TransactionLine> = {}): TransactionLine {
     paired: false,
     pairedWith: null,
     moneyIn: false,
+    charge: { postedOn: "2026-10-03", amount: { minor: -4000, currency: "USD" } },
     links: null,
     hidden: false,
     ...extra,
@@ -160,5 +163,28 @@ describe("a No Merchant row", () => {
     };
 
     expect(noMerchantEdit(labeled, form)).toEqual({ categoryId: "cat-housing" });
+  });
+});
+
+describe("a refused No Merchant save", () => {
+  const refused = refusedSave(line(), "This row wasn't saved.");
+
+  it("is told on the page once the row's card is gone, by its bank text", () => {
+    expect(noticeForGone(refused, [])).toEqual({
+      tone: "error",
+      lead: "[REDACTED]",
+      text: "This row wasn't saved.",
+    });
+    expect(noticeForGone(refused, [{ line: line({ id: "t2" }) }])).not.toBeNull();
+  });
+
+  it("is told by the card alone while it's there, and by nothing when no save was refused", () => {
+    expect(noticeForGone(refused, [{ line: line() }])).toBeNull();
+    expect(noticeForGone(null, [])).toBeNull();
+  });
+
+  it("leaves out the name of a row with no bank text", () => {
+    expect(refusedSave(line({ title: "" }), "No.").message).toEqual({ tone: "error", text: "No." });
+    expect(refusedSave(line({ title: "Landlord", bankText: "TRANSFER" }), "No.").message.lead).toBe("TRANSFER");
   });
 });

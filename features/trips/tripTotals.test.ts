@@ -69,8 +69,8 @@ describe("tripTotals", () => {
     const { byMonth } = tripTotals({ rows: [...ROWS].reverse(), categories: CATEGORIES });
 
     expect(byMonth).toEqual([
-      { month: "2026-09", total: 60000, rowIds: ["flights"] },
-      { month: "2026-10", total: 68400, rowIds: ["train", "dinner", "hotel"] },
+      { month: "2026-09", total: 60000, rows: 1, lineIds: ["flights"] },
+      { month: "2026-10", total: 68400, rows: 3, lineIds: ["train", "dinner", "hotel"] },
     ]);
   });
 
@@ -141,7 +141,7 @@ describe("tripTotals", () => {
       left: null,
       byCategory: [{ categoryId: "c-food", name: "Food", spent: 0, planned: null, left: null }],
       byMonth: [],
-      notInTotal: 0,
+      rows: 0, countedRows: 0, notInTotal: { rows: 0, parts: 0 },
       onHiddenAccounts: 0,
     });
   });
@@ -170,10 +170,10 @@ describe("tripTotals", () => {
       categories: [],
     });
 
-    expect(trip).toMatchObject({ total: 60000, notInTotal: 1 });
+    expect(trip).toMatchObject({ total: 60000, notInTotal: { rows: 1, parts: 0 } });
     expect(trip.byMonth).toEqual([
-      { month: "2026-09", total: 60000, rowIds: ["flights"] },
-      { month: "2026-12", total: 0, rowIds: ["dinner"] },
+      { month: "2026-09", total: 60000, rows: 1, lineIds: ["flights"] },
+      { month: "2026-12", total: 0, rows: 1, lineIds: ["dinner"] },
     ]);
   });
 
@@ -191,8 +191,49 @@ describe("tripTotals", () => {
     for (const onShownAccount of [true, false]) {
       expect(
         tripTotals({ rows: [{ ...hidden, onShownAccount }], categories: [] }),
-      ).toMatchObject({ total: 0, byMonth: [], notInTotal: 0, onHiddenAccounts: 0 });
+      ).toMatchObject({ total: 0, byMonth: [], rows: 0, onHiddenAccounts: 0 });
     }
+  });
+
+  describe("with the parts of a split row", () => {
+    const [bill] = tripRows([{ ...dinner, postedOn: "2026-10-04" }]);
+    const part = (partId: string, minor: number, change = {}) => ({
+      ...bill,
+      partId,
+      countedBase: { minor, currency: "USD" },
+      ...change,
+    });
+    const snack = part("snack", -1500);
+    const drinks = part("drinks", -2500);
+    const gift = part("gift", -1000, { type: "personal", category: null });
+
+    it("adds up each part, and counts one row", () => {
+      const trip = tripTotals({ rows: [snack, drinks], categories: [] });
+
+      expect(trip).toMatchObject({ total: 4000, rows: 1, countedRows: 1 });
+      expect(trip.byMonth).toEqual([
+        { month: "2026-10", total: 4000, rows: 1, lineIds: ["snack", "drinks"] },
+      ]);
+    });
+
+    it("says that a part isn't in the total, not its row, which another part is", () => {
+      expect(tripTotals({ rows: [snack, gift], categories: [] })).toMatchObject({
+        total: 1500,
+        rows: 1,
+        countedRows: 1,
+        notInTotal: { rows: 0, parts: 1 },
+      });
+    });
+
+    it("counts one row on a hidden account, however many parts it has", () => {
+      const hidden = [snack, drinks].map((row) => ({ ...row, onShownAccount: false }));
+
+      expect(tripTotals({ rows: hidden, categories: [] })).toMatchObject({
+        total: 0,
+        rows: 0,
+        onHiddenAccounts: 1,
+      });
+    });
   });
 
   it("only counts the rows on hidden accounts, as US Only does with German ones", () => {
@@ -203,11 +244,11 @@ describe("tripTotals", () => {
       total: 70000,
       planned: 150000,
       left: 80000,
-      notInTotal: 0,
+      rows: 2, countedRows: 2, notInTotal: { rows: 0, parts: 0 },
       onHiddenAccounts: 2,
     });
     expect(trip.byCategory.map(({ spent }) => spent)).toEqual([60000, 0, 10000]);
-    expect(trip.byMonth.map(({ rowIds }) => rowIds)).toEqual([["flights"], ["dinner"]]);
+    expect(trip.byMonth.map(({ lineIds }) => lineIds)).toEqual([["flights"], ["dinner"]]);
   });
 
   it("refuses a trip category that isn't the trip's, naming none", () => {

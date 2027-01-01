@@ -65,13 +65,16 @@ describe("server actions", () => {
       ok: false,
       message: "These rows have changed, so none were saved. Check the rows, then try again.",
     });
-    expect(vi.mocked(revalidatePath).mock.calls.flat().sort()).toEqual([
+    expect(vi.mocked(revalidatePath).mock.calls.map(([path]) => path).sort()).toEqual([
       "/",
+      "/(app)/trips/[id]",
       "/accounts",
       "/budget",
+      "/recurring",
       "/review",
       "/rules",
       "/transactions",
+      "/trips",
     ]);
   });
 
@@ -89,13 +92,16 @@ describe("server actions", () => {
       fromSpending: [],
     });
 
-    expect(vi.mocked(revalidatePath).mock.calls.flat().sort()).toEqual([
+    expect(vi.mocked(revalidatePath).mock.calls.map(([path]) => path).sort()).toEqual([
       "/",
+      "/(app)/trips/[id]",
       "/accounts",
       "/budget",
+      "/recurring",
       "/review",
       "/rules",
       "/transactions",
+      "/trips",
     ]);
   });
 
@@ -120,13 +126,16 @@ describe("server actions", () => {
 
     await reviewActions.confirmTransferAction(["row-1", "row-2"]);
 
-    expect(vi.mocked(revalidatePath).mock.calls.flat().sort()).toEqual([
+    expect(vi.mocked(revalidatePath).mock.calls.map(([path]) => path).sort()).toEqual([
       "/",
+      "/(app)/trips/[id]",
       "/accounts",
       "/budget",
+      "/recurring",
       "/review",
       "/rules",
       "/transactions",
+      "/trips",
     ]);
   });
 
@@ -156,13 +165,16 @@ describe("server actions", () => {
 
     await reviewActions.acceptGroupAction(["row-1"], { type: "income" });
 
-    expect(vi.mocked(revalidatePath).mock.calls.flat().sort()).toEqual([
+    expect(vi.mocked(revalidatePath).mock.calls.map(([path]) => path).sort()).toEqual([
       "/",
+      "/(app)/trips/[id]",
       "/accounts",
       "/budget",
+      "/recurring",
       "/review",
       "/rules",
       "/transactions",
+      "/trips",
     ]);
   });
 });

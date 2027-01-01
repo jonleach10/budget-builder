@@ -76,6 +76,10 @@ describe("screenHref", () => {
     );
   });
 
+  it("leaves the month out for a screen that has none", () => {
+    expect(screenHref("/recurring", { month: null, view: "germany" })).toBe("/recurring?view=germany");
+  });
+
   it("gives URLs that readScreenParams reads back", () => {
     const params = { month: "2026-03", view: "combined" } as const;
     const query = new URL(screenHref("/", params), "https://example.test")

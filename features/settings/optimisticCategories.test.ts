@@ -14,7 +14,7 @@ import {
   type ShownCategory,
 } from "./optimisticCategories";
 
-const UNUSED: CategoryUsage = { transactions: 0, rules: 0, budgetAmounts: 0 };
+const UNUSED: CategoryUsage = { transactions: 0, splitParts: 0, rules: 0, budgetAmounts: 0 };
 
 /** A store that keeps what's written, so the list after a change can be read back. */
 function memoryStore(start: readonly CategoryRow[]) {

@@ -26,6 +26,7 @@ import {
 
 /** The title comes from the rule Transactions uses, so a row reads the same on both. */
 export type TransactionLine = RowTitle & {
+  /** The part's own for a part, because one category can hold two of a row's. */
   id: string;
   date: string;
   account: string;
@@ -151,7 +152,7 @@ function transactionLines(
         b.postedOn.localeCompare(a.postedOn) || a.id.localeCompare(b.id),
     )
     .map((row) => ({
-      id: row.id,
+      id: row.partId ?? row.id,
       date: shortDate(row.postedOn),
       ...rowTitle(row),
       account: row.account,

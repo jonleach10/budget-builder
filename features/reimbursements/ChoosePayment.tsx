@@ -18,21 +18,26 @@ import { Label } from "@/components/ui/label";
 import { glassField } from "@/components/ui/native-select";
 import { FieldError } from "@/components/ui/notice";
 import { currencyFor } from "@/features/budget/budget";
+import { useSettledError } from "@/hooks/use-settled-error";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/money";
 import {
   chosenPayments,
   handBack,
   listedPayments,
+  tripSelectedText,
   withPayment,
+  withTripPayments,
   type ChosenPart,
   type ChosenPayments,
   type HandedBack,
   type PaymentChoice,
   type PaymentsToChoose,
   type PaymentToChoose,
+  type TripPayments,
 } from "./choosePayments";
 import { droppedLinksText } from "./linkTexts";
+import { SelectTripPayments } from "./SelectTripPayments";
 import type { OpenPayments } from "./usePaymentsToChoose";
 
 const CAPTION = "text-caption text-muted-foreground";
@@ -85,7 +90,7 @@ function PaymentText({ payment: { shown, room, old } }: { payment: PaymentToChoo
 }
 
 function PartField({
-  part: { payment, text, edited, error, counts },
+  part: { payment, text, edited, error: problem, counts },
   currency,
   over,
   onType,
@@ -97,6 +102,7 @@ function PartField({
   onType: (text: string) => void;
 }) {
   const fieldId = useId();
+  const { error, typing } = useSettledError(problem);
   const { shown, room } = payment;
   // Amounts show dollars first, so only a part of dollars for dollars needs no currency.
   const inDollars = currency === currencyFor("US") && room.currency === currency;
@@ -118,6 +124,7 @@ function PartField({
           aria-invalid={error !== null || (over && edited) || undefined}
           aria-describedby={`${fieldId}-counts ${fieldId}-error`}
           onChange={(event) => onType(event.target.value)}
+          {...typing}
         />
         {edited && <Badge quiet>Edited</Badge>}
         <span id={`${fieldId}-counts`} className="text-caption text-moon-mist tabular-nums">
@@ -208,6 +215,24 @@ function PartNotes({ parts, currency }: { parts: readonly ChosenPart[]; currency
   );
 }
 
+function SearchField({ value, onSearch }: { value: string; onSearch: (text: string) => void }) {
+  return (
+    <Input
+      type="search"
+      aria-label="Search all payments"
+      placeholder="Search all payments"
+      autoComplete="off"
+      className={cn(glassField, "shrink-0")}
+      value={value}
+      onChange={(event) => onSearch(event.target.value)}
+      onKeyDown={(event) => {
+        // Enter would save the payments, not search.
+        if (event.key === "Enter") event.preventDefault();
+      }}
+    />
+  );
+}
+
 function PaymentPicker({
   payments: data,
   choice,
@@ -222,6 +247,12 @@ function PaymentPicker({
   onChange: (choice: PaymentChoice) => void;
 }) {
   const [search, setSearch] = useState("");
+  // The trip whose payments were just selected, until something else changes.
+  const [trip, setTrip] = useState<TripPayments | null>(null);
+  const change = (next: PaymentChoice) => {
+    setTrip(null);
+    onChange(next);
+  };
   const { amount } = data.reimbursement;
   const { listed, caption } = listedPayments(data, choice.selected, search, hidden);
   const partOf = new Map(chosen.parts.map((part) => [part.payment.id, part]));
@@ -229,21 +260,22 @@ function PaymentPicker({
   return (
     <>
       <ReimbursementPanel reimbursement={data.reimbursement} />
-      <Input
-        type="search"
-        aria-label="Search all payments"
-        placeholder="Search all payments"
-        autoComplete="off"
-        className={cn(glassField, "shrink-0")}
+      <SearchField
         value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        onKeyDown={(event) => {
-          // Enter would save the payments, not search.
-          if (event.key === "Enter") event.preventDefault();
+        onSearch={(text) => {
+          setTrip(null);
+          setSearch(text);
         }}
       />
-      <p role="status" className={CAPTION}>
-        {caption}
+      <SelectTripPayments
+        trips={data.trips}
+        onSelect={(selected) => {
+          onChange(withTripPayments(choice, selected));
+          setTrip(selected);
+        }}
+      />
+      <p role="status" className={cn(CAPTION, "[overflow-wrap:anywhere]")}>
+        {trip === null ? caption : tripSelectedText(trip)}
       </p>
       {listed.length > 0 && (
         <ul aria-label="Payments" className="-mx-2 flex flex-col gap-1 text-body-sm">
@@ -255,15 +287,13 @@ function PaymentPicker({
                 key={id}
                 payment={payment}
                 selected={part !== undefined}
-                onSelect={(on) => onChange(withPayment(choice, id, on))}>
+                onSelect={(on) => change(withPayment(choice, id, on))}>
                 {part !== undefined && (
                   <PartField
                     part={part}
                     currency={amount.currency}
                     over={chosen.over !== null}
-                    onType={(text) =>
-                      onChange({ ...choice, typed: { ...choice.typed, [id]: text } })
-                    }
+                    onType={(text) => change({ ...choice, typed: { ...choice.typed, [id]: text } })}
                   />
                 )}
               </PaymentItem>
@@ -274,7 +304,7 @@ function PaymentPicker({
       {chosen.parts.some(({ edited }) => edited) && (
         <OutlineButton
           className="self-start md:h-8 md:px-3"
-          onClick={() => onChange({ ...choice, typed: {} })}>
+          onClick={() => change({ ...choice, typed: {} })}>
           Reset Parts
         </OutlineButton>
       )}

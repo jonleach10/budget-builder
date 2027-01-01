@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { CircleAlert, X } from "lucide-react";
 import { IconButton, OutlineButton } from "@/components/ui/action-buttons";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,8 @@ import { glassField, NativeSelect } from "@/components/ui/native-select";
 import { FieldError } from "@/components/ui/notice";
 import { ChoosePaymentDialog } from "@/features/reimbursements/ChoosePayment";
 import { usePaymentsToChoose } from "@/features/reimbursements/usePaymentsToChoose";
+import { SplitRowDialog } from "@/features/splits/SplitRow";
+import type { RowTripsRead } from "@/features/trips/rowTrip";
 import { cn } from "@/lib/utils";
 import { CheckField } from "./CheckField";
 import { LinkedRows } from "./LinkedRows";
@@ -25,12 +27,16 @@ import {
   droppedLinks,
   linksShown,
   rowWarning,
+  splitNote,
   typeChoices,
   withFormType,
   type RowForm,
   type RowWarning,
 } from "./rowEditForm";
 import { LABEL_LIMIT } from "./rowEdits";
+import { RowTripFields } from "./RowTripFields";
+import { rowTripView } from "./rowTripView";
+import { SplitSection } from "./SplitSection";
 import type {
   TransactionLine,
   TransactionsScreenData,
@@ -109,20 +115,29 @@ export function EditRowFields({
   line,
   form,
   categories,
+  trips,
   fieldId,
   saving,
+  unsaved,
   onChange,
   onChoose,
+  onSplit,
   onLeave,
 }: {
   line: TransactionLine;
   form: RowForm;
   categories: TransactionsScreenData["categories"];
+  /** The trips to choose from and the row's own, once they're read. */
+  trips: RowTripsRead;
   fieldId: string;
   saving: boolean;
+  /** The owner changed something here that isn't saved. */
+  unsaved: boolean;
   onChange: (form: RowForm) => void;
   /** Called to choose which payments the row pays back. */
   onChoose: () => void;
+  /** Called to divide the row into parts, or to change the ones it has. */
+  onSplit: () => void;
   /** Called as the owner goes to a linked row's month. */
   onLeave: () => void;
 }) {
@@ -151,48 +166,68 @@ export function EditRowFields({
         </p>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor={`${fieldId}-type`} className={LABEL}>
-            Type
-          </Label>
-          <NativeSelect
-            id={`${fieldId}-type`}
-            value={form.type}
-            onChange={(event) =>
-              onChange(
-                withFormType(form, event.target.value as RowForm["type"], line),
-              )
-            }>
-            <option value="">No Type</option>
-            {typeChoices(line, form).map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
+      {line.type === "split" ? (
+        <p className="rounded-xl bg-frost-wash px-4 py-3 text-body-sm text-moon-mist shadow-hairline">
+          {splitNote(line)}
+        </p>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor={`${fieldId}-type`} className={LABEL}>
+              Type
+            </Label>
+            <NativeSelect
+              id={`${fieldId}-type`}
+              value={form.type}
+              onChange={(event) =>
+                onChange(
+                  withFormType(form, event.target.value as RowForm["type"], line),
+                )
+              }>
+              <option value="">No Type</option>
+              {typeChoices(line, form).map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor={`${fieldId}-category`} className={LABEL}>
-            Category
-          </Label>
-          <NativeSelect
-            id={`${fieldId}-category`}
-            value={form.categoryId}
-            disabled={form.type !== "spending"}
-            onChange={(event) =>
-              onChange({ ...form, categoryId: event.target.value })
-            }>
-            <option value="">No Category</option>
-            {categories.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </NativeSelect>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${fieldId}-category`} className={LABEL}>
+              Category
+            </Label>
+            <NativeSelect
+              id={`${fieldId}-category`}
+              value={form.categoryId}
+              disabled={form.type !== "spending"}
+              onChange={(event) =>
+                onChange({ ...form, categoryId: event.target.value })
+              }>
+              <option value="">No Category</option>
+              {categories.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
         </div>
-      </div>
+      )}
+      {line.type !== "split" && (
+        <RowTripFields
+          view={rowTripView(trips, form)}
+          fieldId={fieldId}
+          onChange={(trip) => onChange({ ...form, trip })}
+        />
+      )}
+
+      <SplitSection
+        line={line}
+        unsaved={unsaved}
+        hintId={`${fieldId}-split-hint`}
+        onSplit={onSplit}
+      />
 
       <Warning text={rowWarning(line, form)} />
 
@@ -223,7 +258,18 @@ type EditRowProps = EditRowEvents & {
   categories: TransactionsScreenData["categories"];
   /** Called instead of `onClose` as the owner goes to a linked row's month. */
   onLeave?: () => void;
+  /** Called with what the page can say, once the row was split or its split removed. */
+  onSplit?: (notice: string) => void;
 };
+
+function EditRowHeading({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="flex items-center gap-2">
+      <IconButton label="Close" icon={X} className="-ml-2 md:hidden" onClick={onClose} />
+      <DialogTitle>Edit Row</DialogTitle>
+    </div>
+  );
+}
 
 /**
  * The dialog stays open, saving, until the server answers, so closing it still
@@ -233,17 +279,21 @@ type EditRowProps = EditRowEvents & {
 export function EditRowForm({
   line,
   categories,
+  hasLeft,
   onClose,
   onLeave = onClose,
   onSaved,
   onSaving,
+  onSplit,
 }: EditRowProps) {
-  const { form, setForm, saveError, saving, save } = useEditRow(line, {
+  const { form, setForm, trips, unsaved, saveError, saving, save } = useEditRow(line, {
+    hasLeft,
     onClose,
     onSaved,
     onSaving,
   });
   const choosing = usePaymentsToChoose();
+  const [splitting, setSplitting] = useState(false);
   const fieldId = useId();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -255,24 +305,19 @@ export function EditRowForm({
     <>
       <form onSubmit={handleSubmit}>
         <DialogFields saving={saving}>
-          <div className="flex items-center gap-2">
-            <IconButton
-              label="Close"
-              icon={X}
-              className="-ml-2 md:hidden"
-              onClick={onClose}
-            />
-            <DialogTitle>Edit Row</DialogTitle>
-          </div>
+          <EditRowHeading onClose={onClose} />
 
           <EditRowFields
             line={line}
             form={form}
             categories={categories}
+            trips={trips}
             fieldId={fieldId}
             saving={saving}
+            unsaved={unsaved}
             onChange={setForm}
             onChoose={() => choosing.openFor(line.id)}
+            onSplit={() => setSplitting(true)}
             onLeave={onLeave}
           />
 
@@ -290,7 +335,16 @@ export function EditRowForm({
           </DialogFooter>
         </DialogFields>
       </form>
-      {/* Outside the form, or choosing payments would send Edit Row's. */}
+      {/* Outside the form, or a save in either of these would send Edit Row's. */}
+      <SplitRowDialog
+        line={splitting ? line : null}
+        categories={categories}
+        onClose={() => setSplitting(false)}
+        onDone={(notice) => {
+          onSplit?.(notice);
+          onClose();
+        }}
+      />
       <ChoosePaymentDialog
         open={choosing.open}
         start={form.payments?.choice}
@@ -309,10 +363,12 @@ export function EditRowForm({
 export function EditRowDialog({
   line,
   categories,
+  hasLeft,
   onClose,
   onLeave,
   onSaved,
   onSaving,
+  onSplit,
 }: Omit<EditRowProps, "line"> & { line: TransactionLine | null }) {
   return (
     <Dialog
@@ -328,10 +384,12 @@ export function EditRowDialog({
             key={line.id}
             line={line}
             categories={categories}
+            hasLeft={hasLeft}
             onClose={onClose}
             onLeave={onLeave}
             onSaved={onSaved}
             onSaving={onSaving}
+            onSplit={onSplit}
           />
         )}
       </DialogContent>

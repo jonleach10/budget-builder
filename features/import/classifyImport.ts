@@ -41,7 +41,7 @@ export type ClassifyInput = {
   transactions: readonly Transaction[];
   /** Every stored row in `storedRowWindow`, whatever its state. */
   storedNearby: readonly StoredTransaction[];
-  /** Stored rows whose category the owner confirmed. */
+  /** Stored rows whose category the owner confirmed, and the ones they split. */
   confirmed: readonly ConfirmedRow[];
   accounts: readonly PairingAccount[];
   rules: readonly RuleRow[];
@@ -143,6 +143,7 @@ function withCategoryName(
     transaction: row,
     category: namesById.get(row.categoryId ?? ""),
     source: row.categorySource ?? undefined,
+    isSplit: row.type === "split",
   });
 }
 

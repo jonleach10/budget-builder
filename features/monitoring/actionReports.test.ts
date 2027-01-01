@@ -8,7 +8,11 @@ import * as ruleActions from "@/features/rules/actions";
 import type { RuleForm } from "@/features/rules/rules";
 import * as categoryActions from "@/features/settings/actions";
 import * as countriesActions from "@/features/settings/countriesActions";
+import * as savingsActions from "@/features/savings/actions";
+import * as splitActions from "@/features/splits/actions";
 import * as transactionActions from "@/features/transactions/actions";
+import * as tripActions from "@/features/trips/actions";
+import * as bulkTripActions from "@/features/trips/bulkTripActions";
 import type { RowEdit } from "@/features/transactions/rowEdits";
 import { REFUSED, replyingClient, type CannedReply } from "@/lib/__fixtures__/replyingClient";
 import { expectReports } from "./__fixtures__/expectReports";
@@ -30,18 +34,24 @@ vi.mock("@/features/monitoring/report", () => import("@/features/monitoring/__fi
 const ACTIONS = {
   ...accountActions,
   ...budgetActions,
+  ...bulkTripActions,
   ...categoryActions,
   ...countriesActions,
   ...reimbursementActions,
   ...reviewActions,
   ...ruleActions,
+  ...savingsActions,
+  ...splitActions,
   ...transactionActions,
+  ...tripActions,
 };
 
 const ROW = "11111111-2222-4333-8444-555555555555";
 const OTHER_ROW = "11111111-2222-4333-8444-666666666666";
 const RULE: RuleForm = { matchOn: "descriptionStartsWith", value: "SAMPLE REWE", type: "income", categoryId: "" };
 const ACCOUNT = { kind: "chase-checking", name: "SAMPLE REWE", lastFour: "1111" };
+const PART = { storedId: null, amountMinor: -500, type: "personal", categoryId: null, name: "SAMPLE REWE" } as const;
+const BALANCE = { on: "2026-10-31", amountMinor: 1250 };
 const UNDO = {
   ruleId: "rule-1",
   created: true,
@@ -76,6 +86,23 @@ const REFUSALS: Case[] = [
   ["editRowAction", () => ACTIONS.editRowAction(ROW, { label: "SAMPLE REWE" }), "/transactions", ["read-row"]],
   ["loadPaymentsAction", () => ACTIONS.loadPaymentsAction(ROW), "/transactions", ["read-row"]],
   ["saveReimbursementAction", () => ACTIONS.saveReimbursementAction(ROW, { links: [] }), "/transactions", ["set-reimbursement"]],
+  ["saveSplitAction", () => ACTIONS.saveSplitAction(ROW, { parts: [PART, PART], shown: null }), "/transactions", ["read-row"]],
+  ["removeSplitAction", () => ACTIONS.removeSplitAction(ROW, [OTHER_ROW]), "/transactions", ["read-row"]],
+  ["enterBalanceAction", () => ACTIONS.enterBalanceAction({ accountId: ROW, balance: BALANCE, replaces: null }), "/settings", ["read-savings-balances"]],
+  ["correctBalanceAction", () => ACTIONS.correctBalanceAction({ id: ROW, ...BALANCE }, { ...BALANCE, amountMinor: 1 }), "/settings", ["read-savings-balances"]],
+  ["deleteBalanceAction", () => ACTIONS.deleteBalanceAction({ id: ROW, ...BALANCE }), "/settings", ["read-savings-balances"]],
+  ["createTripAction", () => ACTIONS.createTripAction(ROW, "SAMPLE REWE"), "/trips", ["read-trips"]],
+  ["renameTripAction", () => ACTIONS.renameTripAction(ROW, "SAMPLE REWE"), "/trips/[id]", ["read-trips"]],
+  // It counts the rows that would leave the trip beside reading the trips.
+  ["deleteTripAction", () => ACTIONS.deleteTripAction(ROW, 0), "/trips/[id]", ["read-trips", "read-trip-rows"]],
+  ["addTripCategoryAction", () => ACTIONS.addTripCategoryAction(ROW, { name: "SAMPLE REWE", planned: "12.50" }), "/trips/[id]", ["read-trip-categories"]],
+  ["renameTripCategoryAction", () => ACTIONS.renameTripCategoryAction(ROW, { id: OTHER_ROW, name: "SAMPLE REWE" }), "/trips/[id]", ["read-trip-categories"]],
+  ["orderTripCategoriesAction", () => ACTIONS.orderTripCategoriesAction(ROW, [OTHER_ROW]), "/trips/[id]", ["read-trip-categories"]],
+  ["deleteTripCategoryAction", () => ACTIONS.deleteTripCategoryAction(ROW, { id: OTHER_ROW, shownTransactions: 0, shownPlannedMinor: null }), "/trips/[id]", ["read-trip-categories", "read-trip-rows"]],
+  ["savePlannedAmountsAction", () => ACTIONS.savePlannedAmountsAction(ROW, { [OTHER_ROW]: "12.50" }), "/trips/[id]", ["change-trip-category"]],
+  // It reads seven things at once, and the first to fail is named.
+  ["loadRowsForTripAction", () => ACTIONS.loadRowsForTripAction([ROW]), "/transactions", ["read-accounts"]],
+  ["addRowsToTripAction", () => ACTIONS.addRowsToTripAction([{ id: ROW, trip: null }], { tripId: OTHER_ROW, tripCategoryId: null }), "/transactions", ["add-trip-rows"]],
   // The rules are read beside the write, for the offer.
   ["acceptGroupAction", () => ACTIONS.acceptGroupAction([ROW], { type: "income" }), "/review", ["read-rules", "change-review-rows"]],
   ["labelGroupAction", () => ACTIONS.labelGroupAction([ROW], "SAMPLE REWE"), "/review", ["change-review-rows"]],

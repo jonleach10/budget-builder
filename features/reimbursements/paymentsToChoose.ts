@@ -7,6 +7,7 @@ import {
   handBack,
   type PaymentsToChoose,
   type PaymentToChoose,
+  type TripPayments,
 } from "./choosePayments";
 import {
   countedAmount,
@@ -27,6 +28,10 @@ export type NamedPostedRow = CountableRow & {
   accountId: string;
   description: string;
   note: string | null;
+  /** The trip it's in. Left out by a read that offers no trip. */
+  tripId?: string | null;
+  /** The trips a split row's parts are in. The row itself is in none. */
+  partTripIds?: readonly string[];
 };
 
 type Source = {
@@ -37,6 +42,8 @@ type Source = {
   links: readonly ReimbursementLink[];
   /** The accounts that are shown. */
   accounts: readonly AccountRow[];
+  /** Every trip, for choosing all the payments of one. */
+  trips?: readonly { id: string; name: string }[];
 };
 
 function newestFirst(a: NamedPostedRow, b: NamedPostedRow): number {
@@ -49,6 +56,25 @@ function amountsOf({ amount, base }: NamedPostedRow): ShownAmount {
     amount: formatMoney(base),
     original: amount.currency === base.currency ? null : formatMoney(amount),
   };
+}
+
+/** The trips with a payment that can be selected, by name. */
+function tripsWith(
+  trips: NonNullable<Source["trips"]>,
+  payments: Record<"shown" | "notShown" | "split", readonly NamedPostedRow[]>,
+): TripPayments[] {
+  const inTrip = (rows: readonly NamedPostedRow[], id: string) =>
+    rows.filter(({ tripId }) => tripId === id);
+  return trips
+    .map(({ id, name }) => ({
+      id,
+      name,
+      paymentIds: inTrip(payments.shown, id).map((row) => row.id),
+      notShown: inTrip(payments.notShown, id).length,
+      splits: payments.split.filter(({ partTripIds = [] }) => partTripIds.includes(id)).length,
+    }))
+    .filter(({ paymentIds }) => paymentIds.length > 0)
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 function aboveZero(money: Money): Money {
@@ -64,18 +90,17 @@ export function paymentsToChoose({
   candidates,
   links,
   accounts,
+  trips = [],
 }: Source): PaymentsToChoose {
   const names = new Map(accounts.map(({ id, name }) => [id, name]));
   const isShown = ({ accountId }: NamedPostedRow) => names.has(accountId);
   const stored = links.filter(({ reimbursementId }) => reimbursementId === reimbursement.id);
   const linked = new Set(stored.map(({ paymentId }) => paymentId));
 
-  const open = candidates.filter(
-    (row) =>
-      canBePaidBack(row) &&
-      (isShown(row) || linked.has(row.id)) &&
-      roomLeft(row, links, reimbursement.id).minor > 0,
+  const payable = candidates.filter(
+    (row) => canBePaidBack(row) && roomLeft(row, links, reimbursement.id).minor > 0,
   );
+  const open = payable.filter((row) => isShown(row) || linked.has(row.id));
   const suggested = suggestPayments(reimbursement, open.filter(isShown), links);
   const isSuggested = new Set(suggested.map(({ id }) => id));
   const others = open.filter(({ id }) => !isSuggested.has(id)).sort(newestFirst);
@@ -121,6 +146,11 @@ export function paymentsToChoose({
     },
     payments: [...suggested, ...others].map(toChoose),
     suggested: suggested.length,
+    trips: tripsWith(trips, {
+      shown: open.filter(isShown),
+      notShown: payable.filter((row) => !isShown(row) && !linked.has(row.id)),
+      split: candidates.filter(({ type, hidden }) => type === "split" && !hidden),
+    }),
   };
   const start = choiceFrom(data, stored);
   const fitting = handBack(data, start)?.links.length ?? 0;

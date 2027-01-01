@@ -150,11 +150,6 @@
       "count": 1
     }
   },
-  "features/settings/SettingsScreen.tsx": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "features/transactions/EditRow.tsx": {
     "max-lines-per-function": {
       "count": 1
@@ -165,7 +160,7 @@
       "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     }
   },
   "features/transactions/rowEditStore.ts": {

@@ -43,6 +43,17 @@ export type PaymentChoice = {
   typed: Readonly<Record<string, string>>;
 };
 
+/** A trip, and its payments with something left to pay back. */
+export type TripPayments = {
+  id: string;
+  name: string;
+  paymentIds: readonly string[];
+  /** How many more are on accounts that aren't shown, and can't be selected. */
+  notShown: number;
+  /** How many split charges have a part in the trip. None of them can be paid back. */
+  splits: number;
+};
+
 export type PaymentsToChoose = {
   reimbursement: RowTitle & {
     detail: string;
@@ -54,13 +65,15 @@ export type PaymentsToChoose = {
   /** The suggested ones first, best first, then every other one, newest first. */
   payments: readonly PaymentToChoose[];
   suggested: number;
+  /** The trips whose payments can all be selected in one step. */
+  trips: readonly TripPayments[];
   /** What to open with: the stored parts, where their payments still fit. */
   start: PaymentChoice;
   /** How many stored links `start` leaves out, because their payment no longer fits. */
   unfit: number;
 };
 
-type Choosable = Omit<PaymentsToChoose, "start" | "unfit">;
+type Choosable = Omit<PaymentsToChoose, "start" | "unfit" | "trips">;
 
 /** A selected payment and its part, as the dialog shows them. */
 export type ChosenPart = {
@@ -235,6 +248,52 @@ export function withPayment(
     selected: on ? [...others, id] : others,
     typed: Object.fromEntries(Object.entries(typed).filter(([other]) => other !== id)),
   };
+}
+
+/**
+ * Selects every payment of a trip that has something left to pay back. What was
+ * selected before stays, so a payment already linked isn't dropped unseen.
+ */
+export function withTripPayments(
+  { selected, typed }: PaymentChoice,
+  { paymentIds }: Pick<TripPayments, "paymentIds">,
+): PaymentChoice {
+  return { selected: [...new Set([...selected, ...paymentIds])], typed };
+}
+
+/** What the step will do, and what it leaves out. */
+export function tripStepText({
+  notShown,
+  splits,
+}: Pick<TripPayments, "notShown" | "splits">): string {
+  const sentences = [
+    "Every payment in the trip with something left to pay back is selected, and the reimbursement is shared across them.",
+  ];
+  if (notShown > 0) {
+    sentences.push(
+      notShown === 1
+        ? "1 payment on a hidden account isn't selected."
+        : `${notShown.toLocaleString("en-US")} payments on hidden accounts aren't selected.`,
+    );
+  }
+  if (splits > 0) {
+    sentences.push(
+      splits === 1
+        ? "1 split charge isn't selected, because it can't be paid back."
+        : `${splits.toLocaleString("en-US")} split charges aren't selected, because they can't be paid back.`,
+    );
+  }
+  return sentences.join(" ");
+}
+
+/** What the step just did. The list under it can hold payments of no trip too. */
+export function tripSelectedText({
+  name,
+  paymentIds: { length },
+}: Pick<TripPayments, "name" | "paymentIds">): string {
+  return length === 1
+    ? `1 payment in ${name} is selected.`
+    : `${length.toLocaleString("en-US")} payments in ${name} are selected.`;
 }
 
 /** How many payments the dialog lists at once, beside the selected ones. */

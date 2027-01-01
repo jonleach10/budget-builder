@@ -75,7 +75,9 @@ for (const width of WIDTHS) {
           await expect(menu.getByRole("link")).toHaveText([
             "Overview",
             "Budget",
+            "Trips",
             "Accounts",
+            "Recurring",
             "Transactions",
             "Review Inbox",
             "Import",
@@ -157,7 +159,7 @@ for (const width of WIDTHS) {
     });
 
     // CTY-06.
-    test(`the Review inbox and Rules show no trace of Germany`, async ({
+    test(`the Review inbox, Rules, Trips and Recurring show no trace of Germany`, async ({
       page,
     }) => {
       for (const path of [
@@ -167,12 +169,22 @@ for (const width of WIDTHS) {
         "/review?section=duplicates",
         "/review?section=reimbursements",
         "/rules",
+        "/trips",
+        "/recurring",
+        // An address saved before the switch.
+        "/recurring?view=germany",
       ]) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         expect(await bodyText(page), path).not.toMatch(GERMANY);
         await expectNoSidewaysScroll(page);
       }
+
+      // A year of rows, so there are charges on the page this read.
+      await expect(page.getByRole("region", { name: "Recurring summary" })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Budget view" })).toHaveCount(0);
+      expect(await bodyText(page)).not.toMatch(/€|Euro charges/);
+      await picture(page, shotName("cty-06-recurring", width));
     });
 
     // CTY-08.

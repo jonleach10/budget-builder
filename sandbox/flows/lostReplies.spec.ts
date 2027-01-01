@@ -1,11 +1,13 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "./test.ts";
+import { expect, fillIn, test, type Page } from "./test.ts";
 import { holdNextSave, letReplySettle, loseNextReply } from "./heldSaves.ts";
+import { pageNotice } from "./notice.ts";
+import { sql, USER } from "./ownerRows.ts";
 import { shotName, WIDTHS } from "./widths.ts";
 
 /**
- * LATE-06 to LATE-08, and LATE-12: what the owner can do after a save's reply is late or
+ * LATE-06 to LATE-08, LATE-12 and TRP-12: what the owner can do after a save's reply is late or
  * lost. Each flow saves what's already stored, or puts back what it changed.
  */
 
@@ -152,7 +154,7 @@ test("after a save with no answer, every other save on the page says to reload",
 
   // Deleting answers in the page's own notice, which has the button too.
   await page.getByRole("button", { name: "Delete Gas", exact: true }).click();
-  const notice = page.getByRole("main").getByRole("status");
+  const notice = pageNotice(page);
   await expect(notice).toContainText(RELOAD_FIRST);
   await expect(notice.getByRole("button", { name: "Reload" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Delete Gas", exact: true })).toBeVisible();
@@ -186,6 +188,50 @@ test("a rule saved again after its reply is lost is stored once", async ({ page 
   await stored.getByRole("button", { name: /^Delete / }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete Rule" }).click();
   await expect(stored).toHaveCount(0);
+});
+
+test("TRP-12 a new trip saved again after its reply is lost opens, and a name that's taken is refused", async ({
+  page,
+}) => {
+  const [name, taken] = ["Lost Reply Trip", "Taken Trip"];
+  const names = `user_id = ${USER} and name in ('${name}', '${taken}')`;
+  const takeOut = () => sql(`delete from public.trips where ${names}`);
+  takeOut();
+  try {
+    sql(`insert into public.trips (user_id, name) values (${USER}, '${taken}')`);
+    await page.goto("/trips", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "New Trip" }).click();
+    const dialog = page.getByRole("dialog", { name: "New Trip" });
+    const create = dialog.getByRole("button", { name: "Create Trip" });
+    await fillIn(dialog.getByLabel("Name"), taken);
+    await create.click();
+    await expect(dialog.getByText("A trip with this name already exists.")).toBeVisible();
+
+    await fillIn(dialog.getByLabel("Name"), name);
+    const { lost } = await loseNextReply(page);
+    await create.click();
+    await lost;
+    await expect(dialog.getByText("The server can't be reached.")).toBeVisible();
+    // Another name tried in between, and other capitals, still find the trip that was made.
+    await fillIn(dialog.getByLabel("Name"), taken);
+    await create.click();
+    await expect(dialog.getByText("A trip with this name already exists.")).toBeVisible();
+    await fillIn(dialog.getByLabel("Name"), name.toUpperCase());
+    await create.click();
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    await picture(page, "trp-12-opened");
+    expect(sql(`select count(*) from public.trips where user_id = ${USER} and name = '${name}'`)).toBe("1");
+
+    // Made and answered, its name is taken like any other.
+    await page.goto("/trips", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "New Trip" }).click();
+    await fillIn(dialog.getByLabel("Name"), name);
+    await create.click();
+    await expect(dialog.getByText("A trip with this name already exists.")).toBeVisible();
+    await picture(page, "trp-12-taken");
+  } finally {
+    takeOut();
+  }
 });
 
 function lastMonth(): string {
@@ -223,7 +269,7 @@ test("a label stored by a late reply stays when the next save changes only the c
   page,
 }) => {
   const { held, dialog, label, saveRow } = await labelWithNoAnswer(page);
-  const category = dialog.getByLabel("Category");
+  const category = dialog.getByLabel("Category", { exact: true });
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
 

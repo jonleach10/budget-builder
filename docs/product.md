@@ -19,25 +19,36 @@ It's also a portfolio project. The code is public, and a demo on fake data will 
 - **Categorize.** A row's category comes from the first match: the owner's own choice, a saved rule, a past category for that merchant, then the bank's type. Bank categories only feed suggestions.
 - **Review.** Rows with no answer wait in the Review inbox, grouped by merchant, largest group first. They stay out of category totals until the owner decides. A suggestion never applies itself.
 - **Budget.** Each category has a fixed monthly amount, set per country, with no rollover. A new month copies the nearest budgeted month.
-- **Report.** Overview shows the US, Germany and Combined views with a 12-month trend. The owner checks these on a phone.
+- **Trips.** A trip adds up Spending rows across months, accounts and both budgets, in USD, under its own trip categories. Each trip category can have a planned amount. The rows still count in their monthly budgets.
+- **Report.** Overview shows the US, Germany and Combined views with a 12-month trend of income, spending, savings and brokerage, and what the joint savings accounts held at the end of the month. The owner checks these on a phone.
+- **See what repeats.** Recurring lists the merchants that charge every month or every year, what each costs in a year, and when the next charge is expected. It flags a price that changed and a charge that didn't come. It's worked out from the rows each time, so there's nothing to set up and nothing is stored.
 - **Back up.** One button on Settings downloads a single file holding a readable CSV for every table and an exact copy for restoring. A backup that would leave rows out fails instead. Settings shows when a backup was last tried and when one last worked.
 - **Delete.** Delete All Data clears transactions, trips, savings balances, rules, budget amounts and FX rates, all of it or none of it, after the owner types `DELETE` and enters a fresh MFA code. Accounts, categories, settings and the login stay, so the owner can import again straight away.
 - **Restore.** A script in the repo loads a backup into a new Supabase project. It refuses a project that already holds rows.
 
-Screens: Overview, Budget, Transactions, Review Inbox, Import, Rules and Settings.
+Screens: Overview, Budget, Trips, Accounts, Recurring, Transactions, Review Inbox, Import, Rules and Settings.
 
 ## How money is counted
 
 - There's a USD budget for the US accounts, a EUR budget for the German accounts, and a combined view in USD.
 - EUR converts to USD at the saved European Central Bank rate for the posting date, or the previous business day. The rate stays with the row, so past months never change.
 - EUR budget amounts convert at the first-of-month rate.
+- Combined says how much Spent changed since last month, and splits it into US spending, Germany spending at last month's average rate, and what the euro rate did. The average weighs each German row's saved rate by its size. Euro purchases on a Chase card count as US spending.
 - A foreign purchase keeps the amount charged, with the original amount shown under it.
 - Moves between our own accounts are transfers. Every card payment is excluded.
 - Personal purchases sit in one bucket and don't count against the budget.
 - Savings and brokerage contributions show as money saved.
+- The savings balance is the bank's own figure, from Chase's running balance at the end of the newest day with rows, and it carries that day's date. Commerzbank gives no balance, so a German savings account's is worked out from one entered for a day, and the rows before or after it. Settings shows each account's balance and which of the two it comes from, and it's where balances are entered, corrected and deleted. A balance that changed since the page loaded isn't replaced or deleted unseen, unless two changes come at the very same moment. An entered balance is the one at the end of its day, so one entered for today is off by whatever still moves that day, until it's corrected.
+- Combined converts a German savings balance at the newest saved rate on or before its date.
+- Money saved is the rows typed Saved, such as money into brokerage, plus the month's net change in the savings accounts. A move from checking to savings counts once, because its checking side is a transfer. If that side is typed Saved, by hand or by a rule, the move counts twice until it's typed Transfer. If only its savings side is typed Saved, it doesn't count at all, because it looks like money back from brokerage.
+- The trend's savings line shows month-end balances from the first month where every savings account in the view has one. After its last known balance an account counts at that, and a note gives the day up to which every account's is known. Without a balance for the current month, it shows the change since the 12 months started, and a note says why. The brokerage line is the money moved in, not its market value.
+- A missing Commerzbank statement can't be detected, so a balance worked out across it is off by the missing rows until a newer one is entered. The same goes for days that aren't imported yet: a balance entered after the newest row is worked back as if nothing moved in between, until the next import.
 - Income is tracked and shown with net saved, but not budgeted.
 - Refunds reduce their category in the month they post.
 - A reimbursement is money another person pays back. The part linked to a payment comes off that payment, in the payment's month. The part not linked counts as income in the month it posts.
+- A charge can be split into parts, each with its own category or Personal. The parts count in its place, in its month, and it stays one row with the amount the bank charged. What was on the shop's earlier bills is suggested, and never saved by itself.
+- A trip counts each of its rows at the USD amount saved with it, less what was paid back. A part of a split charge can be in a trip on its own. Deleting a trip keeps its rows.
+- A recurring charge is what the bank took, whole, even if the row was split, is in a trip or was partly paid back. Personal charges count too, so the yearly total isn't a budget figure.
 - Months are calendar months by posting date. Pending rows are ignored.
 
 The budget covers joint money only. Personal accounts are never imported, so income shows only what reaches joint money.
@@ -60,6 +71,6 @@ It's done when:
 - Budget against actual shows in one currency.
 - A fake-data demo is available.
 
-Not in the first version: AI, alerts, recurring-bill detection, split transactions, manual cash entries, shared access, savings goals, debt or investment tracking, moving a purchase between country budgets, scheduled backups, and restoring inside the app.
+Not in the first version: AI, alerts, dismissing or renaming a recurring charge, manual cash entries, shared access, savings goals, debt or investment tracking, moving a purchase between country budgets, scheduled backups, and restoring inside the app.
 
 CSV is the only import for now, with room for a sync source later.

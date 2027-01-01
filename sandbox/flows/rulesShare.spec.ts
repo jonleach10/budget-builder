@@ -1,9 +1,21 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { addRows, sql, takeRowsOut } from "./ownerRows.ts";
 import { expect, test, type Locator, type Page } from "./test.ts";
 import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
 const BY_MONTH = "Share sorted automatically, by month";
+
+const TODAYS_ROW = "00000000-0000-4000-8000-00000000f091";
+
+/** On the first days of a month, the seed has nothing in it for the share to count. */
+function addTodaysRow(): void {
+  const postedOn = new Date().toISOString().slice(0, 10);
+  addRows([
+    { id: TODAYS_ROW, lastFour: "2222", postedOn, minor: -1_250, description: "SAMPLE CORNER SHOP", category: "Groceries" },
+  ]);
+  sql(`update public.transactions set category_source = 'rule' where id = '${TODAYS_ROW}'`);
+}
 
 /** Such as "December 2026", the current month in UTC as the app reads it. */
 function thisMonth(): string {
@@ -44,6 +56,12 @@ async function picture(page: Page, section: Locator, name: string): Promise<void
 for (const width of WIDTHS) {
   test.describe(`on a ${width.name}`, () => {
     test.use({ viewport: width.viewport });
+
+    test.beforeEach(() => {
+      takeRowsOut([TODAYS_ROW]);
+      addTodaysRow();
+    });
+    test.afterEach(() => takeRowsOut([TODAYS_ROW]));
 
     // RUL-07.
     test("Sorted Automatically shows the share last, with 12 months newest first", async ({
@@ -105,7 +123,7 @@ test("with US Only, Sorted Automatically leaves out rows on German accounts", as
     .click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Type").selectOption({ label: "Spending" });
-  await dialog.getByLabel("Category").selectOption({ label: "Groceries" });
+  await dialog.getByLabel("Category", { exact: true }).selectOption({ label: "Groceries" });
   await dialog.getByRole("button", { name: "Save Row" }).click();
   await expect(dialog).toBeHidden();
   expect(await counted()).toBe(before + 1);

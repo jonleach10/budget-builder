@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./test.ts";
 import { holdNextSave, letReplySettle } from "./heldSaves.ts";
+import { pageNotice as notice } from "./notice.ts";
 import { monthsAgo } from "./ownerRows.ts";
 import { PHONE, shotName, WIDTHS } from "./widths.ts";
 
@@ -34,9 +35,6 @@ async function picture(page: Page, name: string): Promise<void> {
 
 const dialogOn = (page: Page): Locator =>
   page.getByRole("dialog").or(page.getByRole("alertdialog"));
-
-// Inside the page, because Next's dev badge is a status too while it renders.
-const notice = (page: Page): Locator => page.getByRole("main").getByRole("status");
 
 const merchants = (page: Page): Locator => page.getByRole("region", { name: "Merchants" });
 
@@ -357,10 +355,12 @@ test("a late accept doesn't take the keyboard from a dialog opened since", async
   await merchants(page).getByRole("button", { name: /^Change Muster Tankstelle/ }).first().click();
   const label = dialogOn(page).getByLabel("Label", { exact: true });
   await label.fill("Half ");
+  await expect(label, "the field took what was typed").toHaveValue("Half ");
   await save.send();
   await expect(page.locator('[role="status"]').filter({ hasText: /saved/ })).toHaveCount(1);
   await letReplySettle(page);
 
+  await expect(label, "the reply left what was typed").toHaveValue("Half ");
   // Taken away and given back, the field's text would be selected, and replaced here.
   await page.keyboard.type("typed");
   await expect(label).toHaveValue("Half typed");

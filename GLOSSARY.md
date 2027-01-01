@@ -7,9 +7,9 @@ Each term is the word the screens show. Where the code or the database uses anot
 ## Rows
 
 **Transaction type**:
-What a row is: Spending, Income, Transfer, Saved, Personal or Reimbursement. Only Spending counts against a budget, and only Spending holds a category. A rule or a group accept can give any of them but Reimbursement, which only Edit Row and Choose Payment give, to money in.
+What a row is: Spending, Income, Transfer, Saved, Personal, Reimbursement or Split. Only Spending counts against a budget, and only Spending holds a category. A rule or a group accept can give any of them but the last two. Only Edit Row and Choose Payment give Reimbursement, to money in. No screen gives Split yet, and the Type filter doesn't list it: it finds a split row by its parts' types.
 _Avoid_: kind, class
-_In code_: `type` in the database and `TransactionType`, with the values `spending`, `income`, `transfer`, `saved`, `personal` and `reimbursement`. `TYPE_OPTIONS` lists all six, and `RULE_TYPE_OPTIONS` and `EDIT_TYPE_OPTIONS` the ones a rule and a plain edit can give. `set_reimbursement` gives the sixth. The database also allows `split`, which no screen offers yet.
+_In code_: `type` in the database and `TransactionType`, with the values `spending`, `income`, `transfer`, `saved`, `personal`, `reimbursement` and `split`. `TYPE_OPTIONS` lists all but `split`, `TYPE_LABELS` names all seven, and `RULE_TYPE_OPTIONS` and `EDIT_TYPE_OPTIONS` are the ones a rule and a plain edit can give. `set_reimbursement` gives the sixth, and `set_split` the seventh.
 
 **Personal**:
 The transaction type for a personal purchase made from joint money. Personal rows sit in one bucket and never count against a budget.
@@ -87,7 +87,7 @@ _Avoid_: miscellaneous, the rest
 _In code_: the `other` key and `members` on `CategoryLine`.
 
 **Visits**:
-One Spending row at a merchant. The Account page's Top Merchants gives each merchant's visits in the period beside its total, so a few large payments can be told from many small ones. A refund is a Spending row, so it's a visit too.
+One Spending row at a merchant. The Account page's Top Merchants gives each merchant's visits in the period beside its total, so a few large payments can be told from many small ones. A refund is a Spending row, so it's a visit too. A split row with a Spending part is one visit, however many parts it has.
 _Avoid_: purchases, transactions
 _In code_: `visits` and `visitsText` on `MerchantLine`.
 
@@ -154,7 +154,7 @@ An owner-made match that gives a row a transaction type or a category at import.
 _In code_: the `rules` table, with `match_on` values `ppdId`, `orderingPartyId`, `descriptionStartsWith` and `descriptionContains`.
 
 **Merchant key**:
-What a merchant's rows share: the PPD ID, else the Ordering Party ID, else the bank text ignoring case. Past categories and the Review inbox's merchant groups go by it. A row with no key is listed under No Merchant.
+What a merchant's rows share: the PPD ID, else the Ordering Party ID, else the bank text ignoring case. Past categories, the Review inbox's merchant groups and recurring charges go by it. A merchant with two confirmed categories, or with a row that was split, is a mixed one: it has no past category and no suggestion, so its new rows wait in review unless a rule decides them. A row with no key is listed under No Merchant.
 _Avoid_: merchant ID, payee
 _In code_: `merchantKey`, with `ppdId:`, `orderingPartyId:` and `description:` prefixes. It's worked out from stored fields and never stored.
 
@@ -186,7 +186,7 @@ _In code_: a `chase-card` row whose bank type marks a payment, with the evidence
 
 ## Reimbursements and trips
 
-Every figure counts reimbursements and their links. The calculations for trips exist, and nothing uses them yet.
+Every figure counts reimbursements and their links. Trips add up the same counted amounts, whatever month and country a row is in.
 
 **Reimbursement**:
 The transaction type for money another person pays back. It's linked to the payments it covers, and it has no category. A link counts while the reimbursement keeps its type, the payment is Spending, and neither is hidden. Otherwise it's kept and ignored. Edit Row lists a payment's reimbursements under Paid Back, and a reimbursement's payments under Pays Back.
@@ -219,43 +219,99 @@ _Avoid_: Suggestion, which is a category
 _In code_: `suggestPayments`. `shareOut` works out the parts to start from once payments are chosen, by what's left to pay back on each.
 
 **Trip**:
-Spending rows the owner groups across months, accounts and both country budgets, with one total in USD. The rows still count in their months. A row is in one trip at most.
+Spending rows the owner groups across months, accounts and both country budgets, with one total in USD. The rows still count in their months. A row is in one trip at most, chosen in Edit Row, or for several rows at once on Transactions. A split row is in none itself: each part has its own, chosen in the Split form. Deleting a trip keeps its rows, and they leave it.
 _Avoid_: event, project
-_In code_: `features/trips/`.
+_In code_: `features/trips/`, with `/trips` and `/trips/[id]`. `tripLedger` gives every line in a trip, and `buildTripPage` one trip's page.
 
 **Trip category**:
-One of a trip's own groups. It belongs to that trip alone and has nothing to do with the budget's categories. Rows without one are totalled together.
+One of a trip's own groups. It belongs to that trip alone and has nothing to do with the budget's categories. Rows without one are totalled together, under No Trip Category.
 _Avoid_: Category, which is the budget's
 _In code_: `tripCategoryId`, `TripCategory`. A null `tripCategoryId` is a row with no trip category.
 
+**Planned amount**:
+What the owner means to spend on a trip category, in USD. The trip's plan is the sum of the ones that are set, and Left is the plan less the trip total. None isn't the same as 0.00.
+_Avoid_: budget amount, which is a month's
+_In code_: `planned_minor`, `plannedMinor`, `planned`.
+
 **Trip total**:
-The sum of the trip's counted amounts, in USD, for its rows that are Spending, have a category and aren't hidden. Rows on accounts US Only hides aren't counted.
+The sum of the trip's counted amounts, in USD, for its rows and parts that are Spending, have a category and aren't hidden. Its page lists the ones that are in review or no longer Spending, and says how many aren't in the total. Rows on accounts US Only hides aren't counted.
 _Avoid_: trip cost, trip budget
 _In code_: `total` from `tripTotals`.
 
 ## Splits
 
-The calculations for these exist, but no screen, figure or stored row uses them yet.
+Every figure uses a split row's parts, and so do the lists that say what was spent. The Review inbox shows such a row with the bank's amount alone. The Split form makes a split, changes it and takes it away. It opens from Edit Row, and from the row itself once its shop was split before.
 
 **Split**:
-One bank row divided into parts, such as an app store bill with four purchases. The parts have the row's sign and add up to it to the cent, and there are at least two. They count in the row's place, in its month. The bank's amount never changes, and it's still one visit.
+One bank row divided into parts, such as an app store bill with four purchases. The parts have the row's sign and add up to it to the cent, and there are at least two. They count in the row's place, in its month. The bank's amount never changes, and it's still one row and one visit. A split row is decided, so it never needs review, and its own type and category can't be changed. Hiding it hides every part.
 _Avoid_: itemized, divided
-_In code_: the type value `split`, `checkSplit` and `partsInPlace`, in `features/splits/`. `TransactionType` doesn't have the value yet.
+_In code_: the type value `split`, `checkSplit`, `partsInPlace` and `partsOfRows`, in `features/splits/`. `openSplitForm`, `changeSplitForm` and `viewSplitForm` are the form without its screen, and `saveSplit` and `removeSplit` store what it gives. `toLedger` puts the parts in the row's place for every figure, and `RowSplit` is what a row on Transactions shows.
 
 **Part**:
 One piece of a split, with its own amount, its own name if the owner gives it one, and either a category or Personal. A part in euros gets its USD amount from the row's locked amount by a running total, so the parts add up to that too.
 _Avoid_: line item, child row, the part of a reimbursement that a link uses
-_In code_: `SplitPart`, and `partId` and `partName` on a row that is a part.
+_In code_: `SplitPart`, the `transaction_parts` table, and `partId` on a `LedgerRow` that is a part. Deleting a category counts them as `splitParts`.
 
 **Left to split**:
 The charge less its parts. Below zero, the parts are over the charge. Spreading it shares it over the parts by size, such as for tax.
 _Avoid_: left over (that's a reimbursement's), remainder
-_In code_: `left` from `checkSplit`, `spreadLeft`.
+_In code_: `left` from `checkSplit` and from `viewSplitForm`, `spreadLeft`.
 
 **Due**:
-Said of a purchase last seen on an earlier bill from the same shop 25 to 35 days ago, or 350 to 380 days for a yearly one. A due purchase is filled in if it was on last month's bill and on one a month before that. Otherwise it's only offered, as a yearly one and a whole bill with no name always are. One as large as the charge is never suggested, because a split needs two parts. The same purchase means the same name, ignoring capitals and extra spaces. With no name, it means the same amount and category.
+Said of a purchase last seen on an earlier bill from the same shop 25 to 35 days ago, or 350 to 380 days for a yearly one. A due purchase is filled in if it was on last month's bill and on one a month before that. Otherwise it's only offered, as a yearly one always is. Three are never suggested: one that's also on a bill up to 24 days later, because this month's is there, one as large as the charge, because a split needs two parts, and a whole bill with no label, because it can hold several purchases. The same purchase means the same name, ignoring capitals and extra spaces. With no name, it means the same amount and category.
 _Avoid_: recurring, expected
-_In code_: `suggestParts`, with `filledIn` and `offered`. `choiceForName` gives the category a typed name had on any of the shop's bills, due or not.
+_In code_: `suggestParts`, with `filledIn` and `offered`. `loadShopBills` reads the bills it goes by. `choiceForName` gives the category a typed name had on any of the shop's bills, due or not.
+
+## Recurring
+
+The Recurring page lists the charges that come every month or every year. All of it is worked out from stored rows on each load, and none of it is stored.
+
+**Recurring charge**:
+One merchant's charges on one account that come every month or every year, by merchant key. A charge is money out that isn't hidden, a possible duplicate, or a Transfer, Saved, Income or Reimbursement row. It counts at what the bank took, so a split row is one charge, and one in a trip or partly paid back counts whole. Two with the same posted date and amount are one. Its latest charge gives its name and its category.
+_Avoid_: subscription (rent and insurance are on the list too), bill
+_In code_: `RecurringSeries`, `detectRecurring`, in `features/recurring/`.
+
+**Repeats**:
+Whether a recurring charge is Monthly or Yearly. Monthly takes three charges in a row, 25 to 35 days apart, and Yearly two, 350 to 380 days apart. Two charges in one month end the row, so a shop visited often is never Monthly. The exception is one late or missed payment after three in a row. The charge carries on when the late one comes up to 70 days after the last, and when the next one then follows soon after it, 50 days or more after the last usual one. With fewer than three before it, it starts over. Charges before a longer break aren't counted, so one that starts again after two missed payments is on the page from its third new charge. Any two charges about a year apart are Yearly, such as two hotel stays. One that comes every 28 days is Monthly. It counts 12 times a year, not 13, and its next expected date can be about a week late.
+_Avoid_: frequency, interval
+_In code_: `cadence`, with the values `monthly` and `yearly`.
+
+**Next expected date**:
+When the next charge should come. For a monthly one it's the middle day of its last three charges, about a month after the latest, and for a yearly one a year after it. A late payment, 36 to 49 days after the last, was for the day it missed, so the next is expected a month after that day.
+_Avoid_: due date (Due is said of a purchase on a shop's bill)
+_In code_: `nextExpected`.
+
+**Yearly cost**:
+What a recurring charge costs in a year: the latest amount times 12, or the latest amount of a yearly one. When a monthly amount varies, it's 12 times the average of up to 12 charges, with "about" before it. In Combined it comes from the USD amounts saved with the charges. The page's total adds up the charges that haven't stopped, aren't out of date and whose latest charge has a type, Personal ones included, so it isn't a budget figure.
+_Avoid_: annual spend, budget
+_In code_: `yearly`, `yearlyBase`, `counted`.
+
+**Amount varies**:
+Said of a monthly charge whose amount moved more than once in its last six. A move is more than 2% from the charge before. The step from its very first charge isn't one, once there are four or more, because that can be a trial month. One that moved once is a fixed price that changed.
+_In code_: `varies`.
+
+**Price change**:
+A recurring charge whose latest amount is more than 2% from the one before, which was settled. A monthly one is under Needs a Look until the next charge, and a yearly one for 30 days. A yearly one keeps the words after that.
+_In code_: `priceChange`.
+
+**Missed charge**:
+A recurring charge that didn't come, on an account whose rows go past the date: by more than 5 days for a monthly one, or 15 for a yearly one. When the rows don't go that far, it's Not Imported Yet instead. Hidden rows count here, because they show that the statement got there too. Only an account's newest row is looked at, so a charge in a statement that was skipped in between reads as missed.
+_Avoid_: late, overdue
+_In code_: the status `missed`, and `not-imported`.
+
+**Out of date**:
+A recurring charge that isn't imported yet, while another account's rows go past the day it would have stopped. Its account may have ended, such as a card that was replaced, and the same charge can be on the new one. So it's listed as Not Imported Yet, and isn't in the total. When no account's rows go that far, only an import is missing, and it stays in the total.
+_In code_: `outOfDate`.
+
+**Stopped**:
+A recurring charge that's well past its date, by the account's rows: a monthly one that missed two in a row, or a yearly one 60 days after its date. It's listed last and isn't in the total. It leaves the page once too few of its charges are in the last three years or so.
+_Avoid_: cancelled, which claims more than anyone knows
+_In code_: the status `stopped`, `READ_DAYS`.
+
+**Needs a Look**:
+The Recurring page's first group: missed charges and price changes that are still news.
+_Avoid_: Needs Review, which is a row with no type or no category
+_In code_: `needsLook`.
 
 ## Budgets and money
 
@@ -292,15 +348,55 @@ _In code_: `base_rate`, with `base_amount_minor`.
 The saved ECB rate for the first day of a month, or the latest one in the seven days before it. The Combined view converts Germany's budget amounts at it.
 _In code_: `findRate` for the date `${month}-01`.
 
+**Average rate**:
+The average of the locked rates on a month's German rows that count in Spent, weighted by each row's size, a refund's included. So it's between rates the rows really got, and a refund can't distort it. It comes from dollars rounded to the cent, which can move it a little in a month with under €100.00 of rows. The card then doesn't say which way the euro went. It comes from the bank's own amounts, the whole of a split row and of one that was paid back. Overview shows it to four decimals and never stores it.
+_Avoid_: exchange rate, first-of-month rate
+_In code_: `averageRate`, from `bank` on `MonthSpent`.
+
+**Since Last Month**:
+Overview's card that says how much Combined's Spent changed from the month before, and splits that into US spending, Germany spending at last month's average rate, and the currency effect. The parts add up to the change, to the cent. It compares whole months, so while a month isn't over it says "so far". It never changes because rates move, but it does when a row in either month is reviewed, edited, hidden or imported late. A month where no spending counts gives no figure, because it mostly isn't imported yet.
+_Avoid_: Change, which is a percentage on the Account page
+_In code_: `buildSinceLastMonth` and `SinceLastMonth`. `monthSpent` gives each month's side of it.
+
+**Currency effect**:
+What the euro rate moving since last month did to Combined's Spent: this month's euro spending at its own locked rates, less the same euros at last month's average rate. Below zero means the euro cost fewer dollars and lowered Spent. It's $0.00 when no German row counts in one of the months, and then the whole German change is spending. It covers German accounts only: a euro purchase on a Chase card is US spending, because Chase set its dollar amount.
+_Avoid_: exchange gain, exchange loss
+_In code_: `currencyEffect` from `splitCurrencyEffect` in `features/fx/currencyEffect.ts`.
+
 **Net saved**:
 The month's Income minus its Spending, shown on Overview. Income includes what's left over on the month's reimbursements, and Spending is the counted amounts. It can be negative.
 _Avoid_: Money saved, savings
 _In code_: `netSaved`.
 
 **Money saved**:
-The total of the month's rows of type Saved, shown on Overview.
+What the month put aside, shown on Overview: the rows of type Saved, such as money into brokerage, plus the net change in the savings accounts. The net change is every row on them, hidden and split ones included, so it can be negative. A move from checking to savings counts once, on the savings side, because the other side is a Transfer. It counts twice if only the checking side is typed Saved, and not at all if only the savings side is, since nothing stored links the two. Combined adds each row's USD amount at its saved rate.
 _Avoid_: Net saved, savings
-_In code_: `moneySaved`, from rows with the `type` `saved`.
+_In code_: `moneySaved`, from rows with the `type` `saved` and `netChangeByMonth` in `features/savings/`.
+
+**Savings line**:
+In the Overview's trend, what the view's savings accounts held together at each month's end. It starts at the first month where every one of them has a savings balance. After its last known balance an account counts at that, and the note gives the day up to which every account's is known. When even the current month lacks one, it's the running total of their net change since the first of the 12 months, and a note says so and why. Combined converts Germany's balances at the newest saved rate on or before each month's end.
+_Avoid_: Money saved, Net saved
+_In code_: `buildSavingsTrend` in `features/savings/savingsChart.ts`.
+
+**Brokerage line**:
+In the Overview's trend, the running total of the rows of type Saved since the first of the 12 months. It's what was moved in, not what the investments are worth. A view with no Saved rows in those months has no such line.
+_Avoid_: brokerage balance, portfolio value
+_In code_: the `brokerage` series of `buildSavingsTrend`.
+
+**Savings balance**:
+What a savings account held at the end of a day. Overview shows it for the end of the month shown, or the newest one in the current month, and Settings shows today's, each dated by the newest day it knows of. It's the bank's own running balance on the newest day with rows, which Chase's files carry, or it's worked out from an entered balance. The newer of the two is used, and the entered one on the same day. It counts every row, hidden and split ones included, so reviewing or categorizing rows never changes it. There's none before the account's first row or entry, whichever is earlier. Combined adds both countries' in USD, the German one at the newest saved rate on or before its date.
+_Avoid_: Money saved, Net saved, savings (alone)
+_In code_: `balancesAt` in `features/savings/`, from accounts with `is_savings`, the `balance_minor` of their rows, and `savings_balances`. `buildSavingsTile` gives Overview's text, and `buildSavingsSection` Settings'.
+
+**Entered balance**:
+What the owner says a savings account held at the end of a day, with that day's rows already in it. There's one a day at most on each account. A later date is the entry plus the rows after it, and an earlier one is the entry less the rows since. With several, the closest to the date is used, and the newer when two are as close. It never changes a date the bank's own balance settles before it. Settings lists them under Balances You Entered.
+_Avoid_: opening balance, adjustment, manual balance
+_In code_: `SavingsEntry`, from the `savings_balances` table, where its day is `balance_on`.
+
+**One chain**:
+Said of a day whose rows, put in some order, each start at the balance the one before left. Stored rows don't keep the statement's order, so the day's balance is where the chain ends. When money went in and out again, the day ends where the day before did. A day that isn't one chain, or that has the same row twice, gives no balance, and the newest earlier day that does is used, with that day's date.
+_Avoid_: running total
+_In code_: `endOfDay` and `possibleEnds`, private to `features/savings/balancesAt.ts`.
 
 ## Data
 

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import type { RowTrip } from "@/features/trips/rowTrip";
 import {
   comparedWith,
   editFrom,
   droppedLinks,
+  fieldsFor,
+  isUnsaved,
   linksShown,
   needsReload,
   reimbursementFrom,
@@ -14,6 +17,7 @@ import {
   withFormType,
   type RowForm,
 } from "./rowEditForm";
+import type { RowEdit } from "./rowEdits";
 import type { TransactionLine } from "./transactionsScreenData";
 
 function line(extra: Partial<TransactionLine> = {}): TransactionLine {
@@ -37,6 +41,7 @@ function line(extra: Partial<TransactionLine> = {}): TransactionLine {
     paired: false,
     pairedWith: null,
     moneyIn: false,
+    charge: { postedOn: "2026-10-28", amount: { minor: -6418, currency: "USD" } },
     links: null,
     hidden: false,
     ...extra,
@@ -51,6 +56,8 @@ const PAIRED = line({
   paired: true,
   pairedWith: { account: "US Checking", amount: "-$812.40" },
 });
+
+const IN_LAKE: RowTrip = { tripId: "lake", tripCategoryId: "food" };
 
 function edited(row: TransactionLine, changes: Partial<RowForm>) {
   return editFrom(rowForm(row), { ...rowForm(row), ...changes });
@@ -68,6 +75,17 @@ describe("shownRow", () => {
 
   it("sends the stored category even when the list can't name it", () => {
     expect(shownRow(line({ category: null })).categoryId).toBe("cat-groceries");
+  });
+
+  it("sends the trip the form read, or none, and says nothing of one it hasn't read", () => {
+    expect(shownRow(line(), IN_LAKE).tripId).toBe("lake");
+    expect(shownRow(line(), null).tripId).toBeNull();
+    expect(shownRow(line())).not.toHaveProperty("tripId");
+  });
+
+  it("sends every trip this form sent before, because any of those saves can have landed", () => {
+    expect(shownRow(line(), IN_LAKE, [null, IN_LAKE]).sentTrips).toEqual([null, IN_LAKE]);
+    expect(shownRow(line(), IN_LAKE)).not.toHaveProperty("sentTrips");
   });
 });
 
@@ -105,7 +123,52 @@ describe("sentAgain, when the page can't show what was stored", () => {
   it("sends nothing that wasn't sent before, and no type for a reimbursement", () => {
     expect(sentAgain({}, form)).toEqual({});
     const again = withFormType({ ...form, label: "Sam" }, "reimbursement");
-    expect(sentAgain({ type: "reimbursement", label: "Refund" }, again)).toEqual({ label: "Sam" });
+    expect(sentAgain({ type: "reimbursement", label: "Refund", trip: IN_LAKE }, again)).toEqual({ label: "Sam" });
+    // Split by another tab since, which no plain edit can write.
+    expect(sentAgain({ type: "income" }, { ...form, type: "split", categoryId: "" })).toEqual({});
+  });
+});
+
+describe("the trip Edit Row sends", () => {
+  /** The form as it opened, with the row's trip once it's read. */
+  const opened = (trip?: RowTrip | null): RowForm => ({ ...rowForm(line()), trip });
+  const sends = (start: RowForm, chosen?: RowTrip | null, before: RowEdit = {}) =>
+    editFrom(comparedWith(start, line(), before), { ...rowForm(line()), trip: chosen });
+  const CITY = { tripId: "city", tripCategoryId: null };
+
+  it("is the one chosen, with its category, or none", () => {
+    expect(sends(opened(IN_LAKE), CITY)).toEqual({ trip: CITY });
+    expect(sends(opened(IN_LAKE), { ...IN_LAKE, tripCategoryId: null })).toEqual({
+      trip: { ...IN_LAKE, tripCategoryId: null },
+    });
+    expect(sends(opened(IN_LAKE), null)).toEqual({ trip: null });
+  });
+
+  it("is left out when nobody chose one, or the row's own was chosen again", () => {
+    expect(sends(opened(IN_LAKE))).toEqual({});
+    expect(sends(opened())).toEqual({});
+    expect(sends(opened(IN_LAKE), { ...IN_LAKE })).toEqual({});
+    expect(sends(opened(null), null)).toEqual({});
+  });
+
+  it("is sent when the row's own is put back after a save that may have stored another", () => {
+    expect(sends(opened(IN_LAKE), IN_LAKE, { trip: CITY })).toEqual({ trip: IN_LAKE });
+  });
+
+  it("is dropped once the row is split, because only its parts have one", () => {
+    const now = line({ type: "split", typeLabel: "Split", categoryId: null, category: null });
+    const start = comparedWith(opened(IN_LAKE), now, {});
+
+    expect(editFrom(start, fieldsFor(now, { ...opened(), label: "Bill", trip: CITY }))).toEqual({ label: "Bill" });
+  });
+
+  it("goes with a new reimbursement too, and counts as a change on its own", () => {
+    const start = { ...rowForm(MONEY_IN), trip: IN_LAKE };
+    const form = { ...withFormType(rowForm(MONEY_IN), "reimbursement"), trip: CITY };
+
+    expect(reimbursementFrom(start, form)?.edit).toEqual({ trip: CITY });
+    expect(isUnsaved(line(), opened(IN_LAKE), { ...rowForm(line()), trip: CITY })).toBe(true);
+    expect(isUnsaved(line(), opened(IN_LAKE), rowForm(line()))).toBe(false);
   });
 });
 
@@ -255,6 +318,37 @@ describe("what Edit Row compares with", () => {
     const start = comparedWith(rowForm(PAIRED), inReview, { type: "income", categoryId: null });
 
     expect(editFrom(start, rowForm(PAIRED))).toEqual({ type: "transfer" });
+  });
+
+  describe("on a row that was split since the dialog opened", () => {
+    const now = line({ type: "split", typeLabel: "Split", categoryId: null, category: null });
+    /** What Save Row sends, with the fields as this row can still take them. */
+    function sent(form: RowForm, before: RowEdit) {
+      const start = comparedWith(opened, now, before);
+      const fields = fieldsFor(now, form);
+      return { edit: editFrom(start, fields), reimbursement: reimbursementFrom(start, fields) };
+    }
+    const labelled = { ...opened, label: "App bill", hidden: true };
+
+    it("sends the label and hiding alone, after a refused type or category", () => {
+      const only = { edit: { label: "App bill", hidden: true }, reimbursement: null };
+
+      expect(sent({ ...labelled, type: "income", categoryId: "" }, { type: "income", categoryId: null })).toEqual(only);
+      expect(sent({ ...labelled, categoryId: "cat-dining" }, { categoryId: "cat-dining" })).toEqual(only);
+      // Nothing was sent before: the row was split while the dialog was open.
+      expect(sent(labelled, {})).toEqual(only);
+    });
+
+    it("drops the payments chosen for a reimbursement, and shows none", () => {
+      const form: RowForm = { ...labelled, type: "reimbursement", categoryId: "", payments: PAYMENTS };
+
+      expect(sent(form, { type: "reimbursement" }).reimbursement).toBeNull();
+      expect(linksShown(now, fieldsFor(now, form))).toBeNull();
+    });
+
+    it("leaves the fields of any other row as they are", () => {
+      expect(fieldsFor(line(), labelled)).toBe(labelled);
+    });
   });
 });
 
@@ -455,5 +549,19 @@ describe("the link's warning", () => {
     expect(textOf(PAYMENT, { label: "Lunch", categoryId: "cat-dining" })).toBeNull();
     expect(textOf(waiting, { type: "income" })).toBeNull();
     expect(textOf(line(), { hidden: true })).toBeNull();
+  });
+});
+
+describe("isUnsaved", () => {
+  const row = line();
+  const opened = rowForm(row);
+
+  it("is true once anything differs, and false again when it's put back", () => {
+    expect(isUnsaved(row, opened, opened)).toBe(false);
+    expect(isUnsaved(row, opened, { ...opened, label: "  " })).toBe(false);
+    expect(isUnsaved(row, opened, { ...opened, label: "Corner shop" })).toBe(true);
+    expect(isUnsaved(row, opened, { ...opened, hidden: true })).toBe(true);
+    expect(isUnsaved(row, opened, withFormType(opened, "income"))).toBe(true);
+    expect(isUnsaved(MONEY_IN, rowForm(MONEY_IN), withFormType(rowForm(MONEY_IN), "reimbursement"))).toBe(true);
   });
 });

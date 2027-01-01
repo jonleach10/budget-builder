@@ -30,6 +30,7 @@ import {
   buildTransactionsScreen,
   type TransactionLine,
 } from "@/features/transactions/transactionsScreenData";
+import { splitShopsIn } from "@/features/splits/splitShops";
 import { formatMoney, sumMinor } from "@/lib/money";
 
 /** A category the owner can confirm with one tap. It's never stored by itself. */
@@ -109,7 +110,7 @@ export type ReviewSource = {
    * or a possible duplicate. Any other row may be here too and changes nothing.
    */
   rows: readonly StoredTransaction[];
-  /** Every row whose category the owner confirmed, so past categories learn from all of them. */
+  /** Every row whose category the owner confirmed, and every one they split, for past categories to learn from. */
   confirmed: readonly ConfirmedRow[];
   /**
    * Every reimbursement that isn't hidden, and every link. Only the screen needs
@@ -140,7 +141,7 @@ export function reviewSourceFromAllRows({
       ({ type, hidden }) => type === "reimbursement" && !hidden,
     ),
     confirmed: source.rows.filter(
-      ({ categorySource }) => categorySource === "manual",
+      ({ categorySource, type }) => categorySource === "manual" || type === "split",
     ),
     anyStored: source.rows.length > 0,
   };
@@ -301,11 +302,12 @@ export function buildReviewInbox({
     .filter((stored) => stored.possibleDuplicate && !stored.hidden)
     .sort(byNewest);
   const waiting = reimbursements.filter((stored) => isWaiting(stored, links)).sort(byNewest);
+  const splitShops = splitShopsIn(confirmed);
   // A match can hold a stored transfer row that isn't in review.
   const shown = [...new Set([...inReview, ...candidates, ...duplicates, ...waiting])];
   const linesById = new Map(
     // A payment in review can be paid back already, which its Edit Row has to say.
-    buildTransactionsScreen({ rows: shown, links, accounts, categories }).lines.map(
+    buildTransactionsScreen({ rows: shown, links, accounts, categories, splitShops }).lines.map(
       (line) => [line.id, line],
     ),
   );
@@ -415,6 +417,7 @@ export function confirmedHistory(
     transaction: row,
     category: nameOf(row.categoryId),
     source: "manual",
+    isSplit: row.type === "split",
   }));
 }
 

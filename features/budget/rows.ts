@@ -4,6 +4,8 @@ import {
   countRows,
   type ReimbursementLink,
 } from "@/features/reimbursements/countedAmounts";
+import { partsOfRows, type StoredPart } from "@/features/splits/readParts";
+import { partsInPlace } from "@/features/splits/splitRows";
 import type { Money } from "@/lib/money";
 import { createBudget, type Budget, type Country } from "./budget";
 import type { BudgetEntry } from "./compareBudget";
@@ -24,6 +26,8 @@ export type TransactionRow = {
   type: string | null;
   category_id: string | null;
   hidden: boolean;
+  /** What a split row was divided into. A split row without them is refused. */
+  parts?: readonly StoredPart[];
 };
 
 export type AccountRow = { id: string; name: string; country: Country };
@@ -37,18 +41,24 @@ export type BudgetAmountRow = {
   amount_minor: number;
 };
 
-/** A transaction as the screens use it. Negative means money out. */
+/**
+ * A transaction as the screens use it, or one part of a split one. Negative
+ * means money out. No row here has the type Split: its parts are in its place.
+ */
 export type LedgerRow = {
+  /** The bank row's, which every part of it shares. */
   id: string;
+  /** Only on a part, and its own. */
+  partId?: string;
   postedOn: string;
   country: Country;
   account: string;
   description: string;
-  /** The owner's label, as stored. `rowTitle` decides what it shows. */
+  /** The owner's label, as stored, or a part's name if it has one. `rowTitle` decides what it shows. */
   note: string | null;
-  /** The bank's amount, for showing the row. Totals use `counted`. */
+  /** The bank's amount, or a part's, for showing the row. Totals use `counted`. */
   amount: Money;
-  /** The USD amount locked at import, which Combined shows. */
+  /** The USD amount locked at import, or a part's share of it, which Combined shows. */
   base: Money;
   /** What the row adds to a total: less what was paid back, or on a reimbursement, what's left over. */
   counted: Money;
@@ -59,13 +69,14 @@ export type LedgerRow = {
 };
 
 /**
- * Each row with the amounts that count, the one place a stored row gets them.
- * Only a linked row's rate is used, and it comes with the link, so the rows are
- * read without theirs.
+ * Each row with the amounts that count, and a split row's parts in its place:
+ * the one place a stored row gets either. Only a linked row's rate is used, and
+ * it comes with the link, so the rows are read without theirs.
  */
 function countStored(
   rows: readonly TransactionRow[],
   links: readonly ReimbursementLink[],
+  categoryOf: (id: string | null) => string | null,
 ) {
   const rates = new Map(
     links.flatMap((link): [string, string][] => [
@@ -73,10 +84,11 @@ function countStored(
       [link.reimbursementId, link.reimbursement.baseRate],
     ]),
   );
-  return countRows(
+  const counted = countRows(
     rows.map((row) => ({
       id: row.id,
       type: row.type,
+      category: categoryOf(row.category_id),
       hidden: row.hidden,
       amount: { minor: row.amount_minor, currency: row.currency },
       base: { minor: row.base_amount_minor, currency: row.base_currency },
@@ -85,9 +97,10 @@ function countStored(
     })),
     links,
   );
+  return partsInPlace(counted, partsOfRows(rows, categoryOf));
 }
 
-/** Leaves hidden rows out here, so they can't reach any figure. */
+/** Leaves hidden rows out here, with their parts, so they can't reach any figure. */
 export function toLedger(
   rows: readonly TransactionRow[],
   accounts: readonly AccountRow[],
@@ -97,28 +110,28 @@ export function toLedger(
   const accountsById = new Map(accounts.map((row) => [row.id, row]));
   const namesById = new Map(categories.map((row) => [row.id, row.name]));
   const shown = rows.filter((row) => !row.hidden);
+  const categoryOf = (id: string | null) =>
+    id === null ? null : (namesById.get(id) ?? null);
 
-  return countStored(shown, links).map(
-    ({ stored, amount, base, counted, countedBase }) => {
+  return countStored(shown, links, categoryOf).map(
+    ({ stored, amount, base, counted, countedBase, type, category, partId, partName }) => {
       const account = accountsById.get(stored.account_id);
       if (account === undefined) throw new BudgetError("unknown-account");
 
       return {
         id: stored.id,
+        ...(partId === null ? {} : { partId }),
         postedOn: stored.posted_on,
         country: account.country,
         account: account.name,
         description: stored.description,
-        note: stored.note,
+        note: partName ?? stored.note,
         amount,
         base,
         counted,
         countedBase,
-        type: stored.type as TransactionType | null,
-        category:
-          stored.category_id === null
-            ? null
-            : (namesById.get(stored.category_id) ?? null),
+        type: type as TransactionType | null,
+        category,
       };
     },
   );
