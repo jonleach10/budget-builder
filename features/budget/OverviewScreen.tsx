@@ -133,8 +133,13 @@ function MonthSummary({ screen }: { screen: ReadyOverview }) {
         <Tile
           label="Money Saved"
           value={screen.moneySaved}
-          hint="Brokerage plus the change in savings accounts"
-        />
+          hint="Brokerage plus the change in savings accounts">
+          {screen.moneySavedNote !== null && (
+            <div className="mt-1 text-caption text-muted-foreground [overflow-wrap:anywhere]">
+              {screen.moneySavedNote}
+            </div>
+          )}
+        </Tile>
         <SavingsBalance savings={screen.savings} />
       </div>
     </section>

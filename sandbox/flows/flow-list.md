@@ -359,13 +359,13 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Start**: `/`.
 - **Automated in**: `savingsBalance.spec.ts`.
 
-1. Read Savings Balance for the current month in the US view, then for last month.
+1. Read Savings Balance and Money Saved for the current month in the US view, then Savings Balance for last month.
 2. Click Previous month twice.
 3. Open last month in Combined.
 4. Open a month from before the savings account's first row, in the US view.
 5. Open last month in Germany, then click Enter a balance in Settings.
 
-**Result**: in step 1 the tile shows the newest balance the bank gave Sandbox Savings, then the one at last month's end, each with its own date, such as "As of Oct 27". The year is added when it isn't this year. In step 2 the figure and its date change with the month. The second month back has no rows, so it shows the balance from the month before it, with that date. In step 3 the tile shows the US balance and says "US only, as of Oct 27. Germany has no balance yet.", with the link Enter a balance in Settings. Steps 4 and 5 show "No balance yet" and the same link, which opens Settings. Nothing scrolls sideways.
+**Result**: in step 1 the tile shows the newest balance the bank gave Sandbox Savings, then the one at last month's end, each with its own date, such as "As of Oct 27". The year is added when it isn't this year. In step 2 the figure and its date change with the month. The second month back has no rows, so it shows the balance from the month before it, with that date. In step 3 the tile shows the US balance and says "US only, as of Oct 27. Germany has no balance yet.", with the link Enter a balance in Settings. Steps 4 and 5 show "No balance yet" and the same link, which opens Settings. Under Money Saved, a line names each savings account in the view with no row on or after the month's last day: in step 1 "Sandbox Savings has no rows after Oct 27.", with its newest row's date, and in step 3 also "Sandbox Commerzbank Savings has no rows yet." In step 2 the second month back has no such line, because the account has newer rows. Nothing scrolls sideways.
 
 ### OVR-06 A savings balance that was entered
 
@@ -394,13 +394,13 @@ A lost connection still says "The server can't be reached. Check your connection
 3. Open last month in Germany.
 4. Open last month in Combined.
 
-**Result**: in step 1 Money Saved is $1,503.12: $500.00 into brokerage and the $1,003.12 the savings account gained. The $250.00 of that from Checking counts once. The note says that Savings shows month-end balances, with their first month and why when they start partway through the 12, and their last day when the current month has none, and that Brokerage shows money moved in, with the day the 12 months start, and not market value. The tooltip has $8,009.36 for Savings and +$500.00 for Brokerage, whose line is dashed. Step 2 shows one table with Income, Spending, Savings and Brokerage, and the same note. On a phone it's a card for each month, with all four figures in view. In step 3 Money Saved is €100.00, and there's no Brokerage line. Savings shows the change since the 12 months started, with a plus sign, and the note says it's because Sandbox Commerzbank Savings has no balance yet. In step 4 Money Saved is $1,611.12, with the €100.00 as $108.00, and the note says Savings shows the change because Germany has no balance yet. The page never scrolls sideways.
+**Result**: in step 1 Money Saved is $1,503.12: $500.00 into brokerage and the $1,003.12 the savings account gained. The $250.00 of that from Checking counts once. The note says that Savings shows month-end balances, with their first month and why when they start partway through the 12, and their last day when the current month has none, and that Brokerage shows money moved in, with the day the 12 months start, and not market value. The tooltip has $8,009.36 for Savings and +$500.00 for Brokerage, whose line is dashed. Step 2 shows one table with Income, Spending, Savings and Brokerage, and the same note. On a phone it's a card for each month, with all four figures in view. In step 3 Money Saved is €100.00, and there's no Brokerage line. Savings shows the change since the 1st of last month, the month of the account's first row, with a plus sign, and the note says it's because Sandbox Commerzbank Savings has no balance yet. The months before it say "No rows yet" in place of a figure, and have no dot. In step 4 Money Saved is $1,611.12, with the €100.00 as $108.00, and the note says Savings shows the change, from which month, and that it's because Germany has no balance yet. The page never scrolls sideways.
 
 ### OVR-08 What changed since last month
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
-- **Changes**: rows and exchange rates in four months long before the seed's, put straight into the database and taken out again. The first month has $2,145.50 on Sandbox Card, €1,180.00 on Sandbox Girokonto at 1.11, and a €50.00 row that needs review. The second has $2,013.20, and €1,245.00 at 1.052. The third has $2,100.00 and the fourth $2,025.35, with no euros.
+- **Changes**: rows and exchange rates in five months long before the seed's, put straight into the database and taken out again. The first month has $2,145.50 on Sandbox Card, €1,180.00 on Sandbox Girokonto at 1.11, and a €50.00 row that needs review. The second has $2,013.20, and €1,245.00 at 1.052. The third has $2,100.00 and the fourth $2,025.35, with no euros. The fifth has €900.00 at 1.08, with no dollars.
 - **Start**: `/`, in Combined, for the second month.
 - **Automated in**: `sinceLastMonth.spec.ts`.
 
@@ -408,9 +408,10 @@ A lost connection still says "The server can't be reached. Check your connection
 2. Click Germany, then US, then Combined.
 3. Click Next month, and read it again.
 4. Click Next month once more.
-5. Open the first month in Combined.
+5. Click Next month a last time.
+6. Open the first month in Combined.
 
-**Result**: step 1 shows -$132.36, and says Spent is lower than in the first month, when it was $3,455.30. Three lines add up to it: US spending -$132.30, Germany spending +$72.15 at the first month's average rate, and Currency effect -$72.21, with both months' average rates, $1.0520 and $1.1100. A sentence says that the euro cost fewer dollars and lowered Spent, and a last line that 1 row in the first month needs review and isn't counted. In step 2 the Germany and US views have no such card, and Combined has it again. Step 3 shows -$1,222.94, and Currency effect is a muted $0.00, because no euro spending is counted in the third month. Step 4 shows -$74.65 with no lines, and says all of it is US spending. Step 5 shows no figure, and says no spending is counted in the month before, so there's nothing to compare. Nothing scrolls sideways.
+**Result**: step 1 shows -$132.36, and says Spent is lower than in the first month, when it was $3,455.30. Three lines add up to it: US spending -$132.30, Germany spending +$72.15 at the first month's average rate, and Currency effect -$72.21, with both months' average rates, $1.0520 and $1.1100. A sentence says that the euro cost fewer dollars and lowered Spent, and a last line that 1 row in the first month needs review and isn't counted. In step 2 the Germany and US views have no such card, and Combined has it again. Step 3 shows -$1,222.94, and Currency effect is a muted $0.00, because no Germany spending is counted in the third month, as its line says. Step 4 shows -$74.65 with no lines, and says all of it is US spending. Step 5 shows -$1,053.35. The Currency effect line says that no Germany spending is counted in the fourth month, and a line under the three says that no US spending is counted in the fifth. Step 6 shows no figure, and says no spending is counted in the month before, so there's nothing to compare. Nothing scrolls sideways.
 
 ### OVR-09 The month in progress, since last month
 
