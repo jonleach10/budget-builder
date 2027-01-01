@@ -1,11 +1,15 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import type { Browser } from "@playwright/test";
+import { sessionFile } from "../users.ts";
 import { addRows, monthsAgo, takeRowsOut } from "./ownerRows.ts";
 import { expect, test, type Locator, type Page } from "./test.ts";
-import { typingRecord } from "./typingRecord.ts";
+import { recordTyping, typingRecord } from "./typingRecord.ts";
 
 /**
- * Loads a page, opens a form and types in it at once, again and again, to catch the moment
- * typed text is lost. It has only been lost on GitHub's machines, and each time in a form's
- * first opening after its page had loaded. So every round starts with a load.
+ * Starts a browser session, loads a page, opens a form and types in it at once, again and
+ * again, to catch the moment typed text is lost. It has only been lost on GitHub's machines.
+ * It wasn't in 1,432 rounds on a page that stayed open, or in 2,382 on a page loaded afresh.
+ * What the flows have and those rounds didn't: a session of its own, with nothing cached.
  */
 
 const ROUNDS_FOR_MS = Number(process.env.SANDBOX_TYPING_MS ?? 720_000);
@@ -34,43 +38,72 @@ async function enter({ field, text }: Typed, way: Way): Promise<void> {
   else await field.pressSequentially(text);
 }
 
+/** Keeps the machine busy, as it may have been when text was lost. Only on GitHub's. */
+const BUSY_PROCESSES = process.env.CI ? 4 : 0;
+
+function makeBusy(): ChildProcess[] {
+  return Array.from({ length: BUSY_PROCESSES }, () => spawn("yes", { stdio: "ignore" }));
+}
+
+/** Turns `busy` on for every second ten rounds, and off for the others. */
+function setBusy(round: number, busy: ChildProcess[]): ChildProcess[] {
+  if (round % 10 !== 0) return busy;
+  stop(busy);
+  return round % 20 === 10 ? makeBusy() : [];
+}
+
+function stop(busy: readonly ChildProcess[]): void {
+  for (const process of busy) process.kill();
+}
+
+type Opening = (page: Page) => Promise<readonly Typed[]>;
+
+/** One session from start to end. What it says when text was lost, and null when it stayed. */
+async function typeOnce(browser: Browser, open: Opening, way: Way): Promise<string | null> {
+  const context = await browser.newContext({ storageState: sessionFile("owner") });
+  await recordTyping(context);
+  const page = await context.newPage();
+  const typed = await open(page);
+  for (const one of typed) await enter(one, way);
+
+  const values = () => Promise.all(typed.map(({ field }) => field.inputValue()));
+  const atOnce = await values();
+  await page.waitForTimeout(150);
+  const later = await values();
+  const stayed = typed.every(({ text }, index) => later[index] === text && atOnce[index] === text);
+  const record = stayed
+    ? null
+    : `at once ${JSON.stringify(atOnce)}, later ${JSON.stringify(later)}\n${await typingRecord(page, 120)}\nEND`;
+  await context.close();
+  return record;
+}
+
 /** `open` loads the page and opens the form. `share` is this form's part of the time. */
-export async function typeAgainAndAgain(
-  page: Page,
-  name: string,
-  open: () => Promise<readonly Typed[]>,
-  share = 1,
-): Promise<void> {
+export async function typeAgainAndAgain(browser: Browser, name: string, open: Opening, share = 1): Promise<void> {
   const time = ROUNDS_FOR_MS * share;
-  test.setTimeout(time + 60_000);
-  const rounds = { fill: 0, keys: 0 };
-  const lost = { fill: 0, keys: 0 };
+  test.setTimeout(time + 90_000);
+  const rounds: Record<string, number> = {};
+  const lost: Record<string, number> = {};
   const end = Date.now() + time;
+  let busy: ChildProcess[] = [];
 
-  for (let round = 0; Date.now() < end; round += 1) {
-    const way = WAYS[round % WAYS.length];
-    rounds[way] += 1;
-    const typed = await open();
-    for (const one of typed) await enter(one, way);
-    const values = () => Promise.all(typed.map(({ field }) => field.inputValue()));
-    const atOnce = await values();
-    await page.waitForTimeout(150);
-    const later = await values();
-
-    if (typed.some(({ text }, index) => later[index] !== text || atOnce[index] !== text)) {
-      lost[way] += 1;
-      if (lost.fill + lost.keys <= 5) {
-        console.log(
-          `LOST in ${name}, round ${round + 1}, by ${way}: at once ${JSON.stringify(atOnce)}, later ${JSON.stringify(later)}\n${await typingRecord(page, 120)}\nEND`,
-        );
-      }
+  try {
+    for (let round = 0; Date.now() < end; round += 1) {
+      busy = setBusy(round, busy);
+      const way = WAYS[round % WAYS.length];
+      const kind = busy.length > 0 ? `${way}, busy` : way;
+      rounds[kind] = (rounds[kind] ?? 0) + 1;
+      const record = await typeOnce(browser, open, way);
+      if (record === null) continue;
+      lost[kind] = (lost[kind] ?? 0) + 1;
+      console.log(`LOST in ${name}, round ${round + 1}, by ${kind}: ${record}`);
     }
+  } finally {
+    stop(busy);
   }
 
-  console.log(
-    `TYPED in ${name}: fill ${rounds.fill} rounds, ${lost.fill} lost. Keys ${rounds.keys} rounds, ${lost.keys} lost.`,
-  );
-  expect(lost, `text lost in ${name}`).toEqual({ fill: 0, keys: 0 });
+  console.log(`TYPED in ${name}: rounds ${JSON.stringify(rounds)}, lost ${JSON.stringify(lost)}`);
+  expect(lost, `text lost in ${name}`).toEqual({});
 }
 
 /** Edit Row from the Review Inbox, with no wait for the page to go quiet, as the flows that lost text. */

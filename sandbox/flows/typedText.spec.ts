@@ -4,16 +4,16 @@ import { addTypedRow, openEditRowInReview, takeOutTypedRow, typeAgainAndAgain } 
 test.beforeEach(addTypedRow);
 test.afterEach(takeOutTypedRow);
 
-test("text typed as Edit Row opens in the Review Inbox stays, on another machine", async ({ page }) => {
-  await typeAgainAndAgain(page, "Edit Row", () => openEditRowInReview(page), 0.6);
+test("text typed as Edit Row opens in the Review Inbox stays, on another machine", async ({ browser }) => {
+  await typeAgainAndAgain(browser, "Edit Row", openEditRowInReview, 0.6);
 });
 
 /** New Trip reads nothing as it opens, so it's the form to compare the others with. */
-test("text typed as New Trip opens stays", async ({ page }) => {
+test("text typed as New Trip opens stays", async ({ browser }) => {
   await typeAgainAndAgain(
-    page,
+    browser,
     "New Trip",
-    async () => {
+    async (page) => {
       await page.goto("/trips", { waitUntil: "networkidle" });
       await page.getByRole("button", { name: "New Trip" }).first().click();
       return [{ field: page.getByRole("dialog", { name: "New Trip" }).getByLabel("Name"), text: "Half a name" }];

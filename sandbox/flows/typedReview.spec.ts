@@ -4,6 +4,6 @@ import { addTypedRow, openEditRowInReview, takeOutTypedRow, typeAgainAndAgain } 
 test.beforeEach(addTypedRow);
 test.afterEach(takeOutTypedRow);
 
-test("text typed as Edit Row opens in the Review Inbox stays", async ({ page }) => {
-  await typeAgainAndAgain(page, "Edit Row", () => openEditRowInReview(page));
+test("text typed as Edit Row opens in the Review Inbox stays", async ({ browser }) => {
+  await typeAgainAndAgain(browser, "Edit Row", openEditRowInReview);
 });
