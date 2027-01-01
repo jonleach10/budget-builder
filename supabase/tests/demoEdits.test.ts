@@ -94,6 +94,12 @@ function saves(client: SupabaseClient) {
         })) as never,
       });
     },
+    /** Past the app's own check of the parts, so the function itself has to refuse. */
+    splitUnchecked: async (id: string, amounts: readonly number[]) => {
+      const parts = amounts.map((amount_minor) => ({ amount_minor, type: "personal" }));
+      const { error } = await client.rpc("set_split", { p_transaction_id: id, p_parts: parts });
+      return { ok: error === null, message: error?.message };
+    },
     unsplit: async (id: string) => {
       const stored = await splits.read(id);
       return removeSplit(splits, id, typeof stored === "object" ? stored.parts.map((part) => part.id) : null);
@@ -122,6 +128,7 @@ it("saves, and refuses, what the database does, step by step", { timeout: 60_000
   const paired = idOf((row) => row.transfer_pair_id !== null);
   const unknown = idOf((row) => row.type === "spending" && row.category_id === null);
   const minorOf = (id: string) => Number(tables.rows.transactions.find((row) => row.id === id)?.amount_minor);
+  const rateOf = (id: string) => Number(tables.rows.transactions.find((row) => row.id === id)?.base_rate);
   function maxDay(text: string) {
     return tables.rows.transactions
       .filter((row) => row.description === text)
@@ -148,11 +155,14 @@ it("saves, and refuses, what the database does, step by step", { timeout: 60_000
     ["a split", true, (save) => save.split(market, [-1_000, minorOf(market) + 1_000])],
     ["a split changed", true, (save) => save.split(market, [-2_000, -500, minorOf(market) + 2_500], false)],
     ["a split that doesn't add up", false, (save) => save.split(market, [-2_000, -1], false)],
+    ["parts that don't add up, sent past the app's check", false, (save) => save.splitUnchecked(market, [-2_000, -1])],
+    ["a single part, sent past the app's check", false, (save) => save.splitUnchecked(market, [minorOf(market)])],
     ["a split gone", true, (save) => save.unsplit(market)],
     ["money back in one currency", true, (save) => save.reimburse(pay, [{ paymentId: noodles, amountMinor: 1_000, countedMinor: 1_000 }])],
     ["a split of a payment that was paid back", false, (save) => save.split(noodles, [-100, minorOf(noodles) + 100])],
     ["more back than was paid", false, (save) => save.reimburse(pay, [{ paymentId: noodles, amountMinor: 90_000, countedMinor: 90_000 }])],
     ["amounts that aren't worth the same", false, (save) => save.reimburse(pay, [{ paymentId: bakery, amountMinor: 100, countedMinor: 1_000 }])],
+    ["dollars back for a payment in euros", true, (save) => save.reimburse(pay, [{ paymentId: bakery, amountMinor: Math.round(500 * rateOf(bakery)), countedMinor: 500 }])],
     ["no payment any more", true, (save) => save.reimburse(pay, [])],
     ["income again", true, (save) => save.edit(pay, { type: "income" })],
   ];

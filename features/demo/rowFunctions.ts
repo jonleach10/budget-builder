@@ -3,7 +3,7 @@ import { addRow, changeRow, Refused, type MemoryTables, type Row } from "./memor
 /**
  * What the database's `set_reimbursement` and `set_split` do, by hand, in the same order
  * and with the same words, because the app tells its refusals apart by them.
- * `demoParity.test.ts` runs both on the same rows.
+ * `demoEdits.test.ts` runs both on the same rows.
  */
 
 const sumOf = (rows: readonly Row[], column: string) =>

@@ -150,6 +150,21 @@ for (const width of WIDTHS) {
   });
 }
 
+test("DEMO-02 a month outside the sample data leads back to it, and to no page that isn't there", async ({ page }) => {
+  const wrong = await serveDemo(page);
+  for (const path of ["/", "/budget", "/transactions"]) {
+    await page.goto(`${DEMO}${path}`);
+    await page.getByRole("link", { name: /^Next month/ }).click();
+    await expect(page).toHaveURL(/month=/);
+    await expectBuiltLinks(page);
+    await expect(page.getByText(/Import a statement/)).toHaveCount(0);
+  }
+  await expect(page.getByText(/^The sample data goes from \w+ \d{4} to \w+ \d{4}\.$/)).toBeVisible();
+  await page.getByRole("link", { name: /^Go to \w+ \d{4}$/ }).click();
+  await expect(page.getByRole("row", { name: /PINE RIDGE OUTFITTERS/ }).first()).toBeVisible();
+  expect(wrong).toEqual([]);
+});
+
 test("DEMO-02 a saved budget and an edited row stay from screen to screen, until a reload", async ({ page }) => {
   const wrong = await serveDemo(page);
   await page.goto(DEMO);
