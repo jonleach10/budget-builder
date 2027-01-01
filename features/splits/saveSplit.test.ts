@@ -9,6 +9,7 @@ import { splitStore, type PartToStore, type SplitRow, type SplitStore } from "./
 
 const id = (last: string) => `11111111-2222-4333-8444-5555555555${last}`;
 const [ROW, A, B, DINING, TRIP] = [id("00"), id("0a"), id("0b"), id("d1"), id("e1")];
+const [OTHER_TRIP, FOOD] = [id("e2"), id("e3")];
 const NO_TRIP = { trip_id: null, trip_category_id: null };
 
 const WHOLE: SplitRow = { type: "spending", amount_minor: -3796, currency: "USD", ...NO_TRIP, parts: [] };
@@ -66,6 +67,36 @@ describe("saveSplit", () => {
     ]);
   });
 
+  it("sends the chosen trip, and both fields of the part nobody touched, which is in another", async () => {
+    const [first, second] = SPLIT.parts;
+    const row = { ...SPLIT, parts: [{ ...first, trip_id: OTHER_TRIP, trip_category_id: FOOD }, second] };
+    const { store, sent } = storeOf(row);
+    const parts = [part({ storedId: A, trip: { tripId: OTHER_TRIP, tripCategoryId: null } }), PARTS[1]];
+
+    expect(await saveSplit(store, ROW, { parts, shown: [A, B] })).toEqual({ ok: true });
+    expect(sent[0]).toMatchObject([
+      { trip_id: OTHER_TRIP, trip_category_id: null },
+      { trip_id: OTHER_TRIP, trip_category_id: FOOD },
+    ]);
+  });
+
+  it("takes a part out of its trip, and gives a new part the trip chosen for it", async () => {
+    const { store, sent } = storeOf(SPLIT);
+    const trip = { tripId: OTHER_TRIP, tripCategoryId: FOOD };
+    const parts = [part({ storedId: A, trip: null }), part({ amountMinor: -796, trip })];
+
+    expect(await saveSplit(store, ROW, { parts, shown: [A, B] })).toEqual({ ok: true });
+    expect(sent[0]).toMatchObject([NO_TRIP, { trip_id: OTHER_TRIP, trip_category_id: FOOD }]);
+  });
+
+  it("writes nothing when the row already holds the chosen trip too", async () => {
+    const { store, sent } = storeOf(SPLIT);
+    const parts = [part({ storedId: A, trip: { tripId: TRIP, tripCategoryId: null } }), PARTS[1]];
+
+    expect(await saveSplit(store, ROW, { parts, shown: null })).toEqual({ ok: true });
+    expect(sent).toEqual([]);
+  });
+
   it("writes nothing when the row already holds these parts, whichever split the form opened with", async () => {
     for (const shown of [null, [A, B], [B]]) {
       const { store, sent } = storeOf(SPLIT);
@@ -88,6 +119,35 @@ describe("saveSplit", () => {
       message: expect.stringContaining("has changed since you opened it. Open the row on Transactions to see it."),
     });
     expect(sent).toEqual([]);
+  });
+
+  describe("a first split of a row in a trip", () => {
+    const IN_FOOD: SplitRow = { ...WHOLE, trip_id: TRIP, trip_category_id: FOOD };
+    const food = { tripId: TRIP, tripCategoryId: FOOD };
+    const parts = [part({ trip: food }), part({ amountMinor: -796, trip: food })];
+
+    it.each<[string, SplitRow]>([
+      ["another trip", { ...IN_FOOD, trip_id: OTHER_TRIP, trip_category_id: null }],
+      ["another of its categories", { ...IN_FOOD, trip_category_id: null }],
+      ["no trip", WHOLE],
+    ])("writes nothing when the row is in %s by now, and says so", async (_name, row) => {
+      const { store, sent } = storeOf(row);
+
+      expect(await saveSplit(store, ROW, { parts, shown: null, rowTrip: food })).toMatchObject({
+        ok: false,
+        message: expect.stringContaining("this row's trip has changed since you opened it"),
+      });
+      expect(sent).toEqual([]);
+    });
+
+    it("saves while the row is where the form read it, in none too, or before it was read", async () => {
+      for (const [row, rowTrip] of [[IN_FOOD, food], [WHOLE, null], [IN_FOOD, undefined]] as const) {
+        const { store, sent } = storeOf(row);
+
+        expect(await saveSplit(store, ROW, { parts, shown: null, rowTrip })).toEqual({ ok: true });
+        expect(sent).toHaveLength(1);
+      }
+    });
   });
 
   it.each<[string, PartToSave[]]>([
@@ -116,6 +176,9 @@ describe("saveSplit", () => {
     ["Personal with a category", ROW, { parts: [part({ type: "personal" }), PARTS[1]], shown: null }],
     ["another type", ROW, { parts: [part({ type: "income" as unknown as "spending" }), PARTS[1]], shown: null }],
     ["half a cent", ROW, { parts: [part({ amountMinor: -0.5 }), PARTS[1]], shown: null }],
+    ["a trip with no word on its category", ROW, { parts: [part({ trip: { tripId: TRIP } as PartToSave["trip"] }), PARTS[1]], shown: null }],
+    ["a trip that isn't an ID", ROW, { parts: [part({ trip: { tripId: "trip-1", tripCategoryId: null } }), PARTS[1]], shown: null }],
+    ["a row's trip that isn't one", ROW, { parts: PARTS, shown: null, rowTrip: "trip-1" }],
     ["one stored part twice", ROW, { parts: [part({ storedId: A }), part({ storedId: A })], shown: null }],
     ["a list without end", ROW, { parts: Array.from({ length: 201 }, () => part({})), shown: null }],
   ])("reads nothing for %s", async (_name, row, save) => {
@@ -162,8 +225,8 @@ describe("removeSplit", () => {
 });
 
 describe("splitStore", () => {
-  const FOREIGN_KEY =
-    'insert or update on table "transaction_parts" violates foreign key constraint "parts_category_fkey"';
+  const foreignKey = (key: string) =>
+    `insert or update on table "transaction_parts" violates foreign key constraint "${key}"`;
 
   it.each([
     ["This session can't use that row.", "row-gone", []],
@@ -171,7 +234,9 @@ describe("splitStore", () => {
     ["That row isn't split.", "not-split", []],
     ["That row has a reimbursement linked.", "paid-back", []],
     ["The parts don't add up to the row.", "doesnt-add-up", []],
-    [FOREIGN_KEY, "category-gone", []],
+    [foreignKey("parts_category_fkey"), "category-gone", []],
+    [foreignKey("parts_trip_fkey"), "trip-gone", []],
+    [foreignKey("parts_trip_category_fkey"), "trip-gone", []],
     // The app always names both, so these would be its own fault.
     ["A part has to name both its trip and its trip category, or neither.", "trips-changed", ["set-split"]],
     ["The parts differ in trip or trip category, so each one has to name its own.", "trips-changed", ["set-split"]],

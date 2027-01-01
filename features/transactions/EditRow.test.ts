@@ -8,8 +8,10 @@ import {
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Dialog } from "@/components/ui/dialog";
+import type { RowTrips, RowTripsRead } from "@/features/trips/rowTrip";
 import { EditRowDialog, EditRowFields, EditRowForm } from "./EditRow";
 import { editFrom, rowForm, withFormType, type RowForm } from "./rowEditForm";
+import { RowTripFields } from "./RowTripFields";
 import type { TransactionLine } from "./transactionsScreenData";
 
 vi.mock("@/features/auth/requireSession", () => ({
@@ -21,6 +23,15 @@ const CATEGORIES = [
   { id: "cat-groceries", name: "Groceries" },
   { id: "cat-dining", name: "Dining" },
 ];
+
+/** The row is in the first of them, so every menu can be used. */
+const TRIPS: RowTrips = {
+  choices: [
+    { id: "lake", name: "Lake Weekend", categories: [{ id: "food", name: "Food" }] },
+    { id: "city", name: "City Trip", categories: [] },
+  ],
+  trip: { tripId: "lake", tripCategoryId: "food" },
+};
 
 function line(extra: Partial<TransactionLine> = {}): TransactionLine {
   return {
@@ -77,6 +88,7 @@ function fieldsProps(row: TransactionLine, form: RowForm = rowForm(row)) {
     line: row,
     form,
     categories: CATEGORIES,
+    trips: TRIPS,
     fieldId: "edit",
     saving: false,
     unsaved: false,
@@ -449,6 +461,65 @@ describe("the editable fields", () => {
       ...rowForm(line()),
       hidden: true,
     });
+  });
+});
+
+describe("the row's trip", () => {
+  const menu = (html: string, name: string) =>
+    html.match(new RegExp(`<select[^>]*id="edit-${name}"[\\s\\S]*?</select>`))?.[0] ?? "";
+  const fieldsWith = (trips: RowTripsRead, row = line()) =>
+    renderToStaticMarkup(createElement(EditRowFields, { ...fieldsProps(row), trips }));
+
+  it("shows with its own category, between the budget's category and hiding the row", () => {
+    const html = renderFields(line());
+
+    expect(menu(html, "trip")).toContain('<option value="lake" selected="">Lake Weekend</option>');
+    expect(menu(html, "trip-category")).toContain('<option value="food" selected="">Food</option>');
+    const places = ['id="edit-category"', 'id="edit-trip"', 'id="edit-trip-category"', 'id="edit-hidden"'].map(
+      (id) => html.indexOf(id),
+    );
+    expect(places).not.toContain(-1);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+  });
+
+  it("can be changed on every type, and says when it won't count", () => {
+    const html = renderFields(line({ type: "personal", categoryId: null, category: null }));
+
+    expect(menu(html, "trip")).not.toMatch(/ disabled=""/);
+    expect(html).toMatch(/<p id="edit-trip-hint"[^>]*>Only Spending rows count in a trip&#x27;s total\.<\/p>/);
+    expect(menu(html, "trip")).toContain('aria-describedby="edit-trip-hint"');
+  });
+
+  it("keeps its place while the trips are read, and when they can't be", () => {
+    for (const trips of ["loading", "failed"] as const) {
+      const html = fieldsWith(trips);
+      expect(menu(html, "trip")).toMatch(/^<select[^>]* disabled=""/);
+      expect(menu(html, "trip-category")).toMatch(/^<select[^>]* disabled=""/);
+    }
+  });
+
+  /** What choosing this in one of the two menus gives the form. */
+  function choose(name: string, value: string): RowForm {
+    const onChange = vi.fn();
+    const props = { ...fieldsProps(line()), onChange };
+    const fields = Children.toArray((EditRowFields(props) as ReactElement<{ children: ReactNode }>).props.children);
+    const trip = fields.find((field) => isValidElement(field) && field.type === RowTripFields);
+    const { view, fieldId, onChange: pass } = (trip as ReactElement<Parameters<typeof RowTripFields>[0]>).props;
+    const menus = Children.toArray(
+      (RowTripFields({ view, fieldId, onChange: pass }) as ReactElement<{ children: ReactNode }>).props.children,
+    ) as ReactElement<{ id: string; onChange: (value: string) => void }>[];
+    menus.find((one) => one.props.id === `edit-${name}`)?.props.onChange(value);
+    const [[form]] = onChange.mock.calls as [[RowForm]];
+    return form;
+  }
+
+  it("takes another trip with no category, or none", () => {
+    expect(choose("trip", "city")).toEqual({
+      ...rowForm(line()),
+      trip: { tripId: "city", tripCategoryId: null },
+    });
+    expect(choose("trip", "").trip).toBeNull();
+    expect(choose("trip-category", "").trip).toEqual({ tripId: "lake", tripCategoryId: null });
   });
 });
 

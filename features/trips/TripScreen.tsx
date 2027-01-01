@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Notice, useNotice } from "@/components/ui/notice";
 import { EmptyPanel, InfoNotice } from "@/features/budget/ScreenParts";
 import { EditRowDialog } from "@/features/transactions/EditRow";
+import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
 import { deleteTripAction, renameTripAction } from "./actions";
 import type { TripScreenData } from "./loadTrips";
 import { TripCategories } from "./TripCategories";
@@ -107,7 +108,8 @@ function ReadyTrip({ trip: { page, lines, categories } }: { trip: TripScreenData
   const { message, show, region } = useNotice();
   const planned = usePlannedAmounts(page, show);
   const [open, setOpen] = useState<Open>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<TransactionLine | null>(null);
+  const lineNow = (id?: string) => lines.find((line) => line.id === id) ?? null;
 
   return (
     <PageFrame
@@ -130,7 +132,7 @@ function ReadyTrip({ trip: { page, lines, categories } }: { trip: TripScreenData
       )}
       <TripPlan page={page} planned={planned} />
       {page.empty === null ? (
-        <TripRows months={page.months} total={page.summary.spent} onEdit={setEditingId} />
+        <TripRows months={page.months} total={page.summary.spent} onEdit={(id) => setEditing(lineNow(id))} />
       ) : (
         <NoRows {...page.empty} />
       )}
@@ -138,10 +140,12 @@ function ReadyTrip({ trip: { page, lines, categories } }: { trip: TripScreenData
 
       <TripDialogs page={page} open={open} onClose={() => setOpen(null)} />
       <EditRowDialog
-        // Looked up each time, so a save that partly lands shows what's now stored.
-        line={lines.find(({ id }) => id === editingId) ?? null}
+        // Looked up each time, so a save that partly lands shows what's now stored. A row
+        // that left the trip meanwhile stays open, or the reason a save was refused goes too.
+        line={lineNow(editing?.id) ?? editing}
+        hasLeft={editing !== null && lineNow(editing.id) === null}
         categories={categories}
-        onClose={() => setEditingId(null)}
+        onClose={() => setEditing(null)}
         onSaved={() => show(null)}
         onSplit={(text) => show({ tone: "done", text })}
       />

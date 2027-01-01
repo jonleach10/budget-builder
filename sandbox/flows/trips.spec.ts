@@ -6,7 +6,7 @@ import { expect, fillIn, test, type Locator, type Page } from "./test.ts";
 import { DESKTOP, expectNoSidewaysScroll, openFromMenu, shotName, WIDTHS, type Width } from "./widths.ts";
 
 /**
- * TRP-01 to TRP-08: the trips list and a trip's page. The rows are this file's own,
+ * TRP-01 to TRP-10: the trips list and a trip's page. The rows are this file's own,
  * long before the seed's: the spec's trip, across two months and both countries, with
  * money that came back in a third month. Rows and trips go out after each test.
  */
@@ -81,7 +81,7 @@ const PLANS = [
 
 const tripId = `(select id from public.trips where user_id = ${USER} and name = '${TRIP}')`;
 
-/** Puts a row in the trip, for what Edit Row can't do yet. */
+/** Puts a row in the trip, as a flow starts or as another tab would. */
 const putIn = (row: string, category: string | null) =>
   sql(`update public.transactions set trip_id = ${tripId}, trip_category_id = ${
     category === null
@@ -128,6 +128,28 @@ const notice = (page: Page): Locator => page.getByRole("main").getByRole("status
 const storedPlans = () =>
   sql(`select string_agg(name || ' ' || coalesce(planned_minor::text, 'none'), ', ' order by position)
     from public.trip_categories where user_id = ${USER}`);
+
+const CITY = "Sample City Trip";
+/** A second trip, with no categories. */
+const addCityTrip = () => sql(`insert into public.trips (user_id, name) values (${USER}, '${CITY}')`);
+
+/** The flight is the first month's only row, whatever trip it or its parts are in. */
+async function expectMonthTotal(page: Page, width: Width): Promise<void> {
+  await open(page, `/budget?month=${FIRST}&view=us`, "Budget");
+  const totals =
+    width.name === "phone"
+      ? page.getByRole("region", { name: "Totals" })
+      : page.getByRole("row", { name: /^Total/ });
+  await expect(totals).toContainText("$600.00");
+}
+
+/** What each of the two trips spent, by the list. */
+async function expectSpent(page: Page, width: Width, coast: string, city: string): Promise<void> {
+  await goToScreen(page, "Trips", width);
+  const list = page.getByRole("region", { name: "Trips" });
+  await expect(lineOf(list, TRIP)).toContainText(coast);
+  await expect(lineOf(list, CITY)).toContainText(city);
+}
 
 for (const width of WIDTHS) {
   test.describe(`on a ${width.name}`, () => {
@@ -191,7 +213,7 @@ for (const width of WIDTHS) {
     test("TRP-02 a trip and its categories are renamed, reordered and deleted", async ({ page }) => {
       addTrip();
       putAllIn();
-      sql(`insert into public.trips (user_id, name) values (${USER}, 'Sample City Trip')`);
+      addCityTrip();
       await openTrip(page);
 
       await page.getByRole("button", { name: "Rename Trip" }).click();
@@ -352,6 +374,137 @@ for (const width of WIDTHS) {
 
       await openTrip(page);
       await expect(total(page)).toContainText("$700.00 spent");
+    });
+
+    test("TRP-09 the parts of a split change their trips' totals, and not the month's", async ({ page }) => {
+      addTrip();
+      addCityTrip();
+      const storedTrips = () =>
+        sql(`select string_agg(coalesce(part.note, '-') || ' ' || coalesce(trip.name, 'none') || ' ' || coalesce(category.name, 'none'),
+            ', ' order by part.position)
+          from public.transaction_parts as part
+          left join public.trips as trip on trip.id = part.trip_id
+          left join public.trip_categories as category on category.id = part.trip_category_id
+          where part.transaction_id = '${FLIGHTS}'`);
+      const editRow = page.getByRole("dialog", { name: "Edit Row" });
+      const form = page.getByRole("dialog", { name: /^(Split Row|Edit Split)$/ });
+      const save = async () => {
+        await form.getByRole("button", { name: "Save Split" }).click();
+        await expect(form).toHaveCount(0);
+      };
+      /** From the list, through the trip's own row. */
+      const editSplit = async () => {
+        await page.getByRole("link", { name: TRIP }).click();
+        await page.getByRole("button", { name: "Edit Seats" }).click();
+        await editRow.getByRole("button", { name: "Edit Split..." }).click();
+      };
+
+      await expectMonthTotal(page, width);
+      await open(page, `/transactions?month=${FIRST}`, "Transactions");
+      await page.getByRole("button", { name: "Edit SAMPLE AIRLINE", exact: true }).click();
+      await editRow.getByRole("button", { name: "Split...", exact: true }).click();
+      await form.getByLabel("Label of part 1").fill("Seats");
+      await fillIn(form.getByLabel("Amount of part 1, Seats"), "450");
+      await form.getByLabel("Category of part 1, Seats").selectOption({ label: "Entertainment" });
+      await form.getByLabel("Trip of part 1, Seats").selectOption({ label: TRIP });
+      await form.getByLabel("Trip category of part 1, Seats").selectOption({ label: "Flights" });
+      await form.getByRole("button", { name: "Add What's Left" }).click();
+      // The row is in no trip, so a new part is in none.
+      await expect(form.getByLabel("Trip of part 2")).toHaveValue("");
+      await form.getByLabel("Category of part 2").selectOption({ label: "Entertainment" });
+      await expectNoSidewaysScroll(page);
+      await picture(page, shotName("trp-09-split", width));
+      await save();
+      expect(storedTrips()).toBe(`Seats ${TRIP} Flights, - none none`);
+      await expectSpent(page, width, "$450.00", "$0.00");
+
+      // Another trip has other categories, so the one that was chosen goes.
+      await editSplit();
+      const trip = form.getByLabel("Trip of part 1, Seats");
+      const category = form.getByLabel("Trip category of part 1, Seats");
+      const secondTrip = form.getByLabel("Trip of part 2");
+      await expect(category).toHaveValue(/.+/);
+      await trip.selectOption({ label: CITY });
+      await expect(category).toHaveCount(0);
+      await trip.selectOption({ label: TRIP });
+      await expect(category).toHaveValue("");
+      // Added to the trip, on its own page, which follows at once.
+      await secondTrip.selectOption({ label: TRIP });
+      await save();
+      expect(storedTrips()).toBe(`Seats ${TRIP} none, - ${TRIP} none`);
+      await expect(total(page)).toContainText("$600.00 spent, $900.00 left.");
+      await expect(lineOf(rows(page), "Seats")).toContainText("No Trip Category");
+      await expectSpent(page, width, "$600.00", "$0.00");
+
+      // Moved to the other trip.
+      await editSplit();
+      await secondTrip.selectOption({ label: CITY });
+      await save();
+      await expect(total(page)).toContainText("$450.00 spent, $1,050.00 left.");
+      await expectSpent(page, width, "$450.00", "$150.00");
+
+      // Taken out of both.
+      await editSplit();
+      await secondTrip.selectOption({ label: "No Trip" });
+      await save();
+      expect(storedTrips()).toBe(`Seats ${TRIP} none, - none none`);
+      await expectSpent(page, width, "$450.00", "$0.00");
+      await expectMonthTotal(page, width);
+    });
+
+    test("TRP-10 a whole row changes its trips' totals, and not the month's", async ({ page }) => {
+      addTrip();
+      addCityTrip();
+      const dialog = page.getByRole("dialog", { name: "Edit Row" });
+      const trip = dialog.getByLabel("Trip", { exact: true });
+      const category = dialog.getByLabel("Trip Category", { exact: true });
+      const edit = () => page.getByRole("button", { name: "Edit SAMPLE AIRLINE", exact: true }).click();
+      const save = () => dialog.getByRole("button", { name: "Save Row" }).click();
+
+      await expectMonthTotal(page, width);
+      await open(page, `/transactions?month=${FIRST}`, "Transactions");
+      await edit();
+      await expect(category).toBeDisabled();
+      await trip.selectOption({ label: TRIP });
+      await category.selectOption({ label: "Flights" });
+      await expectNoSidewaysScroll(page);
+      await picture(page, shotName("trp-10-trip", width));
+      await save();
+      await expectSpent(page, width, "$600.00", "$0.00");
+
+      // Moved from the trip's own page, which it leaves at once.
+      await page.getByRole("link", { name: TRIP }).click();
+      await expect(lineOf(rows(page), "SAMPLE AIRLINE")).toContainText("Flights");
+      await edit();
+      await expect(category.locator("option:checked")).toHaveText("Flights");
+      await trip.selectOption({ label: CITY });
+      await expect(dialog).toContainText(`Saving moves this row out of ${TRIP}.`);
+      await expect(dialog).toContainText("This trip has no trip categories.");
+      await picture(page, shotName("trp-10-move", width));
+      await save();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByText("No Transactions in This Trip")).toBeVisible();
+      await expectSpent(page, width, "$0.00", "$600.00");
+
+      // Moved back by another tab while it's open here. It stays there, and the dialog says why.
+      await page.getByRole("link", { name: CITY }).click();
+      await edit();
+      await expect(trip.locator("option:checked")).toHaveText(CITY);
+      putIn(FLIGHTS, "Flights");
+      await trip.selectOption({ label: "No Trip" });
+      await save();
+      await expect(dialog).toContainText("its trip has changed since you opened it.");
+      await picture(page, shotName("trp-10-changed", width));
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expectSpent(page, width, "$600.00", "$0.00");
+
+      // Taken out of both.
+      await page.getByRole("link", { name: TRIP }).click();
+      await edit();
+      await trip.selectOption({ label: "No Trip" });
+      await save();
+      await expectSpent(page, width, "$0.00", "$0.00");
+      await expectMonthTotal(page, width);
     });
   });
 }

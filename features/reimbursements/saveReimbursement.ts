@@ -21,7 +21,7 @@ export type ReimbursementSave = {
    * What else Edit Row changed. `hidden` is there whenever the row ends up hidden,
    * changed or not, because the save has to show it in between.
    */
-  edit?: Pick<RowEdit, "label" | "hidden">;
+  edit?: Pick<RowEdit, "label" | "hidden" | "trip">;
   /** The row as the screen showed it. */
   shown?: ShownRow;
 };
@@ -68,14 +68,18 @@ function isAcceptedSave(id: string, save: ReimbursementSave): boolean {
   return (
     (links === null || (Array.isArray(links) && links.every(isAcceptedLink))) &&
     isAcceptedEdit(edit) &&
-    Object.keys(edit).every((field) => field === "label" || field === "hidden")
+    Object.keys(edit).every((field) => ["label", "hidden", "trip"].includes(field))
   );
 }
 
 /** The writes that go before the function, and what each one leaves if it's refused. */
-function firstWrites({ label, hidden }: NonNullable<ReimbursementSave["edit"]>, paired: boolean) {
+function firstWrites(
+  { label, hidden, trip }: NonNullable<ReimbursementSave["edit"]>,
+  paired: boolean,
+) {
   const edit: RowEdit = {
     ...(label === undefined ? {} : { label }),
+    ...(trip === undefined ? {} : { trip }),
     ...(hidden === undefined ? {} : { hidden: false }),
     // Clears the pair from both rows.
     ...(paired ? { type: null } : {}),
@@ -83,6 +87,7 @@ function firstWrites({ label, hidden }: NonNullable<ReimbursementSave["edit"]>, 
   const done = [
     ...(paired ? ["The row's pair was removed."] : []),
     ...(label === undefined ? [] : ["The row's label was saved."]),
+    ...(trip === undefined ? [] : ["The row's trip was saved."]),
     ...(hidden === undefined ? [] : ["The row is showing now."]),
   ];
   return { edit, done };
@@ -91,8 +96,8 @@ function firstWrites({ label, hidden }: NonNullable<ReimbursementSave["edit"]>, 
 /**
  * Makes a row a reimbursement with these links, and saves what else Edit Row
  * changed. `set_reimbursement` refuses a hidden row and one in a transfer pair, so
- * the label goes first, with showing the row and removing its pair, and hiding goes
- * last. A row that ends up hidden is always shown first, so sending the same save
+ * the label and the trip go first, with showing the row and removing its pair, and
+ * hiding goes last. A row that ends up hidden is always shown first, so sending the same save
  * again after a lost reply works too.
  */
 export async function saveReimbursement(
@@ -107,7 +112,7 @@ export async function saveReimbursement(
   const reads = links === null || shown?.paired === true;
   const stored = reads ? await rows.read(id) : undefined;
   if (stored === null) return NOT_SAVED;
-  if (links === null && stored?.type === "reimbursement") return editRow(rows, id, edit);
+  if (links === null && stored?.type === "reimbursement") return editRow(rows, id, edit, shown);
 
   const first = firstWrites(edit, typeof stored?.transfer_pair_id === "string");
   if (first.done.length > 0) {

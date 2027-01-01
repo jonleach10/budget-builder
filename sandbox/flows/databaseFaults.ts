@@ -14,6 +14,7 @@ const RIGHTS = {
   "adding a category": "insert on public.categories",
   "reading the rules": "select on public.rules",
   "reading the settings": "select on public.settings",
+  "reading the trips": "select on public.trips",
 } as const;
 
 export type Request = keyof typeof RIGHTS;
