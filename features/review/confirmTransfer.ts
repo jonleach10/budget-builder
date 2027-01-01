@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import {
   canBeOneTransfer,
   type TransferSide,
@@ -95,7 +94,7 @@ function isOpen({ type, transfer_pair_id, hidden }: TransferRow): boolean {
 export async function confirmTransfer(
   store: TransferStore,
   ids: readonly string[],
-  newPairId: () => string = randomUUID,
+  newPairId: () => string = () => crypto.randomUUID(),
 ): Promise<ActionResult> {
   if (!isTwoIds(ids)) return NOT_SAVED;
   const rows = await store.read(ids);

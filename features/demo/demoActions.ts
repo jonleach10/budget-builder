@@ -1,10 +1,20 @@
 import type { BudgetActions } from "@/features/budget/BudgetScreen";
 import { copyMonth, saveBudget } from "@/features/budget/budgetChanges";
 import { budgetStore } from "@/features/budget/budgetStore";
+import type { ImportActions } from "@/features/import/ImportScreen";
+import { importStatements } from "@/features/import/importStatements";
+import { FILES_FIELD } from "@/features/import/uploadLimit";
 import type { Reporter } from "@/features/monitoring/reporter";
 import { loadPaymentsToChoose } from "@/features/reimbursements/loadPayments";
 import { reimbursementStore } from "@/features/reimbursements/reimbursementStore";
 import { saveReimbursement } from "@/features/reimbursements/saveReimbursement";
+import { confirmTransfer } from "@/features/review/confirmTransfer";
+import { labelGroup } from "@/features/review/groupLabel";
+import { acceptGroup, ruleSortDeps, type ReviewContext } from "@/features/review/reviewChanges";
+import type { ReviewActions } from "@/features/review/ReviewScreen";
+import { saveRuleFromInbox, sortByRule, undoRuleSort } from "@/features/review/ruleSort";
+import { transferStore } from "@/features/review/transferStore";
+import { addRule, editRule } from "@/features/rules/ruleChanges";
 import { loadShopBills } from "@/features/splits/loadBills";
 import { removeSplit, saveSplit } from "@/features/splits/saveSplit";
 import { splitStore } from "@/features/splits/splitStore";
@@ -17,6 +27,7 @@ import { loadRowsForTrip } from "@/features/trips/loadBulkTrip";
 import { loadRowTrips } from "@/features/trips/loadRowTrips";
 import { addRowsToTrip } from "@/features/trips/saveBulkTrip";
 import type { FormReader } from "@/hooks/use-form-reader";
+import { demoRates } from "./demoRates";
 import type { RunningDemo } from "./DemoShell";
 
 /**
@@ -93,5 +104,51 @@ export function formReader({ client }: Parts): FormReader {
     };
     const answer = await reads[pathname]?.();
     return answer === undefined || answer === "missing" ? null : (answer as Reply | null);
+  };
+}
+
+/** What the inbox's rule changes and an accept work with, on the demo's own day. */
+const reviewContext = ({ client, today }: ReviewParts): ReviewContext => ({
+  client,
+  report,
+  thisMonth: today.slice(0, 7),
+  countries: () => COUNTRIES,
+});
+
+type ReviewParts = Parts & Pick<RunningDemo, "today">;
+
+export function reviewActions(demo: ReviewParts): ReviewActions {
+  const { client } = demo;
+  const context = reviewContext(demo);
+  const sort = ruleSortDeps(context);
+  return {
+    rows: rowActions(demo),
+    groups: {
+      acceptGroup: change(demo, (ids, edit) => acceptGroup(context, ids, edit)),
+      labelGroup: change(demo, (ids, label) => labelGroup(rowEditStore(client, report), ids, label)),
+      addRuleFromInbox: change(demo, (form, sourceId, alsoSort) =>
+        saveRuleFromInbox(sort, form, sourceId, alsoSort),
+      ),
+      sortByRule: change(demo, (ruleId, created) => sortByRule(sort, ruleId, created)),
+      undoRuleSort: change(demo, (undo) => undoRuleSort(sort, undo)),
+      addRule: change(demo, (form) => addRule(sort.rules, form)),
+      editRule: change(demo, (id, form) => editRule(sort.rules, id, form)),
+    },
+    confirmTransfer: change(demo, (ids) => confirmTransfer(transferStore(client, report), ids)),
+  };
+}
+
+export function importActions(demo: ReviewParts): ImportActions {
+  return {
+    importStatements: change(demo, (form) =>
+      importStatements({
+        files: form.getAll(FILES_FIELD).filter((value): value is File => value instanceof File),
+        client: demo.client,
+        fetch: demoRates,
+        report,
+        today: demo.today,
+        countries: COUNTRIES,
+      }),
+    ),
   };
 }

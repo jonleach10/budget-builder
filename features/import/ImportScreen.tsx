@@ -56,7 +56,8 @@ function ChosenFiles({
 }: {
   files: readonly File[];
   busy: boolean;
-  onRemove: (file: File) => void;
+  /** Null for files that come with the screen, which stay. */
+  onRemove: ((file: File) => void) | null;
 }) {
   return (
     <ul className="rounded-xl bg-frost-wash shadow-hairline">
@@ -70,15 +71,61 @@ function ChosenFiles({
           <span className="text-right text-caption text-muted-foreground tabular-nums">
             {formatSize(file.size)}
           </span>
-          <IconButton
-            label={`Remove ${file.name}`}
-            icon={X}
-            disabled={busy}
-            onClick={() => onRemove(file)}
-          />
+          {onRemove !== null && (
+            <IconButton
+              label={`Remove ${file.name}`}
+              icon={X}
+              disabled={busy}
+              onClick={() => onRemove(file)}
+            />
+          )}
         </li>
       ))}
     </ul>
+  );
+}
+
+function DropArea({
+  busy,
+  onAdd,
+}: {
+  busy: boolean;
+  onAdd: (added: readonly File[]) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+
+  return (
+    <div
+      className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-6 py-10 text-center"
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        if (!busy) onAdd(Array.from(event.dataTransfer.files));
+      }}>
+      <IconTile icon={Upload} />
+      <p className="text-body-sm font-medium text-ice-highlight">
+        Drop CSV Files Here
+      </p>
+      <p className="text-caption text-muted-foreground">
+        Add files for several accounts at once. All of them are imported, or
+        none are.
+      </p>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        accept=".csv,text/csv"
+        className="hidden"
+        onChange={(event) => {
+          onAdd(Array.from(event.target.files ?? []));
+          // Lets the same file be chosen again after it's removed.
+          event.target.value = "";
+        }}
+      />
+      <OutlineButton disabled={busy} onClick={() => input.current?.click()}>
+        Choose Files
+      </OutlineButton>
+    </div>
   );
 }
 
@@ -91,48 +138,17 @@ function ChooseFiles({
 }: {
   files: readonly File[];
   busy: boolean;
-  onAdd: (added: readonly File[]) => void;
-  onRemove: (file: File) => void;
+  /** Null when the files come with the screen, so there's nothing to choose. */
+  onAdd: ((added: readonly File[]) => void) | null;
+  onRemove: ((file: File) => void) | null;
   onImport: () => void;
 }) {
-  const input = useRef<HTMLInputElement>(null);
-
   return (
     <Card
       role="group"
-      aria-label="Choose files"
+      aria-label={onAdd === null ? "Files to import" : "Choose files"}
       className="flex flex-col gap-5 p-6">
-      <div
-        className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-6 py-10 text-center"
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => {
-          event.preventDefault();
-          if (!busy) onAdd(Array.from(event.dataTransfer.files));
-        }}>
-        <IconTile icon={Upload} />
-        <p className="text-body-sm font-medium text-ice-highlight">
-          Drop CSV Files Here
-        </p>
-        <p className="text-caption text-muted-foreground">
-          Add files for several accounts at once. All of them are imported, or
-          none are.
-        </p>
-        <input
-          ref={input}
-          type="file"
-          multiple
-          accept=".csv,text/csv"
-          className="hidden"
-          onChange={(event) => {
-            onAdd(Array.from(event.target.files ?? []));
-            // Lets the same file be chosen again after it's removed.
-            event.target.value = "";
-          }}
-        />
-        <OutlineButton disabled={busy} onClick={() => input.current?.click()}>
-          Choose Files
-        </OutlineButton>
-      </div>
+      {onAdd !== null && <DropArea busy={busy} onAdd={onAdd} />}
 
       {files.length > 0 && (
         <ChosenFiles files={files} busy={busy} onRemove={onRemove} />
@@ -181,10 +197,12 @@ export function ImportFinished({
   summary,
   fileCount,
   onImportMore,
+  moreText = "Import More Files",
 }: {
   summary: ImportSummary;
   fileCount: number;
   onImportMore: () => void;
+  moreText?: string;
 }) {
   const files = fileCount === 1 ? "1 file" : `${fileCount} files`;
 
@@ -208,7 +226,7 @@ export function ImportFinished({
         <Count label="Ignored Pending" value={summary.ignoredPending} />
       </dl>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <OutlineButton onClick={onImportMore}>Import More Files</OutlineButton>
+        <OutlineButton onClick={onImportMore}>{moreText}</OutlineButton>
         <Button asChild className="h-9">
           <IntentLink href={REVIEW_PATH}>Go to Review Inbox</IntentLink>
         </Button>
@@ -245,19 +263,30 @@ function LaptopOnly() {
   );
 }
 
+function AccountsLink() {
+  const href = useAccountsHref();
+  return (
+    <OutlineButton asChild>
+      <IntentLink href={href}>Go to Accounts</IntentLink>
+    </OutlineButton>
+  );
+}
+
 /** The subtitle names the banks the owner's countries import from. */
 export function ImportScreen({
   subtitle,
   actions,
+  sampleFiles = null,
 }: {
   subtitle: string;
   actions: ImportActions;
+  /** The demo's files. With them there's nothing to choose, so no visitor's own file gets in. */
+  sampleFiles?: readonly File[] | null;
 }) {
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<readonly File[]>(sampleFiles ?? []);
   const [finished, setFinished] = useState<Finished | null>(null);
   const [notice, setNotice] = useState<NoticeMessage | null>(null);
   const { pending, run } = useServerAction();
-  const accountsHref = useAccountsHref();
 
   function add(added: readonly File[]) {
     setNotice(null);
@@ -291,7 +320,7 @@ export function ImportScreen({
 
   function importMore() {
     setFinished(null);
-    setFiles([]);
+    setFiles(sampleFiles ?? []);
   }
 
   return (
@@ -303,20 +332,15 @@ export function ImportScreen({
           <Notice
             message={notice}
             actions={
-              notice !== null &&
-              asksForAccount(notice.text) && (
-                <OutlineButton asChild>
-                  <IntentLink href={accountsHref}>Go to Accounts</IntentLink>
-                </OutlineButton>
-              )
+              notice !== null && asksForAccount(notice.text) && <AccountsLink />
             }
           />
           {finished === null ? (
             <ChooseFiles
               files={files}
               busy={pending}
-              onAdd={add}
-              onRemove={remove}
+              onAdd={sampleFiles === null ? add : null}
+              onRemove={sampleFiles === null ? remove : null}
               onImport={startImport}
             />
           ) : (
@@ -324,6 +348,7 @@ export function ImportScreen({
               summary={finished.summary}
               fileCount={finished.fileCount}
               onImportMore={importMore}
+              moreText={sampleFiles === null ? undefined : "Import Again"}
             />
           )}
         </PageFrame>
