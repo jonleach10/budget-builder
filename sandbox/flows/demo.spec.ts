@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { BASE_PATH } from "../../features/demo/settings.ts";
 import { expect, fillIn, test, type Page } from "./test.ts";
 import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
@@ -11,8 +12,14 @@ import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
 const BUILT = "demo/out";
 
-/** No server listens here. The browser takes it for a safe address, as the demo's own will be. */
-const DEMO = "http://localhost:3199";
+/** No server listens here. The browser takes it for a safe address, as the portfolio's site is. */
+const SITE = "http://localhost:3199";
+
+/** The demo is a folder on that site, so an address outside the folder isn't the demo's. */
+const DEMO = `${SITE}${BASE_PATH}`;
+
+/** The page of the site that shows the demo in a frame. */
+const AROUND = `${SITE}/budget-builder`;
 
 /** A call to a server action names it by a long ID. The rest is a database, a report or the real log in. */
 const SERVER_TRACES = /createServerReference\)?\("[0-9a-f]{20,}"|supabase|sentry|requireSession/i;
@@ -24,27 +31,34 @@ test.beforeAll(() => {
   execFileSync("npm", ["run", "demo:build"], { stdio: "pipe" });
 });
 
-/** As a host of static files finds the one for an address. */
+/**
+ * As the site finds the file for an address: /budget is budget.html. For the way back to the
+ * first screen, Next asks for a file beside the folder, so the site keeps a copy of index.txt there.
+ */
 function fileFor(address: string): string | undefined {
-  const path = join(BUILT, decodeURIComponent(address));
+  if (address === `${BASE_PATH}.txt`) return join(BUILT, "index.txt");
+  if (address !== BASE_PATH && !address.startsWith(`${BASE_PATH}/`)) return undefined;
+  const path = join(BUILT, decodeURIComponent(address.slice(BASE_PATH.length)));
   return [path, `${path}.html`, join(path, "index.html")].find(
     (option) => existsSync(option) && statSync(option).isFile(),
   );
 }
 
-/** Gives the demo's files to the page, and lists anything it asks for elsewhere and every error. */
-async function serveDemo(page: Page): Promise<string[]> {
+/**
+ * Gives the demo's files to the page, and lists anything it asks for elsewhere and every
+ * error, a script that the page's policy refuses included. `around` is the page at AROUND.
+ */
+async function serveDemo(page: Page, around?: string): Promise<string[]> {
   const wrong: string[] = [];
   page.on("pageerror", (error) => wrong.push(error.message));
   page.on("console", (message) => message.type() === "error" && wrong.push(message.text()));
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
-    if (url.origin !== DEMO) {
-      wrong.push(url.href);
-      return route.abort();
-    }
-    const file = fileFor(url.pathname);
-    return file === undefined ? route.fulfill({ status: 404 }) : route.fulfill({ path: file });
+    if (around !== undefined && url.href === AROUND) return route.fulfill({ contentType: "text/html", body: around });
+    const file = url.origin === SITE ? fileFor(url.pathname) : undefined;
+    if (file !== undefined) return route.fulfill({ path: file });
+    wrong.push(url.href);
+    return url.origin === SITE ? route.fulfill({ status: 404 }) : route.abort();
   });
   return wrong;
 }
@@ -116,10 +130,56 @@ test("DEMO-05 on the first and the last day of a month, the demo opens on the mo
   }
 });
 
+test("DEMO-05 in a frame of the site's page, a visitor can use the demo, and it leaves the page alone", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const wrong = await serveDemo(
+    page,
+    `<h1>Budget Builder</h1><button>Before</button><p style="height:900px"></p>
+     <iframe title="The demo" src="${BASE_PATH}?embed=1" style="width:1200px;height:750px"></iframe>`,
+  );
+  await page.goto(AROUND);
+  const demo = page.frameLocator("iframe");
+  await expect(demo.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  // It starts below the fold, so a focus or a scroll of its own would move the page.
+  expect(await page.evaluate(() => [window.scrollY, document.activeElement?.tagName])).toEqual([0, "BODY"]);
+
+  await demo.getByRole("link", { name: "Budget", exact: true }).click();
+  await fillIn(demo.getByRole("row", { name: /Dining/ }).getByRole("textbox"), "500");
+  await demo.getByRole("button", { name: "Save Budget" }).click();
+  await expect(demo.getByText("Budget saved")).toBeVisible();
+  // Back to the first screen, whose files have another name than its address.
+  await demo.getByRole("link", { name: "Overview", exact: true }).click();
+  await expect(demo.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(demo.getByRole("region", { name: "Month summary" })).toContainText("$4,205.00");
+  await expect(demo.getByRole("link", { name: "Open Full Screen" })).toBeVisible();
+  expect(page.url()).toBe(AROUND);
+  expect(wrong).toEqual([]);
+});
+
+test("DEMO-05 each page refuses a script that isn't its own", async ({ page, blocked }) => {
+  await serveDemo(page);
+  const paths = ["", "/budget", "/transactions", "/404"];
+  for (const [index, path] of paths.entries()) {
+    await page.goto(`${DEMO}${path}`);
+    const ran = await page.evaluate(() => {
+      const script = document.createElement("script");
+      script.textContent = "document.documentElement.dataset.foreign = 'ran'";
+      document.head.append(script);
+      return document.documentElement.dataset.foreign ?? null;
+    });
+    expect(ran, path).toBeNull();
+    await expect.poll(() => blocked.length, path).toBe(index + 1);
+  }
+  // Each was refused on purpose.
+  blocked.length = 0;
+});
+
 test("DEMO-05 inside another page, the bar offers the full screen, and the sample data stays named", async ({ page }) => {
   await serveDemo(page);
-  await page.goto(`${DEMO}/?embed`);
-  await expect(page.getByRole("link", { name: "Open Full Screen" })).toHaveAttribute("target", "_blank");
+  await page.goto(`${DEMO}?embed`);
+  const fullScreen = page.getByRole("link", { name: "Open Full Screen" });
+  await expect(fullScreen).toHaveAttribute("target", "_blank");
+  await expect(fullScreen).toHaveAttribute("href", BASE_PATH);
   await expect(page.getByRole("link", { name: "View the Code" })).toHaveCount(0);
 
   await page.getByRole("link", { name: /^Previous month/ }).click();
@@ -152,7 +212,7 @@ for (const width of WIDTHS) {
 
 test("DEMO-02 a month outside the sample data leads back to it, and to no page that isn't there", async ({ page }) => {
   const wrong = await serveDemo(page);
-  for (const path of ["/", "/budget", "/transactions"]) {
+  for (const path of ["", "/budget", "/transactions"]) {
     await page.goto(`${DEMO}${path}`);
     await page.getByRole("link", { name: /^Next month/ }).click();
     await expect(page).toHaveURL(/month=/);

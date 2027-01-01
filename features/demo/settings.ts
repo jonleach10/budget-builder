@@ -1,5 +1,8 @@
 /** What the demo's owner may want to turn round, in one place. */
 
+/** The folder on the portfolio's site that the built demo is put in. Every address starts with it. */
+export const BASE_PATH = "/demos/budget-builder";
+
 /** How many days of statements wait for the sample import. */
 export const DAYS_TO_IMPORT = 10;
 

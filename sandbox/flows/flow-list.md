@@ -2996,7 +2996,7 @@ What the page says of a charge depends on the day, so these flows put rows of th
 
 ## Before public launch
 
-The demo's Overview (DEMO-05), Budget and Transactions (DEMO-02) are built, as a site of its own. The other screens here aren't yet, and the addresses in the table are from before the demo got its own site. Each ticket below writes or corrects its flows when it's built. Until then, these describe what its spec asks for.
+The demo's Overview (DEMO-05), Budget and Transactions (DEMO-02) are built, as a folder of files that the portfolio site serves. The other screens here aren't yet, and the addresses in the table are from before the demo moved there. Each ticket below writes or corrects its flows when it's built. Until then, these describe what its spec asks for.
 
 When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-01, AUTH-03, AUTH-05, AUTH-08, NAV-01 and the route table change with it.
 
@@ -3040,7 +3040,7 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 - **Session**: None.
 - **Release**: Before public launch (#82).
 - **Changes**: Nothing stored. The demo keeps its data in the page only.
-- **Start**: the demo's own address, which is a site of its own (#79).
+- **Start**: the demo's folder on the portfolio site (#79).
 - **Automated in**: `demo.spec.ts`, which builds the demo first.
 
 1. Look at the Overview.
