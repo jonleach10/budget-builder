@@ -5,9 +5,8 @@ import {
   chaseCardFile,
   commerzbankFile,
   type GermanRow,
-  generateStatements,
-  type SandboxFile,
-} from "./generate.ts";
+} from "../features/demo/statements.ts";
+import { generateStatements, type SandboxFile } from "./generate.ts";
 
 /**
  * Statements for the odd cases real banks and real use produce, written in the

@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "demo:dev": "next dev demo",
+    "demo:build": "next build demo && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON demo/addPolicy.ts",
     "start": "next start",
     "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/",
     "typecheck": "tsc --noEmit",

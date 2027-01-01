@@ -1,0 +1,5 @@
+/* The app's styles, unchanged. Its screens are outside this folder, so class names have to be looked for there too. */
+@import "../../app/globals.css";
+
+@source "../../components";
+@source "../../features";
