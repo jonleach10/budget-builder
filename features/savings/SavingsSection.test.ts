@@ -1,13 +1,20 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SavingsAccountLine, SavingsSectionData } from "./savingsLines";
 import { SavingsSection } from "./SavingsSection";
+
+vi.mock("@/features/auth/requireSession", () => ({
+  requireSession: vi.fn(),
+  serverClient: vi.fn(),
+}));
 
 const CHASE: SavingsAccountLine = {
   id: "acct-us",
   name: "Chase Savings",
   detail: "Ending 4821 · USD",
+  currency: "USD",
+  bankGives: true,
   balance: { value: "$16,742.18", source: "From the bank, Oct 31" },
   entries: [],
 };
@@ -15,6 +22,8 @@ const GERMAN: SavingsAccountLine = {
   id: "acct-de",
   name: "Commerzbank Savings",
   detail: "Ending 3307 · EUR",
+  currency: "EUR",
+  bankGives: false,
   balance: { value: "€9,612.40", source: "From your entry on Oct 1, plus 6 rows" },
   entries: [
     ["2026-10-01", "Oct 1", 985_000, "€9,850.00"] as const,
@@ -43,15 +52,19 @@ describe("SavingsSection", () => {
       "Ending 4821 · USD",
       "$16,742.18",
       "From the bank, Oct 31",
+      "Enter Balance",
       "Commerzbank Savings",
       "Ending 3307 · EUR",
       "€9,612.40",
       "From your entry on Oct 1, plus 6 rows",
+      "Enter Balance",
       "Balances You Entered",
       "Oct 1",
       "€9,850.00",
+      "Edit",
       "Mar 31",
       "€7,204.15",
+      "Edit",
     ]);
   });
 
@@ -68,6 +81,7 @@ describe("SavingsSection", () => {
     expect(textOf(html).slice(4)).toEqual([
       "No balance yet",
       "Enter the balance from your banking app for any recent date.",
+      "Enter Balance",
     ]);
   });
 
@@ -78,9 +92,24 @@ describe("SavingsSection", () => {
     expect(html).not.toContain("<ul");
   });
 
-  it("only reads: nothing in it can be pressed or filled in yet", () => {
-    expect(render({ hint: "A hint.", accounts: [CHASE, GERMAN] })).not.toMatch(
-      /<(button|a|input|form)\b/,
-    );
+  it("names each button by its account or its entry's day", () => {
+    const html = render({ hint: "A hint.", accounts: [CHASE, GERMAN] });
+    const labels = [...html.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map(([, label]) => label);
+
+    // Edit is a pencil on a phone and a word on a desktop, so each has two.
+    expect(labels).toEqual([
+      "Enter Balance for Chase Savings",
+      "Enter Balance for Commerzbank Savings",
+      "Edit the Oct 1 balance",
+      "Edit the Oct 1 balance",
+      "Delete the Oct 1 balance",
+      "Edit the Mar 31 balance",
+      "Edit the Mar 31 balance",
+      "Delete the Mar 31 balance",
+    ]);
+  });
+
+  it("offers nothing to change when it couldn't be read", () => {
+    expect(render(null)).not.toMatch(/<(button|input|form)\b/);
   });
 });

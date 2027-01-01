@@ -7,6 +7,7 @@ import { SECOND_USER } from "../users.ts";
 import { weirdStatements } from "../weird.ts";
 import { crashInTheBrowser } from "./browserCrashes.ts";
 import { allowAll, refuse } from "./databaseFaults.ts";
+import { pageNotice } from "./notice.ts";
 import { WIDTHS } from "./widths.ts";
 import { withoutTimes } from "../../features/monitoring/__fixtures__/withoutTimes.ts";
 
@@ -182,7 +183,7 @@ async function backUpComesBackShort(page: Page): Promise<void> {
     await route.fulfill({ response, json: ((await response.json()) as unknown[]).slice(1) });
   });
   await page.getByRole("region", { name: "Data", exact: true }).getByRole("button", { name: "Back Up" }).click();
-  await expect(page.getByRole("main").getByRole("status")).toContainText(
+  await expect(pageNotice(page)).toContainText(
     "The transactions table came back incomplete, so no file was made. Try the backup again.",
   );
 }

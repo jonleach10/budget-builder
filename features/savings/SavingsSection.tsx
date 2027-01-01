@@ -1,37 +1,40 @@
+import { useState } from "react";
 import { CircleAlert } from "lucide-react";
-import type {
-  SavingsAccountLine,
-  SavingsEntryLine,
-  SavingsSectionData,
-} from "./savingsLines";
+import { OutlineButton } from "@/components/ui/action-buttons";
+import { Notice, useNotice, type NoticeMessage } from "@/components/ui/notice";
+import { CorrectBalanceDialog, DeleteBalanceDialog, EnterBalanceDialog } from "./BalanceDialogs";
+import { EnteredBalances, type EntryActions } from "./EnteredBalances";
+import type { DayBalance } from "./savingsChanges";
+import type { SavingsAccountLine, SavingsEntryLine, SavingsSectionData } from "./savingsLines";
 
-/** On a phone the amount is under the date. The third column is for the entry's own actions. */
-function EntryRow({ entry }: { entry: SavingsEntryLine }) {
-  return (
-    <li className="grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 text-body-sm md:grid-cols-[160px_140px_minmax(0,1fr)] md:px-4 md:py-1">
-      <span className="text-foreground">{entry.dateText}</span>
-      <span className="col-start-1 text-foreground tabular-nums md:col-start-auto md:text-right">
-        {entry.amountText}
-      </span>
-    </li>
-  );
-}
+/** What a dialog is about, by ID. */
+type Question = { accountId: string } & (
+  | { about: "new" }
+  | { about: "correction"; entryId: string; balance: DayBalance }
+  | { about: "delete"; entryId: string }
+);
 
-function Entries({ account }: { account: SavingsAccountLine }) {
-  return (
-    <div className="overflow-hidden rounded-xl bg-frost-wash shadow-hairline md:col-span-full">
-      <h4 className="border-b border-border px-4 py-2 text-caption font-medium text-muted-foreground">
-        Balances You Entered
-      </h4>
-      <ul
-        aria-label={`Balances entered for ${account.name}`}
-        className="divide-y divide-border">
-        {account.entries.map((entry) => (
-          <EntryRow key={entry.id} entry={entry} />
-        ))}
-      </ul>
-    </div>
-  );
+/** The same with what the list holds for it. */
+type Asked = { account: SavingsAccountLine } & (
+  | { about: "new" }
+  | { about: "correction"; entry: SavingsEntryLine; balance: DayBalance }
+  | { about: "delete"; entry: SavingsEntryLine }
+);
+
+/**
+ * Looks a question's account and entry up in the list as it is now, so no dialog
+ * asks about an old one. Null once either is gone, such as after a change in
+ * another tab.
+ */
+function askedAbout(question: Question, accounts: readonly SavingsAccountLine[]): Asked | null {
+  const account = accounts.find(({ id }) => id === question.accountId);
+  if (account === undefined) return null;
+  if (question.about === "new") return { about: "new", account };
+  const entry = account.entries.find(({ id }) => id === question.entryId);
+  if (entry === undefined) return null;
+  return question.about === "delete"
+    ? { about: "delete", account, entry }
+    : { about: "correction", account, entry, balance: question.balance };
 }
 
 function Balance({ balance }: Pick<SavingsAccountLine, "balance">) {
@@ -51,8 +54,15 @@ function Balance({ balance }: Pick<SavingsAccountLine, "balance">) {
   );
 }
 
-/** The third column on a desktop is for the account's own action, which a phone puts under the balance. */
-function AccountRow({ account }: { account: SavingsAccountLine }) {
+function AccountRow({
+  account,
+  actions,
+  onEnter,
+}: {
+  account: SavingsAccountLine;
+  actions: EntryActions;
+  onEnter: () => void;
+}) {
   return (
     <li className="grid gap-x-6 gap-y-2.5 p-4 md:grid-cols-[minmax(0,1fr)_240px_auto] md:items-start md:gap-y-3 md:px-6 md:py-5">
       <div className="min-w-0">
@@ -62,8 +72,100 @@ function AccountRow({ account }: { account: SavingsAccountLine }) {
         <p className="mt-0.5 text-caption text-muted-foreground">{account.detail}</p>
       </div>
       <Balance balance={account.balance} />
-      {account.entries.length > 0 && <Entries account={account} />}
+      <OutlineButton aria-label={`Enter Balance for ${account.name}`} onClick={onEnter}>
+        Enter Balance
+      </OutlineButton>
+      {account.entries.length > 0 && <EnteredBalances account={account} actions={actions} />}
     </li>
+  );
+}
+
+/** The question that's open, what was last deleted, and what the section says about either. */
+function useQuestion(listed: readonly SavingsAccountLine[]) {
+  const { message, show, region } = useNotice();
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [refused, setRefused] = useState<NoticeMessage | null>(null);
+  const [deletedId, setDeletedId] = useState<string | null>(null);
+
+  // Gone as its dialog closes, before the list catches up. The dialog would give
+  // the keyboard back to its bin, which is about to go, and lose it.
+  const accounts = listed.map((account) => ({
+    ...account,
+    entries: account.entries.filter(({ id }) => id !== deletedId),
+  }));
+  const asked = question && askedAbout(question, accounts);
+  // Or it would open again by itself, if what it's about came back.
+  if (question !== null && asked === null) setQuestion(null);
+
+  function ask(next: Question | null) {
+    show(null);
+    setRefused(null);
+    setQuestion(next);
+  }
+
+  return {
+    accounts,
+    asked,
+    refusal: refused?.text ?? null,
+    region,
+    // A refusal whose dialog went with its entry would never be seen there.
+    message: message ?? (asked === null ? refused : null),
+    ask,
+    refuse: (text: string | null) => setRefused(text === null ? null : { tone: "error", text }),
+    finish(done: string) {
+      if (question?.about === "delete") setDeletedId(question.entryId);
+      ask(null);
+      show({ tone: "done", text: done });
+    },
+  };
+}
+
+/** The accounts, what can be done with each, and what the last change did. */
+function SavingsAccounts({ listed }: { listed: readonly SavingsAccountLine[] }) {
+  const { accounts, asked, refusal, region, message, ask, refuse, finish } = useQuestion(listed);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const shared = {
+    refusal,
+    onRefused: refuse,
+    onClose: () => ask(null),
+    onDone(text: string) {
+      if (asked?.about === "correction") setEditingId(null);
+      finish(text);
+    },
+  };
+
+  return (
+    <>
+      <div className={message === null ? "contents" : "md:px-6 md:pb-5"}>
+        <Notice message={message} region={region} />
+      </div>
+      {accounts.length > 0 && (
+        <ul className="divide-y divide-border rounded-2xl bg-card shadow-glass md:rounded-none md:border-t md:border-border md:bg-transparent md:shadow-none">
+          {accounts.map((account) => (
+            <AccountRow
+              key={account.id}
+              account={account}
+              onEnter={() => ask({ about: "new", accountId: account.id })}
+              actions={{
+                editingId,
+                edit(entryId) {
+                  ask(null);
+                  setEditingId(entryId);
+                },
+                correct: ({ id }, balance) =>
+                  ask({ about: "correction", accountId: account.id, entryId: id, balance }),
+                remove: ({ id }) =>
+                  ask({ about: "delete", accountId: account.id, entryId: id }),
+              }}
+            />
+          ))}
+        </ul>
+      )}
+      {asked?.about === "new" && <EnterBalanceDialog {...shared} account={asked.account} />}
+      {asked?.about === "correction" && <CorrectBalanceDialog {...shared} {...asked} />}
+      {asked?.about === "delete" && <DeleteBalanceDialog {...shared} {...asked} />}
+    </>
   );
 }
 
@@ -92,13 +194,8 @@ export function SavingsSection({
           <p className="text-caption text-muted-foreground md:max-w-[640px]">{savings.hint}</p>
         )}
       </div>
-      {savings !== null && savings.accounts.length > 0 && (
-        <ul className="divide-y divide-border rounded-2xl bg-card shadow-glass md:rounded-none md:border-t md:border-border md:bg-transparent md:shadow-none">
-          {savings.accounts.map((account) => (
-            <AccountRow key={account.id} account={account} />
-          ))}
-        </ul>
-      )}
+      {/* There without a list too, so what a change did is still said when the list can't be read after it. */}
+      <SavingsAccounts listed={savings?.accounts ?? []} />
     </section>
   );
 }

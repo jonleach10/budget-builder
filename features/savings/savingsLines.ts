@@ -26,6 +26,9 @@ export type SavingsAccountLine = {
   name: string;
   /** Its last four digits and currency. */
   detail: string;
+  currency: string;
+  /** Whether its statements carry the bank's own balance, so it has one with no entry. */
+  bankGives: boolean;
   /** What it holds today, and whose figure that is. Null when nobody has given one. */
   balance: { value: string; source: string } | null;
   /** Newest first. */
@@ -98,6 +101,10 @@ export function buildSavingsSection(
         id,
         name,
         detail: `Ending ${last_four} · ${currency}`,
+        currency,
+        bankGives: data.rows.some(
+          ({ accountId, balanceMinor }) => accountId === id && balanceMinor !== null,
+        ),
         balance: balance && {
           value: formatMoney(balance.amount),
           source: sourceText(balance, dateText),

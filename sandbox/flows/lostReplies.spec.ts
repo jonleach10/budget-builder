@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, fillIn, test, type Page } from "./test.ts";
 import { holdNextSave, letReplySettle, loseNextReply } from "./heldSaves.ts";
+import { pageNotice } from "./notice.ts";
 import { sql, USER } from "./ownerRows.ts";
 import { shotName, WIDTHS } from "./widths.ts";
 
@@ -153,7 +154,7 @@ test("after a save with no answer, every other save on the page says to reload",
 
   // Deleting answers in the page's own notice, which has the button too.
   await page.getByRole("button", { name: "Delete Gas", exact: true }).click();
-  const notice = page.getByRole("main").getByRole("status");
+  const notice = pageNotice(page);
   await expect(notice).toContainText(RELOAD_FIRST);
   await expect(notice.getByRole("button", { name: "Reload" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Delete Gas", exact: true })).toBeVisible();

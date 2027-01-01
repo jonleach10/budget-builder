@@ -69,6 +69,15 @@ describe("buildSavingsSection", () => {
     ]);
   });
 
+  it("says which accounts the bank gives a balance for, and each one's currency", () => {
+    const { accounts } = buildSavingsSection(DATA, "us-and-germany", TODAY);
+
+    expect(accounts.map(({ currency, bankGives }) => [currency, bankGives])).toEqual([
+      ["USD", true],
+      ["EUR", false],
+    ]);
+  });
+
   it("lists an account's entries newest first, with the year when it isn't this one", () => {
     const { accounts } = buildSavingsSection(DATA, "us-and-germany", TODAY);
 

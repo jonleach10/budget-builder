@@ -23,6 +23,8 @@ const SAVINGS: SavingsSectionData = {
       id: "acct-us",
       name: "Chase Savings",
       detail: "Ending 4821 · USD",
+      currency: "USD",
+      bankGives: true,
       balance: { value: "$16,742.18", source: "From the bank, Oct 31" },
       entries: [],
     },
