@@ -42,7 +42,7 @@ describe("the demo's start", () => {
     ).toEqual([
       ["$4,025.00", "$2,657.20", "$3,120.00", "$19,902.40", "Under budget"],
       ["€1,400.00", "€1,204.05", "€1,450.00", "€6,400.00", "Under budget"],
-      ["$5,577.04", "$3,994.44", "$4,727.47", "$26,997.44", "Under budget"],
+      ["$5,577.04", "$3,994.45", "$4,727.47", "$26,997.44", "Under budget"],
     ]);
     expect(screens.us).toMatchObject({ review: "4 rows need review and aren't in the budget totals." });
   });

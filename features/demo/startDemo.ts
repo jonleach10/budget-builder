@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays } from "@/features/fx/dates";
 import { importStatements } from "@/features/import/importStatements";
-import { demoRates } from "./demoRates";
+import { demoRates, ratesBetween } from "./demoRates";
 import {
   ACCOUNTS,
   BERLIN_SAVINGS,
@@ -40,6 +40,16 @@ function addBerlinBalances(tables: MemoryTables, today: string): void {
         currency: "EUR",
       }),
     );
+}
+
+/**
+ * For a year either way, so Combined can be worked out in any month a visitor pages to. The
+ * app would ask for a statement there, and the demo has no other one to give.
+ */
+function addRates(tables: MemoryTables, today: string): void {
+  for (const { date, rate } of ratesBetween(addDays(today, -730), addDays(today, 365))) {
+    addRow(tables, "fx_rates", { rate_date: date, base: "EUR", quote: "USD", rate: String(rate) });
+  }
 }
 
 function addChoices(tables: MemoryTables, today: string): void {
@@ -85,6 +95,7 @@ export async function startDemo(visitorsDay: string): Promise<Demo> {
 export async function startTables(today: string): Promise<MemoryTables> {
   const tables = emptyTables();
   addChoices(tables, today);
+  addRates(tables, today);
 
   const client = memoryClient(tables);
   const result = await importStatements({

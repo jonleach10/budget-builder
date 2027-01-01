@@ -97,6 +97,24 @@ describe("the demo's tables", () => {
     ]);
   });
 
+  it("give a new row what the real ones give it", async () => {
+    const { rows } = await db.query<{ name: string; value: string | null }>(
+      `select table_name || '.' || column_name as name, column_default as value
+       from information_schema.columns where table_schema = 'public' and table_name = any($1)`,
+      [TABLE_NAMES],
+    );
+    // Such as 0, false or 'USD'::text. An ID is made in each its own way.
+    const plain = (value: string | null) => value?.replace(/::.*$/, "").replaceAll("'", "") ?? null;
+    const real = new Map(rows.map(({ name, value }) => [name, plain(value)]));
+    for (const table of TABLE_NAMES) {
+      const given = addRow(emptyTables(), table, {});
+      for (const [column, value] of Object.entries(given)) {
+        if (column === "id") continue;
+        expect(value === null ? null : String(value), `${table}.${column}`).toBe(real.get(`${table}.${column}`));
+      }
+    }
+  });
+
   it("join by keys the schema has", async () => {
     const { rows } = await db.query<{ key: string; holder: string; target: string }>(
       `select conname as key, conrelid::regclass::text as holder, confrelid::regclass::text as target
@@ -161,14 +179,14 @@ describe("the demo's import", { timeout: 60_000 }, () => {
       .sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1));
   }
 
-  it("stores what the database's own function stores, twice over", async () => {
+  it("stores what the database's own function stores: at first, with newer days, and twice over", async () => {
     const started = await startTables(TODAY);
     const choices: MemoryTables = { ...emptyTables(), rows: { ...started.rows, transactions: [], fx_rates: [] } };
     const db = await createEmptyDatabase();
     await fill(db, choices);
-    const run = (client: ReturnType<typeof memoryClient>) =>
+    const run = (client: ReturnType<typeof memoryClient>, lastDay: string) =>
       importStatements({
-        files: statementsUpTo(TODAY, TODAY).map(({ name, text }) => ({
+        files: statementsUpTo(lastDay, TODAY).map(({ name, text }) => ({
           name,
           size: text.length,
           text: async () => text,
@@ -182,12 +200,17 @@ describe("the demo's import", { timeout: 60_000 }, () => {
         countries: "us-and-germany",
       });
 
-    for (const isNew of [true, false]) {
-      const result = await run(memoryClient(choices));
-      expect(result).toEqual(await run(databaseClient(db)));
+    // The sample import brings the newest days later, and pairs them with rows already stored.
+    const imports = [
+      { lastDay: "2027-01-07", areNew: (rows: number) => rows > 300 },
+      { lastDay: TODAY, areNew: (rows: number) => rows > 10 && rows < 60 },
+      { lastDay: TODAY, areNew: (rows: number) => rows === 0 },
+    ];
+    for (const { lastDay, areNew } of imports) {
+      const result = await run(memoryClient(choices), lastDay);
+      expect(result).toEqual(await run(databaseClient(db), lastDay));
       if (!result.ok) throw new Error(result.message);
-      expect(result.summary.newRows > 300).toBe(isNew);
-      expect(result.summary.skippedRows > 300).toBe(!isNew);
+      expect(areNew(result.summary.newRows), `${result.summary.newRows} new`).toBe(true);
     }
 
     const columns = Object.keys(choices.rows.transactions[0]);

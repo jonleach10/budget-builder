@@ -3047,7 +3047,7 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 3. Go to the month before.
 4. Open the demo with `?embed` in its address, as the portfolio's page does.
 
-**Result**: the US view opens first, on a month with rows in it, also on the first day of a month. A bar says it's sample data, that the household has accounts in the US and Germany, and that a reload resets changes. Its button opens the code. Step 2 shows euros, then both in dollars with Since Last Month. Step 3 keeps the view. In step 4 the button is Open Full Screen instead, and stays that after a click inside the demo. The demo asks no other site for anything, and sets no cookie and no storage.
+**Result**: the US view opens first, on a month with rows in it, also on the first day of a month. A bar says it's sample data, that the household is in the US and Germany, and that a reload resets changes. Its button opens the code. Step 2 shows euros, then both in dollars with Since Last Month. Step 3 keeps the view. In step 4 the button is Open Full Screen instead, and stays that after a click inside the demo. The demo asks no other site for anything, and sets no cookie and no storage.
 
 ### DEMO-01 Demo log in and code
 

@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { AppSidebar, items } from "@/components/app-sidebar";
 import { Notice } from "@/components/ui/notice";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -9,12 +16,21 @@ import { DemoBar } from "./DemoBar";
 import { SCREENS } from "./settings";
 import { startDemo, type Demo } from "./startDemo";
 
-const StartedDemo = createContext<Demo | null>(null);
+type RunningDemo = Demo & {
+  /** Shows that the demo has to be started again. */
+  stop: () => void;
+};
 
-type Start = { demo: Demo; embedded: boolean } | "starting" | "failed";
+const StartedDemo = createContext<RunningDemo | null>(null);
 
-/** As the app names a day, in UTC, which every month on its screens goes by. */
-const visitorsDay = () => new Date().toISOString().slice(0, 10);
+type Start = { demo: Demo; embedded: boolean } | "starting" | "stopped";
+
+/** The day where the visitor is, so nobody sees next month on the last evening of this one. */
+function visitorsDay(): string {
+  const now = new Date();
+  const [month, day] = [now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, "0"));
+  return `${now.getFullYear()}-${month}-${day}`;
+}
 
 /**
  * The demo around its screens. It starts the sample data once for the whole visit, so a
@@ -29,18 +45,19 @@ export function DemoShell({ children }: { children: ReactNode }) {
     const embedded = new URLSearchParams(window.location.search).has("embed");
     startDemo(visitorsDay()).then(
       (demo) => isShown && setStart({ demo, embedded }),
-      () => isShown && setStart("failed"),
+      () => isShown && setStart("stopped"),
     );
     return () => {
       isShown = false;
     };
   }, []);
 
+  const stop = useCallback(() => setStart("stopped"), []);
   const isReady = typeof start === "object";
   return (
     <>
       <DemoBar embedded={isReady && start.embedded} />
-      <SidebarProvider>
+      <SidebarProvider remembers={false}>
         <AppSidebar
           screens={items.filter(({ url }) => SCREENS.includes(url))}
           // Below the bar, which is 44 pixels high here and stays in view.
@@ -52,15 +69,17 @@ export function DemoShell({ children }: { children: ReactNode }) {
             <span className="text-body-sm font-medium text-moon-mist">Budget Builder</span>
           </header>
           <main className="flex-1 overflow-auto p-8">
-            {start === "failed" && (
+            {start === "stopped" && (
               <Notice
                 message={{
                   tone: "error",
-                  text: "The demo can't start. Reload the page to try again.",
+                  text: "The demo stopped working. Reload the page to start it again.",
                 }}
               />
             )}
-            {isReady && <StartedDemo value={start.demo}>{children}</StartedDemo>}
+            {isReady && (
+              <StartedDemo value={{ ...start.demo, stop }}>{children}</StartedDemo>
+            )}
           </main>
         </SidebarInset>
       </SidebarProvider>
@@ -69,7 +88,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
 }
 
 /** The started demo, which every screen inside the shell has. */
-export function useDemo(): Demo {
+export function useDemo(): RunningDemo {
   const demo = useContext(StartedDemo);
   if (demo === null) throw new Error("A demo screen needs a DemoShell around it.");
   return demo;
@@ -84,26 +103,28 @@ export function useDemoScreen<Screen>(
   load: (source: DataSource, today: string) => Promise<Screen>,
   key: string,
 ): Screen | undefined {
-  const { client, today } = useDemo();
+  const { client, today, stop } = useDemo();
   const [shown, setShown] = useState<Screen>();
 
   useEffect(() => {
     let isWanted = true;
     const source: DataSource = {
       connect: async () => client,
-      report: (failure) => {
-        throw failure;
-      },
+      // The screen says what is missing, as in the app. This says why, to whoever looks.
+      report: (failure) => console.error(failure),
     };
-    void load(source, today).then((screen) => {
+    load(source, today).then((screen) => {
       if (isWanted) setShown(screen);
+    }, (failure: unknown) => {
+      console.error(failure);
+      if (isWanted) stop();
     });
     return () => {
       isWanted = false;
     };
     // The key stands for everything `load` reads from the address.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new function each render asks for nothing new
-  }, [client, today, key]);
+  }, [client, today, stop, key]);
 
   return shown;
 }
