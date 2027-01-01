@@ -244,6 +244,41 @@ function berlinRows(month: string): GermanRow[] {
   ];
 }
 
+/** Money back from a friend. The household said what it is, and not yet which payment it's for. */
+export const PAID_BACK = "ZELLE PAYMENT FROM ALEX MORGAN";
+
+/**
+ * One row or two for each of the Review Inbox's other tabs, in the month before the newest,
+ * so the month on screen keeps its figures: a coffee charged twice, a shop that gave only a
+ * card number, a move to savings with no transfer number, and money back.
+ */
+function undecidedCardRows(month: string): CardRow[] {
+  const sale = (day: number, description: string, category: string, minor: number): CardRow => ({
+    date: on(month, day),
+    postDate: on(month, day + 1),
+    description,
+    category,
+    type: "Sale",
+    minor,
+    memo: "",
+  });
+  return [
+    sale(18, "BLUE DOOR COFFEE", "Food & Drink", -1_180),
+    sale(18, "BLUE DOOR COFFEE", "Food & Drink", -1_180),
+    sale(21, "XXXX XXXX XXXX 0000", "Shopping", -2_450),
+  ];
+}
+
+function undecidedBankRows(month: string): Record<"checking" | "savings", BankRow[]> {
+  return {
+    checking: [
+      { date: on(month, 13), description: PAID_BACK, minor: 4_600, type: "QUICKPAY_CREDIT" },
+      { date: on(month, 19), description: "WITHDRAWAL", minor: -15_000, type: "MISC_DEBIT" },
+    ],
+    savings: [{ date: on(month, 20), description: "DEPOSIT", minor: 15_000, type: "DEPOSIT" }],
+  };
+}
+
 export type StatementFile = { name: string; text: string };
 
 /** The months the sample data covers, oldest first, as YYYY-MM. */
@@ -256,20 +291,34 @@ export function monthsUpTo(today: string): string[] {
 export function statementsUpTo(lastDay: string, today: string): StatementFile[] {
   const months = monthsUpTo(today);
   const [first] = months;
-  const newest = months.at(-1);
+  const [beforeNewest, newest] = months.slice(-2);
+  const undecided = undecidedBankRows(beforeNewest);
   const upTo = <Row extends { date: string; postDate?: string }>(rowsFor: (month: string) => Row[]) =>
     months.flatMap(rowsFor).filter(({ date, postDate }) => (postDate ?? date) <= lastDay);
 
   return [
     {
       name: "Chase1001_Activity.csv",
-      text: chaseBankFile(upTo((month) => checkingRows(month, first)), 412_000),
+      text: chaseBankFile(
+        upTo((month) => [...checkingRows(month, first), ...(month === beforeNewest ? undecided.checking : [])]),
+        412_000,
+      ),
     },
-    { name: "Chase2002_Activity.csv", text: chaseBankFile(upTo(savingsRows), 1_250_000) },
+    {
+      name: "Chase2002_Activity.csv",
+      text: chaseBankFile(
+        upTo((month) => [...savingsRows(month), ...(month === beforeNewest ? undecided.savings : [])]),
+        1_250_000,
+      ),
+    },
     {
       name: "Chase3003_Activity.csv",
       text: chaseCardFile(
-        upTo((month) => [...cardRows(month, month === newest), ...cardPaymentRow(month, first)]),
+        upTo((month) => [
+          ...cardRows(month, month === newest),
+          ...cardPaymentRow(month, first),
+          ...(month === beforeNewest ? undecidedCardRows(month) : []),
+        ]),
       ),
     },
     { name: "Berlin3333_export.csv", text: commerzbankFile(upTo(berlinRows)) },

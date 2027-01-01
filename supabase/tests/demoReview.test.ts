@@ -56,6 +56,7 @@ beforeAll(async () => {
     client: memoryClient(tables),
     today: TODAY,
     changed: async () => {},
+    stop: () => {},
   });
   const form = new FormData();
   for (const { name, text } of statementsUpTo(TODAY, TODAY)) form.append(FILES_FIELD, new File([text], name));
@@ -200,7 +201,7 @@ function stepsOn({ outfitters, bistro, pets, pair, category }: ReturnType<typeof
 }
 
 it("does from the inbox what the app does on the database, step by step", { timeout: 60_000 }, async () => {
-  const demo = reviewActions({ client: both.demo, today: TODAY, changed: async () => {} });
+  const demo = reviewActions({ client: both.demo, today: TODAY, changed: async () => {}, stop: () => {} });
   const sides = [sideOf(both.demo, demo), sideOf(both.real, APP_ACTIONS)] as const;
   const start = await screensOf(sides[0]);
   const rows = sampleRows(start);
