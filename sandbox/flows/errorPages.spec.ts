@@ -27,9 +27,9 @@ const SCREEN_ERROR =
 const APP_ERROR =
   "Something Went Wrong Budget Builder hit an error and can't open. Try again, or come back in a few minutes. Try Again";
 
-/** The screen's own area. The one around it also holds the button that opens the sidebar. */
+/** The screen's own area, without the sidebar and the button that opens it. */
 function content(page: Page): Locator {
-  return page.getByRole("main").last();
+  return page.getByRole("main");
 }
 
 /** Every word it shows, and so nothing of the crash. */
