@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readOverviewViews } from "@/features/budget/readScreens";
+import { readReviewInbox } from "@/features/review/readInbox";
+import { PAID_BACK } from "./household";
 import { MONTHS } from "./settings";
 import { demoDay, startDemo, startTables } from "./startDemo";
 
@@ -44,10 +46,21 @@ describe("the demo's start", () => {
         return [screen.budgeted, screen.spent, screen.income, screen.savings.value, screen.budgetStatus];
       }),
     ).toEqual([
-      ["$4,025.00", "$3,094.06", "$6,240.00", "$19,902.40", "Under budget"],
+      ["$4,025.00", "$3,094.06", "$6,240.00", "$20,052.40", "Under budget"],
       ["€1,400.00", "€1,284.02", "€1,450.00", "€6,400.00", "Under budget"],
-      ["$5,521.60", "$4,470.63", "$7,790.05", "$26,744.00", "Under budget"],
+      ["$5,521.60", "$4,470.63", "$7,790.05", "$26,894.00", "Under budget"],
     ]);
     expect(screens.us).toMatchObject({ review: "8 rows need review and aren't in the budget totals." });
+  });
+
+  it.each(["2027-01-01", "2027-03-31"])("has something to show in each tab of the Review Inbox, on %s", async (visitorsDay) => {
+    const { client, today } = await startDemo(visitorsDay);
+    const source = { connect: async () => client, report };
+    const inbox = await readReviewInbox(source, today.slice(0, 7), "us-and-germany");
+    expect(inbox?.groups.length).toBeGreaterThan(1);
+    expect(inbox?.noMerchant.map(({ redacted }) => redacted)).toEqual([true]);
+    expect(inbox?.transfers.map(({ rows }) => rows.map(({ amount }) => amount))).toEqual([["$150.00", "-$150.00"]]);
+    expect(inbox?.duplicates.map(({ title }) => title)).toEqual(["BLUE DOOR COFFEE"]);
+    expect(inbox?.waiting).toMatchObject({ rows: [{ title: PAID_BACK }], total: "$46.00" });
   });
 });

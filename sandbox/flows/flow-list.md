@@ -43,8 +43,8 @@ Months in the sandbox: for the fake owner, the seed fills the 5 months up to the
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-09, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
 | `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, ERR-15, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09 to TRP-11 |
-| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-12, EMPTY-01, CTY-06, RMB-02, SPL-01 |
-| `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10, TRP-12 |
+| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-13, EMPTY-01, CTY-06, RMB-02, SPL-01 |
+| `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10, TRP-12, TRP-13 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
 | `/recurring` | Recurring | NAV-01, NAV-03, REC-01 to REC-07, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, ERR-15, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05, TRP-09 to TRP-11, REC-06 |
@@ -2878,6 +2878,21 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 
 **Result**: step 1 says "A trip with this name already exists." In step 2 the dialog says the server can't be reached. In step 3 Taken Trip is refused again, and the other name opens the trip made in step 2, which is stored once. Step 4 says again that the name exists.
 
+### TRP-13 A new trip with no answer, after a reload
+
+- **Session**: Fake owner, with a trip called Taken Trip.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `lostReplies.spec.ts`, at desktop width.
+
+1. Click New Trip, type another name and click Create Trip. Let the trip be stored, and hold its reply back for 30 seconds.
+2. Click Reload.
+3. Click New Trip, type Taken Trip and click Create Trip.
+4. Type the name from step 1 and click Create Trip.
+
+**Result**: in step 1 the dialog says the server hasn't answered, so the change may still be saved, and has Reload. Step 2 lists the trip. Step 3 says "A trip with this name already exists." Step 4 opens the trip made in step 1, which is stored once.
+
 ## Recurring
 
 What the page says of a charge depends on the day, so these flows put rows of their own straight into the sandbox's database, dated back from today, and take them out again. Each also has one payment on Sandbox Card from yesterday, so that account's rows reach that far. The seed's own charges are on the page too. Which ones changes with the day of the month, because a monthly charge needs three in a row.
@@ -3111,8 +3126,9 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 4. In the group HARBOR LANE BISTRO, which is open, select Dining and click Accept 5 Rows. Go to Overview, then to Budget, and open Dining.
 5. Reload, go to Review Inbox and click Possible Transfers. Reload again, then click Merchants.
 6. In the group HARBOR LANE BISTRO, select Personal and click Accept. Click Add Rule..., then Save Rule. Then click Undo.
+7. Reload. In Possible Transfers click Mark as Transfer, in Possible Duplicates click Dismiss, and in Reimbursements click Choose Payment.
 
-**Result**: Import lists the household's four statements, and there's no way to add a file of one's own. Step 1 reports the newest days as new and the rest as skipped. Step 2 reports no new row. Step 3 opens the Review Inbox. In step 4 the group leaves the inbox, and its five rows are in Spent and under Dining. In step 5 the second reload opens Possible Transfers again, and the address stays in the demo's folder. In step 6 the inbox offers a rule for the shop, says that it applies to future imports, and deletes it again with Undo. Both screens also open by their own addresses, and fit a phone. On a touch phone, Import says to open the demo on a laptop to import the sample statements.
+**Result**: Import lists the household's four statements, and there's no way to add a file of one's own. Step 1 reports the newest days as new and the rest as skipped. Step 2 reports no new row. Step 3 opens the Review Inbox. In step 4 the group leaves the inbox, and its five rows are in Spent and under Dining. In step 5 the second reload opens Possible Transfers again, and the address stays in the demo's folder. In step 6 the inbox offers a rule for the shop, says that it applies to future imports, and deletes it again with Undo. From the start each tab has something in it, all from the month before the newest: a card row with only a removed number in No Merchant, a move to savings, a coffee charged twice, and money back from a friend. In step 7 the first two leave their lists, and the third opens the payments to choose from. If a change fails on an unexpected fault, the demo says that it stopped working, and never that a server can't be reached. A failed import has its own message, as in the app. Both screens also open by their own addresses, and fit a phone. On a touch phone, Import says to open the demo on a laptop to import the sample statements.
 
 ### DEMO-04 Demo log out
 
