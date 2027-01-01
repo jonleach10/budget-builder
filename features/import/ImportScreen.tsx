@@ -24,6 +24,8 @@ import {
 } from "./uploadLimit";
 
 const REVIEW_PATH = "/review";
+const FILES_ON_LAPTOP = "Open Budget Builder on a laptop to add CSV files.";
+const SAMPLE_ON_LAPTOP = "Open the demo on a laptop to import the sample statements.";
 
 type Finished = Extract<ImportResult, { ok: true }>;
 
@@ -236,7 +238,7 @@ export function ImportFinished({
 }
 
 /** On a touch phone, in place of the form. The pointer decides, not the width. */
-function LaptopOnly() {
+function LaptopOnly({ sample }: { sample: boolean }) {
   return (
     <div
       className={`${SHOWN_ON_TOUCH} -mx-4 flex-col gap-8 md:mx-auto md:w-full md:max-w-[760px]`}>
@@ -249,8 +251,7 @@ function LaptopOnly() {
           Import Works on a Laptop
         </p>
         <p className="text-caption text-muted-foreground">
-          Open Budget Builder on a laptop to add CSV files. You can review rows
-          here.
+          {sample ? SAMPLE_ON_LAPTOP : FILES_ON_LAPTOP} You can review rows here.
         </p>
         <Button
           asChild
@@ -325,7 +326,7 @@ export function ImportScreen({
 
   return (
     <>
-      <LaptopOnly />
+      <LaptopOnly sample={sampleFiles !== null} />
       <div
         className={`${HIDDEN_ON_TOUCH} md:mx-auto md:w-full md:max-w-[760px]`}>
         <PageFrame title="Import" subtitle={subtitle}>

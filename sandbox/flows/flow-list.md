@@ -3091,9 +3091,11 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 1. Go to Import and click Import.
 2. Click Import Again, then Import.
 3. Go to Overview and click the line about rows that need review.
-4. In the group HARBOR LANE BISTRO, which is open, select Dining and click Accept 5 Rows. Go back to Overview.
+4. In the group HARBOR LANE BISTRO, which is open, select Dining and click Accept 5 Rows. Go to Overview, then to Budget, and open Dining.
+5. Reload, go to Review Inbox and click Possible Transfers. Reload again, then click Merchants.
+6. In the group HARBOR LANE BISTRO, select Personal and click Accept. Click Add Rule..., then Save Rule. Then click Undo.
 
-**Result**: Import lists the household's four statements, and there's no way to add a file of one's own. Step 1 reports the newest days as new and the rest as skipped. Step 2 reports no new row. Step 3 opens the Review Inbox. In step 4 the group leaves the inbox and its rows are in Spent. Both screens also open by their own addresses, and fit a phone. On a touch phone, Import shows the laptop-only notice, as IMP-05 does.
+**Result**: Import lists the household's four statements, and there's no way to add a file of one's own. Step 1 reports the newest days as new and the rest as skipped. Step 2 reports no new row. Step 3 opens the Review Inbox. In step 4 the group leaves the inbox, and its five rows are in Spent and under Dining. In step 5 the second reload opens Possible Transfers again, and the address stays in the demo's folder. In step 6 the inbox offers a rule for the shop, says that it applies to future imports, and deletes it again with Undo. Both screens also open by their own addresses, and fit a phone. On a touch phone, Import says to open the demo on a laptop to import the sample statements.
 
 ### DEMO-04 Demo log out
 

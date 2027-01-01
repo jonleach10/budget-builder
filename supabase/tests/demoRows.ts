@@ -61,10 +61,13 @@ export async function bothSides(
 ): Promise<BothSides> {
   const db = await createEmptyDatabase();
   await fillFromDemo(db, tables);
-  const comparable = (table: TableName, rows: readonly Row[]) =>
-    rows
-      .map((row) => JSON.stringify(ownIds[table] === undefined ? row : { ...row, [ownIds[table]]: null }))
+  const comparable = (table: TableName, rows: readonly Row[]) => {
+    const own = ownIds[table];
+    // Whether there is an ID still counts, as for a row that's in a pair.
+    return rows
+      .map((row) => JSON.stringify(own === undefined || row[own] === null ? row : { ...row, [own]: "its own" }))
       .sort();
+  };
 
   async function expectTheSame(step: string): Promise<void> {
     for (const table of TABLE_NAMES) {

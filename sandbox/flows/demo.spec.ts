@@ -52,6 +52,11 @@ async function serveDemo(page: Page, around?: string): Promise<string[]> {
   const wrong: string[] = [];
   page.on("pageerror", (error) => wrong.push(error.message));
   page.on("console", (message) => message.type() === "error" && wrong.push(message.text()));
+  // Some screens write the address themselves, which asks for no file. A reload would.
+  page.on("framenavigated", (frame) => {
+    const { origin, pathname, href } = new URL(frame.url());
+    if (origin === SITE && href !== AROUND && fileFor(pathname) === undefined) wrong.push(`moved to ${href}`);
+  });
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (around !== undefined && url.href === AROUND) return route.fulfill({ contentType: "text/html", body: around });
@@ -302,6 +307,36 @@ test("DEMO-02 a row can be split, and the split taken away again", async ({ page
   expect(wrong).toEqual([]);
 });
 
+test("DEMO-02 money paid back and a trip are saved from their dialogs, and a filter keeps the address in the demo", async ({ page }) => {
+  const wrong = await serveDemo(page);
+  await page.goto(`${DEMO}/transactions`);
+  const rowOf = (name: RegExp) => page.getByRole("row", { name }).first();
+
+  await rowOf(/NORTHWIND LABS PAYROLL/).getByRole("button", { name: /^Edit/ }).click();
+  const editRow = page.getByRole("dialog", { name: "Edit Row" });
+  await editRow.getByLabel("Type", { exact: true }).selectOption({ label: "Reimbursement" });
+  await editRow.getByRole("button", { name: "Choose Payment..." }).click();
+  const choose = page.getByRole("dialog", { name: "Choose Payment" });
+  await choose.getByRole("checkbox").first().check();
+  await choose.getByRole("button", { name: "Done" }).click();
+  await editRow.getByRole("button", { name: "Save Row" }).click();
+  await expect(editRow).toBeHidden();
+  await expect(rowOf(/NORTHWIND LABS PAYROLL/)).toContainText("Reimbursement");
+  await expect(page.getByText("Paid back", { exact: false }).filter({ visible: true }).first()).toBeVisible();
+
+  await rowOf(/MAPLE STREET MARKET/).getByRole("checkbox").check();
+  await page.getByRole("region", { name: "Selection" }).getByRole("button", { name: "Add to Trip..." }).click();
+  const trip = page.getByRole("dialog", { name: "Add 1 Row to a Trip" });
+  await trip.getByLabel("Trip", { exact: true }).selectOption({ label: "Lake Weekend" });
+  await trip.getByRole("button", { name: "Add to Trip" }).click();
+  await expect(trip).toBeHidden();
+
+  await page.getByLabel("Type", { exact: true }).selectOption({ label: "Income" });
+  await expect(page).toHaveURL(/type=income/);
+  expect(new URL(page.url()).pathname).toBe(`${BASE_PATH}/transactions`);
+  expect(wrong).toEqual([]);
+});
+
 test("DEMO-03 the sample import adds the newest days once, and a group from the inbox lands in the totals", async ({ page }) => {
   const wrong = await serveDemo(page);
   await page.goto(DEMO);
@@ -337,6 +372,37 @@ test("DEMO-03 the sample import adds the newest days once, and a group from the 
   await expect(merchants.getByRole("button", { name: /^HARBOR LANE BISTRO/ })).toHaveCount(0);
   await openScreen(page, "Overview");
   await expect(spent(page)).not.toHaveText(before);
+  await openScreen(page, "Budget");
+  const dining = page.getByRole("region", { name: "Budget by category" }).getByRole("button", { name: /Dining/ }).filter({ visible: true });
+  await dining.click();
+  await expect(page.getByText("HARBOR LANE BISTRO").filter({ visible: true })).toHaveCount(5);
+  expect(wrong).toEqual([]);
+});
+
+test("DEMO-03 a tab of the inbox outlives a reload, and a rule the inbox offers is saved and undone", async ({ page }) => {
+  const wrong = await serveDemo(page);
+  await page.goto(`${DEMO}/review`);
+  const transfers = page.getByRole("navigation", { name: "Review sections" }).getByRole("link", { name: /^Possible Transfers/ });
+  await transfers.click();
+  await expect(page).toHaveURL(`${DEMO}/review?section=transfers`);
+  await page.reload();
+  await expect(transfers).toHaveAttribute("aria-current", "page");
+
+  await page.getByRole("link", { name: /^Merchants/ }).click();
+  const merchants = page.getByRole("region", { name: "Merchants" });
+  await expect(merchants.getByRole("button", { name: /^HARBOR LANE BISTRO/ })).toHaveAttribute("aria-expanded", "true");
+  await merchants.getByLabel("Type", { exact: true }).selectOption({ label: "Personal" });
+  await page.getByRole("button", { name: /^Accept \d+ Rows?$/ }).click();
+
+  // A type is something past categories can't give, so a rule is offered for it.
+  await page.getByRole("button", { name: "Add Rule..." }).click();
+  const dialog = page.getByRole("dialog", { name: "Add Rule" });
+  await expect(dialog.getByLabel("Value")).toHaveValue("HARBOR LANE BISTRO");
+  await dialog.getByRole("button", { name: "Save Rule" }).click();
+  const notice = page.getByRole("main").getByRole("status");
+  await expect(notice).toHaveText(/^Rule saved\. It applies to future imports\./);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(notice).toHaveText("The rule was deleted.");
   expect(wrong).toEqual([]);
 });
 
