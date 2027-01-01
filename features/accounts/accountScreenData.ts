@@ -18,6 +18,7 @@ import { countsAgainstBudget } from "@/features/categorize/transactionType";
 import type { ReimbursementLink } from "@/features/reimbursements/countedAmounts";
 import { transactionsHref } from "@/features/transactions/transactionsParams";
 import { formatMoney, sumMinor } from "@/lib/money";
+import { byName } from "@/lib/ordering";
 import { layoutDonut, type DonutLayout, type SliceColor } from "./donutLayout";
 import {
   comparisonRange,
@@ -220,10 +221,6 @@ type NoAccounts = {
 };
 
 export type AccountScreenData = ReadyAccount | EmptyAccount | NoAccounts;
-
-function byName(a: AccountRecord, b: AccountRecord): number {
-  return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
-}
 
 /**
  * The account asked for, else the first by name. The loader reads only this

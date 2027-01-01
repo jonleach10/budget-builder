@@ -26,7 +26,7 @@ type ShownChange = {
   amount: string;
   caption: string;
   lines: ChangeLine[];
-  /** Says which country has no part in the change. */
+  /** Says that a country has nothing in one of the months, or in both. */
   leftOut: string | null;
   /** What the euro rate did, in words. */
   hint: string | null;
@@ -88,10 +88,10 @@ function captionFor(change: number, lastSpent: number, { month, last, current }:
 /** The rates behind the currency effect, or which month has none. */
 function ratesCaption(rate: number | null, lastRate: number | null, { month, last }: Months): string {
   if (lastRate === null) {
-    return `No euro spending is counted in ${nameOf(last)}, so there's no rate to compare with.`;
+    return `No Germany spending is counted in ${nameOf(last)}, so there's no rate to compare with.`;
   }
   if (rate === null) {
-    return `No euro spending is counted in ${nameOf(month)}, so the rate had nothing to change.`;
+    return `No Germany spending is counted in ${nameOf(month)}, so the rate had nothing to change.`;
   }
   return `The euro averaged ${rateText(rate)} in ${nameOf(month)} and ${rateText(lastRate)} in ${nameOf(last)}.`;
 }
@@ -146,14 +146,23 @@ function shownChange(now: MonthSpent, before: MonthSpent, months: Months): Shown
           line("Currency effect", currencyEffect, ratesCaption(rate, lastRate, months)),
         ]
       : [],
-    leftOut: leftOutText(hasUs, hasGermany),
+    leftOut: leftOutText(now, before, months),
     hint: hintFor(currencyEffect, now, before, last),
   };
 }
 
-function leftOutText(hasUs: boolean, hasGermany: boolean): string | null {
-  if (!hasGermany) return "No euro spending is counted in either month, so all of it is US spending.";
-  return hasUs ? null : "No US spending is counted in either month.";
+/**
+ * A country with none in one month can be one that isn't imported yet, and the change
+ * then reads as spending less, or more. Nobody can tell that from a month with nothing
+ * spent, so it only says what's counted. When it's Germany, the rates' caption says it.
+ */
+function leftOutText(now: MonthSpent, before: MonthSpent, { month, last }: Months): string | null {
+  if (now.germany === null && before.germany === null) {
+    return "No Germany spending is counted in either month, so all of it is US spending.";
+  }
+  if (now.us === null && before.us === null) return "No US spending is counted in either month.";
+  if (now.us === null) return `No US spending is counted in ${nameOf(month)}.`;
+  return before.us === null ? `No US spending is counted in ${nameOf(last)}.` : null;
 }
 
 /**
