@@ -195,9 +195,55 @@ describe("the Savings line, as change", () => {
   });
 
   it("can fall below zero, with a minus sign", () => {
-    const data = { ...DATA, rows: [germanRow("2026-02-01", -5_000)] };
+    const data = { ...DATA, rows: [germanRow("2025-12-01", 0), germanRow("2026-02-01", -5_000)] };
 
     expect(shown("germany", { data }).savings).toEqual(runs(["€0.00", 2], ["-€50.00", 10]));
+  });
+
+  it("starts at the first row's month, with no figure or dot before it, and keeps the total after it", () => {
+    const data = { ...DATA, rows: [germanRow("2026-09-09", 5_000)] };
+    const { savings, note, layout } = shown("germany", { data });
+
+    // October and November have no rows, and still show what's there so far.
+    expect(savings).toEqual(runs(["No rows yet", 9], ["+€50.00", 3]));
+    expect(note).toBe(
+      "Savings shows the change since September 1, 2026, because Commerzbank Savings has no balance yet.",
+    );
+    expect(layout.series[0].dots).toHaveLength(3);
+    expect(layout.series[0].segments).toHaveLength(1);
+    expect(layout.columns[DECEMBER].description).toBe("December 2025: savings no rows yet");
+  });
+
+  it("starts at the window's start when the first row is older, though the window has none", () => {
+    const data = { ...DATA, rows: [germanRow("2025-11-05", 700)] };
+    const { savings, note } = shown("germany", { data });
+
+    expect(savings).toEqual(runs(["€0.00", 12]));
+    expect(note).toContain("since December 1, 2025,");
+  });
+
+  it("starts at the first row of any account in the view, and of no other", () => {
+    const rows = [usRow("2026-03-10", 20_000, null), germanRow("2026-09-09", 5_000)];
+    const data = { ...DATA, rows };
+
+    // $200.00, then €50.00 at its saved 1.10.
+    expect(shown("combined", { data }).savings).toEqual(
+      runs(["No rows yet", 3], ["+$200.00", 6], ["+$255.00", 3]),
+    );
+    expect(shown("germany", { data }).savings).toEqual(runs(["No rows yet", 9], ["+€50.00", 3]));
+  });
+
+  it.each([
+    ["no balance", "germany", [], "Commerzbank Savings has no balance yet"],
+    ["an entry and no rate", "combined", [entry("2026-06-30", 200_000)], "no EUR rate was found"],
+  ] as const)("has no figure at all with no rows, %s", (_how, view, entries, why) => {
+    const { savings, note, layout } = shown(view, {
+      data: { accounts: [GERMAN], rows: [], entries },
+    });
+
+    expect(savings).toEqual(runs(["No rows yet", 12]));
+    expect(layout.series[0].dots).toEqual([]);
+    expect(note).toBe(`Savings has no figures, because ${why} and there are no rows to count.`);
   });
 });
 
@@ -225,6 +271,23 @@ describe("the Brokerage line", () => {
   it("says the start once when Savings has said it", () => {
     expect(shown("combined", { saved: SAVED }).note).toBe(
       "Savings shows the change since December 1, 2025, because Germany has no balance yet. Brokerage shows money moved in, not market value.",
+    );
+  });
+
+  it.each([
+    [
+      "starts later",
+      [germanRow("2026-09-09", 5_000)],
+      "Savings shows the change since September 1, 2026, because Commerzbank Savings has no balance yet.",
+    ],
+    [
+      "has no figures",
+      [],
+      "Savings has no figures, because Commerzbank Savings has no balance yet and there are no rows to count.",
+    ],
+  ])("says its own start when Savings %s", (_how, rows, sentence) => {
+    expect(shown("germany", { saved: SAVED, data: { ...DATA, rows } }).note).toBe(
+      `${sentence} Brokerage shows money moved in since December 1, 2025, not market value.`,
     );
   });
 

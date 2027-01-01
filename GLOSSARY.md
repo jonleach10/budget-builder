@@ -369,12 +369,12 @@ _Avoid_: Money saved, savings
 _In code_: `netSaved`.
 
 **Money saved**:
-What the month put aside, shown on Overview: the rows of type Saved, such as money into brokerage, plus the net change in the savings accounts. The net change is every row on them, hidden and split ones included, so it can be negative. A move from checking to savings counts once, on the savings side, because the other side is a Transfer. It counts twice if only the checking side is typed Saved, and not at all if only the savings side is, since nothing stored links the two. Combined adds each row's USD amount at its saved rate.
+What the month put aside, shown on Overview: the rows of type Saved, such as money into brokerage, plus the net change in the savings accounts. The net change is every row on them, hidden and split ones included, so it can be negative. A move from checking to savings counts once, on the savings side, because the other side is a Transfer. It counts twice if only the checking side is typed Saved, and not at all if only the savings side is, since nothing stored links the two. Combined adds each row's USD amount at its saved rate. Under the figure, Overview names each savings account with no row on or after the month's last day, and says how far its rows go. It can't know whether the account was quiet or a statement isn't imported, so it doesn't say.
 _Avoid_: Net saved, savings
-_In code_: `moneySaved`, from rows with the `type` `saved` and `netChangeByMonth` in `features/savings/`.
+_In code_: `moneySaved`, from rows with the `type` `saved` and `netChangeByMonth` in `features/savings/`. `newestRowsText` says how far the rows go.
 
 **Savings line**:
-In the Overview's trend, what the view's savings accounts held together at each month's end. It starts at the first month where every one of them has a savings balance. After its last known balance an account counts at that, and the note gives the day up to which every account's is known. When even the current month lacks one, it's the running total of their net change since the first of the 12 months, and a note says so and why. Combined converts Germany's balances at the newest saved rate on or before each month's end.
+In the Overview's trend, what the view's savings accounts held together at each month's end. It starts at the first month where every one of them has a savings balance. After its last known balance an account counts at that, and the note gives the day up to which every account's is known. When even the current month lacks one, it's the running total of their net change since the first of the 12 months, or since the month of their first row when that's later. The months before that row show no figure. A note says from which month and why. Combined converts Germany's balances at the newest saved rate on or before each month's end.
 _Avoid_: Money saved, Net saved
 _In code_: `buildSavingsTrend` in `features/savings/savingsChart.ts`.
 

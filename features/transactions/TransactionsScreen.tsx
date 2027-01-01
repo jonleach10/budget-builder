@@ -446,7 +446,15 @@ function TransactionCards({
   );
 }
 
-function EmptyMonth({ title, text }: { title: string; text: string }) {
+/** What an empty month says and links to. */
+type EmptyMonthAdvice = { text: string; href: string; label: string };
+
+function EmptyMonth({
+  title,
+  text,
+  href = "/import",
+  label = "Go to Import",
+}: { title: string; text: string } & Partial<EmptyMonthAdvice>) {
   return (
     <EmptyPanel
       title={title}
@@ -457,7 +465,7 @@ function EmptyMonth({ title, text }: { title: string; text: string }) {
         </span>
       }>
       <Button asChild variant="ghost" className={GHOST_PILL}>
-        <IntentLink href="/import">Go to Import</IntentLink>
+        <IntentLink href={href}>{label}</IntentLink>
       </Button>
     </EmptyPanel>
   );
@@ -579,9 +587,10 @@ type ReadyProps = {
   month: string;
   screen: TransactionsScreenData;
   trips: AddToTripActions;
+  emptyMonth?: EmptyMonthAdvice;
 };
 
-function ReadyTransactions({ month, screen, trips }: ReadyProps) {
+function ReadyTransactions({ month, screen, trips, emptyMonth }: ReadyProps) {
   const { filters, setFilters, clearHeld } = useTransactionFilters(month, screen);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [splittingId, setSplittingId] = useState<string | null>(null);
@@ -604,7 +613,7 @@ function ReadyTransactions({ month, screen, trips }: ReadyProps) {
         <HeaderMonthControl month={month} hrefFor={(to) => transactionsHref(to, filters)} />
       }>
       {empty?.kind === "month" ? (
-        <EmptyMonth title={empty.title} text={empty.text} />
+        <EmptyMonth title={empty.title} text={empty.text} {...emptyMonth} />
       ) : (
         <>
           <Notice message={message?.month === month ? message : null} region={region} />
@@ -664,15 +673,23 @@ export function TransactionsScreen({
   month,
   screen,
   actions,
+  emptyMonth,
 }: {
   month: string;
   screen: TransactionsScreenData | null;
   actions: TransactionsActions;
+  /** The demo's own. Without it, an empty month asks for a statement. */
+  emptyMonth?: EmptyMonthAdvice;
 }) {
   if (screen !== null) {
     return (
       <RowEditActionsProvider actions={actions.rows}>
-        <ReadyTransactions month={month} screen={screen} trips={actions.trips} />
+        <ReadyTransactions
+          month={month}
+          screen={screen}
+          trips={actions.trips}
+          emptyMonth={emptyMonth}
+        />
       </RowEditActionsProvider>
     );
   }

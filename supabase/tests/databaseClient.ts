@@ -6,6 +6,7 @@ import { commitAs, OWNER, withMfa, type Session } from "./harness";
 const DATE_TYPE = 1082;
 
 type Reply = { data: unknown; error: unknown };
+type Row = Readonly<Record<string, unknown>>;
 
 /**
  * `name:table!foreign_key(columns)`: how the API is asked for the row a key points
@@ -91,10 +92,13 @@ export function databaseClient(
     let changes: Readonly<Record<string, unknown>> | null = null;
     let insert: Readonly<Record<string, unknown>> | null = null;
     let remove = false;
+    let upsert: { rows: readonly Row[]; onConflict: string; ignoreDuplicates?: boolean } | null = null;
     let single = false;
     const conditions: string[] = [];
     const joinedFilters: Record<string, string[]> = {};
     const values: unknown[] = [];
+    const orders: string[] = [];
+    let page = "";
 
     /** A filter on a joined row names it first, such as `account.is_savings`. */
     function keep(column: string, operator: string, value: string) {
@@ -123,9 +127,20 @@ export function databaseClient(
         return `insert into public.${table} (${Object.keys(insert).join(", ")})
           values (${placeholders(insert).join(", ")}) ${returning}`;
       }
+      if (upsert !== null) {
+        const named = Object.keys(upsert.rows[0]);
+        values.push(JSON.stringify(upsert.rows));
+        const change = upsert.ignoreDuplicates
+          ? "nothing"
+          : `update set ${named.map((column) => `${column} = excluded.${column}`).join(", ")}`;
+        return `insert into public.${table} (${named.join(", ")})
+          select ${named.join(", ")} from jsonb_populate_recordset(null::public.${table}, $${values.length})
+          on conflict (${upsert.onConflict}) do ${change} ${returning}`;
+      }
       if (remove) return `delete from public.${table} ${where} ${returning}`;
       if (changes === null) {
-        return `select ${columns} from public.${table} ${where}`;
+        const order = orders.length ? `order by ${orders.join(", ")}` : "";
+        return `select ${columns} from public.${table} ${where} ${order} ${page}`;
       }
       const assignments = Object.entries(changes).map(([column, value]) => {
         values.push(value);
@@ -142,6 +157,10 @@ export function databaseClient(
       },
       update(patch: Readonly<Record<string, unknown>>) {
         changes = patch;
+        return builder;
+      },
+      upsert(rows: readonly Row[], options: { onConflict: string; ignoreDuplicates?: boolean }) {
+        upsert = { rows, ...options };
         return builder;
       },
       insert(row: Readonly<Record<string, unknown>>) {
@@ -211,9 +230,18 @@ export function databaseClient(
         conditions.push(`(${either.join(" or ")})`);
         return builder;
       },
-      limit: () => builder,
-      order: () => builder,
-      range: () => builder,
+      limit(rows: number) {
+        page = `limit ${rows}`;
+        return builder;
+      },
+      order(column: string, { ascending = true }: { ascending?: boolean } = {}) {
+        orders.push(`public.${table}.${column} ${ascending ? "asc" : "desc"}`);
+        return builder;
+      },
+      range(first: number, last: number) {
+        page = `limit ${last - first + 1} offset ${first}`;
+        return builder;
+      },
       then(onDone: (reply: Reply) => unknown) {
         return ask(async (tx) => {
           const joined = await withJoinedRows(tx, table, columns, joinedFilters);

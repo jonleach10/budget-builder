@@ -58,12 +58,15 @@ const SidebarProvider = React.forwardRef<
     defaultOpen?: boolean
     open?: boolean
     onOpenChange?: (open: boolean) => void
+    /** Off where nothing may be kept in the browser, such as the demo. */
+    remembers?: boolean
   }
 >((
   {
     defaultOpen = true,
     open: openProp,
     onOpenChange: setOpenProp,
+    remembers = true,
     className,
     style,
     children,
@@ -87,8 +90,9 @@ const SidebarProvider = React.forwardRef<
     }
 
     // This sets the cookie to keep the sidebar state.
+    if (!remembers) return
     document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
-  }, [setOpenProp, open])
+  }, [setOpenProp, open, remembers])
 
   // Helper to toggle the sidebar.
   const toggleSidebar = React.useCallback(() => {
