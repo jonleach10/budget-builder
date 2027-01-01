@@ -168,7 +168,7 @@ describe("a crash before Sentry's code is here", () => {
     expect((await sent()).map(({ transaction }) => transaction)).toEqual(["/transactions", "/budget"]);
   });
 
-  it("isn't told twice to anything else that listens, and a redirect Next handled isn't told again", async () => {
+  it("isn't told again when it's a redirect that Next has handled", async () => {
     start();
     // Next sends the browser on, and stops the error there. Sentry leaves those out as well.
     const redirect = Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/login;307;" });
