@@ -11,7 +11,7 @@ Part of the money is in dollars at Chase, a US bank. The rest is in euros at Com
 
 <!-- Demo link: when the demo is live, replace this whole line with: **[Try the demo](https://DEMO-ADDRESS)**, which runs on made-up rows. -->
 
-![The Overview in the Combined view: the month's budget, spending and what remains, then income, savings and a 12-month trend](docs/images/overview.png)
+![The Overview in the US view, on sample data: the month's budget, spending and what remains, then income, savings and the start of a 12-month trend](docs/images/overview.png)
 
 Every row in the picture is made up. The app is built with Next.js, React, TypeScript, Tailwind CSS and Supabase, which provides the Postgres database and the login.
 
