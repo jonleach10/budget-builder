@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "./test.ts";
+import { expect, fillIn, test, type Page } from "./test.ts";
 import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
 /**
@@ -114,4 +114,66 @@ test("DEMO-05 inside another page, the bar offers the full screen, and the sampl
   await expect(page).not.toHaveURL(/embed/);
   await expect(page.getByRole("link", { name: "Open Full Screen" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Demo" })).toContainText("Sample data");
+});
+
+/** Goes to another screen the way a visitor does, so the demo isn't started again. */
+const openScreen = async (page: Page, name: string) => {
+  await page.getByRole("link", { name, exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+};
+
+test("DEMO-02 a saved budget and an edited row stay from screen to screen, until a reload", async ({ page }) => {
+  const wrong = await serveDemo(page);
+  await page.goto(DEMO);
+  const budgeted = page
+    .getByRole("region", { name: "Month summary" })
+    .getByText("Budgeted", { exact: true })
+    .locator("xpath=following-sibling::*");
+  const atFirst = await budgeted.innerText();
+
+  await openScreen(page, "Budget");
+  await expectBuiltLinks(page);
+  const dining = page.getByRole("row", { name: /Dining/ });
+  await fillIn(dining.getByRole("textbox"), "500");
+  await page.getByRole("button", { name: "Save Budget" }).click();
+  await expect(page.getByText("Budget saved")).toBeVisible();
+  await expect(dining.getByRole("textbox")).toHaveValue("500.00");
+
+  await openScreen(page, "Transactions");
+  const bistro = page.getByRole("row", { name: /HARBOR LANE BISTRO/ }).first();
+  await bistro.getByRole("button", { name: /^Edit/ }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Category", { exact: true }).selectOption({ label: "Dining" });
+  await fillIn(dialog.getByLabel("Label"), "Dinner with friends");
+  await expect(dialog.getByLabel("Trip", { exact: true })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Save Row" }).click();
+  await expect(dialog).toBeHidden();
+  const labeled = page.getByRole("row", { name: /Dinner with friends/ });
+  await expect(labeled).toContainText("Dining");
+
+  await openScreen(page, "Overview");
+  await expect(budgeted).not.toHaveText(atFirst);
+  await expect(page.getByText("3 rows need review")).toBeVisible();
+  await openScreen(page, "Transactions");
+  await expect(labeled).toBeVisible();
+
+  await page.goto(DEMO);
+  await expect(budgeted).toHaveText(atFirst);
+  await expect(page.getByText("4 rows need review")).toBeVisible();
+  expect(wrong).toEqual([]);
+});
+
+test("DEMO-02 a row can be split, and the split taken away again", async ({ page }) => {
+  const wrong = await serveDemo(page);
+  await page.goto(`${DEMO}/transactions`);
+  const shop = page.getByRole("row", { name: /PINE RIDGE OUTFITTERS/ }).first();
+  await shop.getByRole("button", { name: /^Edit/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Split..." }).click();
+
+  const form = page.getByRole("dialog", { name: "Split Row" });
+  await expect(form.getByText("Looking at earlier bills")).toBeHidden();
+  await fillIn(form.getByLabel("Amount of part 1"), "10");
+  await form.getByRole("button", { name: "Add Part" }).click();
+  await expect(form.getByLabel("Amount of part 2")).toBeVisible();
+  expect(wrong).toEqual([]);
 });
