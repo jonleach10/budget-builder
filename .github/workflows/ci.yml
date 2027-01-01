@@ -81,7 +81,7 @@ jobs:
           # try there ends after 3, and the next one uses Ubuntu's own servers, which are
           # already on the machine's list. What the first try fetched is kept.
           install_deps() { sudo env "PATH=$PATH" timeout --kill-after=10 "$1" npx playwright install-deps webkit; }
-          install_deps 180 || {
+          install_deps 15 || {
             sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
             sudo dpkg --configure -a
             install_deps 600
