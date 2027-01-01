@@ -40,18 +40,28 @@ const report: Reporter = (failure) => console.error(failure);
 
 const COUNTRIES = "us-and-germany";
 
-type Parts = Pick<RunningDemo, "client" | "changed">;
+type Parts = Pick<RunningDemo, "client" | "changed" | "stop">;
 
-/** Runs a change, then waits until what's on screen has been read again, as the app's reply brings its page along. */
+/**
+ * Runs a change, then waits until what's on screen has been read again, as the app's reply
+ * brings its page along. A fault stops the demo with its own notice, because the screens would
+ * say that the server can't be reached, and there is none.
+ */
 const change =
   <Args extends unknown[], Result>(
-    { changed }: Parts,
+    { changed, stop }: Parts,
     run: (...args: Args) => Promise<Result>,
   ) =>
   async (...args: Args): Promise<Result> => {
-    const result = await run(...args);
-    await changed();
-    return result;
+    try {
+      const result = await run(...args);
+      await changed();
+      return result;
+    } catch (failure) {
+      report(failure);
+      stop();
+      throw failure;
+    }
   };
 
 export function budgetActions(demo: Parts): BudgetActions {
