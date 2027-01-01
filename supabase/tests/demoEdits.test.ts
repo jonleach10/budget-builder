@@ -1,10 +1,8 @@
-import type { PGlite } from "@electric-sql/pglite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { copyMonth, saveBudget } from "@/features/budget/budgetChanges";
 import { budgetStore } from "@/features/budget/budgetStore";
-import { memoryClient } from "@/features/demo/memoryClient";
-import { TABLE_NAMES, type MemoryTables, type Row, type TableName } from "@/features/demo/memoryTables";
+import type { Row } from "@/features/demo/memoryTables";
 import { startTables } from "@/features/demo/startDemo";
 import { reimbursementStore } from "@/features/reimbursements/reimbursementStore";
 import { saveReimbursement } from "@/features/reimbursements/saveReimbursement";
@@ -14,9 +12,7 @@ import { editRow } from "@/features/transactions/rowEdits";
 import { rowEditStore } from "@/features/transactions/rowEditStore";
 import { bulkTripStore } from "@/features/trips/bulkTripStore";
 import { addRowsToTrip } from "@/features/trips/saveBulkTrip";
-import { fillFromDemo } from "./demoRows";
-import { databaseClient } from "./databaseClient";
-import { createEmptyDatabase } from "./harness";
+import { bothSides, type BothSides } from "./demoRows";
 
 /**
  * The demo's saves go through the app's own functions, and end in arrays instead of in
@@ -26,40 +22,12 @@ import { createEmptyDatabase } from "./harness";
 
 const TODAY = "2027-01-20";
 
-let db: PGlite;
-let tables: MemoryTables;
-let demo: SupabaseClient;
-let real: SupabaseClient;
+let both: BothSides;
 
 beforeAll(async () => {
-  tables = await startTables(TODAY);
-  db = await createEmptyDatabase();
-  await fillFromDemo(db, tables);
-  demo = memoryClient(tables);
-  real = databaseClient(db);
+  both = await bothSides(await startTables(TODAY));
 }, 60_000);
-afterAll(() => db.close());
-
-/** A part gets a new ID of its own with each save, so the rest of it is what's compared. */
-const comparable = (table: TableName, rows: readonly Row[]) =>
-  rows
-    .map((row) => JSON.stringify(table === "transaction_parts" ? { ...row, id: null } : row))
-    .sort();
-
-async function expectTheSame(step: string): Promise<void> {
-  for (const table of TABLE_NAMES) {
-    const held = tables.rows[table];
-    if (held.length === 0) {
-      const { rows } = await db.query(`select 1 from public.${table}`);
-      expect(rows, `${step}: ${table}`).toEqual([]);
-      continue;
-    }
-    const columns = Object.keys(held[0]);
-    const { rows } = await db.query<{ row: Row }>(`select to_jsonb(stored) as row from public.${table} as stored`);
-    const stored = rows.map(({ row }) => Object.fromEntries(columns.map((column) => [column, row[column]])));
-    expect(comparable(table, held), `${step}: ${table}`).toEqual(comparable(table, stored));
-  }
-}
+afterAll(() => both.close());
 
 const ignore = () => {};
 
@@ -113,13 +81,13 @@ type Saves = ReturnType<typeof saves>;
 
 it("saves, and refuses, what the database does, step by step", { timeout: 60_000 }, async () => {
   const idOf = (test: (row: Row) => boolean) => {
-    const row = tables.rows.transactions.find(test);
+    const row = both.tables.rows.transactions.find(test);
     if (row === undefined) throw new Error("The sample data has no such row.");
     return row.id as string;
   };
-  const category = (name: string) => tables.rows.categories.find((row) => row.name === name)?.id as string;
-  const trip = tables.rows.trips[0].id as string;
-  const tripCategory = tables.rows.trip_categories[1].id as string;
+  const category = (name: string) => both.tables.rows.categories.find((row) => row.name === name)?.id as string;
+  const trip = both.tables.rows.trips[0].id as string;
+  const tripCategory = both.tables.rows.trip_categories[1].id as string;
 
   const market = idOf((row) => row.description === "MAPLE STREET MARKET" && row.posted_on === maxDay("MAPLE STREET MARKET"));
   const noodles = idOf((row) => row.description === "LUCKY FORK NOODLES");
@@ -127,10 +95,10 @@ it("saves, and refuses, what the database does, step by step", { timeout: 60_000
   const pay = idOf((row) => row.type === "income" && row.currency === "USD");
   const paired = idOf((row) => row.transfer_pair_id !== null);
   const unknown = idOf((row) => row.type === "spending" && row.category_id === null);
-  const minorOf = (id: string) => Number(tables.rows.transactions.find((row) => row.id === id)?.amount_minor);
-  const rateOf = (id: string) => Number(tables.rows.transactions.find((row) => row.id === id)?.base_rate);
+  const minorOf = (id: string) => Number(both.tables.rows.transactions.find((row) => row.id === id)?.amount_minor);
+  const rateOf = (id: string) => Number(both.tables.rows.transactions.find((row) => row.id === id)?.base_rate);
   function maxDay(text: string) {
-    return tables.rows.transactions
+    return both.tables.rows.transactions
       .filter((row) => row.description === text)
       .map((row) => String(row.posted_on))
       .sort()
@@ -168,9 +136,9 @@ it("saves, and refuses, what the database does, step by step", { timeout: 60_000
   ];
 
   for (const [name, saved, run] of steps) {
-    const result = await run(saves(demo));
-    expect(result, name).toEqual(await run(saves(real)));
+    const result = await run(saves(both.demo));
+    expect(result, name).toEqual(await run(saves(both.real)));
     expect(result.ok, `${name}: ${JSON.stringify(result)}`).toBe(saved);
-    await expectTheSame(name);
+    await both.expectTheSame(name);
   }
 });
