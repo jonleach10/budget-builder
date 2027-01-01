@@ -9,7 +9,7 @@ import { behind } from "@/lib/__fixtures__/importGraph";
  */
 
 /** Packages that run on a server, reach a database or send a report. */
-const NOT_IN_THE_DEMO = /^(next\/(headers|server|cache)|server-only|@supabase\/.*|@sentry\/.*)$/;
+const NOT_IN_THE_DEMO = /^(node:.*|next\/(headers|server|cache)|server-only|@supabase\/.*|@sentry\/.*)$/;
 
 const pages = readdirSync("demo/app", { recursive: true, encoding: "utf8" })
   .filter((file) => file.endsWith(".tsx"))
