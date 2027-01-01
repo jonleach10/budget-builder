@@ -64,6 +64,20 @@ describe("Money Saved", () => {
     expect(await moneySaved(move)).toBe("$250.00");
   });
 
+  it("says how far the savings account's rows go, until one is from the month's last day or later", async () => {
+    const interest = storedRow("interest", { ...onSavings, postedOn: "2026-10-31", minor: 312, type: "income" });
+
+    // The figure is the same either way.
+    expect(await overview(OCTOBER, [...move, brokerage])).toMatchObject({
+      moneySaved: "$1,250.00",
+      moneySavedNote: "Sandbox Savings has no rows after Oct 5.",
+    });
+    expect(await overview(OCTOBER, [...move, brokerage, interest])).toMatchObject({
+      moneySaved: "$1,253.12",
+      moneySavedNote: null,
+    });
+  });
+
   it("counts the savings side in the month the bank booked it there", async () => {
     const late = move.map((row) =>
       row.id === "move-in" ? { ...row, posted_on: "2026-11-01" } : row,

@@ -1,4 +1,5 @@
 import { netChangeByMonth } from "@/features/savings/netChange";
+import { newestRowsText } from "@/features/savings/newestRows";
 import {
   buildSavingsTrend,
   type NamedSavingsData,
@@ -61,6 +62,8 @@ export type ReadyOverview = {
   incomeHint: string | null;
   netSaved: string;
   moneySaved: string;
+  /** How far the savings accounts' rows go, while one of them has none from the month's end on. */
+  moneySavedNote: string | null;
   savings: SavingsTile;
   /** Null in the US and Germany views, which convert nothing. */
   sinceLastMonth: SinceLastMonth | null;
@@ -184,6 +187,7 @@ export function buildOverviewScreen(
     moneySaved: money(
       sumMinor([flows.saved, netChangeByMonth(data.savings, view)(month)]),
     ),
+    moneySavedNote: newestRowsText({ month, view }, current, data.savings),
     savings: buildSavingsTile({ month, view }, current, data.savings, data.rates),
     sinceLastMonth:
       view === "combined"

@@ -136,7 +136,8 @@ for (const width of WIDTHS) {
 
       // $1,003.12 more in the savings account, and $500.00 into brokerage.
       let trend = await openTrend(page, "us");
-      await expect(tileOf(page, "Money Saved")).toHaveText(
+      // What it says after that depends on the day, as OVR-05 checks.
+      await expect(tileOf(page, "Money Saved")).toContainText(
         "Money Saved$1,503.12Brokerage plus the change in savings accounts",
       );
       const usNote = trend.getByText(

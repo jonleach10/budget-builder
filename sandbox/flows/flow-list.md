@@ -359,13 +359,13 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Start**: `/`.
 - **Automated in**: `savingsBalance.spec.ts`.
 
-1. Read Savings Balance for the current month in the US view, then for last month.
+1. Read Savings Balance and Money Saved for the current month in the US view, then Savings Balance for last month.
 2. Click Previous month twice.
 3. Open last month in Combined.
 4. Open a month from before the savings account's first row, in the US view.
 5. Open last month in Germany, then click Enter a balance in Settings.
 
-**Result**: in step 1 the tile shows the newest balance the bank gave Sandbox Savings, then the one at last month's end, each with its own date, such as "As of Oct 27". The year is added when it isn't this year. In step 2 the figure and its date change with the month. The second month back has no rows, so it shows the balance from the month before it, with that date. In step 3 the tile shows the US balance and says "US only, as of Oct 27. Germany has no balance yet.", with the link Enter a balance in Settings. Steps 4 and 5 show "No balance yet" and the same link, which opens Settings. Nothing scrolls sideways.
+**Result**: in step 1 the tile shows the newest balance the bank gave Sandbox Savings, then the one at last month's end, each with its own date, such as "As of Oct 27". The year is added when it isn't this year. In step 2 the figure and its date change with the month. The second month back has no rows, so it shows the balance from the month before it, with that date. In step 3 the tile shows the US balance and says "US only, as of Oct 27. Germany has no balance yet.", with the link Enter a balance in Settings. Steps 4 and 5 show "No balance yet" and the same link, which opens Settings. Under Money Saved, a line names each savings account in the view with no row on or after the month's last day: in step 1 "Sandbox Savings has no rows after Oct 27.", with its newest row's date, and in step 3 also "Sandbox Commerzbank Savings has no rows yet." In step 2 the second month back has no such line, because the account has newer rows. Nothing scrolls sideways.
 
 ### OVR-06 A savings balance that was entered
 
