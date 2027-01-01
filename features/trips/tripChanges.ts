@@ -66,24 +66,26 @@ const isText = (value: unknown): value is string => typeof value === "string";
 
 export type CreateTripResult = { ok: true; tripId: string } | Failure;
 
-/** Another ID from this one, the same each time, so a try that's sent again finds its trip. */
-function secondId(id: string): string {
-  const hex = createHash("sha256").update(id).digest("hex");
+/** An ID worked out from a text, the same each time, so a try that's sent again finds its trip. */
+function idFrom(text: string): string {
+  const hex = createHash("sha256").update(text).digest("hex");
   return [hex.slice(0, 8), hex.slice(8, 12), `4${hex.slice(12, 15)}`, `8${hex.slice(15, 18)}`, hex.slice(18, 30)].join("-");
 }
 
 /**
- * The form gives the new trip its ID, and the same one when it sends it again after a
- * lost reply. So a trip with that ID is the one it made, and not another with its name.
- * Once that one has been renamed, the name is asked for again and goes to a second trip.
+ * The new trip's ID comes from its name and a key the tab keeps, the same one when it
+ * sends the name again after a lost reply or a reload. So a trip with that ID is the one
+ * the tab made, and not another with its name. Once that one has been renamed, the name
+ * is asked for again and goes to a second trip.
  */
 export async function createTrip(
   store: TripStore,
-  id: string,
+  tabKey: string,
   name: string,
 ): Promise<CreateTripResult> {
-  if (!isStoredId(id) || !isText(name)) return TRIP_NOT_SAVED;
-  const ids = [id, secondId(id)];
+  if (!isStoredId(tabKey) || !isText(name)) return TRIP_NOT_SAVED;
+  const id = idFrom(`${tabKey} ${nameKey(name)}`);
+  const ids = [id, idFrom(id)];
   const madeAmong = (trips: readonly TripRecord[]) =>
     trips.find((trip) => ids.includes(trip.id) && nameKey(trip.name) === nameKey(name));
 
