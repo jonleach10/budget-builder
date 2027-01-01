@@ -448,7 +448,7 @@ test("ERR-15 a crash while the app starts is reported, though Sentry's code come
   });
   await crashInTheBrowser(page, "Transactions", PLANTED_TEXT);
 
-  const [event, ...others] = await reportsAfter(async () => {
+  const { event } = await onlyReportAfter(page, async () => {
     // Not until the network is quiet, because the held script keeps it busy.
     await page.goto("/transactions", { waitUntil: "load" });
     await expect(page.getByRole("heading", { level: 1, name: "Something Went Wrong" })).toBeVisible();
@@ -458,7 +458,6 @@ test("ERR-15 a crash while the app starts is reported, though Sentry's code come
     arrival.resolve();
   });
 
-  expect(others).toEqual([]);
   expect(event).toMatchObject({
     platform: "javascript",
     transaction: "/transactions",
@@ -477,7 +476,7 @@ test("ERR-15 a crash is reported though Sentry's code was lost on the way at fir
   await openBudget(page);
   await expect.poll(() => asked).toBeGreaterThan(0);
 
-  const [event, ...others] = await reportsAfter(async () => {
+  const { event } = await onlyReportAfter(page, async () => {
     await crashInAClick(page);
     await page.waitForTimeout(1_000);
     expect(await collected()).toEqual([]);
@@ -486,7 +485,6 @@ test("ERR-15 a crash is reported though Sentry's code was lost on the way at fir
     await expect.poll(async () => (await collected()).length, { timeout: 45_000 }).toBeGreaterThan(0);
   });
 
-  expect(others).toEqual([]);
   expect(event).toMatchObject({
     platform: "javascript",
     transaction: "/budget",

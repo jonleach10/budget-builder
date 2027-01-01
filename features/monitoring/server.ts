@@ -34,7 +34,9 @@ export function startServerReports(
   if (!key) return;
 
   init({
-    ...reportOptions(key, makeTransport, (event) => routeOfPage(event.contexts?.nextjs?.router_path)),
+    ...reportOptions(key, makeTransport, (event) => ({
+      transaction: routeOfPage(event.contexts?.nextjs?.router_path),
+    })),
     integrations: [
       onUncaughtExceptionIntegration(),
       // Next already logs these, and the SDK's log would repeat it.
