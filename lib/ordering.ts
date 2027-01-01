@@ -16,6 +16,11 @@ export function inPositionOrder<Row extends Positioned>(
   );
 }
 
+/** For accounts, which have no position of their own. Two can share a name, and IDs settle that. */
+export function byName(a: { id: string; name: string }, b: { id: string; name: string }): number {
+  return a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+}
+
 export function nextPosition(rows: readonly Positioned[]): number {
   return rows.reduce((next, row) => Math.max(next, row.position + 1), 0);
 }

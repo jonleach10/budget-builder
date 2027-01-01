@@ -1,12 +1,8 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./test.ts";
-import {
-  chaseBankFile,
-  chaseCardFile,
-  type BankRow,
-  type SandboxFile,
-} from "../generate.ts";
+import { chaseBankFile, chaseCardFile, type BankRow } from "../../features/demo/statements.ts";
+import type { SandboxFile } from "../generate.ts";
 import { DESKTOP, expectNoSidewaysScroll, PHONE } from "./widths.ts";
 
 /**

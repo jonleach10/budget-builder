@@ -6,7 +6,8 @@ import { recordingClient } from "@/lib/__fixtures__/recordingClient";
 import { REFUSED, replyingClient } from "@/lib/__fixtures__/replyingClient";
 import type { RuleStore } from "./ruleChanges";
 import type { RuleRow } from "./rules";
-import { loadRulesScreen, ruleStore } from "./ruleStore";
+import { loadRulesScreen } from "./loadRulesScreen";
+import { ruleStore } from "./ruleStore";
 
 type Reply = { data?: unknown; error?: { code: string } | null };
 

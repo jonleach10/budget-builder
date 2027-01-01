@@ -64,6 +64,20 @@ describe("Money Saved", () => {
     expect(await moneySaved(move)).toBe("$250.00");
   });
 
+  it("says how far the savings account's rows go, until one is from the month's last day or later", async () => {
+    const interest = storedRow("interest", { ...onSavings, postedOn: "2026-10-31", minor: 312, type: "income" });
+
+    // The figure is the same either way.
+    expect(await overview(OCTOBER, [...move, brokerage])).toMatchObject({
+      moneySaved: "$1,250.00",
+      moneySavedNote: "Sandbox Savings has no rows after Oct 5.",
+    });
+    expect(await overview(OCTOBER, [...move, brokerage, interest])).toMatchObject({
+      moneySaved: "$1,253.12",
+      moneySavedNote: null,
+    });
+  });
+
   it("counts the savings side in the month the bank booked it there", async () => {
     const late = move.map((row) =>
       row.id === "move-in" ? { ...row, posted_on: "2026-11-01" } : row,
@@ -197,16 +211,19 @@ describe("the savings chart beside Money Saved", () => {
   /** "+$1,250.00" as minor units. */
   const minorOf = (text: string) => Number(text.replace(/[^\d-]/g, ""));
 
-  // No row here has a balance from the bank, so the chart shows change.
-  it.each(["us", "germany"] as const)(
+  // No row here has a balance from the bank, so the chart shows change, from the first row on.
+  it.each([
+    ["us", "June 1, 2026"],
+    ["germany", "September 1, 2026"],
+  ] as const)(
     "adds in each month what the tile says for it, in %s",
-    async (view) => {
+    async (view, start) => {
       const { savingsTrend } = await overview(NOVEMBER, rows, { view });
       const totals = savingsTrend!.layout.columns.map(({ readouts }) =>
         readouts.reduce((sum, { value }) => sum + minorOf(value), 0),
       );
 
-      expect(savingsTrend!.note).toContain("Savings shows the change since December 1, 2025");
+      expect(savingsTrend!.note).toContain(`Savings shows the change since ${start}`);
       for (const [index, month] of lastMonths(NOVEMBER, 12).entries()) {
         const tile = (await overview(month, rows, { view })).moneySaved;
         expect(totals[index] - (totals[index - 1] ?? 0), month).toBe(minorOf(tile));

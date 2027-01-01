@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { asAddressed, choose, chooseOnClick, heldChoice, type HeldChoice } from "./urlChoice";
+import { asAddressed, choose, chooseOnClick, heldChoice, onThisPage, type HeldChoice } from "./urlChoice";
 
 type View = "us" | "germany" | "combined";
 
@@ -114,5 +114,16 @@ describe("chooseOnClick", () => {
     expect(chooseOnClick(event, pick)).toBe(false);
     expect(event.preventDefault).not.toHaveBeenCalled();
     expect(pick).not.toHaveBeenCalled();
+  });
+});
+
+describe("the address of the open page", () => {
+  it.each([
+    ["the app's own path", "/budget?month=2026-12&view=germany", "/budget", "/budget?month=2026-12&view=germany"],
+    ["a page in a folder of its site", "/budget?view=germany", "/demos/budget-builder/budget", "/demos/budget-builder/budget?view=germany"],
+    ["the first page in a folder", "/?view=us", "/demos/budget-builder", "/demos/budget-builder?view=us"],
+    ["a choice that the address leaves out", "/review", "/demos/budget-builder/review", "/demos/budget-builder/review"],
+  ])("keeps %s", (_what, href, pathname, address) => {
+    expect(onThisPage(href, pathname)).toBe(address);
   });
 });

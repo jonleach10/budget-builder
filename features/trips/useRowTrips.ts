@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { readForForm } from "@/lib/readForForm";
+import { useFormReader } from "@/hooks/use-form-reader";
 import type { RowTrips, RowTripsRead } from "./rowTrip";
 
 /**
@@ -9,6 +9,7 @@ import type { RowTrips, RowTripsRead } from "./rowTrip";
  */
 export function useRowTrips(rowId: string, isSplit: boolean): RowTripsRead {
   const [read, setRead] = useState<RowTripsRead>("loading");
+  const readForForm = useFormReader();
 
   useEffect(() => {
     if (isSplit) return;
@@ -20,7 +21,7 @@ export function useRowTrips(rowId: string, isSplit: boolean): RowTripsRead {
     });
 
     return () => form.abort();
-  }, [rowId, isSplit]);
+  }, [rowId, isSplit, readForForm]);
 
   return read;
 }

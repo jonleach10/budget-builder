@@ -8,7 +8,7 @@ import {
   moveRuleAction,
 } from "@/features/rules/actions";
 import { RulesScreen } from "@/features/rules/RulesScreen";
-import { loadRulesScreen } from "@/features/rules/ruleStore";
+import { loadRulesScreen } from "@/features/rules/loadRulesScreen";
 import { currentCountries } from "@/features/settings/currentCountries";
 
 export const metadata: Metadata = { title: "Rules" };

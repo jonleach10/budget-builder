@@ -62,6 +62,26 @@ export async function loseNextReply(page: Page): Promise<{ lost: Promise<unknown
 }
 
 /**
+ * Lets the next save reach the server and be stored, and never gives the page its
+ * reply. The promise it gives resolves once it's stored, and later saves go straight
+ * through.
+ */
+export async function storeWithNoReply(page: Page): Promise<{ stored: Promise<void> }> {
+  let held = false;
+  let done = () => {};
+  const stored = new Promise<void>((resolve) => {
+    done = resolve;
+  });
+  await page.route("**/*", async (route) => {
+    if (held || !isSave(route.request())) return route.fallback();
+    held = true;
+    await route.fetch();
+    done();
+  });
+  return { stored };
+}
+
+/**
  * Waits for a reply's effects where the right result is that nothing changes,
  * so the page has nothing to wait for.
  */

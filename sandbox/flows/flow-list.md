@@ -43,8 +43,8 @@ Months in the sandbox: for the fake owner, the seed fills the 5 months up to the
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-09, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
 | `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09 to TRP-11 |
-| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-12, EMPTY-01, CTY-06, RMB-02, SPL-01 |
-| `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10, TRP-12 |
+| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-13, EMPTY-01, CTY-06, RMB-02, SPL-01 |
+| `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10, TRP-12, TRP-13 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
 | `/recurring` | Recurring | NAV-01, NAV-03, REC-01 to REC-07, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05, TRP-09 to TRP-11, REC-06 |
@@ -359,13 +359,13 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Start**: `/`.
 - **Automated in**: `savingsBalance.spec.ts`.
 
-1. Read Savings Balance for the current month in the US view, then for last month.
+1. Read Savings Balance and Money Saved for the current month in the US view, then Savings Balance for last month.
 2. Click Previous month twice.
 3. Open last month in Combined.
 4. Open a month from before the savings account's first row, in the US view.
 5. Open last month in Germany, then click Enter a balance in Settings.
 
-**Result**: in step 1 the tile shows the newest balance the bank gave Sandbox Savings, then the one at last month's end, each with its own date, such as "As of Oct 27". The year is added when it isn't this year. In step 2 the figure and its date change with the month. The second month back has no rows, so it shows the balance from the month before it, with that date. In step 3 the tile shows the US balance and says "US only, as of Oct 27. Germany has no balance yet.", with the link Enter a balance in Settings. Steps 4 and 5 show "No balance yet" and the same link, which opens Settings. Nothing scrolls sideways.
+**Result**: in step 1 the tile shows the newest balance the bank gave Sandbox Savings, then the one at last month's end, each with its own date, such as "As of Oct 27". The year is added when it isn't this year. In step 2 the figure and its date change with the month. The second month back has no rows, so it shows the balance from the month before it, with that date. In step 3 the tile shows the US balance and says "US only, as of Oct 27. Germany has no balance yet.", with the link Enter a balance in Settings. Steps 4 and 5 show "No balance yet" and the same link, which opens Settings. Under Money Saved, a line names each savings account in the view with no row on or after the month's last day: in step 1 "Sandbox Savings has no rows after Oct 27.", with its newest row's date, and in step 3 also "Sandbox Commerzbank Savings has no rows yet." In step 2 the second month back has no such line, because the account has newer rows. Nothing scrolls sideways.
 
 ### OVR-06 A savings balance that was entered
 
@@ -394,13 +394,13 @@ A lost connection still says "The server can't be reached. Check your connection
 3. Open last month in Germany.
 4. Open last month in Combined.
 
-**Result**: in step 1 Money Saved is $1,503.12: $500.00 into brokerage and the $1,003.12 the savings account gained. The $250.00 of that from Checking counts once. The note says that Savings shows month-end balances, with their first month and why when they start partway through the 12, and their last day when the current month has none, and that Brokerage shows money moved in, with the day the 12 months start, and not market value. The tooltip has $8,009.36 for Savings and +$500.00 for Brokerage, whose line is dashed. Step 2 shows one table with Income, Spending, Savings and Brokerage, and the same note. On a phone it's a card for each month, with all four figures in view. In step 3 Money Saved is €100.00, and there's no Brokerage line. Savings shows the change since the 12 months started, with a plus sign, and the note says it's because Sandbox Commerzbank Savings has no balance yet. In step 4 Money Saved is $1,611.12, with the €100.00 as $108.00, and the note says Savings shows the change because Germany has no balance yet. The page never scrolls sideways.
+**Result**: in step 1 Money Saved is $1,503.12: $500.00 into brokerage and the $1,003.12 the savings account gained. The $250.00 of that from Checking counts once. The note says that Savings shows month-end balances, with their first month and why when they start partway through the 12, and their last day when the current month has none, and that Brokerage shows money moved in, with the day the 12 months start, and not market value. The tooltip has $8,009.36 for Savings and +$500.00 for Brokerage, whose line is dashed. Step 2 shows one table with Income, Spending, Savings and Brokerage, and the same note. On a phone it's a card for each month, with all four figures in view. In step 3 Money Saved is €100.00, and there's no Brokerage line. Savings shows the change since the 1st of last month, the month of the account's first row, with a plus sign, and the note says it's because Sandbox Commerzbank Savings has no balance yet. The months before it say "No rows yet" in place of a figure, and have no dot. In step 4 Money Saved is $1,611.12, with the €100.00 as $108.00, and the note says Savings shows the change, from which month, and that it's because Germany has no balance yet. The page never scrolls sideways.
 
 ### OVR-08 What changed since last month
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
-- **Changes**: rows and exchange rates in four months long before the seed's, put straight into the database and taken out again. The first month has $2,145.50 on Sandbox Card, €1,180.00 on Sandbox Girokonto at 1.11, and a €50.00 row that needs review. The second has $2,013.20, and €1,245.00 at 1.052. The third has $2,100.00 and the fourth $2,025.35, with no euros.
+- **Changes**: rows and exchange rates in five months long before the seed's, put straight into the database and taken out again. The first month has $2,145.50 on Sandbox Card, €1,180.00 on Sandbox Girokonto at 1.11, and a €50.00 row that needs review. The second has $2,013.20, and €1,245.00 at 1.052. The third has $2,100.00 and the fourth $2,025.35, with no euros. The fifth has €900.00 at 1.08, with no dollars.
 - **Start**: `/`, in Combined, for the second month.
 - **Automated in**: `sinceLastMonth.spec.ts`.
 
@@ -408,9 +408,10 @@ A lost connection still says "The server can't be reached. Check your connection
 2. Click Germany, then US, then Combined.
 3. Click Next month, and read it again.
 4. Click Next month once more.
-5. Open the first month in Combined.
+5. Click Next month a last time.
+6. Open the first month in Combined.
 
-**Result**: step 1 shows -$132.36, and says Spent is lower than in the first month, when it was $3,455.30. Three lines add up to it: US spending -$132.30, Germany spending +$72.15 at the first month's average rate, and Currency effect -$72.21, with both months' average rates, $1.0520 and $1.1100. A sentence says that the euro cost fewer dollars and lowered Spent, and a last line that 1 row in the first month needs review and isn't counted. In step 2 the Germany and US views have no such card, and Combined has it again. Step 3 shows -$1,222.94, and Currency effect is a muted $0.00, because no euro spending is counted in the third month. Step 4 shows -$74.65 with no lines, and says all of it is US spending. Step 5 shows no figure, and says no spending is counted in the month before, so there's nothing to compare. Nothing scrolls sideways.
+**Result**: step 1 shows -$132.36, and says Spent is lower than in the first month, when it was $3,455.30. Three lines add up to it: US spending -$132.30, Germany spending +$72.15 at the first month's average rate, and Currency effect -$72.21, with both months' average rates, $1.0520 and $1.1100. A sentence says that the euro cost fewer dollars and lowered Spent, and a last line that 1 row in the first month needs review and isn't counted. In step 2 the Germany and US views have no such card, and Combined has it again. Step 3 shows -$1,222.94, and Currency effect is a muted $0.00, because no Germany spending is counted in the third month, as its line says. Step 4 shows -$74.65 with no lines, and says all of it is US spending. Step 5 shows -$1,053.35. The Currency effect line says that no Germany spending is counted in the fourth month, and a line under the three says that no US spending is counted in the fifth. Step 6 shows no figure, and says no spending is counted in the month before, so there's nothing to compare. Nothing scrolls sideways.
 
 ### OVR-09 The month in progress, since last month
 
@@ -2864,6 +2865,21 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 
 **Result**: step 1 says "A trip with this name already exists." In step 2 the dialog says the server can't be reached. In step 3 Taken Trip is refused again, and the other name opens the trip made in step 2, which is stored once. Step 4 says again that the name exists.
 
+### TRP-13 A new trip with no answer, after a reload
+
+- **Session**: Fake owner, with a trip called Taken Trip.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `lostReplies.spec.ts`, at desktop width.
+
+1. Click New Trip, type another name and click Create Trip. Let the trip be stored, and hold its reply back for 30 seconds.
+2. Click Reload.
+3. Click New Trip, type Taken Trip and click Create Trip.
+4. Type the name from step 1 and click Create Trip.
+
+**Result**: in step 1 the dialog says the server hasn't answered, so the change may still be saved, and has Reload. Step 2 lists the trip. Step 3 says "A trip with this name already exists." Step 4 opens the trip made in step 1, which is stored once.
+
 ## Recurring
 
 What the page says of a charge depends on the day, so these flows put rows of their own straight into the sandbox's database, dated back from today, and take them out again. Each also has one payment on Sandbox Card from yesterday, so that account's rows reach that far. The seed's own charges are on the page too. Which ones changes with the day of the month, because a monthly charge needs three in a row.
@@ -2996,7 +3012,7 @@ What the page says of a charge depends on the day, so these flows put rows of th
 
 ## Before public launch
 
-These screens aren't built yet. Each ticket below writes or corrects its flows when it's built. Until then, these describe what its spec asks for.
+The demo's Overview (DEMO-05), Budget and Transactions (DEMO-02), Import and Review Inbox (DEMO-03) are built, as a folder of files that the portfolio site serves. The other screens here aren't yet, and the addresses in the table are from before the demo moved there. Each ticket below writes or corrects its flows when it's built. Until then, these describe what its spec asks for.
 
 When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-01, AUTH-03, AUTH-05, AUTH-08, NAV-01 and the route table change with it.
 
@@ -3004,10 +3020,12 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 | --- | --- | --- |
 | `/` (logged out) | Public intro | PUB-01, PUB-03 |
 | `/overview` | Overview | PUB-02 |
+| The demo's `/` | Demo Overview | DEMO-05 |
+| The demo's `/budget`, `/transactions` | Demo Budget and Transactions | DEMO-02 |
 | `/demo`, `/demo/login`, `/demo/login/mfa` | Demo log in and code | DEMO-01, DEMO-04 |
 | `/demo/overview` | Demo Overview | DEMO-01, PUB-03 |
-| `/demo/budget`, `/demo/transactions`, `/demo/rules`, `/demo/settings` | Demo screens | DEMO-02 |
-| `/demo/review`, `/demo/import` | Demo review and import | DEMO-03 |
+| `/demo/rules`, `/demo/settings` | Demo Rules and Settings | DEMO-02, second half |
+| The demo's `/review`, `/import` | Demo Review Inbox and Import | DEMO-03 |
 
 ### PUB-01 The public intro
 
@@ -3033,6 +3051,22 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 
 **Result**: step 1 opens the Overview at `/overview`. Step 2 lands on `/overview`. The sidebar's Overview item opens `/overview`.
 
+### DEMO-05 Open the demo
+
+- **Session**: None.
+- **Release**: Before public launch (#82).
+- **Changes**: Nothing stored. The demo keeps its data in the page only.
+- **Start**: the demo's folder on the portfolio site (#79).
+- **Automated in**: `demo.spec.ts`, which builds the demo first.
+
+1. Look at the Overview.
+2. Click Germany, then Combined.
+3. Go to the month before.
+4. Go to Transactions, then click Back three times.
+5. Open the demo with `?embed` in its address, as the portfolio's page does. Click inside it, then reload the frame.
+
+**Result**: the US view opens first, on the month before the visitor's, also on the first and the last day of a month. So the month is over, and no row or balance has a date still to come. A bar says it's sample data, that the household is in the US and Germany, and that reloading the page resets it. Its button opens the code. Step 2 shows euros, then both in dollars with Since Last Month. Step 3 keeps the view. Step 4 goes back to the month, the view and the US view, one at a time. In step 5 the button is Open Full Screen instead, and stays that after a click and after the reload. If a screen crashes, a notice in its place asks for a reload, and the other screens still open. The demo asks no other site for anything, and sets no cookie and no storage. Its folder has a `licenses.txt` for the packages and fonts in it.
+
 ### DEMO-01 Demo log in and code
 
 - **Session**: None.
@@ -3050,28 +3084,38 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 
 - **Session**: None.
 - **Release**: Before public launch (#83).
-- **Changes**: Nothing stored.
-- **Start**: the demo Overview, after DEMO-01.
+- **Changes**: Nothing stored. The demo keeps its data in the page only.
+- **Start**: the demo's Overview.
+- **Automated in**: `demo.spec.ts`, for Budget and Transactions. Rules and Settings come with the second half of #83.
 
-1. On Budget, change an amount and save it.
-2. On Transactions, edit a row. On Rules, add a rule. On Settings, add a category.
-3. Move between demo screens.
+1. On Budget, change an amount and click Save Budget.
+2. On Transactions, edit a row that needs review: give it a category and a label.
+3. Go to Overview, then back to Transactions.
 4. Reload.
+5. On Transactions, split a row into two parts, then take the split away.
+6. Edit a row with money in: select Reimbursement, choose a payment and save. Then select a row and add it to the trip Lake Weekend.
+7. Select Income in the Type filter.
+8. On Rules, add a rule. On Settings, add a category.
 
-**Result**: each change shows as it would in the app, and stays while moving between screens. Settings has no Data section. The reload starts the demo over, without the changes.
+**Result**: each change shows as it would in the app, and stays while moving between screens. In step 3 the Overview's budget has changed, and one row fewer needs review. Step 4 starts the demo over, without the changes. In step 5 the row shows its two parts, then needs review again. In step 6 the payment says what was paid back. In step 7 the address stays in the demo's folder, as it does after a click on Germany or Combined. Settings has no Data section. Budget and Transactions also open by their own addresses, and fit a phone. In a month outside the sample data, Transactions says which months there are and links to the newest one.
 
 ### DEMO-03 Sample import and review in the demo
 
 - **Session**: None.
 - **Release**: Before public launch (#84).
-- **Changes**: Nothing stored.
-- **Start**: the demo Import, desktop width.
+- **Changes**: Nothing stored. The demo keeps its data in the page only.
+- **Start**: the demo's Overview, desktop width.
+- **Automated in**: `demo.spec.ts`.
 
-1. Run the sample import.
-2. Run it again.
-3. Open the demo Review Inbox and accept a group.
+1. Go to Import and click Import.
+2. Click Import Again, then Import.
+3. Go to Overview and click the line about rows that need review.
+4. In the group HARBOR LANE BISTRO, which is open, select Dining and click Accept 5 Rows. Go to Overview, then to Budget, and open Dining.
+5. Reload, go to Review Inbox and click Possible Transfers. Reload again, then click Merchants.
+6. In the group HARBOR LANE BISTRO, select Personal and click Accept. Click Add Rule..., then Save Rule. Then click Undo.
+7. Reload. In Possible Transfers click Mark as Transfer, in Possible Duplicates click Dismiss, and in Reimbursements click Choose Payment.
 
-**Result**: step 1 reports new and skipped rows. Step 2 reports them all as skipped. There's no way to pick a file of one's own. In step 3, the group's rows move into category totals on the demo Budget. On a touch phone, Import shows the laptop-only notice, as IMP-05 does.
+**Result**: Import lists the household's four statements, and there's no way to add a file of one's own. Step 1 reports the newest days as new and the rest as skipped. Step 2 reports no new row. Step 3 opens the Review Inbox. In step 4 the group leaves the inbox, and its five rows are in Spent and under Dining. In step 5 the second reload opens Possible Transfers again, and the address stays in the demo's folder. In step 6 the inbox offers a rule for the shop, says that it applies to future imports, and deletes it again with Undo. From the start each tab has something in it, all from the month before the newest: a card row with only a removed number in No Merchant, a move to savings, a coffee charged twice, and money back from a friend. In step 7 the first two leave their lists, and the third opens the payments to choose from. If a change fails on an unexpected fault, the demo says that it stopped working, and never that a server can't be reached. A failed import has its own message, as in the app. Both screens also open by their own addresses, and fit a phone. On a touch phone, Import says to open the demo on a laptop to import the sample statements.
 
 ### DEMO-04 Demo log out
 

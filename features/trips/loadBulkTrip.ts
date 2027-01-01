@@ -7,7 +7,7 @@ import { shownAccounts } from "@/features/settings/shownCountries";
 import type { RowQuery } from "@/lib/readAllRows";
 import { readByIds } from "@/lib/readByIds";
 import { ROW_LIMIT, type RowsForTrip } from "./bulkTrip";
-import { FIGURE_COLUMNS, withoutText, type FigureRow } from "./loadTrips";
+import { FIGURE_COLUMNS, withoutText, type FigureRow } from "./tripRowColumns";
 import { toRowTrip, tripChoices } from "./rowTrip";
 import { tripLedger, type StoredTripRow, type TripContext } from "./tripLedger";
 import { readTripCategories, readTrips } from "./tripStore";
