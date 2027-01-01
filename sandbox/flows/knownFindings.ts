@@ -23,9 +23,11 @@ export const KNOWN_ON_SCREENS: Readonly<
 export const KNOWN_UNDECIDED: Readonly<Partial<Record<ScreenName, readonly string[]>>> = {
   // The percentages on the donut. donutLayout.ts has their contrast, slice by slice: 4.9 to 1 or more.
   Accounts: ["imgNode"],
-  // The grid behind an empty screen is a tint of 6%, and the text on it is the app's brightest two.
+  // All four are EmptyPanel. The grid behind it is a tint of 6%, and the text on it is the app's brightest two.
   Trips: ["bgGradient"],
   Recurring: ["bgGradient"],
+  "Page Not Found": ["bgGradient"],
+  "Test Error": ["bgGradient"],
 };
 
 /** Colors too faint on the glass. A color changes on every screen at once, so the owner decides. */
