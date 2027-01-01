@@ -114,6 +114,7 @@ test("Change All gives every row in the group one label, and Transactions shows 
   await merchants(page).getByRole("button", { name: /^Change Muster Drogerie from/ }).first().click();
   const editRow = page.getByRole("dialog");
   await editRow.getByLabel("Label", { exact: true }).fill("Old name");
+  await expect(editRow.getByLabel("Label", { exact: true }), "the field took what was typed").toHaveValue("Old name");
   await editRow.getByRole("button", { name: "Save Row" }).click();
   await expect(editRow).toBeHidden();
   await expect(page.getByRole("main").getByRole("status")).toHaveText(/^The row from .+ was saved\.$/);
