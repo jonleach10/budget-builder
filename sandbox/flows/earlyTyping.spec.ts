@@ -1,12 +1,14 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "./test.ts";
-import { SECOND_USER } from "../users.ts";
+import { openLogIn } from "../signIn.ts";
+import { secondsLeft, totpCode } from "../totp.ts";
+import { readTotpSecret, SECOND_USER } from "../users.ts";
 import { shotName, WIDTHS } from "./widths.ts";
 
 /**
- * AUTH-11 and BUD-10: text typed while a page's code is still on its way. Other
- * flows wait for the page to go quiet before they type, which hides this.
+ * AUTH-11, AUTH-12 and BUD-10: text typed while a page's code is still on its way.
+ * Other flows wait for the page to go quiet before they type, which hides this.
  */
 
 /** Only on request, for a PR's Proof. */
@@ -114,6 +116,40 @@ for (const width of WIDTHS) {
 
         expect(new URL(page.url()).pathname).toBe("/login");
         expect(new URL(page.url()).search.replace("?", "")).toBe("");
+      });
+
+      test("AUTH-12 a sign-in code typed before Enter Code's code loads stays, and works", async ({
+        page,
+      }) => {
+        test.setTimeout(90_000);
+        const logged: string[] = [];
+        page.on("console", (message) => logged.push(message.text()));
+        page.on("pageerror", (error) => logged.push(error.message));
+        await openLogIn(page);
+        await page.getByLabel("Email").fill(SECOND_USER.email);
+        await page.getByLabel("Password").fill(SECOND_USER.password);
+        await page.getByRole("button", { name: "Log In" }).click();
+        await page.waitForURL("**/login/mfa");
+
+        const loadTheCode = await openWithoutItsCode(page, "/login/mfa");
+        const field = page.getByLabel("Code");
+        // Without its code, the form is sent as an address, as on Log In.
+        await field.fill("123456");
+        await field.press("Enter");
+        await page.waitForTimeout(1_000);
+        expect(new URL(page.url()).pathname).toBe("/login/mfa");
+        expect(new URL(page.url()).search.replace("?", "")).toBe("");
+
+        // A code works once, and another flow can have used this one.
+        await page.waitForTimeout(secondsLeft(Date.now() / 1000) * 1_000 + 500);
+        const code = totpCode(readTotpSecret(SECOND_USER), Date.now() / 1000);
+        await field.fill(code);
+        await loadTheCode();
+        await expect(field).toHaveValue(code);
+        await picture(page, shotName("auth-12-kept", width));
+        await page.getByRole("button", { name: "Verify Code" }).click();
+        await page.waitForURL(({ pathname }) => pathname === "/", { timeout: 15_000 });
+        expect(logged.join("\n")).not.toContain(code);
       });
     });
   });
