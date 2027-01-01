@@ -100,9 +100,9 @@ export async function typeAgainAndAgain(browser: Browser, name: string, open: Op
     }
   } finally {
     stop(busy);
+    console.log(`TYPED in ${name}: rounds ${JSON.stringify(rounds)}, lost ${JSON.stringify(lost)}`);
   }
 
-  console.log(`TYPED in ${name}: rounds ${JSON.stringify(rounds)}, lost ${JSON.stringify(lost)}`);
   expect(lost, `text lost in ${name}`).toEqual({});
 }
 
@@ -111,11 +111,12 @@ export async function openEditRowInReview(page: Page): Promise<readonly Typed[]>
   await page.goto("/review");
   await expect(page.getByRole("heading", { name: "Review Inbox" })).toBeVisible();
   const merchants = page.getByRole("region", { name: "Merchants" });
-  // A click before React attaches does nothing, and would end the whole experiment.
+  // A click before React attaches does nothing. Open already, the group is left alone: a slow machine shows it late.
+  const group = (expanded: boolean) => merchants.getByRole("button", { name: new RegExp(`^${SHOP}`), expanded });
   await expect(async () => {
-    await merchants.getByRole("button", { name: new RegExp(`^${SHOP}`), expanded: false }).click({ timeout: 2_000 });
-    await expect(merchants.getByRole("button", { name: new RegExp(`^${SHOP}`), expanded: true })).toBeVisible({ timeout: 2_000 });
-  }).toPass();
+    if (await group(false).isVisible()) await group(false).click({ timeout: 2_000 });
+    await expect(group(true)).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await merchants.getByRole("button", { name: new RegExp(`^Change ${SHOP}`) }).first().click();
   return [{ field: page.getByRole("dialog").getByLabel("Label", { exact: true }), text: "Old name" }];
 }
