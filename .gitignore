@@ -58,6 +58,9 @@ sandbox/.weird
 sandbox/.results
 sandbox/.shots
 
+# launch check probes: each agent deletes its own, and sandbox:guard finds any that are left
+launch-probe-*
+
 # benchmark: the owner's session, raw samples before they're assembled, server
 # and proxy logs, test output and screenshots. Results stay local: a run writes
 # thousands of lines of raw samples. Only the quiet session's summary and its

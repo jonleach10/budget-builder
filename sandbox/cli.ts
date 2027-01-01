@@ -3,7 +3,14 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { copySignInCode } from "./code.ts";
 import { flowArgs, playwrightTestArgs } from "./flowArgs.ts";
-import { assertLoopbackPorts, assertNoEnvLocal } from "./guard.ts";
+import {
+  APP_URL,
+  assertLoopbackPorts,
+  assertNoEnvLocal,
+  assertOnlyKnownProbes,
+  assertSandboxApp,
+  PROBE_SEARCH,
+} from "./guard.ts";
 import {
   assertCanServe,
   assertServerMode,
@@ -507,6 +514,41 @@ function code(name: string | undefined): void {
 }
 
 /**
+ * The launch check's gate. It starts nothing, and prints one line only when
+ * every check passes. It sees the port at this moment only: a server from
+ * another worktree can take it later, so each agent starts its own server with
+ * sandbox:prod, which refuses a busy port before and after its build.
+ *
+ * sandbox:guard [-- [<address>] [--left <probe> ...]]
+ *
+ * --left is for the run's own agents: the probes an agent before them reported
+ * as left behind, because deleting them was refused.
+ */
+function guard(...args: (string | undefined)[]): void {
+  const given = args.filter((arg): arg is string => Boolean(arg));
+  const at = given.includes("--left") ? given.indexOf("--left") : given.length;
+  const addresses = given.slice(0, at);
+  for (const address of addresses.length > 0 ? addresses : [APP_URL]) assertSandboxApp(address);
+  checkPorts();
+  status(); // Refuses anything but the local Supabase.
+  if (portInUse()) {
+    throw new Error(
+      `Refused: port ${PORT} is in use. Stop the server on it with Control-C in its terminal first.`,
+    );
+  }
+  // New files count too, because the build would take them in.
+  if (outputOf("git", ["status", "--porcelain"]).trim() !== "") {
+    throw new Error(
+      "Refused: this checkout has changes or new files that aren't committed, so a report couldn't say what it attacked.",
+    );
+  }
+  assertOnlyKnownProbes(outputOf("git", PROBE_SEARCH).split("\n").filter(Boolean), given.slice(at + 1));
+  const commit = outputOf("git", ["rev-parse", "HEAD"]).trim();
+  const checkout = outputOf("git", ["rev-parse", "--show-toplevel"]).trim();
+  console.log(JSON.stringify({ result: "passed", app: APP_URL, commit, checkout }));
+}
+
+/**
  * Checks the owner's restore script against the local API, starting from the
  * seeded rows. It empties the local database, so the next flows run puts them back.
  */
@@ -535,6 +577,7 @@ const COMMANDS: Record<string, (...args: (string | undefined)[]) => void> = {
   prod,
   shot,
   code,
+  guard,
   weird,
   restore,
   // Flows save edits, so each run starts from the seeded rows: put back from

@@ -65,6 +65,8 @@ const eslintConfig = defineConfig([
     "build/**",
     // Agent worktrees are whole checkouts, each with its own lint run.
     ".claude/worktrees/**",
+    // Workflow scripts run inside Claude Code, with a top-level return.
+    ".claude/workflows/**",
   ]),
 ]);
 
