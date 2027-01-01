@@ -354,7 +354,7 @@ _Avoid_: exchange rate, first-of-month rate
 _In code_: `averageRate`, from `bank` on `MonthSpent`.
 
 **Since Last Month**:
-Overview's card that says how much Combined's Spent changed from the month before, and splits that into US spending, Germany spending at last month's average rate, and the currency effect. The parts add up to the change, to the cent. It compares whole months, so while a month isn't over it says "so far". It never changes because rates move, but it does when a row in either month is reviewed, edited, hidden or imported late. A month where no spending counts gives no figure, because it mostly isn't imported yet.
+Overview's card that says how much Combined's Spent changed from the month before, and splits that into US spending, Germany spending at last month's average rate, and the currency effect. The parts add up to the change, to the cent. It compares whole months, so while a month isn't over it says "so far". It never changes because rates move, but it does when a row in either month is reviewed, edited, hidden or imported late. A month where no spending counts gives no figure, because it mostly isn't imported yet. When only one country has none in one of the months, the figures stand and the card says which country and month.
 _Avoid_: Change, which is a percentage on the Account page
 _In code_: `buildSinceLastMonth` and `SinceLastMonth`. `monthSpent` gives each month's side of it.
 

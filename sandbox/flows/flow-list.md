@@ -400,7 +400,7 @@ A lost connection still says "The server can't be reached. Check your connection
 
 - **Session**: Fake owner.
 - **Release**: Go-live.
-- **Changes**: rows and exchange rates in four months long before the seed's, put straight into the database and taken out again. The first month has $2,145.50 on Sandbox Card, €1,180.00 on Sandbox Girokonto at 1.11, and a €50.00 row that needs review. The second has $2,013.20, and €1,245.00 at 1.052. The third has $2,100.00 and the fourth $2,025.35, with no euros.
+- **Changes**: rows and exchange rates in five months long before the seed's, put straight into the database and taken out again. The first month has $2,145.50 on Sandbox Card, €1,180.00 on Sandbox Girokonto at 1.11, and a €50.00 row that needs review. The second has $2,013.20, and €1,245.00 at 1.052. The third has $2,100.00 and the fourth $2,025.35, with no euros. The fifth has €900.00 at 1.08, with no dollars.
 - **Start**: `/`, in Combined, for the second month.
 - **Automated in**: `sinceLastMonth.spec.ts`.
 
@@ -408,9 +408,10 @@ A lost connection still says "The server can't be reached. Check your connection
 2. Click Germany, then US, then Combined.
 3. Click Next month, and read it again.
 4. Click Next month once more.
-5. Open the first month in Combined.
+5. Click Next month a last time.
+6. Open the first month in Combined.
 
-**Result**: step 1 shows -$132.36, and says Spent is lower than in the first month, when it was $3,455.30. Three lines add up to it: US spending -$132.30, Germany spending +$72.15 at the first month's average rate, and Currency effect -$72.21, with both months' average rates, $1.0520 and $1.1100. A sentence says that the euro cost fewer dollars and lowered Spent, and a last line that 1 row in the first month needs review and isn't counted. In step 2 the Germany and US views have no such card, and Combined has it again. Step 3 shows -$1,222.94, and Currency effect is a muted $0.00, because no euro spending is counted in the third month. Step 4 shows -$74.65 with no lines, and says all of it is US spending. Step 5 shows no figure, and says no spending is counted in the month before, so there's nothing to compare. Nothing scrolls sideways.
+**Result**: step 1 shows -$132.36, and says Spent is lower than in the first month, when it was $3,455.30. Three lines add up to it: US spending -$132.30, Germany spending +$72.15 at the first month's average rate, and Currency effect -$72.21, with both months' average rates, $1.0520 and $1.1100. A sentence says that the euro cost fewer dollars and lowered Spent, and a last line that 1 row in the first month needs review and isn't counted. In step 2 the Germany and US views have no such card, and Combined has it again. Step 3 shows -$1,222.94, and Currency effect is a muted $0.00, because no Germany spending is counted in the third month, as its line says. Step 4 shows -$74.65 with no lines, and says all of it is US spending. Step 5 shows -$1,053.35. The Currency effect line says that no Germany spending is counted in the fourth month, and a line under the three says that no US spending is counted in the fifth. Step 6 shows no figure, and says no spending is counted in the month before, so there's nothing to compare. Nothing scrolls sideways.
 
 ### OVR-09 The month in progress, since last month
 

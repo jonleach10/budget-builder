@@ -12,16 +12,17 @@ import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
  */
 
 const id = (last: string) => `00000000-0000-4000-8000-00000000${last}`;
-const ROWS = ["f0a1", "f0a2", "f0a3", "f0a4", "f0a5", "f0a6", "f0a7", "f0a8", "f0a9"].map(id);
+const ROWS = ["f0a1", "f0a2", "f0a3", "f0a4", "f0a5", "f0a6", "f0a7", "f0a8", "f0a9", "f0aa"].map(id);
 
 const CARD = "2222";
 const GERMAN = "3333";
 
-const [FIRST, SECOND, THIRD, FOURTH] = [55, 54, 53, 52].map(monthsAgo);
+const OLD_MONTHS = [55, 54, 53, 52, 51].map(monthsAgo);
+const [FIRST, SECOND, THIRD, FOURTH, FIFTH] = OLD_MONTHS;
 const [LAST, NOW] = [monthsAgo(1), monthsAgo(0)];
 
 /** Combined needs the rate on the first of its month, and the seed's rates start later. */
-const RATES_OF_MONTHS = `user_id = ${USER} and rate_date in (${[FIRST, SECOND, THIRD, FOURTH]
+const RATES_OF_MONTHS = `user_id = ${USER} and rate_date in (${OLD_MONTHS
   .map((month) => `'${month}-01'`)
   .join(", ")})`;
 
@@ -65,7 +66,7 @@ function takeAllOut(): void {
   sql(`delete from public.fx_rates where ${RATES_OF_MONTHS}`);
 }
 
-/** Two months with euros at 1.11 and then 1.052, and two with dollars alone. */
+/** Two months with euros at 1.11 and then 1.052, two with dollars alone, and one with euros alone. */
 function addOldMonths(): void {
   const shop = (row: string, month: string, minor: number) => ({
     id: row,
@@ -92,8 +93,9 @@ function addOldMonths(): void {
     { ...rent, id: ROWS[4], postedOn: `${SECOND}-08`, minor: -124_500, euro: { rate: "1.052", baseMinor: -130_974 } },
     shop(ROWS[5], THIRD, -210_000),
     shop(ROWS[6], FOURTH, -202_535),
+    { ...rent, id: ROWS[9], postedOn: `${FIFTH}-08`, minor: -90_000, euro: { rate: "1.08", baseMinor: -97_200 } },
   ]);
-  const rates = [FIRST, SECOND, THIRD, FOURTH].map((month) => `(${USER}, '${month}-01', 'EUR', 'USD', '1.10')`);
+  const rates = OLD_MONTHS.map((month) => `(${USER}, '${month}-01', 'EUR', 'USD', '1.10')`);
   sql(`insert into public.fx_rates (user_id, rate_date, base, quote, rate) values ${rates.join(", ")}`);
 }
 
@@ -141,7 +143,7 @@ for (const width of WIDTHS) {
 
     test("OVR-08 the change in Spent is split into US, Germany and the euro rate", async ({ page }) => {
       addOldMonths();
-      const [first, second, third] = [FIRST, SECOND, THIRD].map(named);
+      const [first, second, third, fourth, fifth] = [FIRST, SECOND, THIRD, FOURTH, FIFTH].map(named);
       const card = cardOf(page);
 
       await openCombined(page, SECOND);
@@ -177,7 +179,7 @@ for (const width of WIDTHS) {
       await expect(linesOf(page)).toHaveText([
         "US spending+$86.80",
         `Germany spendingPriced at ${second}'s average rate-$1,309.74`,
-        `Currency effectNo euro spending is counted in ${third}, so the rate had nothing to change.$0.00`,
+        `Currency effectNo Germany spending is counted in ${third}, so the rate had nothing to change.$0.00`,
       ]);
       await expectNoSidewaysScroll(page);
       await picture(page, shotName("ovr-08-no-euros", width));
@@ -191,6 +193,18 @@ for (const width of WIDTHS) {
       );
       await expectNoSidewaysScroll(page);
       await picture(page, shotName("ovr-08-us-alone", width));
+
+      // No US row this month and no German one last month, as if each wasn't imported yet.
+      await page.getByRole("link", { name: "Next month" }).click();
+      await expect(card).toContainText("-$1,053.35Spent is lower");
+      await expect(linesOf(page)).toHaveText([
+        "US spending-$2,025.35",
+        `Germany spendingPriced at ${fifth}'s rates+$972.00`,
+        `Currency effectNo Germany spending is counted in ${fourth}, so there's no rate to compare with.$0.00`,
+      ]);
+      await expect(card).toContainText(`No US spending is counted in ${fifth}.`);
+      await expectNoSidewaysScroll(page);
+      await picture(page, shotName("ovr-08-one-country", width));
 
       await openCombined(page, FIRST);
       await expect(card).toContainText(

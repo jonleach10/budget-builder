@@ -178,7 +178,7 @@ describe("a country with nothing in one of the months", () => {
       },
       {
         label: "Currency effect",
-        caption: "No euro spending is counted in October, so the rate had nothing to change.",
+        caption: "No Germany spending is counted in October, so the rate had nothing to change.",
         amount: "$0.00",
         isZero: true,
       },
@@ -198,7 +198,7 @@ describe("a country with nothing in one of the months", () => {
       },
       {
         label: "Currency effect",
-        caption: "No euro spending is counted in September, so there's no rate to compare with.",
+        caption: "No Germany spending is counted in September, so there's no rate to compare with.",
         amount: "$0.00",
         isZero: true,
       },
@@ -226,6 +226,36 @@ describe("a country with nothing in one of the months", () => {
       ["Currency effect", "-$5.00"],
     ]);
     expect(changeOf(now, before).leftOut).toBe("No US spending is counted in either month.");
+  });
+
+  it.each<[string, LedgerRow[], LedgerRow[], string]>([
+    ["this month", [OCTOBER[1]], SEPTEMBER, "October"],
+    ["last month", OCTOBER, [SEPTEMBER[1]], "September"],
+  ])("says which month has no US spending, when it's %s alone", (_when, now, before, month) => {
+    const change = changeOf(now, before);
+
+    expect(change.leftOut).toBe(`No US spending is counted in ${month}.`);
+    // The figures stand as they are.
+    expect(change.lines.map(({ label }) => label)).toEqual(["US spending", "Germany spending", "Currency effect"]);
+  });
+
+  it("names each country's month when one has none in each", () => {
+    const change = changeOf([germanRow("2026-10-08", -50000, "1.09")], [usRow("2026-09-03", -7000)]);
+
+    expect(change.leftOut).toBe("No US spending is counted in October.");
+    expect(change.lines[2].caption).toContain("No Germany spending is counted in September,");
+  });
+
+  it("says it of a month whose US rows all need review, because none of them counts", () => {
+    const waiting = usRow("2026-10-03", -9900, { type: null, category: null });
+
+    expect(changeOf([OCTOBER[1], waiting], SEPTEMBER).leftOut).toBe("No US spending is counted in October.");
+  });
+
+  it("says nothing of a month whose US rows come to $0", () => {
+    const even = [-5000, 5000].map((minor) => usRow("2026-10-04", minor));
+
+    expect(changeOf([...even, OCTOBER[1]], SEPTEMBER).leftOut).toBeNull();
   });
 
   it("keeps a country whose rows come to $0", () => {
