@@ -25,6 +25,7 @@ import { createEmptyDatabase } from "./harness";
  */
 
 const TODAY = "2027-01-20";
+const NOWHERE = "00000000-0000-4000-8000-00000000dead";
 
 let db: PGlite;
 let tables: MemoryTables;
@@ -100,6 +101,11 @@ function saves(client: SupabaseClient) {
       const { error } = await client.rpc("set_split", { p_transaction_id: id, p_parts: parts });
       return { ok: error === null, message: error?.message };
     },
+    /** The function alone, for what the screens never send. */
+    call: async (name: string, args: Row) => {
+      const { error } = await client.rpc(name, args);
+      return { ok: error === null, message: error?.message };
+    },
     unsplit: async (id: string) => {
       const stored = await splits.read(id);
       return removeSplit(splits, id, typeof stored === "object" ? stored.parts.map((part) => part.id) : null);
@@ -125,6 +131,7 @@ it("saves, and refuses, what the database does, step by step", { timeout: 60_000
   const noodles = idOf((row) => row.description === "LUCKY FORK NOODLES");
   const bakery = idOf((row) => row.currency === "EUR" && row.type === "spending");
   const pay = idOf((row) => row.type === "income" && row.currency === "USD");
+  const income = idOf((row) => row.type === "income" && row.currency === "USD" && row.id !== pay);
   const paired = idOf((row) => row.transfer_pair_id !== null);
   const unknown = idOf((row) => row.type === "spending" && row.category_id === null);
   const minorOf = (id: string) => Number(tables.rows.transactions.find((row) => row.id === id)?.amount_minor);
@@ -163,6 +170,14 @@ it("saves, and refuses, what the database does, step by step", { timeout: 60_000
     ["more back than was paid", false, (save) => save.reimburse(pay, [{ paymentId: noodles, amountMinor: 90_000, countedMinor: 90_000 }])],
     ["amounts that aren't worth the same", false, (save) => save.reimburse(pay, [{ paymentId: bakery, amountMinor: 100, countedMinor: 1_000 }])],
     ["dollars back for a payment in euros", true, (save) => save.reimburse(pay, [{ paymentId: bakery, amountMinor: Math.round(500 * rateOf(bakery)), countedMinor: 500 }])],
+    ["money out as a reimbursement", false, (save) => save.call("set_reimbursement", { p_reimbursement_id: noodles, p_links: [] })],
+    ["a reimbursement that is nowhere", false, (save) => save.call("set_reimbursement", { p_reimbursement_id: NOWHERE, p_links: [] })],
+    ["a payment that is nowhere", false, (save) => save.call("set_reimbursement", { p_reimbursement_id: pay, p_links: [{ payment_id: NOWHERE, amount_minor: 1, counted_minor: 1 }] })],
+    ["income as the payment", false, (save) => save.call("set_reimbursement", { p_reimbursement_id: pay, p_links: [{ payment_id: income, amount_minor: 1, counted_minor: 1 }] })],
+    ["a split that is nowhere", false, (save) => save.call("set_split", { p_transaction_id: NOWHERE, p_parts: [] })],
+    ["the split of a row without one", false, (save) => save.call("set_split", { p_transaction_id: market, p_parts: [] })],
+    ["a split of income", false, (save) => save.call("set_split", { p_transaction_id: income, p_parts: [{ amount_minor: 1, type: "personal" }] })],
+    ["a part that names half a trip", false, (save) => save.call("set_split", { p_transaction_id: market, p_parts: [{ amount_minor: -1, type: "personal", trip_id: trip }] })],
     ["no payment any more", true, (save) => save.reimburse(pay, [])],
     ["income again", true, (save) => save.edit(pay, { type: "income" })],
   ];

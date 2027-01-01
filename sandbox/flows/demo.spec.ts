@@ -52,6 +52,11 @@ async function serveDemo(page: Page, around?: string): Promise<string[]> {
   const wrong: string[] = [];
   page.on("pageerror", (error) => wrong.push(error.message));
   page.on("console", (message) => message.type() === "error" && wrong.push(message.text()));
+  // Some screens write the address themselves, which asks for no file. A reload would.
+  page.on("framenavigated", (frame) => {
+    const { origin, pathname, href } = new URL(frame.url());
+    if (origin === SITE && href !== AROUND && fileFor(pathname) === undefined) wrong.push(`moved to ${href}`);
+  });
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (around !== undefined && url.href === AROUND) return route.fulfill({ contentType: "text/html", body: around });
@@ -299,5 +304,35 @@ test("DEMO-02 a row can be split, and the split taken away again", async ({ page
   await page.getByRole("alertdialog", { name: "Remove Split" }).getByRole("button", { name: "Remove Split" }).click();
   await expect(notice).toHaveText(/^The split was removed from the row from .+\. It needs review again\.$/);
   await expect(page.getByRole("button", { name: "Edit Split of PINE RIDGE OUTFITTERS" })).toHaveCount(0);
+  expect(wrong).toEqual([]);
+});
+
+test("DEMO-02 money paid back and a trip are saved from their dialogs, and a filter keeps the address in the demo", async ({ page }) => {
+  const wrong = await serveDemo(page);
+  await page.goto(`${DEMO}/transactions`);
+  const rowOf = (name: RegExp) => page.getByRole("row", { name }).first();
+
+  await rowOf(/NORTHWIND LABS PAYROLL/).getByRole("button", { name: /^Edit/ }).click();
+  const editRow = page.getByRole("dialog", { name: "Edit Row" });
+  await editRow.getByLabel("Type", { exact: true }).selectOption({ label: "Reimbursement" });
+  await editRow.getByRole("button", { name: "Choose Payment..." }).click();
+  const choose = page.getByRole("dialog", { name: "Choose Payment" });
+  await choose.getByRole("checkbox").first().check();
+  await choose.getByRole("button", { name: "Done" }).click();
+  await editRow.getByRole("button", { name: "Save Row" }).click();
+  await expect(editRow).toBeHidden();
+  await expect(rowOf(/NORTHWIND LABS PAYROLL/)).toContainText("Reimbursement");
+  await expect(page.getByText("Paid back", { exact: false }).filter({ visible: true }).first()).toBeVisible();
+
+  await rowOf(/MAPLE STREET MARKET/).getByRole("checkbox").check();
+  await page.getByRole("region", { name: "Selection" }).getByRole("button", { name: "Add to Trip..." }).click();
+  const trip = page.getByRole("dialog", { name: "Add 1 Row to a Trip" });
+  await trip.getByLabel("Trip", { exact: true }).selectOption({ label: "Lake Weekend" });
+  await trip.getByRole("button", { name: "Add to Trip" }).click();
+  await expect(trip).toBeHidden();
+
+  await page.getByLabel("Type", { exact: true }).selectOption({ label: "Income" });
+  await expect(page).toHaveURL(/type=income/);
+  expect(new URL(page.url()).pathname).toBe(`${BASE_PATH}/transactions`);
   expect(wrong).toEqual([]);
 });
