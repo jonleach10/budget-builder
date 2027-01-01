@@ -2996,7 +2996,7 @@ What the page says of a charge depends on the day, so these flows put rows of th
 
 ## Before public launch
 
-These screens aren't built yet. Each ticket below writes or corrects its flows when it's built. Until then, these describe what its spec asks for.
+The demo's Overview is built (DEMO-05), as a site of its own. The other screens here aren't yet, and the addresses in the table are from before the demo got its own site. Each ticket below writes or corrects its flows when it's built. Until then, these describe what its spec asks for.
 
 When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-01, AUTH-03, AUTH-05, AUTH-08, NAV-01 and the route table change with it.
 
@@ -3004,6 +3004,7 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 | --- | --- | --- |
 | `/` (logged out) | Public intro | PUB-01, PUB-03 |
 | `/overview` | Overview | PUB-02 |
+| The demo's `/` | Demo Overview | DEMO-05 |
 | `/demo`, `/demo/login`, `/demo/login/mfa` | Demo log in and code | DEMO-01, DEMO-04 |
 | `/demo/overview` | Demo Overview | DEMO-01, PUB-03 |
 | `/demo/budget`, `/demo/transactions`, `/demo/rules`, `/demo/settings` | Demo screens | DEMO-02 |
@@ -3032,6 +3033,21 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 2. Log out, then log in again with a code.
 
 **Result**: step 1 opens the Overview at `/overview`. Step 2 lands on `/overview`. The sidebar's Overview item opens `/overview`.
+
+### DEMO-05 Open the demo
+
+- **Session**: None.
+- **Release**: Before public launch (#82).
+- **Changes**: Nothing stored. The demo keeps its data in the page only.
+- **Start**: the demo's own address, which is a site of its own (#79).
+- **Automated in**: `demo.spec.ts`, which builds the demo first.
+
+1. Look at the Overview.
+2. Click Germany, then Combined.
+3. Go to the month before.
+4. Open the demo with `?embed` in its address, as the portfolio's page does.
+
+**Result**: the US view opens first, on a month with rows in it, also on the first day of a month. A bar says it's sample data, that the household has accounts in the US and Germany, and that a reload resets changes. Its button opens the code. Step 2 shows euros, then both in dollars with Since Last Month. Step 3 keeps the view. In step 4 the button is Open Full Screen instead, and stays that after a click inside the demo. The demo asks no other site for anything, and sets no cookie and no storage.
 
 ### DEMO-01 Demo log in and code
 

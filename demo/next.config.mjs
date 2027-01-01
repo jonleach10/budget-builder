@@ -9,8 +9,6 @@ const repo = fileURLToPath(new URL("..", import.meta.url));
  */
 const nextConfig = {
   output: "export",
-  // Beside the app's own build, in a folder that git and lint already leave out.
-  distDir: "../build/demo",
   turbopack: { root: repo },
   outputFileTracingRoot: repo,
   experimental: { agentUpgrade: "security" },

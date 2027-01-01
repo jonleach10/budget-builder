@@ -16,6 +16,7 @@
 # next.js
 /.next/
 /demo/.next/
+/demo/out/
 /out/
 next-env.d.ts
 *.tsbuildinfo
