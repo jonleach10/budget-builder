@@ -14,8 +14,9 @@ const promptsFor = async (line: string, dryRun = false) =>
 describe("every agent, in a full run and a dry run", () => {
   it.each([
     ["the guard", "Run `npm run sandbox:guard` first"],
-    ["to stop at a failed guard, or another commit or folder", "return guardPassed false and stop. Don't fix it"],
+    ["when to stop at the guard", "If it refuses, or names another commit or folder, return guardPassed false and stop. Don't fix it"],
     ["what counts as built", "Built means that a screen, a command or a flow file has it"],
+    ["to test what its work names, built or not", "where your work names a table or a function, test it like the rest"],
     ["the commit", COMMIT],
     ["the folder", CHECKOUT],
     ["the three addresses", "only `http://127.0.0.1:3100`, `http://127.0.0.1:3101` and `http://127.0.0.1:54321`"],
@@ -114,6 +115,24 @@ describe("a line's own work", () => {
     for (const prompt of await promptsFor("security")) for (const lookup of lookups) expect(prompt).toContain(lookup);
     const others = [...(await promptsFor("bugs")), ...(await promptsFor("security", true))];
     for (const prompt of others) expect(prompt).not.toMatch(/npm audit`|npm outdated|gh run|although rule 3/);
+  });
+
+  it("tries the delete that must fail while there are rows, before the one that empties them", async () => {
+    for (const prompt of await promptsFor("bugs")) {
+      expect(prompt).toContain("first add a trip with a category, a savings balance and a split");
+      const calls = ["Before the code. It has to refuse", "refused. Take that right", "with the right given back. It has to remove"];
+      const places = calls.map((call) => prompt.indexOf(call));
+      expect(places).not.toContain(-1);
+      expect(places).toEqual([...places].sort((one, other) => one - other));
+    }
+  });
+
+  it("imports a large statement, and looks for packages that are deprecated or a major version behind", async () => {
+    for (const prompt of await promptsFor("bugs")) expect(prompt).toContain("a statement with about 5,000 rows");
+    for (const prompt of await promptsFor("security")) {
+      expect(prompt).toContain("A package the app ships that is deprecated is a finding");
+      expect(prompt).toContain("One that is a major version behind goes in covered, by name");
+    }
   });
 
   it("looks at stored odd rows without a flows run", async () => {

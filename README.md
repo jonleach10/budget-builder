@@ -61,7 +61,7 @@ For the import flows: `seeded` writes the seed's own statements, which import as
 Agents attack the whole app in the sandbox: features, bugs, security and performance. A second agent then has to reproduce each finding. It runs only when the owner asks Claude for it, one agent at a time, and it takes the sandbox for hours. From a clean worktree with the sandbox up (`npm run sandbox:up`) and no app server running:
 
 1. Run `npm run sandbox:guard`. It prints one line if this is the sandbox, its port is free, everything is committed, and no probe file (`launch-probe-*`) is left from an earlier run. It refuses otherwise.
-2. Ask Claude, in a session that runs in this worktree, to run the `launch-check` workflow with that line. The agents start in the session's folder, and stop if it's another one. To run some of it only, name the parts, such as security. Ask for a dry run to try a small piece of each.
+2. Start a new session of Claude in this worktree, and ask it to run the `launch-check` workflow with that line. The agents start in the session's folder, and stop if it's another one. A session that was open before can still hold an older version of the workflow. To run some of it only, name the parts, such as security. Ask for a dry run to try a small piece of each.
 
 The run stops early if a guard refuses, or if any row looks real. A part that stopped, or that couldn't do all its work, is reported as not finished, with the reason, never as a pass. If Claude isn't allowed to delete a probe file, the report lists it for you to delete before the next run. Claude writes the report outside this repo. Findings never go in an issue, a pull request or a commit.
 
