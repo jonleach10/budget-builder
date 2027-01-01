@@ -12,7 +12,7 @@ import { WIDTHS } from "./widths.ts";
 import { withoutTimes } from "../../features/monitoring/__fixtures__/withoutTimes.ts";
 
 /**
- * ERR-01 to ERR-03, and ERR-09 to ERR-14: what leaves the app when something
+ * ERR-01 to ERR-03, and ERR-09 to ERR-15: what leaves the app when something
  * crashes, or an import, a save, a screen, a backup or a log in breaks. Run with
  * --reports against a server started with it, the build has a made-up key and the
  * collector on this machine gets the reports. Run without it, the build has no key, and
@@ -426,6 +426,71 @@ for (const width of WIDTHS) {
     });
   });
 }
+
+/** Each time the page asks for the script with Sentry's code, `onAsked` says what happens to it. */
+async function interceptSentry(page: Page, onAsked: () => Promise<"send" | "lose">): Promise<void> {
+  await page.route("**/_next/static/chunks/*.js*", async (route) => {
+    const response = await route.fetch();
+    const isSentry = (await response.text()).includes("sentry.javascript");
+    if (isSentry && (await onAsked()) === "lose") await route.abort();
+    else await route.fulfill({ response });
+  });
+}
+
+test("ERR-15 a crash while the app starts is reported, though Sentry's code comes later", async ({ page }) => {
+  test.skip(!REPORTS, "The server has no key. ERR-03 covers that.");
+  const arrival = Promise.withResolvers<void>();
+  let asked = 0;
+  await interceptSentry(page, async () => {
+    asked += 1;
+    await arrival.promise;
+    return "send";
+  });
+  await crashInTheBrowser(page, "Transactions", PLANTED_TEXT);
+
+  const { event } = await onlyReportAfter(page, async () => {
+    // Not until the network is quiet, because the held script keeps it busy.
+    await page.goto("/transactions", { waitUntil: "load" });
+    await expect(page.getByRole("heading", { level: 1, name: "Something Went Wrong" })).toBeVisible();
+    await expect.poll(() => asked).toBe(1);
+    await page.waitForTimeout(1_000);
+    expect(await collected(), "nothing is sent before Sentry's code is here").toEqual([]);
+    arrival.resolve();
+  });
+
+  expect(event).toMatchObject({
+    platform: "javascript",
+    transaction: "/transactions",
+    exception: { values: [{ type: "SyntaxError" }] },
+  });
+});
+
+test("ERR-15 a crash is reported though Sentry's code was lost on the way at first", async ({ page }) => {
+  test.skip(!REPORTS, "The server has no key. ERR-03 covers that.");
+  let asked = 0;
+  let online = false;
+  await interceptSentry(page, async () => {
+    asked += 1;
+    return online ? "send" : "lose";
+  });
+  await openBudget(page);
+  await expect.poll(() => asked).toBeGreaterThan(0);
+
+  const { event } = await onlyReportAfter(page, async () => {
+    await crashInAClick(page);
+    await page.waitForTimeout(1_000);
+    expect(await collected()).toEqual([]);
+    online = true;
+    // Within the wait before the next try, which gets longer each time.
+    await expect.poll(async () => (await collected()).length, { timeout: 45_000 }).toBeGreaterThan(0);
+  });
+
+  expect(event).toMatchObject({
+    platform: "javascript",
+    transaction: "/budget",
+    exception: { values: [{ type: "TypeError" }] },
+  });
+});
 
 test("ERR-02 a crash on the server sends a scrubbed report", async ({ page }) => {
   test.skip(!REPORTS, "The server has no key. ERR-03 covers that.");

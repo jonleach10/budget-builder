@@ -45,12 +45,13 @@ function scrubbed<Options>(makeTransport: (options: Options) => Transport) {
 
 /**
  * What the server and the browser share: errors only, nothing collected, and
- * every report scrubbed. `routeOf` finds the route the error happened on.
+ * every report scrubbed. `placeOf` gives the route the error happened on, and when, if
+ * that isn't now.
  */
 export function reportOptions<Options>(
   key: string,
   makeTransport: (options: Options) => Transport,
-  routeOf: (event: ErrorEvent) => string,
+  placeOf: (event: ErrorEvent) => Pick<ErrorEvent, "transaction" | "timestamp">,
 ) {
   return {
     dsn: key,
@@ -64,10 +65,10 @@ export function reportOptions<Options>(
     sendClientReports: false,
     enhanceFetchErrorMessages: false as const,
     tracePropagationTargets: [],
-    // Only adds the two values the SDK doesn't. The transport scrubs.
+    // Only adds what the SDK doesn't know. The transport scrubs.
     beforeSend: (event: ErrorEvent, hint: { originalException?: unknown }): ErrorEvent => ({
       ...event,
-      transaction: routeOf(event),
+      ...placeOf(event),
       tags: { code: errorCode(hint.originalException) },
     }),
     transport: scrubbed(makeTransport),

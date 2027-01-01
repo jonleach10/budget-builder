@@ -11,16 +11,17 @@ const page = new EventTarget();
 export function stubBrowserEvents(): void {
   vi.stubGlobal("addEventListener", page.addEventListener.bind(page));
   vi.stubGlobal("removeEventListener", page.removeEventListener.bind(page));
+  vi.stubGlobal("dispatchEvent", page.dispatchEvent.bind(page));
 }
 
 /** An error nothing caught, or one the app handed to `reportError`. */
 export function sendUncaught(error: unknown, filename: string): void {
   page.dispatchEvent(
-    new ErrorEvent("error", { message: String(error), filename, lineno: 12, colno: 3456, error }),
+    new ErrorEvent("error", { message: String(error), filename, lineno: 12, colno: 3456, error, cancelable: true }),
   );
 }
 
 /** A promise that was rejected, and nothing handled it. */
 export function sendRejection(reason: unknown): void {
-  page.dispatchEvent(Object.assign(new Event("unhandledrejection"), { reason }));
+  page.dispatchEvent(Object.assign(new Event("unhandledrejection", { cancelable: true }), { reason }));
 }
