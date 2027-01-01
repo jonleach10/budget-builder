@@ -473,6 +473,8 @@ type OverviewReads = {
   rates: Settled<RatesByDate>;
   trendRows: FigureRow[];
   monthRows: FigureRow[];
+  /** Null when the trend's rows have the month before the one shown. */
+  lastMonthRows: Settled<FigureRow[] | null>;
   links: ReimbursementLink[];
   savings: Pick<SavingsData, "rows" | "entries">;
 };
@@ -503,8 +505,9 @@ async function readOverviewRates(
 }
 
 /**
- * The trend's rows hold the month's when the month is in the trend, so it isn't
- * read twice. Every read starts at once.
+ * The trend's rows hold the month's, and the month before's, when those are in the
+ * trend, so neither is read twice. Every read starts at once. Only Combined compares
+ * with the month before, so a failure of that read is held until it's needed.
  */
 async function readOverview(
   month: string,
@@ -513,9 +516,12 @@ async function readOverview(
   const client = await serverClient();
   const trendFirst = addMonths(current, 1 - TREND_MONTHS);
   const trendEnd = addMonths(current, 1);
-  const inTrend = month >= trendFirst && month < trendEnd;
+  const readOutsideTrend = async (wanted: string): Promise<FigureRow[] | null> =>
+    wanted >= trendFirst && wanted < trendEnd
+      ? null
+      : readShownRows<FigureRow>(client, FIGURE_COLUMNS, wanted, addMonths(wanted, 1));
 
-  const [accounts, categories, amounts, rates, trendRows, links, outsideRows, savings] =
+  const [accounts, categories, amounts, rates, trendRows, links, outsideRows, lastMonthRows, savings] =
     await Promise.all([
       readOverviewAccounts(client),
       readCategories(client),
@@ -528,14 +534,8 @@ async function readOverview(
         trendEnd,
       ),
       readReimbursementLinks(client),
-      inTrend
-        ? Promise.resolve(null)
-        : readShownRows<FigureRow>(
-            client,
-            FIGURE_COLUMNS,
-            month,
-            addMonths(month, 1),
-          ),
+      readOutsideTrend(month),
+      settle(readOutsideTrend(addMonths(month, -1))),
       readSavings(client),
     ]);
   return {
@@ -550,6 +550,7 @@ async function readOverview(
     monthRows:
       outsideRows ??
       trendRows.filter((row) => row.posted_on.slice(0, 7) === month),
+    lastMonthRows,
   };
 }
 
@@ -584,10 +585,19 @@ export async function loadOverviewViews(
             ) || (await hasAnyTransaction(client, accounts, countries));
           const ledgerOf = (rows: readonly FigureRow[]) =>
             toLedger(rows.map(withoutText), accounts, categories, links);
+          const trendLedger = ledgerOf(trendRows);
+          const lastMonthLedger = async () => {
+            const rows = unsettle(reads.lastMonthRows);
+            return rows === null ? trendLedger : ledgerOf(rows);
+          };
           return {
             hasTransactions,
             ledger: ledgerOf(monthRows),
-            trendLedger: ledgerOf(trendRows),
+            trendLedger,
+            // Its failure costs Combined one card, and the other views nothing.
+            lastMonthLedger: views.includes("combined")
+              ? await orNull(lastMonthLedger, reportOverview)
+              : null,
             savings: {
               accounts: accounts.filter(({ is_savings }) => is_savings),
               ...reads.savings,

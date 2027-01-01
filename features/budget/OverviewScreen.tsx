@@ -12,6 +12,7 @@ import type {
 import { ScreenControls } from "./ScreenControls";
 import { EmptyPanel, InfoNotice, Meter, NoRatePanel, RemainingAmount } from "./ScreenParts";
 import type { BudgetView, ScreenParams } from "./screenParams";
+import { SinceLastMonthCard } from "./SinceLastMonthCard";
 import { TrendCard } from "./TrendCard";
 
 function Figure({ label, value }: { label: string; value: ReactNode }) {
@@ -172,6 +173,9 @@ function OverviewBody({ screen }: { screen: OverviewScreenData | null }) {
         <>
           <InfoNotice text={screen.review} href={screen.reviewHref} />
           <MonthSummary screen={screen} />
+          {screen.sinceLastMonth !== null && (
+            <SinceLastMonthCard card={screen.sinceLastMonth} />
+          )}
           <TrendCard layout={screen.trend} savings={screen.savingsTrend} />
         </>
       );

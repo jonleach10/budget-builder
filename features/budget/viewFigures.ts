@@ -1,4 +1,6 @@
+import { hasNoCategory } from "@/features/categorize/needsReview";
 import { convertMoney } from "@/features/fx/convertMoney";
+import type { MonthSpent } from "@/features/fx/currencyEffect";
 import { findRate, type RatesByDate } from "@/features/fx/findRate";
 import { leftOverIncome } from "@/features/reimbursements/countedAmounts";
 import { sumMinor, type Money } from "@/lib/money";
@@ -70,6 +72,11 @@ function compareCountry(
   );
 }
 
+/** Whether Spent counts the row. One with no category needs review, and stays out. */
+function countsInSpent(row: LedgerRow): row is LedgerRow & { category: string } {
+  return row.type === "spending" && !hasNoCategory(row.category);
+}
+
 /** Each row counts in USD at its own locked rate. */
 function germanySpentUsd(
   ledger: readonly LedgerRow[],
@@ -77,17 +84,46 @@ function germanySpentUsd(
 ): Map<string, number> {
   const outflows = new Map<string, number[]>();
   for (const row of ledger) {
-    const { category, country, type } = row;
-    if (country !== "DE" || type !== "spending" || category === null) continue;
+    if (row.country !== "DE" || !countsInSpent(row)) continue;
     if (monthOf(row) !== month) continue;
 
-    const values = outflows.get(category) ?? [];
+    const values = outflows.get(row.category) ?? [];
     values.push(-countedInView(row, "combined").minor);
-    outflows.set(category, values);
+    outflows.set(row.category, values);
   }
   return new Map(
     [...outflows].map(([category, values]) => [category, sumMinor(values)]),
   );
+}
+
+/**
+ * What Combined's Spent is made of in a month: its `us` and its German dollars
+ * add up to it. The bank's amounts beside them are whole rows, for the rate. A
+ * split row's parts share its ID and add up to it, so the row is put together
+ * from all of them, a Personal one included.
+ */
+export function monthSpent(ledger: readonly LedgerRow[], month: string): MonthSpent {
+  const counted = ledger.filter((row) => monthOf(row) === month && countsInSpent(row));
+  const us = counted.filter(({ country }) => country === "US");
+  const germany = counted.filter(({ country }) => country === "DE");
+  const germanIds = new Set(germany.map(({ id }) => id));
+  const booked = ledger.filter(({ id }) => germanIds.has(id));
+
+  const spent = (rows: readonly LedgerRow[], view: BudgetView) =>
+    sumMinor(rows.map((row) => -countedInView(row, view).minor));
+  const size = (view: BudgetView) =>
+    sumMinor(booked.map((row) => Math.abs(bankAmountInView(row, view).minor)));
+
+  return {
+    us: us.length === 0 ? null : spent(us, "us"),
+    germany:
+      germany.length === 0
+        ? null
+        : {
+            counted: { eur: spent(germany, "germany"), usd: spent(germany, "combined") },
+            bank: { eur: size("germany"), usd: size("combined") },
+          },
+  };
 }
 
 /** Reads rates already loaded. Nothing here fetches one. */

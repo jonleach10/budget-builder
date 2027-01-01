@@ -33,6 +33,7 @@ Screens: Overview, Budget, Trips, Accounts, Recurring, Transactions, Review Inbo
 - There's a USD budget for the US accounts, a EUR budget for the German accounts, and a combined view in USD.
 - EUR converts to USD at the saved European Central Bank rate for the posting date, or the previous business day. The rate stays with the row, so past months never change.
 - EUR budget amounts convert at the first-of-month rate.
+- Combined says how much Spent changed since last month, and splits it into US spending, Germany spending at last month's average rate, and what the euro rate did. The average weighs each German row's saved rate by its size. Euro purchases on a Chase card count as US spending.
 - A foreign purchase keeps the amount charged, with the original amount shown under it.
 - Moves between our own accounts are transfers. Every card payment is excluded.
 - Personal purchases sit in one bucket and don't count against the budget.
