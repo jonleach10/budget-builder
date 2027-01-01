@@ -38,6 +38,15 @@ const COLUMNS = {
     currency: null,
   },
   settings: { countries: null },
+  trip_categories: {
+    id: null,
+    trip_id: null,
+    name: null,
+    position: 0,
+    planned_minor: null,
+    currency: "USD",
+  },
+  trips: { id: null, name: null },
   transaction_parts: {
     id: null,
     transaction_id: null,
@@ -172,4 +181,38 @@ export function addRow(tables: MemoryTables, table: TableName, values: Row): Row
   if ("id" in COLUMNS[table] && row.id === null) row.id = tables.newId();
   tables.rows[table].push(row);
   return row;
+}
+
+/** What the database would say when it refuses a change. Nothing of the change stays then. */
+export class Refused extends Error {}
+
+/**
+ * Changes a stored row, with what the schema's triggers do about it: a row that loses its
+ * category loses where the category came from, one that leaves its trip loses its place in
+ * it, and a new type is refused while the old one's parts or links are still there.
+ */
+export function changeRow(tables: MemoryTables, table: TableName, row: Row, changes: Row): void {
+  const { type } = row;
+  Object.assign(row, changes);
+  if (table !== "transactions") return;
+
+  if ("category_id" in changes && row.category_id === null) row.category_source = null;
+  if ("trip_id" in changes && row.trip_id === null) row.trip_category_id = null;
+  if (row.type === type) return;
+  if (type === "split" && tables.rows.transaction_parts.some((part) => part.transaction_id === row.id)) {
+    throw new Refused("Only a split row can have parts.");
+  }
+  if (
+    row.type === "reimbursement" &&
+    tables.rows.reimbursement_links.some((link) => link.reimbursement_id === row.id)
+  ) {
+    throw new Refused("That row has old links. Choose its payments again.");
+  }
+}
+
+/** Every row, copied, to go back to when a change is refused halfway. */
+export function copyRows({ rows }: MemoryTables): MemoryTables["rows"] {
+  return Object.fromEntries(
+    Object.entries(rows).map(([table, stored]) => [table, stored.map((row) => ({ ...row }))]),
+  ) as unknown as MemoryTables["rows"];
 }
