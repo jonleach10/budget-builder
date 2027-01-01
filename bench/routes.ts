@@ -31,7 +31,8 @@ export const READY = {
   // The panel for no charges offers Import, and a short seed can have none early in a month.
   recurring: '[aria-label="Recurring summary"], main a[href="/import"]',
   transactions: '[aria-label="Transactions"]',
-  review: 'nav[aria-label="Review sections"] ~ *',
+  // The section is in a wrapper with no size of its own, so it's what the wrapper holds.
+  review: 'nav[aria-label="Review sections"] ~ div > *',
   import: '[aria-label="Choose files"]',
   rules: "main table tbody tr",
   settings: '[aria-label="Categories"]',
