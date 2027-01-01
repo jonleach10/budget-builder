@@ -449,10 +449,10 @@ describe("accounts", () => {
 
 describe("a row can't point at another user's", () => {
   it("account", async () => {
-    await refused(
-      insertTransaction(OWNER, "stolen", { account_id: `'${OTHER.accountId}'` }),
-      /foreign key/,
-    );
+    const stolen = insertTransaction(OWNER, "stolen", { account_id: `'${OTHER.accountId}'` });
+    await refused(stolen, /row-level security/);
+    // The key still refuses it where row-level security isn't asked.
+    await expect(db.exec(stolen)).rejects.toThrow(/foreign key/);
   });
 
   it("category, on a transaction", async () => {
