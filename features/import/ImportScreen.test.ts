@@ -72,6 +72,21 @@ describe("ImportScreen", () => {
     expect(html).toMatch(/<div class="pointer-coarse:hidden [^"]*"><div[^>]*><header/);
   });
 
+  it("names on a touch phone what a laptop can do: add files, or in the demo import the sample", () => {
+    expect(html).toContain("Open Budget Builder on a laptop to add CSV files. You can review rows here.");
+    const inDemo = renderToStaticMarkup(
+      createElement(ImportScreen, {
+        subtitle: "",
+        actions: { importStatements: vi.fn() },
+        sampleFiles: [],
+      }),
+    );
+    expect(inDemo).toContain(
+      "Open the demo on a laptop to import the sample statements. You can review rows here.",
+    );
+    expect(inDemo).not.toContain("add CSV files");
+  });
+
   it("never picks the message or the form by the window's width", () => {
     expect(html).not.toMatch(/class="[^"]*\bmd:hidden\b/);
     expect(html).not.toMatch(/class="[^"]*(?<!md:)\bhidden md:block\b/);

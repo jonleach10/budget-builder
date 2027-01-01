@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import { asAddressed, choose, heldChoice, type HeldChoice } from "@/lib/urlChoice";
+import { asAddressed, choose, heldChoice, onThisPage, type HeldChoice } from "@/lib/urlChoice";
 
 /**
  * A choice shown from data the screen already holds, kept in the address. Gives
@@ -36,6 +36,13 @@ export function useUrlChoice<Choice extends string>(
 
   return [
     shown.chosen,
-    (next: Choice) => choose(shown, next, setHeld, hrefOf, window.history),
+    (next: Choice) =>
+      choose(
+        shown,
+        next,
+        setHeld,
+        (choice) => onThisPage(hrefOf(choice), window.location.pathname),
+        window.history,
+      ),
   ];
 }

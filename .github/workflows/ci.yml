@@ -76,6 +76,20 @@ jobs:
           echo "${WEBKIT_SHA256}  $RUNNER_TEMP/webkit.zip" | sha256sum --check --strict
           mkdir -p "$HOME/.cache/ms-playwright"
           unzip -q "$RUNNER_TEMP/webkit.zip" -d "$HOME/.cache/ms-playwright/webkit-${WEBKIT_REVISION}"
+          # Ubuntu's packages come from its copy on Azure, which at times sends 100 KB a
+          # second: these took the job's whole 40 minutes. It normally takes under one. So
+          # they're only downloaded first. A try on Azure ends after 3 minutes, and the next
+          # uses Ubuntu's own servers, which are already on the machine's list, and keeps
+          # what's there. The installation comes after, where no time limit can cut it off.
+          # This only replaces Azure's server. Some machines start with Ubuntu's copy at
+          # Amazon, and for those the second try uses the same server again.
+          install_deps() { sudo env "PATH=$PATH" timeout --kill-after=10 "$1" npx playwright install-deps webkit; }
+          echo 'APT::Get::Download-Only "true";' | sudo tee /etc/apt/apt.conf.d/99download-only
+          install_deps 180 || {
+            sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
+            install_deps 600
+          }
+          sudo rm /etc/apt/apt.conf.d/99download-only
           npx playwright install-deps webkit
       # npm checks each download against these same values.
       - name: Check the Supabase tool's checksums
