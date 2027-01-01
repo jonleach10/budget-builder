@@ -12,7 +12,7 @@ import { behind } from "@/lib/__fixtures__/importGraph";
 const NOT_IN_THE_DEMO = /^(node:.*|next\/(headers|server|cache)|server-only|@supabase\/.*|@sentry\/.*)$/;
 
 const pages = readdirSync("demo/app", { recursive: true, encoding: "utf8" })
-  .filter((file) => file.endsWith(".tsx"))
+  .filter((file) => /\.tsx?$/.test(file))
   .map((file) => join("demo/app", file));
 
 const serverSide = (start: string) => {
