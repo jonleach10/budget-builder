@@ -127,6 +127,7 @@ it("saves, and refuses, what the database does, step by step", { timeout: 60_000
   const steps: [name: string, saved: boolean, run: (save: Saves) => Promise<{ ok: boolean }>][] = [
     ["a budget amount", true, (save) => save.budget({ [category("Dining")]: "275.50", [category("Gas")]: "" })],
     ["a budget for a month without one", true, (save) => save.copy("2027-01", "2027-02")],
+    ["a copy into a month with amounts of its own", true, (save) => save.copy("2026-12", "2027-01")],
     ["a bad budget amount", false, (save) => save.budget({ [category("Dining")]: "lots" })],
     ["a label", true, (save) => save.edit(market, { label: "Party snacks" })],
     ["a category", true, (save) => save.edit(unknown, { type: "spending", categoryId: category("Shopping") })],
