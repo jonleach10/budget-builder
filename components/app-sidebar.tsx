@@ -6,6 +6,7 @@ import {
   Landmark,
   LayoutDashboard,
   List,
+  Plane,
   Settings,
   SlidersHorizontal,
   Upload,
@@ -40,6 +41,7 @@ type Item = {
 export const items: Item[] = [
   { title: "Overview", url: "/", icon: LayoutDashboard },
   { title: "Budget", url: "/budget", icon: Wallet },
+  { title: "Trips", url: "/trips", icon: Plane },
   { title: "Accounts", url: ACCOUNTS_PATH, icon: Landmark },
   { title: "Transactions", url: "/transactions", icon: List },
   { title: "Review Inbox", url: "/review", icon: Inbox },
@@ -67,6 +69,11 @@ function ItemContent({ title, icon: Icon }: Pick<Item, "title" | "icon">) {
   )
 }
 
+/** A page under a screen, such as one trip, marks that screen. */
+function isCurrent(pathname: string, url: string): boolean {
+  return pathname === url || pathname.startsWith(`${url}/`)
+}
+
 export function AppSidebar() {
   const pathname = usePathname()
   const { setOpenMobile } = useSidebar()
@@ -88,7 +95,7 @@ export function AppSidebar() {
                 const href = item.url === ACCOUNTS_PATH ? accountsHref : item.url
                 return (
                   <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton asChild isActive={pathname === item.url}>
+                    <SidebarMenuButton asChild isActive={isCurrent(pathname, item.url)}>
                       {/* Keyed by address, so a new account waits for a new hover
                           before it's fetched, rather than as soon as it's picked. */}
                       <IntentLink key={href} href={href} onClick={() => setOpenMobile(false)}>

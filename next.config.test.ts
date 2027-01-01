@@ -46,14 +46,17 @@ describe("the browser's cache of screens", () => {
     expect(readers).toEqual([join("app", "(app)", "accounts", "page.tsx")]);
   });
 
-  it("has every server action file call revalidatePath, which clears that cache", () => {
+  it("has every server action file clear that cache, by revalidatePath or the shared list of screens", () => {
+    // The call, because an import alone clears nothing.
+    expect(readFileSync("lib/refreshScreens.ts", "utf8")).toMatch(/revalidatePath\(/);
+
     const actionFiles = filesUnder("features", (name) => name.endsWith(".ts")).filter(
       (path) => readFileSync(path, "utf8").startsWith('"use server";'),
     );
 
     expect(actionFiles.length).toBeGreaterThan(0);
     for (const path of actionFiles) {
-      expect(readFileSync(path, "utf8"), path).toMatch(/revalidatePath\(/);
+      expect(readFileSync(path, "utf8"), path).toMatch(/\b(revalidatePath|refreshRowScreens)\(/);
     }
   });
 });

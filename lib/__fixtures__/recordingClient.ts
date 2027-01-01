@@ -115,12 +115,16 @@ export function recordingClient(tables: Tables, options: RecordingOptions = {}) 
         keep(column, "in", `(${list.join(",")})`, (field) =>
           list.includes(field),
         ),
-      /** Takes `column.eq.value` alone, the one form the reads tested with it send. */
+      /** Takes `column.eq.value` and `column.not.is.null`, the two forms the reads tested with it send. */
       or(list: string) {
-        const wanted = list.split(",").map((filter) => filter.split(".eq."));
-        for (const [column] of wanted) check(column);
+        const wanted = list.split(",").map((filter) => {
+          const isSet = filter.endsWith(".not.is.null");
+          const [column, value] = isSet ? [filter.split(".")[0], ""] : filter.split(".eq.");
+          check(column);
+          return (row: Row) => (isSet ? row[column] !== null : row[column] === value);
+        });
         filters.push(`or=(${list})`);
-        tests.push((row) => wanted.some(([column, value]) => row[column] === value));
+        tests.push((row) => wanted.some((test) => test(row)));
         return builder;
       },
       order(column: string, orderOptions: { ascending?: boolean } = {}) {

@@ -29,6 +29,9 @@ export const PART_COLUMNS = joined(`${FIGURES}, note`);
 /** With each part's trip too, for a save, which has to give it back. */
 export const PART_TRIP_COLUMNS = joined(`${FIGURES}, note, trip_id, trip_category_id`);
 
+/** Only which trips the parts are in. */
+export const PART_TRIP_ID_COLUMNS = joined("trip_id");
+
 /** With no name, for a screen that shows no row's text. */
 export const PART_FIGURE_COLUMNS = joined(FIGURES);
 

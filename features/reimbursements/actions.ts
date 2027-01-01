@@ -1,11 +1,11 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { requireSession, serverClient } from "@/features/auth/requireSession";
 import { reportFrom } from "@/features/monitoring/report";
 import { currentCountries } from "@/features/settings/currentCountries";
 import { rowEditStore } from "@/features/transactions/rowEditStore";
 import type { ActionResult } from "@/lib/actionResult";
+import { refreshRowScreens } from "@/lib/refreshScreens";
 import type { PaymentsToChoose } from "./choosePayments";
 import { loadPaymentsToChoose } from "./loadPayments";
 import { reimbursementStore } from "./reimbursementStore";
@@ -46,8 +46,6 @@ export async function saveReimbursementAction(
   );
   // Money moves between months and accounts, and a failed save can still have
   // stored a label or cleared a pair.
-  for (const path of ["/transactions", "/review", "/budget", "/", "/accounts", "/rules"]) {
-    revalidatePath(path);
-  }
+  refreshRowScreens();
   return result;
 }

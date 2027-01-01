@@ -1,9 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { requireSession, serverClient } from "@/features/auth/requireSession";
 import { reportFrom } from "@/features/monitoring/report";
 import type { ActionResult } from "@/lib/actionResult";
+import { refreshRowScreens } from "@/lib/refreshScreens";
 import { editRow, type RowEdit, type ShownRow } from "./rowEdits";
 import { rowEditStore } from "./rowEditStore";
 
@@ -21,13 +21,7 @@ export async function editRowAction(
 ): Promise<ActionResult> {
   await requireSession();
   const result = await editRow(rowEditStore(await serverClient(), report), id, edit, shown);
-  revalidatePath("/transactions");
-  revalidatePath("/review");
-  // Budget, Overview, Accounts and Rules' share count these rows, and a failed
-  // save can still clear a pair.
-  revalidatePath("/budget");
-  revalidatePath("/");
-  revalidatePath("/accounts");
-  revalidatePath("/rules");
+  // A failed save can still clear a pair.
+  refreshRowScreens();
   return result;
 }

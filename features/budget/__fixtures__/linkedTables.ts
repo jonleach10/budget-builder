@@ -58,6 +58,8 @@ export function storedRow(
     bank_type: null,
     bank_category: null,
     transfer_pair_id: null,
+    trip_id: null as string | null,
+    trip_category_id: null as string | null,
     parts: [] as StoredPart[],
   };
 }

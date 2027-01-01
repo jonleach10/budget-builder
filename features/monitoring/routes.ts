@@ -17,6 +17,8 @@ export const ROUTES = [
   "/setup/accounts",
   "/test-error",
   "/transactions",
+  "/trips",
+  "/trips/[id]",
 ] as const;
 
 export type Route = (typeof ROUTES)[number];
@@ -27,6 +29,11 @@ export const OTHER = "other";
 /** The route if it's on the list, so an address can't reach a report. */
 export function knownRoute(route: unknown): string {
   return ROUTES.find((known) => known === route) ?? OTHER;
+}
+
+/** The route of an address in the browser. A trip's holds its ID, which a report never does. */
+export function routeOfAddress(pathname: string): string {
+  return knownRoute(pathname.replace(/^\/trips\/[^/]+$/, "/trips/[id]"));
 }
 
 /**
