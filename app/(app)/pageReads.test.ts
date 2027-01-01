@@ -9,10 +9,13 @@ import { recordingClient } from "@/lib/__fixtures__/recordingClient";
 import AccountsPage from "./accounts/page";
 import BudgetPage from "./budget/page";
 import OverviewPage from "./page";
+import RecurringPage from "./recurring/page";
 import ReviewPage from "./review/page";
 import RulesPage from "./rules/page";
 import SettingsPage from "./settings/page";
 import TransactionsPage from "./transactions/page";
+import TripPage from "./trips/[id]/page";
+import TripsPage from "./trips/page";
 
 /**
  * What each page did, in order: the session check's start and end, each Supabase
@@ -78,6 +81,7 @@ function setUp(countries: Countries) {
   const recording = recordingClient({
     ...screenTables(SEED),
     settings: [{ countries }],
+    trips: [{ id: TRIP, name: "Lake Weekend" }],
   });
   page.recording = recording;
   page.events = [];
@@ -95,6 +99,8 @@ afterEach(() => {
 
 const searchParams = (params: Record<string, string>) => Promise.resolve(params);
 
+const TRIP = "11111111-2222-4333-8444-555555555555";
+
 const PAGES = [
   ["Overview", () => OverviewPage({ searchParams: searchParams({}) })],
   ["Budget", () => BudgetPage({ searchParams: searchParams({ view: "germany" }) })],
@@ -103,6 +109,9 @@ const PAGES = [
     "Accounts",
     () => AccountsPage({ searchParams: searchParams({ account: "acct-card" }) }),
   ],
+  ["Recurring", () => RecurringPage({ searchParams: searchParams({ view: "germany" }) })],
+  ["Trips", () => TripsPage()],
+  ["Trip", () => TripPage({ params: Promise.resolve({ id: TRIP }) })],
 ] as const;
 
 describe("an app page", () => {
@@ -135,22 +144,34 @@ describe("an app page", () => {
   );
 
   it.each(["us-only", "us-and-germany"] as const)(
-    "Settings reads the categories and the countries setting in one round trip, for %s",
+    "Settings reads the categories, the savings balances and the countries setting in one round trip, for %s",
     async (countries) => {
       const recording = setUp(countries);
 
       const { props } = (await SettingsPage()) as {
-        props: { categories: unknown[] | null; countries: Countries | null };
+        props: {
+          categories: unknown[] | null;
+          savings: { accounts: { name: string }[] } | null;
+          countries: Countries | null;
+        };
       };
 
       expect(page.events.slice(0, 2)).toEqual(["session start", "session done"]);
       expect(props.countries).toBe(countries);
       expect(props.categories).toHaveLength(screenTables(SEED).categories.length);
+      expect(props.savings?.accounts.map(({ name }) => name)).toEqual(
+        countries === "us-only"
+          ? ["Sandbox Savings"]
+          : ["Sandbox Savings", "Sandbox Commerzbank Savings"],
+      );
       // Was 2: the categories, then the setting.
       expect(recording.serialRoundTrips()).toBe(1);
       expect(recording.requests.map(({ table }) => table).sort()).toEqual([
+        "accounts",
         "categories",
+        "savings_balances",
         "settings",
+        "transactions",
       ]);
     },
   );
@@ -215,4 +236,19 @@ describe("an app page", () => {
       }
     },
   );
+
+  it.each([
+    ["us-only", ["us"], "us"],
+    ["us-and-germany", ["us", "germany", "combined"], "combined"],
+  ] as const)("gives Recurring every view the owner has, for %s", async (countries, views, view) => {
+    setUp(countries);
+
+    const { props } = (await RecurringPage({ searchParams: searchParams({ view: "combined" }) })) as {
+      props: { view: string; page: { views: string[]; screens: { view: string }[] | null } };
+    };
+
+    expect(props.page.views).toEqual(views);
+    expect(props.page.screens?.map((screen) => screen.view)).toEqual(views);
+    expect(props.view).toBe(view);
+  });
 });

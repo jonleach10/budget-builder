@@ -11,6 +11,7 @@ import {
 import { FieldError } from "@/components/ui/notice";
 import { useSave } from "@/hooks/use-save";
 import { removeSplitAction } from "./actions";
+import type { PartTrips } from "./partTrips";
 import type { ShownSplit } from "./saveSplit";
 import { removeText } from "./splitTexts";
 
@@ -19,6 +20,7 @@ export function RemoveSplitDialog({
   open,
   rowId,
   shown,
+  trips,
   onClose,
   onRemoved,
 }: {
@@ -26,6 +28,8 @@ export function RemoveSplitDialog({
   rowId: string;
   /** The split the form opened with, so a newer one isn't removed unseen. */
   shown: NonNullable<ShownSplit>;
+  /** The stored parts' trips. What was chosen in the form and not saved doesn't count. */
+  trips: PartTrips | null;
   onClose: () => void;
   onRemoved: () => void;
 }) {
@@ -56,7 +60,7 @@ export function RemoveSplitDialog({
       }}>
       <DialogContent role="alertdialog">
         <DialogTitle>Remove Split</DialogTitle>
-        <DialogDescription>{removeText(shown.length)}</DialogDescription>
+        <DialogDescription>{removeText(shown.length, trips)}</DialogDescription>
         <DialogFields saving={saving}>
           <FieldError message={error} />
           <DialogFooter>

@@ -22,6 +22,7 @@ const TITLES: Record<string, string> = {
   "/login/mfa": "Enter Code · Budget Builder",
   "/login/mfa/setup": "Set Up Authenticator · Budget Builder",
   "/login/unavailable": "Login Unavailable · Budget Builder",
+  "/recurring": "Recurring · Budget Builder",
   "/review": "Review Inbox · Budget Builder",
   "/rules": "Rules · Budget Builder",
   "/settings": "Settings · Budget Builder",
@@ -29,6 +30,8 @@ const TITLES: Record<string, string> = {
   "/setup/accounts": "Add Your Accounts · Budget Builder",
   "/test-error": "Test Error · Budget Builder",
   "/transactions": "Transactions · Budget Builder",
+  "/trips": "Trips · Budget Builder",
+  "/trips/[id]": "Trip · Budget Builder",
 };
 
 type PageModule = { metadata?: Metadata; generateMetadata?: unknown };

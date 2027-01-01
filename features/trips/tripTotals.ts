@@ -8,9 +8,12 @@ import { TripError } from "./errors";
 
 const USD = currencyFor("US");
 
-/** One of the trip's rows. `countRows` gives its counted amount in USD. */
+/** One of the trip's rows, or one part of a split one. `countRows` gives its counted amount in USD. */
 export type TripRow = {
+  /** The bank row's, which every part of it shares. */
   id: string;
+  /** Only on a part, and its own. Null, as `partsInPlace` gives it, is a whole row too. */
+  partId?: string | null;
   postedOn: string;
   type: string | null;
   /** The budget's category, which a row needs before it counts. */
@@ -31,7 +34,7 @@ export type TripCategory = {
 };
 
 /** Amounts are USD minor units. Money out is positive, so a refund lowers them. */
-type TripCategoryTotal = {
+export type TripCategoryTotal = {
   /** Null, with a null name, for the rows that have no trip category. */
   categoryId: string | null;
   name: string | null;
@@ -43,8 +46,10 @@ type TripCategoryTotal = {
 type TripMonth = {
   month: string;
   total: number;
-  /** Every row that posted in the month, the ones not in the total included. */
-  rowIds: string[];
+  /** Bank rows, so two parts of one are one row. */
+  rows: number;
+  /** What `lineIdOf` gives for each line of the month, the ones not in the total included. */
+  lineIds: string[];
 };
 
 export type TripTotals = {
@@ -54,15 +59,38 @@ export type TripTotals = {
   left: number | null;
   byCategory: TripCategoryTotal[];
   byMonth: TripMonth[];
-  /** Rows listed but not counted: in review, or no longer Spending. */
-  notInTotal: number;
-  /** Rows left out because their account is hidden. */
+  /** Bank rows listed, and the ones with something in the total. */
+  rows: number;
+  countedRows: number;
+  /**
+   * Listed but not counted: in review, or no longer Spending. A part is counted
+   * by itself, because another part of its row can be in the total.
+   */
+  notInTotal: { rows: number; parts: number };
+  /** Bank rows left out because their account is hidden. */
   onHiddenAccounts: number;
 };
 
-function counts(row: TripRow): boolean {
+/** What tells one line of a trip from another: a part's own ID, or its row's. */
+export function lineIdOf({ id, partId }: Pick<TripRow, "id" | "partId">): string {
+  return partId ?? id;
+}
+
+/** A whole row has a null part ID or none at all, by who made it. */
+function isPart({ partId }: Pick<TripRow, "partId">): boolean {
+  return partId != null;
+}
+
+/** Whether a listed row is in the total. */
+export function countsInTrip(
+  row: Pick<TripRow, "type" | "category" | "hidden">,
+): boolean {
   const type = row.type as TransactionType | null;
   return type === "spending" && !needsReview({ ...row, type });
+}
+
+function bankRows(rows: readonly Pick<TripRow, "id">[]): number {
+  return new Set(rows.map(({ id }) => id)).size;
 }
 
 function spentOn(rows: readonly TripRow[]): number {
@@ -132,15 +160,18 @@ function monthTotals(listed: readonly TripRow[]): TripMonth[] {
     const rows = byMonth.get(month) ?? [];
     return {
       month,
-      total: spentOn(rows.filter(counts)),
-      rowIds: rows.map(({ id }) => id),
+      total: spentOn(rows.filter(countsInTrip)),
+      rows: bankRows(rows),
+      lineIds: rows.map(lineIdOf),
     };
   });
 }
 
 /**
  * A trip's totals in USD, across months, accounts and both country budgets. Each
- * row is in the month it posted, whenever the money for it came back.
+ * row is in the month it posted, whenever the money for it came back. A split
+ * row's parts add up by themselves, because the others can be in no trip, and
+ * wherever rows are counted, it's one row.
  */
 export function tripTotals({
   rows,
@@ -153,7 +184,8 @@ export function tripTotals({
 
   const visible = rows.filter(({ hidden }) => !hidden);
   const listed = visible.filter(({ onShownAccount }) => onShownAccount);
-  const counted = listed.filter(counts);
+  const counted = listed.filter(countsInTrip);
+  const notCounted = listed.filter((row) => !countsInTrip(row));
 
   const total = spentOn(counted);
   const amounts = categories.flatMap(({ plannedMinor }) =>
@@ -167,7 +199,12 @@ export function tripTotals({
     left: leftOf(planned, total),
     byCategory: categoryTotals(counted, categories),
     byMonth: monthTotals(listed),
-    notInTotal: listed.length - counted.length,
-    onHiddenAccounts: visible.length - listed.length,
+    rows: bankRows(listed),
+    countedRows: bankRows(counted),
+    notInTotal: {
+      rows: notCounted.filter((row) => !isPart(row)).length,
+      parts: notCounted.filter(isPart).length,
+    },
+    onHiddenAccounts: bankRows(visible.filter(({ onShownAccount }) => !onShownAccount)),
   };
 }

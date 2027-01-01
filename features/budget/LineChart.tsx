@@ -21,8 +21,23 @@ const FILLS: Record<ChartColor, string> = {
   "chart-5": "bg-chart-5",
 };
 
-function LineKey({ color }: { color: ChartColor }) {
-  return <span className={cn("h-0.5 w-4 shrink-0", FILLS[color])} />;
+const BORDERS: Record<ChartColor, string> = {
+  "chart-1": "border-chart-1",
+  "chart-2": "border-chart-2",
+  "chart-3": "border-chart-3",
+  "chart-4": "border-chart-4",
+  "chart-5": "border-chart-5",
+};
+
+function LineKey({ color, dashed = false }: { color: ChartColor; dashed?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "w-4 shrink-0",
+        dashed ? cn("border-t-2 border-dashed", BORDERS[color]) : cn("h-0.5", FILLS[color]),
+      )}
+    />
+  );
 }
 
 function Tooltip({
@@ -37,13 +52,14 @@ function Tooltip({
       aria-hidden="true"
       style={{ left: `${column.left}%` }}
       className={cn(
-        "pointer-events-none absolute top-1 z-10 w-44 rounded-xl bg-popover px-3 py-2.5 text-body-sm shadow-modal",
-        flipped ? "-ml-46" : "ml-2",
+        // Wide enough for "Brokerage" beside a five-figure change. A phone has less room for it.
+        "pointer-events-none absolute top-1 z-10 w-44 rounded-xl bg-popover px-3 py-2.5 text-caption shadow-modal md:w-52 md:text-body-sm",
+        flipped ? "-ml-46 md:-ml-54" : "ml-2",
       )}>
       <div className="mb-1 font-medium text-ice-highlight">{column.name}</div>
-      {column.readouts.map(({ key, label, color, value }) => (
-        <div key={key} className="flex items-center gap-2 text-moon-mist">
-          <LineKey color={color} />
+      {column.readouts.map(({ key, label, color, value, dashed }) => (
+        <div key={key} className="flex items-center gap-1.5 text-moon-mist md:gap-2">
+          <LineKey color={color} dashed={dashed} />
           <span className="flex-1">{label}</span>
           <span className="tabular-nums">{value}</span>
         </div>
@@ -113,10 +129,13 @@ function Tag({ tag }: { tag: ChartTag }) {
  */
 export function LineChart({
   title,
+  note,
   legend = true,
   layout,
 }: {
   title?: string;
+  /** Under the title: what the lines show, when their names don't say it all. */
+  note?: string;
   legend?: boolean;
   layout: ChartLayout;
 }) {
@@ -131,13 +150,18 @@ export function LineChart({
       {(title !== undefined || legend) && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pb-3 md:px-6">
           {title !== undefined && (
-            <h3 className="text-body-sm font-medium text-moon-mist">{title}</h3>
+            <div className="max-w-[620px] space-y-0.5">
+              <h3 className="text-body-sm font-medium text-moon-mist">{title}</h3>
+              {note !== undefined && (
+                <p className="text-caption text-muted-foreground">{note}</p>
+              )}
+            </div>
           )}
           {legend && (
             <div className="flex flex-wrap items-center gap-4 text-body-sm text-moon-mist">
-              {series.map(({ key, label, color }) => (
+              {series.map(({ key, label, color, dashed }) => (
                 <span key={key} className="inline-flex items-center gap-1.5">
-                  <LineKey color={color} />
+                  <LineKey color={color} dashed={dashed} />
                   {label}
                 </span>
               ))}
@@ -187,7 +211,7 @@ export function LineChart({
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
             className="absolute inset-0 size-full overflow-visible">
-            {series.flatMap(({ key, color, segments }) =>
+            {series.flatMap(({ key, color, segments, dashed }) =>
               segments.map((points) => (
                 <polyline
                   key={`${key}-${points}`}
@@ -195,7 +219,9 @@ export function LineChart({
                   fill="none"
                   vectorEffect="non-scaling-stroke"
                   strokeLinejoin="round"
-                  strokeLinecap="round"
+                  // A round end would fill most of the gap between two dashes.
+                  strokeLinecap={dashed ? "butt" : "round"}
+                  strokeDasharray={dashed ? "8 5" : undefined}
                   className={cn("stroke-2", STROKES[color])}
                 />
               )),

@@ -7,6 +7,8 @@ import {
 import { isStoredId } from "@/features/import/storedTransactions";
 import type { Reporter } from "@/features/monitoring/reporter";
 import { shownAccounts } from "@/features/settings/shownCountries";
+import { PART_TRIP_ID_COLUMNS } from "@/features/splits/readParts";
+import { readTrips } from "@/features/trips/tripStore";
 import {
   LONG_READ,
   readAllRows,
@@ -19,7 +21,7 @@ import { readReimbursementLinks } from "./readLinks";
 
 const COLUMNS =
   "id, account_id, posted_on, amount_minor, currency, description, note, " +
-  "base_amount_minor, base_currency, base_rate, type, hidden";
+  `base_amount_minor, base_currency, base_rate, type, hidden, trip_id, ${PART_TRIP_ID_COLUMNS}`;
 
 type StoredRow = {
   id: string;
@@ -34,6 +36,9 @@ type StoredRow = {
   base_rate: string;
   type: string | null;
   hidden: boolean;
+  trip_id: string | null;
+  /** Only a split row has any. */
+  parts: readonly { trip_id: string | null }[];
 };
 
 function toNamedRow(row: StoredRow): NamedPostedRow {
@@ -45,20 +50,25 @@ function toNamedRow(row: StoredRow): NamedPostedRow {
     note: row.note,
     type: row.type,
     hidden: row.hidden,
+    tripId: row.trip_id,
+    partTripIds: row.parts.flatMap(({ trip_id }) => trip_id ?? []),
     amount: { minor: row.amount_minor, currency: row.currency },
     base: { minor: row.base_amount_minor, currency: row.base_currency },
     baseRate: row.base_rate,
   };
 }
 
-/** Every payment, of any month, so a search in the dialog asks for nothing more. */
+/**
+ * Every payment, of any month, so a search in the dialog asks for nothing more. Split
+ * charges come with them, only to say that a trip has some, which can't be paid back.
+ */
 function readPayments(client: SupabaseClient): Promise<StoredRow[]> {
   return readAllRows(
     (options: CountOption) =>
       client
         .from("transactions")
         .select(COLUMNS, options)
-        .eq("type", "spending")
+        .in("type", ["spending", "split"])
         .eq("hidden", false) as unknown as RowQuery<StoredRow>,
     ["id"],
     { ...LONG_READ, operation: "read-payments" },
@@ -77,7 +87,7 @@ export async function loadPaymentsToChoose(
 ): Promise<PaymentsToChoose | null> {
   if (!isStoredId(id)) return null;
   try {
-    const [countries, found, payments, links, accounts] = await Promise.all([
+    const [countries, found, payments, links, accounts, trips] = await Promise.all([
       countriesRead,
       readList<StoredRow>(
         client.from("transactions").select(COLUMNS).eq("id", id),
@@ -86,6 +96,7 @@ export async function loadPaymentsToChoose(
       readPayments(client),
       readReimbursementLinks(client),
       readAccounts(client),
+      readTrips(client),
     ]);
     if (found.length === 0 || found[0].amount_minor <= 0) return null;
 
@@ -94,6 +105,7 @@ export async function loadPaymentsToChoose(
       candidates: payments.map(toNamedRow),
       links,
       accounts: shownAccounts(accounts, countries),
+      trips,
     });
   } catch (error) {
     report(error);

@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import { OutlineButton } from "@/components/ui/action-buttons";
+import type { SavingsTrend } from "@/features/savings/savingsChart";
 import { LineChart } from "./LineChart";
-import type { ChartLayout } from "./lineChartLayout";
+import { sideBySide, type ChartFigures, type ChartLayout } from "./lineChartLayout";
 
 /** A month with no figure shows its label, such as Needs Review, not $0.00. */
 export function TrendTable({
   layout,
   caption = "Income and spending by month",
 }: {
-  layout: ChartLayout;
+  layout: ChartFigures;
   caption?: string;
 }) {
   return (
@@ -55,8 +56,69 @@ export function TrendTable({
   );
 }
 
-export function TrendCard({ layout }: { layout: ChartLayout }) {
+/**
+ * The same figures on a phone, where a month and four amounts don't fit side by side. An
+ * amount too long for its half goes under its name, whole.
+ */
+export function TrendMonths({ layout, caption }: { layout: ChartFigures; caption: string }) {
+  return (
+    <ul aria-label={caption} className="divide-y divide-border border-t border-border">
+      {layout.columns.map(({ name, readouts }) => (
+        <li key={name} className="px-4 py-3">
+          <p className="text-body-sm text-foreground">{name}</p>
+          <dl className="mt-1.5 grid grid-cols-2 gap-x-6 gap-y-1">
+            {readouts.map(({ key, label, value }) => (
+              <div key={key} className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <dt className="text-caption text-muted-foreground">{label}</dt>
+                <dd className="ml-auto text-right text-body-sm tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// Joins names as "A, B and C".
+const NAMES = new Intl.ListFormat("en-GB");
+
+/**
+ * One table for both charts, and cards on a phone. The note is above them, because it says
+ * what Savings and Brokerage are.
+ */
+function BothTables({ layout, savings }: { layout: ChartLayout; savings: SavingsTrend }) {
+  const both = sideBySide(layout, savings.layout);
+  const caption = `${NAMES.format(both.series.map(({ label }) => label))} by month`;
+  return (
+    <>
+      <p className="max-w-[620px] px-4 pb-3 text-caption text-muted-foreground md:px-6">
+        {savings.note}
+      </p>
+      <div className="hidden md:block">
+        <TrendTable layout={both} caption={caption} />
+      </div>
+      <div className="md:hidden">
+        <TrendMonths layout={both} caption={caption} />
+      </div>
+    </>
+  );
+}
+
+export function TrendCard({
+  layout,
+  savings,
+}: {
+  layout: ChartLayout;
+  savings: SavingsTrend | null;
+}) {
   const [showTable, setShowTable] = useState(false);
+  const table =
+    savings === null ? (
+      <TrendTable layout={layout} />
+    ) : (
+      <BothTables layout={layout} savings={savings} />
+    );
 
   return (
     <section
@@ -71,9 +133,20 @@ export function TrendCard({ layout }: { layout: ChartLayout }) {
         </OutlineButton>
       </div>
       {showTable ? (
-        <TrendTable layout={layout} />
+        table
       ) : (
-        <LineChart title="Income and Spending" layout={layout} />
+        <>
+          <LineChart title="Income and Spending" layout={layout} />
+          {savings !== null && (
+            <div className="border-t border-border pt-4 md:pt-5">
+              <LineChart
+                title="Savings and Brokerage"
+                note={savings.note}
+                layout={savings.layout}
+              />
+            </div>
+          )}
+        </>
       )}
     </section>
   );

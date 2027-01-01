@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   layoutLineChart,
+  sideBySide,
   type ChartInput,
   type ChartValue,
 } from "./lineChartLayout";
@@ -149,6 +150,57 @@ describe("layoutLineChart", () => {
       "income",
       "spending",
       "other",
+    ]);
+  });
+});
+
+describe("layoutLineChart: a second chart's lines", () => {
+  const input = chart([25000, -5000, 0], [100000, 200000, 300000]);
+  const layout = layoutLineChart({
+    ...input,
+    series: [
+      { ...input.series[0], signed: true },
+      { ...input.series[1], dashed: true },
+    ],
+  });
+
+  it("shows a plus sign above zero on a line of changes, wherever its figure shows", () => {
+    expect(layout.columns.map(({ readouts }) => readouts[0].value)).toEqual([
+      "+$250.00",
+      "-$50.00",
+      "$0.00",
+    ]);
+    expect(layout.columns[0].description).toBe("Month 1: income +$250.00, spending $1,000.00");
+  });
+
+  it("marks a dashed line on the plot and in its readouts, and no other", () => {
+    expect(layout.series.map(({ dashed }) => dashed)).toEqual([undefined, true]);
+    expect(layout.columns[0].readouts.map(({ dashed }) => dashed)).toEqual([undefined, true]);
+  });
+
+  it("has no dot before a line that starts later, and still says so in the readout", () => {
+    const later = layoutLineChart({
+      ...input,
+      series: [
+        {
+          ...input.series[0],
+          values: [{ missing: "No balance yet", plotted: false }, 120000, 240000],
+        },
+      ],
+    });
+
+    expect(later.series[0].dots.map(({ left }) => left)).toEqual([50, 83.333]);
+    expect(later.series[0].segments).toEqual(["50,50 83.333,0"]);
+    expect(later.columns[0].readouts[0].value).toBe("No balance yet");
+  });
+
+  it("puts two charts of the same months in one table", () => {
+    const table = sideBySide(layoutLineChart(chart([1, 2], [3, 4])), layoutLineChart(chart([5, 6], [7, 8])));
+
+    expect(table.series).toHaveLength(4);
+    expect(table.columns.map(({ name, readouts }) => [name, ...readouts.map(({ value }) => value)])).toEqual([
+      ["Month 1", "$0.01", "$0.03", "$0.05", "$0.07"],
+      ["Month 2", "$0.02", "$0.04", "$0.06", "$0.08"],
     ]);
   });
 });

@@ -14,8 +14,11 @@ import {
   readReimbursementLinks,
   type DatedLink,
 } from "@/features/reimbursements/readLinks";
+import type { SavingsData } from "@/features/savings/balancesAt";
+import { readSavings } from "@/features/savings/savingsStore";
 import { SplitError } from "@/features/splits/errors";
 import { PART_COLUMNS, PART_FIGURE_COLUMNS } from "@/features/splits/readParts";
+import { TripError } from "@/features/trips/errors";
 import type { DatabaseOperation } from "@/lib/databaseError";
 import { MoneyError } from "@/lib/money";
 import { inPositionOrder } from "@/lib/ordering";
@@ -30,7 +33,7 @@ import { settle, unsettle, type Settled } from "@/lib/settled";
 import { currencyFor, type Country } from "./budget";
 import { buildBudgetScreen, type BudgetScreenData } from "./budgetScreenData";
 import { BudgetError } from "./errors";
-import { addMonths } from "./months";
+import { addMonths, lastDayOf } from "./months";
 import {
   buildOverviewScreen,
   type OverviewScreenData,
@@ -65,6 +68,9 @@ const AMOUNT_COLUMNS = "month, country, category_id, amount_minor";
 
 // findRate looks back up to 7 days, for a first of the month with no rate.
 const RATE_LOOKBACK_DAYS = 7;
+
+/** How long before the month shown a German savings balance can be from and still be converted. */
+const SAVINGS_RATE_MONTHS = 12;
 
 type ListReply = { data: unknown; error: unknown };
 
@@ -222,20 +228,23 @@ export function ratesByDate(
   return Object.fromEntries(rows.map((row) => [row.rate_date, row.rate]));
 }
 
-/** Only ever reads saved rates, so rendering a screen fetches nothing. */
+/**
+ * The rates saved from one date to another, two years apart at most, so they fit
+ * in one page. Rendering a screen never fetches one.
+ */
 async function readRates(
   client: SupabaseClient,
-  month: string,
+  from: string,
+  to: string,
 ): Promise<RatesByDate> {
-  const first = `${month}-01`;
   const rows = await readList<{ rate_date: string; rate: string }>(
     client
       .from("fx_rates")
       .select("rate_date, rate")
       .eq("base", currencyFor("DE"))
       .eq("quote", currencyFor("US"))
-      .gte("rate_date", addDays(first, -RATE_LOOKBACK_DAYS))
-      .lte("rate_date", first),
+      .gte("rate_date", from)
+      .lte("rate_date", to),
     "read-rates",
   );
   return ratesByDate(rows);
@@ -281,6 +290,7 @@ export async function orNull<Screen>(
       error instanceof BudgetError ||
       error instanceof ReimbursementError ||
       error instanceof SplitError ||
+      error instanceof TripError ||
       error instanceof MoneyError ||
       error instanceof FxError;
     if (!known) throw error;
@@ -384,6 +394,7 @@ export async function loadBudgetViews(
     countriesRead,
     async (): Promise<BudgetReads> => {
       const client = await serverClient();
+      const first = `${month}-01`;
       const [accounts, categories, monthAmounts, us, de, rates, rows, links] =
         await Promise.all([
           readAccounts(client),
@@ -391,7 +402,7 @@ export async function loadBudgetViews(
           readMonthAmounts(client, month),
           settle(readNeighbourAmounts(client, month, "US")),
           settle(readNeighbourAmounts(client, month, "DE")),
-          settle(readRates(client, month)),
+          settle(readRates(client, addDays(first, -RATE_LOOKBACK_DAYS), first)),
           readShownRows<TransactionRow>(
             client,
             TRANSACTION_COLUMNS,
@@ -444,20 +455,59 @@ export async function loadBudgetViews(
   };
 }
 
+/** An account as Overview reads it, which also says whose savings it adds up. */
+type OverviewAccount = AccountRow & { currency: string; is_savings: boolean };
+
+function readOverviewAccounts(client: SupabaseClient): Promise<OverviewAccount[]> {
+  return readList(
+    client.from("accounts").select("id, name, country, currency, is_savings"),
+    "read-accounts",
+  );
+}
+
 type OverviewReads = {
   client: SupabaseClient;
-  accounts: AccountRow[];
+  accounts: OverviewAccount[];
   categories: CategoryRow[];
   amounts: BudgetAmountRow[];
   rates: Settled<RatesByDate>;
   trendRows: FigureRow[];
   monthRows: FigureRow[];
+  /** Null when the trend's rows have the month before the one shown. */
+  lastMonthRows: Settled<FigureRow[] | null>;
   links: ReimbursementLink[];
+  savings: Pick<SavingsData, "rows" | "entries">;
 };
 
 /**
- * The trend's rows hold the month's when the month is in the trend, so it isn't
- * read twice. Every read starts at once.
+ * The saved rates Overview converts at. They go back a year before the month shown,
+ * because a savings balance can be that old, and its date isn't known until the
+ * same round trip is back. They go on to the current month, for the balances at
+ * the trend's month-ends. A month before the trend has a request of its own beside
+ * the trend's, so neither can pass a page, however far back the month is.
+ */
+async function readOverviewRates(
+  client: SupabaseClient,
+  month: string,
+  current: string,
+): Promise<RatesByDate> {
+  const readAround = (first: string, last: string) =>
+    readRates(client, `${addMonths(first, -SAVINGS_RATE_MONTHS)}-01`, lastDayOf(last));
+
+  if (month >= addMonths(current, 1 - TREND_MONTHS)) {
+    return readAround(month < current ? month : current, month < current ? current : month);
+  }
+  const [forMonth, forTrend] = await Promise.all([
+    readAround(month, month),
+    readAround(current, current),
+  ]);
+  return { ...forMonth, ...forTrend };
+}
+
+/**
+ * The trend's rows hold the month's, and the month before's, when those are in the
+ * trend, so neither is read twice. Every read starts at once. Only Combined compares
+ * with the month before, so a failure of that read is held until it's needed.
  */
 async function readOverview(
   month: string,
@@ -466,14 +516,17 @@ async function readOverview(
   const client = await serverClient();
   const trendFirst = addMonths(current, 1 - TREND_MONTHS);
   const trendEnd = addMonths(current, 1);
-  const inTrend = month >= trendFirst && month < trendEnd;
+  const readOutsideTrend = async (wanted: string): Promise<FigureRow[] | null> =>
+    wanted >= trendFirst && wanted < trendEnd
+      ? null
+      : readShownRows<FigureRow>(client, FIGURE_COLUMNS, wanted, addMonths(wanted, 1));
 
-  const [accounts, categories, amounts, rates, trendRows, links, outsideRows] =
+  const [accounts, categories, amounts, rates, trendRows, links, outsideRows, lastMonthRows, savings] =
     await Promise.all([
-      readAccounts(client),
+      readOverviewAccounts(client),
       readCategories(client),
       readMonthAmounts(client, month),
-      settle(readRates(client, month)),
+      settle(readOverviewRates(client, month, current)),
       readShownRowsInParts<FigureRow>(
         client,
         FIGURE_COLUMNS,
@@ -481,14 +534,9 @@ async function readOverview(
         trendEnd,
       ),
       readReimbursementLinks(client),
-      inTrend
-        ? Promise.resolve(null)
-        : readShownRows<FigureRow>(
-            client,
-            FIGURE_COLUMNS,
-            month,
-            addMonths(month, 1),
-          ),
+      readOutsideTrend(month),
+      settle(readOutsideTrend(addMonths(month, -1))),
+      readSavings(client),
     ]);
   return {
     client,
@@ -497,10 +545,12 @@ async function readOverview(
     amounts,
     rates,
     links,
+    savings,
     trendRows,
     monthRows:
       outsideRows ??
       trendRows.filter((row) => row.posted_on.slice(0, 7) === month),
+    lastMonthRows,
   };
 }
 
@@ -535,10 +585,23 @@ export async function loadOverviewViews(
             ) || (await hasAnyTransaction(client, accounts, countries));
           const ledgerOf = (rows: readonly FigureRow[]) =>
             toLedger(rows.map(withoutText), accounts, categories, links);
+          const trendLedger = ledgerOf(trendRows);
+          const lastMonthLedger = async () => {
+            const rows = unsettle(reads.lastMonthRows);
+            return rows === null ? trendLedger : ledgerOf(rows);
+          };
           return {
             hasTransactions,
             ledger: ledgerOf(monthRows),
-            trendLedger: ledgerOf(trendRows),
+            trendLedger,
+            // Its failure costs Combined one card, and the other views nothing.
+            lastMonthLedger: views.includes("combined")
+              ? await orNull(lastMonthLedger, reportOverview)
+              : null,
+            savings: {
+              accounts: accounts.filter(({ is_savings }) => is_savings),
+              ...reads.savings,
+            },
           };
         }, reportOverview);
 

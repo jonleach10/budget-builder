@@ -69,8 +69,50 @@ describe("the reads of a shop's bills", () => {
     expect(none.serialRoundTrips()).toBe(1);
 
     const blank = record([row(0, { description: REDACTED })]);
-    expect(await load(blank)).toEqual({ rows: [], parts: [] });
+    expect(await load(blank)).toEqual({ rows: [], parts: [], trips: { choices: [], stored: {}, forNew: null } });
     expect(blank.serialRoundTrips()).toBe(1);
+  });
+
+  it("bring the trips beside the row, with the row's own for its new parts", async () => {
+    const [lake, city, food] = [uuid(10), uuid(20), uuid(11)];
+    const recording = recordingClient({
+      ...linkedTables([], []),
+      transactions: [{ ...row(0, { description: REDACTED }), trip_id: lake, trip_category_id: food }],
+      trips: [
+        { id: lake, name: "Lake Weekend" },
+        { id: city, name: "City Trip" },
+      ],
+      trip_categories: [{ id: food, trip_id: lake, name: "Food", position: 0, planned_minor: null }],
+    });
+
+    expect(await load(recording)).toMatchObject({
+      trips: {
+        choices: [
+          { id: city, name: "City Trip", categories: [] },
+          { id: lake, name: "Lake Weekend", categories: [{ id: food, name: "Food" }] },
+        ],
+        stored: {},
+        forNew: { tripId: lake, tripCategoryId: food },
+      },
+    });
+    expect(recording.serialRoundTrips()).toBe(1);
+  });
+
+  it.each([
+    ["trips", "read-trips"],
+    ["trip_categories", "read-trip-categories"],
+  ])("keep the bills when %s can't be read, and report that", async (failingTable, code) => {
+    const texts = { description: "SAMPLE STORE" };
+    const reported: unknown[] = [];
+    const { client } = recordingClient(
+      { ...linkedTables([], []), transactions: [row(0, texts, "2026-12-16"), row(1, texts)] },
+      { failingTable },
+    );
+
+    const bills = await loadShopBills(client, CHARGE, "us-and-germany", (failure) => reported.push(failure));
+
+    expect(bills).toMatchObject({ rows: [{ id: uuid(0) }, { id: uuid(1) }], trips: null });
+    expectReports(reported, [code]);
   });
 
   it("give null when one fails, and report it by name", async () => {

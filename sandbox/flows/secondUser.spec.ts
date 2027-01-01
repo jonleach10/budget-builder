@@ -17,6 +17,12 @@ test("the second user signs in with their own MFA and sees none of the owner's r
   // Every seeded row is the owner's, and SAMPLE starts most of their text.
   await expect(page.getByText(/SAMPLE/)).toHaveCount(0);
 
+  // REC-07: the owner has charges on it, and none of them shows here.
+  await page.goto("/recurring");
+  await expect(page.getByText("No Recurring Charges Yet")).toBeVisible();
+  await expect(page.getByRole("main").getByRole("link", { name: "Go to Import" }).first()).toBeVisible();
+  await expect(page.getByText(/SAMPLE/)).toHaveCount(0);
+
   // RUL-06: the owner's rows don't count in the second user's share.
   await page.goto("/rules");
   await expect(

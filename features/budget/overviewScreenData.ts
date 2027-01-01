@@ -1,9 +1,16 @@
+import { netChangeByMonth } from "@/features/savings/netChange";
+import {
+  buildSavingsTrend,
+  type NamedSavingsData,
+  type SavingsTrend,
+} from "@/features/savings/savingsChart";
+import { buildSavingsTile, type SavingsTile } from "@/features/savings/savingsTile";
 import { formatMoney, sumMinor } from "@/lib/money";
 import type { CategoryComparison } from "./compareBudget";
 import { layoutLineChart, type ChartLayout } from "./lineChartLayout";
 import { monthName, shortMonthName } from "./months";
 import type { LedgerRow } from "./rows";
-import type { ScreenParams } from "./screenParams";
+import type { BudgetView, ScreenParams } from "./screenParams";
 import {
   currencyNote,
   firstOfMonth,
@@ -11,20 +18,30 @@ import {
   reviewHref,
   reviewText,
 } from "./screenText";
+import { buildSinceLastMonth, type SinceLastMonth } from "./sinceLastMonth";
 import {
   compareView,
+  inView,
   leftOverInView,
   monthFlows,
   trendPoints,
   usedPercent,
   viewCurrency,
+  type TrendPoint,
   type ViewData,
 } from "./viewFigures";
 
 export type OverviewData = ViewData & {
   /** The rows of the 12 months the trend covers, whichever month is selected. */
   trendLedger: readonly LedgerRow[];
+  /**
+   * Holds the rows of the month before the selected one, and can hold others. Null
+   * when they couldn't be read. Only Combined uses them.
+   */
+  lastMonthLedger: readonly LedgerRow[] | null;
   hasTransactions: boolean;
+  /** Both countries' savings accounts, with every row on them and every balance entered. */
+  savings: NamedSavingsData;
 };
 
 export type ReadyOverview = {
@@ -44,7 +61,12 @@ export type ReadyOverview = {
   incomeHint: string | null;
   netSaved: string;
   moneySaved: string;
+  savings: SavingsTile;
+  /** Null in the US and Germany views, which convert nothing. */
+  sinceLastMonth: SinceLastMonth | null;
   trend: ChartLayout;
+  /** Null when the view has no savings account, and no Saved row in the trend's months. */
+  savingsTrend: SavingsTrend | null;
 };
 
 export type OverviewScreenData =
@@ -59,6 +81,40 @@ function budgetStatus(remaining: number): string | null {
 
 function leftOverHint(minor: number, money: (minor: number) => string): string | null {
   return minor > 0 ? `Includes ${money(minor)} left over from reimbursements` : null;
+}
+
+function incomeAndSpending(points: readonly TrendPoint[], currency: string): ChartLayout {
+  return layoutLineChart({
+    columns: points.map(({ month }) => ({
+      name: monthName(month),
+      short: shortMonthName(month),
+    })),
+    series: [
+      {
+        key: "income",
+        label: "Income",
+        color: "chart-1",
+        values: points.map(({ income }) => income),
+      },
+      {
+        key: "spending",
+        label: "Spending",
+        color: "chart-2",
+        values: points.map(({ spending }) => spending),
+      },
+    ],
+    currency,
+  });
+}
+
+/** What the Saved rows came to in each month, or null when the view has none, which isn't the same as $0. */
+function savedByMonth(
+  points: readonly TrendPoint[],
+  ledger: readonly LedgerRow[],
+  view: BudgetView,
+): number[] | null {
+  const hasAny = ledger.some((row) => row.type === "saved" && inView(row, view));
+  return hasAny ? points.map(({ saved }) => saved) : null;
 }
 
 /**
@@ -124,27 +180,21 @@ export function buildOverviewScreen(
     income: money(flows.income),
     incomeHint: leftOverHint(leftOverInView(data.ledger, view, month), money),
     netSaved: money(sumMinor([flows.income, -flows.spending])),
-    moneySaved: money(flows.saved),
-    trend: layoutLineChart({
-      columns: points.map((point) => ({
-        name: monthName(point.month),
-        short: shortMonthName(point.month),
-      })),
-      series: [
-        {
-          key: "income",
-          label: "Income",
-          color: "chart-1",
-          values: points.map((point) => point.income),
-        },
-        {
-          key: "spending",
-          label: "Spending",
-          color: "chart-2",
-          values: points.map((point) => point.spending),
-        },
-      ],
-      currency,
-    }),
+    // What the month adds to both lines of the savings chart, while it shows change.
+    moneySaved: money(
+      sumMinor([flows.saved, netChangeByMonth(data.savings, view)(month)]),
+    ),
+    savings: buildSavingsTile({ month, view }, current, data.savings, data.rates),
+    sinceLastMonth:
+      view === "combined"
+        ? buildSinceLastMonth({ month, current }, data.ledger, data.lastMonthLedger)
+        : null,
+    trend: incomeAndSpending(points, currency),
+    savingsTrend: buildSavingsTrend(
+      { view, months: points.map((point) => point.month), currency },
+      savedByMonth(points, data.trendLedger, view),
+      data.savings,
+      data.rates,
+    ),
   };
 }

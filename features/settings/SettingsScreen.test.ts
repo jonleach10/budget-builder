@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import type { SavingsSectionData } from "@/features/savings/savingsLines";
 import type { CategoryRow } from "./categories";
 import type { Countries } from "./countries";
 import { SettingsScreen } from "./SettingsScreen";
@@ -15,12 +16,28 @@ const CATEGORIES: CategoryRow[] = [
   { id: "cat-dining", name: "Dining", position: 1 },
 ];
 
+const SAVINGS: SavingsSectionData = {
+  hint: "What the section says first.",
+  accounts: [
+    {
+      id: "acct-us",
+      name: "Chase Savings",
+      detail: "Ending 4821 · USD",
+      currency: "USD",
+      bankGives: true,
+      balance: { value: "$16,742.18", source: "From the bank, Oct 31" },
+      entries: [],
+    },
+  ],
+};
+
 function render(
   categories: readonly CategoryRow[] | null,
   countries: Countries | null = "us-and-germany",
+  savings: SavingsSectionData | null = SAVINGS,
 ): string {
   return renderToStaticMarkup(
-    createElement(SettingsScreen, { categories, countries }),
+    createElement(SettingsScreen, { categories, savings, countries }),
   );
 }
 
@@ -106,11 +123,33 @@ describe("SettingsScreen", () => {
     expect(section).not.toMatch(/Last attempted|Last succeeded|Delete All Data/);
   });
 
+  it.each([
+    ["with the categories", CATEGORIES],
+    ["when the categories can't be read", null],
+  ])("has Savings Balances between Base Currency and Data, %s", (_when, categories) => {
+    const html = render(categories);
+    const at = [">Base Currency<", ">Savings Balances<", ">Chase Savings<", ">Data<"].map((text) =>
+      html.indexOf(text),
+    );
+
+    expect(at).not.toContain(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+  });
+
+  it("says so when the savings balances can't be read, and shows the rest", () => {
+    const html = render(CATEGORIES, "us-and-germany", null);
+
+    expect(html).toContain("The savings balances can&#x27;t be loaded.");
+    expect(html).not.toContain("No accounts are marked");
+    expect(html).toContain("Groceries");
+    expect(html).toContain(">Backup</h3>");
+  });
+
   it("shows the base currency without a control to change it", () => {
     const html = render(CATEGORIES);
     const card = html.slice(
       html.indexOf("Base Currency"),
-      html.indexOf('<section aria-label="Data"'),
+      html.indexOf('<section aria-label="Savings Balances"'),
     );
 
     expect(card).toContain(">USD</span>");

@@ -5,8 +5,9 @@ export type ChartColor = "chart-1" | "chart-2" | "chart-3" | "chart-4" | "chart-
 /**
  * A month with no figure to plot, shown by its label instead, such as a month
  * whose rows all need review: plotting it as $0 would look like spending stopped.
+ * With `plotted` false it has no dot either, for a line that starts later.
  */
-export type MissingValue = { missing: string };
+export type MissingValue = { missing: string; plotted?: false };
 
 /** Minor units, or a month with no figure. */
 export type ChartValue = number | MissingValue;
@@ -16,6 +17,10 @@ export type ChartSeries = {
   label: string;
   color: ChartColor;
   values: readonly ChartValue[];
+  /** Set apart by more than its color. */
+  dashed?: true;
+  /** Shows a plus sign above zero, for a change and not an amount. */
+  signed?: boolean;
 };
 
 export type ChartColumn = {
@@ -66,6 +71,7 @@ export type ChartLayout = {
     /** One polyline for each run of months with figures, so a missing one breaks it. */
     segments: string[];
     dots: ChartDot[];
+    dashed?: true;
   }[];
   columns: {
     name: string;
@@ -80,6 +86,7 @@ export type ChartLayout = {
       label: string;
       color: ChartColor;
       value: string;
+      dashed?: true;
     }[];
   }[];
   endLabels: { key: string; label: string; top: number }[];
@@ -88,6 +95,23 @@ export type ChartLayout = {
   band: { left: number; width: number } | null;
   tags: ChartTag[];
 };
+
+/** What a table of a chart shows: a column for each line, and a row for each month. */
+export type ChartFigures = {
+  series: readonly Pick<ChartLayout["series"][number], "key" | "label">[];
+  columns: readonly Pick<ChartLayout["columns"][number], "name" | "readouts">[];
+};
+
+/** Two charts of the same months, as one table. */
+export function sideBySide(first: ChartFigures, second: ChartFigures): ChartFigures {
+  return {
+    series: [...first.series, ...second.series],
+    columns: first.columns.map(({ name, readouts }, index) => ({
+      name,
+      readouts: [...readouts, ...second.columns[index].readouts],
+    })),
+  };
+}
 
 const INTERVALS = 3;
 const STEP_SIZES = [1, 2, 3, 4, 5, 6, 8, 10];
@@ -120,6 +144,10 @@ function formatTick(tick: number, currency: string, compact: boolean): string {
 
 function isFigure(value: ChartValue): value is number {
   return typeof value === "number";
+}
+
+function hasDot(value: ChartValue): boolean {
+  return isFigure(value) || value.plotted !== false;
 }
 
 /** Runs of neighbouring values with figures, as index lists. */
@@ -170,9 +198,10 @@ export function layoutLineChart({
     });
   }
 
-  const money = (value: number) => formatMoney({ minor: value, currency });
-  const shown = (value: ChartValue) =>
-    isFigure(value) ? money(value) : value.missing;
+  const shown = (value: ChartValue, signed = false) =>
+    isFigure(value)
+      ? `${signed && value > 0 ? "+" : ""}${formatMoney({ minor: value, currency })}`
+      : value.missing;
 
   // Each line's label sits beside its last month with a figure.
   const ends = series.flatMap((line) => {
@@ -193,10 +222,10 @@ export function layoutLineChart({
   const tags: ChartTag[] =
     highlight === undefined
       ? []
-      : series.map(({ key, values: line }) => {
+      : series.map(({ key, values: line, signed }) => {
           const value = line[highlight];
           const left = leftOf(highlight);
-          const text = shown(value);
+          const text = shown(value, signed);
           const { short } = columns[highlight];
           return {
             key: `${key}-${highlight}`,
@@ -211,8 +240,8 @@ export function layoutLineChart({
 
   return {
     ticks,
-    series: series.map(({ key, label, color, values: line }) => {
-      const dots = line.map((value, index) => ({
+    series: series.map(({ key, label, color, values: line, dashed }) => {
+      const places = line.map((value, index) => ({
         left: leftOf(index),
         top: plotted(value),
         missing: !isFigure(value),
@@ -222,24 +251,25 @@ export function layoutLineChart({
         key,
         label,
         color,
-        dots,
+        dots: places.filter((_, index) => hasDot(line[index])),
         segments: runs(line).map((run) =>
-          run.map((index) => `${dots[index].left},${dots[index].top}`).join(" "),
+          run.map((index) => `${places[index].left},${places[index].top}`).join(" "),
         ),
+        ...(dashed ? { dashed } : {}),
       };
     }),
     columns: columns.map(({ name, short, year, labelled }, index) => {
-      const readouts = series.map(({ key, label, color, values: line }) => ({
+      const readouts = series.map(({ key, label, color, values: line, signed, dashed }) => ({
         key,
         label,
         color,
-        value: shown(line[index]),
+        value: shown(line[index], signed),
+        ...(dashed ? { dashed } : {}),
       }));
-      const parts = series.map(({ label, values: line }) => {
+      const parts = series.map(({ label, values: line, signed }) => {
         const value = line[index];
-        return isFigure(value)
-          ? `${label.toLowerCase()} ${money(value)}`
-          : `${label.toLowerCase()} ${value.missing.toLowerCase()}`;
+        const text = shown(value, signed);
+        return `${label.toLowerCase()} ${isFigure(value) ? text : text.toLowerCase()}`;
       });
       return {
         name,

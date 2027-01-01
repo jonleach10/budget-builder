@@ -247,7 +247,15 @@ describe("figures with a split row", () => {
     // Sky Chart is Personal, so it's listed and not in the total.
     expect(tripTotals({ rows, categories: [] })).toMatchObject({
       total: 3297,
-      notInTotal: 1,
+      notInTotal: { rows: 0, parts: 1 },
     });
+  });
+
+  it("leaves a row that isn't split a whole row in a trip", () => {
+    const personal = { ...apple, type: "personal", tripCategoryId: null, onShownAccount: true };
+    const rows = partsInPlace(countRows([personal], []), []);
+
+    expect(rows).toMatchObject([{ partId: null }]);
+    expect(tripTotals({ rows, categories: [] }).notInTotal).toEqual({ rows: 1, parts: 0 });
   });
 });

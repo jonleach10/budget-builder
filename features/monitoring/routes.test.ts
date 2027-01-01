@@ -1,6 +1,6 @@
 import { globSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { knownRoute, routeOfPage, ROUTES } from "./routes";
+import { knownRoute, routeOfAddress, routeOfPage, ROUTES } from "./routes";
 
 /** Each screen's address. A folder in parentheses isn't in the address. */
 const PAGES = globSync("app/**/page.tsx").map((file) => ({
@@ -27,6 +27,21 @@ describe("knownRoute", () => {
     ["something that isn't text", ["/budget"]],
   ])("turns %s into other", (_name, value) => {
     expect(knownRoute(value)).toBe("other");
+  });
+});
+
+describe("routeOfAddress", () => {
+  it.each([
+    ["/trips/11111111-2222-4333-8444-555555555555", "/trips/[id]"],
+    ["/trips/SAMPLE-REWE", "/trips/[id]"],
+    ["/trips", "/trips"],
+    ["/budget", "/budget"],
+    ["/recurring", "/recurring"],
+    ["/recurring/SAMPLE-REWE", "other"],
+    ["/trips/one/two", "other"],
+    ["/SAMPLE-REWE", "other"],
+  ])("reads %s as %s, with nothing of what was typed", (address, route) => {
+    expect(routeOfAddress(address)).toBe(route);
   });
 });
 

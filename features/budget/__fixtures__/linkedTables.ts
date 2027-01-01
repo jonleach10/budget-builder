@@ -1,6 +1,6 @@
 import { convertMoney } from "@/features/fx/convertMoney";
 import type { StoredPart } from "@/features/splits/readParts";
-import { ACCOUNTS, CATEGORIES } from "./screenTables";
+import { ACCOUNTS, CATEGORIES, joinedAccount } from "./screenTables";
 
 /**
  * Made-up stored rows, links and parts, as the screens' loaders read them, for
@@ -34,12 +34,15 @@ export function storedRow(
     hidden = false,
   }: RowOptions,
 ) {
-  const currency = account === "acct-giro" ? "EUR" : "USD";
+  const currency = account === "acct-giro" || account === "acct-de-empty" ? "EUR" : "USD";
   return {
     id,
     account_id: account as string,
+    account: joinedAccount(account),
     posted_on: postedOn,
     amount_minor: minor,
+    /** The bank's running balance, for a row on Savings that a test gives one. */
+    balance_minor: null as number | null,
     currency,
     description: `SAMPLE ${id.toUpperCase()}`,
     note: null as string | null,
@@ -57,7 +60,9 @@ export function storedRow(
     original_currency: null,
     bank_type: null,
     bank_category: null,
-    transfer_pair_id: null,
+    transfer_pair_id: null as string | null,
+    trip_id: null as string | null,
+    trip_category_id: null as string | null,
     parts: [] as StoredPart[],
   };
 }
@@ -103,12 +108,28 @@ export function storedLink(
   };
 }
 
+/** A balance the owner entered for the end of a day. */
+export function storedEntry(
+  account: (typeof ACCOUNTS)[number]["id"],
+  balanceOn: string,
+  minor: number,
+) {
+  return {
+    id: `entry-${account}-${balanceOn}`,
+    account_id: account as string,
+    balance_on: balanceOn,
+    amount_minor: minor,
+  };
+}
+
 /** Every table the screens read, with Dining budgeted at 500.00 in each country in October 2026. */
 export function linkedTables(
   transactions: readonly StoredRow[],
   links: readonly ReturnType<typeof storedLink>[],
+  entries: readonly ReturnType<typeof storedEntry>[] = [],
 ) {
   return {
+    savings_balances: entries,
     accounts: ACCOUNTS,
     categories: CATEGORIES,
     budget_amounts: (["US", "DE"] as const).map((country) => ({

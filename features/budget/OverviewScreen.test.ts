@@ -1,14 +1,16 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { layoutLineChart } from "./lineChartLayout";
+import type { SavingsTrend } from "@/features/savings/savingsChart";
+import { layoutLineChart, sideBySide } from "./lineChartLayout";
 import { OverviewScreen } from "./OverviewScreen";
 import type {
   OverviewScreenData,
   ReadyOverview,
 } from "./overviewScreenData";
 import { type BudgetView, VIEWS, viewsFor } from "./screenParams";
-import { TrendCard, TrendTable } from "./TrendCard";
+import type { SinceLastMonth } from "./sinceLastMonth";
+import { TrendCard, TrendMonths, TrendTable } from "./TrendCard";
 
 vi.mock("@/features/auth/requireSession", () => ({
   requireSession: vi.fn(),
@@ -32,6 +34,28 @@ const TREND = layoutLineChart({
   currency: "USD",
 });
 
+const SAVINGS_TREND: SavingsTrend = {
+  note: "Savings shows month-end balances. Brokerage shows money moved in since September 1, 2026, not market value.",
+  layout: layoutLineChart({
+    columns: [
+      { name: "September 2026", short: "Sep" },
+      { name: "October 2026", short: "Oct" },
+    ],
+    series: [
+      { key: "savings", label: "Savings", color: "chart-3", values: [710000, 820000] },
+      {
+        key: "brokerage",
+        label: "Brokerage",
+        color: "chart-5",
+        values: [100000, 200000],
+        dashed: true,
+        signed: true,
+      },
+    ],
+    currency: "USD",
+  }),
+};
+
 function ready(extra: Partial<ReadyOverview> = {}): ReadyOverview {
   return {
     status: "ready",
@@ -48,7 +72,10 @@ function ready(extra: Partial<ReadyOverview> = {}): ReadyOverview {
     incomeHint: null,
     netSaved: "$2,415.39",
     moneySaved: "$1,000.00",
+    savings: { value: "$8,009.36", hasBalance: true, hint: "As of Oct 27", enterHref: null },
+    sinceLastMonth: null,
     trend: TREND,
+    savingsTrend: SAVINGS_TREND,
     ...extra,
   };
 }
@@ -102,6 +129,54 @@ describe("OverviewScreen", () => {
     ]) {
       expect(html).toContain(text);
     }
+  });
+
+  it("says what Money Saved adds up", () => {
+    expect(render(ready())).toMatch(
+      /Money Saved<.*>\$1,000\.00<.*>Brokerage plus the change in savings accounts<.*>Savings Balance</,
+    );
+  });
+
+  it("shows the savings chart when there is one", () => {
+    expect(render(ready())).toContain(">Savings and Brokerage<");
+    expect(render(ready({ savingsTrend: null }))).not.toContain("Savings and Brokerage");
+  });
+
+  it("shows the savings balance with its date, as the fourth tile, and no link", () => {
+    const html = render(ready());
+
+    expect(html).toMatch(/Money Saved<.*>Savings Balance<.*>\$8,009\.36<.*>As of Oct 27</);
+    expect(html).not.toContain('href="/settings"');
+  });
+
+  it("says there's no savings balance yet, and links to Settings", () => {
+    const savings = {
+      value: "No balance yet",
+      hasBalance: false,
+      hint: null,
+      enterHref: "/settings",
+    };
+
+    const html = render(ready({ savings }));
+
+    expect(html).toContain('<span class="text-muted-foreground">No balance yet</span>');
+    expect(html).toMatch(/<a[^>]*href="\/settings"[^>]*>Enter a balance in Settings<\/a>/);
+    expect(html).not.toContain("As of");
+  });
+
+  it("shows a balance that leaves a country out with what it says, and the link", () => {
+    const savings = {
+      value: "$8,009.36",
+      hasBalance: true,
+      hint: "US only, as of Oct 27. Germany has no balance yet.",
+      enterHref: "/settings",
+    };
+
+    const html = render(ready({ savings }));
+
+    expect(html).toContain("$8,009.36");
+    expect(html).toContain("US only, as of Oct 27. Germany has no balance yet.");
+    expect(html).toContain(">Enter a balance in Settings</a>");
   });
 
   it("names the meter for screen readers", () => {
@@ -179,8 +254,83 @@ describe("OverviewScreen", () => {
   });
 });
 
+describe("Since Last Month", () => {
+  const CARD: SinceLastMonth = {
+    comparedWith: "Combined, compared with September 2026",
+    change: {
+      soFar: "October isn't over.",
+      amount: "-$880.00",
+      caption: "Spent so far is lower.",
+      lines: [
+        { label: "Germany spending", caption: "Priced at September's average rate", amount: "-$880.00", isZero: false },
+        { label: "Currency effect", caption: null, amount: "$0.00", isZero: true },
+      ],
+      leftOut: "No US spending is counted.",
+      hint: "The euro cost fewer dollars.",
+    },
+    message: null,
+    review: "2 rows in September need review.",
+  };
+  const cardIn = (screen: ReadyOverview) => {
+    const html = render(screen);
+    return html.slice(html.indexOf('aria-label="Since last month"'), html.indexOf('aria-label="12-month trend"'));
+  };
+
+  it("is between the month's figures and the trend", () => {
+    const html = render(ready({ sinceLastMonth: CARD }));
+    const places = ["Month summary", "Since last month", "12-month trend"].map((name) =>
+      html.indexOf(`aria-label="${name}"`),
+    );
+
+    expect(places).not.toContain(-1);
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+  });
+
+  it("leads with the month in progress, and says the rest in order", () => {
+    const texts = [...cardIn(ready({ sinceLastMonth: CARD })).matchAll(/>([^<]+)</g)].map(([, text]) =>
+      text.replaceAll("&#x27;", "'"),
+    );
+
+    expect(texts).toEqual([
+      "Since Last Month",
+      "Combined, compared with September 2026",
+      "October isn't over.",
+      "-$880.00",
+      "Spent so far is lower.",
+      "Germany spending",
+      "Priced at September's average rate",
+      "-$880.00",
+      "Currency effect",
+      "$0.00",
+      "No US spending is counted.",
+      "The euro cost fewer dollars.",
+      "2 rows in September need review.",
+    ]);
+  });
+
+  it("mutes a line of $0.00, and colors no amount", () => {
+    const html = cardIn(ready({ sinceLastMonth: CARD }));
+
+    expect(html).toMatch(/tabular-nums text-muted-foreground">\$0\.00</);
+    expect(html).toMatch(/tabular-nums text-moon-mist">-\$880\.00</);
+    expect(html).not.toMatch(/text-ember|text-deep-teal/);
+  });
+
+  it("shows only the message when there's nothing to compare", () => {
+    const message = "No spending is counted in September.";
+    const html = cardIn(ready({ sinceLastMonth: { ...CARD, change: null, message, review: null } }));
+
+    expect(html).toContain(message);
+    expect(html).not.toMatch(/\$|<ul/);
+  });
+
+  it("isn't there without a comparison", () => {
+    expect(render(ready())).not.toMatch(/since last month/i);
+  });
+});
+
 describe("TrendCard", () => {
-  const html = renderToStaticMarkup(createElement(TrendCard, { layout: TREND }));
+  const html = renderToStaticMarkup(createElement(TrendCard, { layout: TREND, savings: null }));
 
   it("draws the lines with the chart tokens", () => {
     expect(html).toContain("stroke-chart-1");
@@ -194,7 +344,7 @@ describe("TrendCard", () => {
 
   it("keeps only the legend when the end labels are dropped", () => {
     const legendOnly = renderToStaticMarkup(
-      createElement(TrendCard, { layout: { ...TREND, endLabels: [] } }),
+      createElement(TrendCard, { layout: { ...TREND, endLabels: [] }, savings: null }),
     );
 
     expect(legendOnly.match(/>Income</g)).toHaveLength(1);
@@ -205,6 +355,70 @@ describe("TrendCard", () => {
     expect(html).toContain(
       'aria-label="October 2026: income $9,850.00, spending $3,000.00"',
     );
+  });
+});
+
+describe("TrendCard with savings", () => {
+  const html = renderToStaticMarkup(
+    createElement(TrendCard, { layout: TREND, savings: SAVINGS_TREND }),
+  );
+  const second = html.slice(html.indexOf(">Savings and Brokerage<"));
+
+  it("draws the second chart under the first, with its note under its title", () => {
+    expect(html.indexOf(">Income and Spending<")).toBeLessThan(html.indexOf(">Savings and Brokerage<"));
+    expect(second).toContain(SAVINGS_TREND.note);
+    expect(second).toContain('aria-label="October 2026: savings $8,200.00, brokerage +$2,000.00"');
+  });
+
+  it("dashes the Brokerage line and its legend key, so it isn't told by color alone", () => {
+    expect(html.match(/stroke-dasharray/g)).toHaveLength(1);
+    expect(second).toMatch(/<polyline[^>]*stroke-dasharray="8 5"[^>]*stroke-chart-5/);
+    expect(second).toMatch(/border-dashed border-chart-5[^>]*><\/span>Brokerage/);
+  });
+
+  it("has no second chart, and no trace of one, without savings", () => {
+    const alone = renderToStaticMarkup(createElement(TrendCard, { layout: TREND, savings: null }));
+
+    expect(alone).not.toMatch(/Savings|Brokerage|dashed/);
+  });
+});
+
+describe("TrendTable with savings", () => {
+  it("holds all four lines' figures, in one row for each month", () => {
+    const html = renderToStaticMarkup(
+      createElement(TrendTable, { layout: sideBySide(TREND, SAVINGS_TREND.layout) }),
+    );
+    const cells = html
+      .split("<tr")
+      .slice(1)
+      .map((row) => [...row.matchAll(/<t[hd][^>]*>([^<]+)</g)].map(([, text]) => text));
+
+    expect(cells).toEqual([
+      ["Month", "Income", "Spending", "Savings", "Brokerage"],
+      ["September 2026", "$9,000.00", "$7,200.00", "$7,100.00", "+$1,000.00"],
+      ["October 2026", "$9,850.00", "$3,000.00", "$8,200.00", "+$2,000.00"],
+    ]);
+  });
+});
+
+describe("TrendMonths", () => {
+  it("holds the same figures on a phone, each beside its line's name", () => {
+    const html = renderToStaticMarkup(
+      createElement(TrendMonths, {
+        layout: sideBySide(TREND, SAVINGS_TREND.layout),
+        caption: "Income, Spending, Savings and Brokerage by month",
+      }),
+    );
+    const texts = html
+      .split("<li")
+      .slice(1)
+      .map((month) => [...month.matchAll(/>([^<]+)</g)].map(([, text]) => text));
+
+    expect(texts).toEqual([
+      ["September 2026", "Income", "$9,000.00", "Spending", "$7,200.00", "Savings", "$7,100.00", "Brokerage", "+$1,000.00"],
+      ["October 2026", "Income", "$9,850.00", "Spending", "$3,000.00", "Savings", "$8,200.00", "Brokerage", "+$2,000.00"],
+    ]);
+    expect(html).toContain('aria-label="Income, Spending, Savings and Brokerage by month"');
   });
 });
 

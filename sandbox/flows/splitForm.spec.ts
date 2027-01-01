@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { allowAll, refuse } from "./databaseFaults.ts";
 import { holdNextSave, loseNextReply } from "./heldSaves.ts";
 import { addRows, choosePayments, monthsAgo, splitRow, sql, takeRowsOut, USER } from "./ownerRows.ts";
 import { expect, fillIn, test, type Locator, type Page } from "./test.ts";
@@ -168,7 +169,7 @@ for (const width of WIDTHS) {
     });
 
     test("SPL-11 a split is changed and taken away, and its parts keep their trips", async ({ page }) => {
-      // No screen has trips yet, so the second part's goes straight into the database.
+      // TRP-09 chooses a part's trip. Here the second part's goes straight into the database.
       sql(`insert into public.trips (id, user_id, name) values ('${TRIP}', ${USER}, 'Sample Flow Trip');
         update public.transaction_parts set trip_id = '${TRIP}'
           where transaction_id = '${SECOND_BILL}' and position = 1`);
@@ -183,6 +184,8 @@ for (const width of WIDTHS) {
       const dialog = form(page);
       await expect(dialog).toContainText("Everything is split");
       await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+      await expect(dialog.getByLabel("Trip of part 2, Musicbox Family")).toHaveValue(TRIP);
+      await expect(dialog.getByLabel("Trip of part 1, Cloud Storage 200 GB")).toHaveValue("");
       await dialog.getByLabel("Label of part 2").fill("Musicbox Duo");
       await fillIn(dialog.getByLabel("Amount of part 2, Musicbox Duo"), "14.99");
       await dialog.getByRole("button", { name: "Add What's Left" }).click();
@@ -199,10 +202,11 @@ for (const width of WIDTHS) {
       );
 
       await page.getByRole("button", { name: `Edit Split of ${SHOP}` }).click();
+      await expect(dialog.getByLabel("Trip of part 2, Musicbox Duo")).toHaveValue(TRIP);
       await dialog.getByRole("button", { name: "Remove Split..." }).click();
       const question = page.getByRole("alertdialog", { name: "Remove Split" });
       await expect(question).toContainText(
-        "This deletes all 4 parts, with their labels and categories. The row goes back to the Review Inbox as Spending with no category.",
+        "This deletes all 4 parts, with their labels and categories. The row goes back to the Review Inbox as Spending with no category. Its parts aren't all in the same trip, so the row won't be in one.",
       );
       await picture(page, shotName("spl-11-remove", width));
       await question.getByRole("button", { name: "Remove Split" }).click();
@@ -319,7 +323,10 @@ test.describe("at desktop width", () => {
     await openTransactions(page);
     await splitButton(page).click();
     const dialog = form(page);
-    await expect(dialog).toContainText("Looking at earlier bills from this shop...");
+    // The form can't show trips yet, so it says what a save does with them.
+    await expect(dialog).toContainText(
+      "Looking at earlier bills from this shop... Every part gets the row's trip, if it has one.",
+    );
     await dialog.getByLabel("Label of part 1").fill("Musicbox Family");
     letThrough();
     // What was typed stays, with its category from the earlier bills, and the rest is offered.
@@ -328,11 +335,24 @@ test.describe("at desktop width", () => {
     await expect(dialog.getByLabel("Category of part 1, Musicbox Family")).toHaveValue(/.+/);
     await dialog.getByRole("button", { name: "Cancel" }).click();
 
+    // With only the trips missing, the bills still fill in their parts.
     await page.unroute(BILLS);
+    refuse("reading the trips");
+    try {
+      await splitButton(page).click();
+      await expect(dialog).toContainText(
+        /Filled in \d parts from earlier bills\. Check before you save\. Trips can't be loaded\. Every part gets the row's trip, if it has one\./,
+      );
+      await picture(page, "spl-13-no-trips");
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+    } finally {
+      allowAll();
+    }
+
     await page.route(BILLS, (route) => route.abort());
     await splitButton(page).click();
     await expect(dialog).toContainText(
-      "Earlier bills can't be loaded, so nothing is suggested. You can still split this row by hand.",
+      "Earlier bills can't be loaded, so nothing is suggested. You can still split this row by hand. Trips can't be loaded either. Every part gets the row's trip, if it has one.",
     );
     await picture(page, "spl-13-by-hand");
     await fillIn(dialog.getByLabel("Amount of part 1"), "30.00");

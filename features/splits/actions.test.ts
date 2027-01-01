@@ -40,13 +40,16 @@ describe.each(ACTIONS)("%s", (_name, act) => {
     );
 
     expect(await act()).toMatchObject({ ok: false });
-    expect(vi.mocked(revalidatePath).mock.calls.flat().sort()).toEqual([
+    expect(vi.mocked(revalidatePath).mock.calls.map(([path]) => path).sort()).toEqual([
       "/",
+      "/(app)/trips/[id]",
       "/accounts",
       "/budget",
+      "/recurring",
       "/review",
       "/rules",
       "/transactions",
+      "/trips",
     ]);
   });
 });

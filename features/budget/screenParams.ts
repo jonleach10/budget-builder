@@ -27,6 +27,9 @@ export function countryOf(view: BudgetView): Country | null {
 
 export type ScreenParams = { month: string; view: BudgetView };
 
+/** What a view's address holds. The month is null on a screen that covers no one month. */
+export type ViewParams = { month: string | null; view: BudgetView };
+
 export type RawParams = Readonly<Record<string, string | string[] | undefined>>;
 
 /** A bad or repeated month falls back to the current month. */
@@ -51,10 +54,7 @@ export function readScreenParams(
   return { month: readMonth(raw, current), view: readView(raw, views) };
 }
 
-export function screenHref(path: string, params: ScreenParams): string {
-  const query = new URLSearchParams({
-    month: params.month,
-    view: params.view,
-  });
+export function screenHref(path: string, { month, view }: ViewParams): string {
+  const query = new URLSearchParams(month === null ? { view } : { month, view });
   return `${path}?${query}`;
 }
