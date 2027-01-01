@@ -43,8 +43,8 @@ async function typeOnce(browser: Browser, open: Opening, way: Way): Promise<stri
   const record = stayed
     ? null
     : `at once ${JSON.stringify(atOnce)}, later ${JSON.stringify(later)}\n${await typingRecord(page, 120)}\nEND`;
-  // A save that's still held would keep the session open.
-  await page.unrouteAll({ behavior: "ignoreErrors" });
+  // Closing the page first ends a save that's still held. Unrouting would send it, and change the rows.
+  await page.close();
   await context.close();
   return record;
 }
@@ -89,16 +89,20 @@ async function openReview(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Review Inbox" })).toBeVisible();
 }
 
-async function changeFirstRow(page: Page, name: string): Promise<Locator> {
-  await merchants(page).getByRole("button", { name: new RegExp(`^Change ${name}`) }).first().click();
+/** Of the group that shows: one being accepted stays in the page, hidden. */
+async function changeFirstRow(page: Page): Promise<Locator> {
+  await merchants(page).getByRole("button", { name: /^Change .+ from / }).filter({ visible: true }).first().click();
   return page.getByRole("dialog").getByLabel("Label", { exact: true });
 }
 
-/** As "Change All gives every row in the group one label" starts. */
-export async function labelInLargeGroup(page: Page): Promise<readonly Typed[]> {
+/**
+ * As "Change All gives every row in the group one label" starts, over Muster Drogerie. Its rows
+ * have a label once that flow has run, so the machine that runs it takes another large group.
+ */
+export async function labelInLargeGroup(page: Page, name = "Muster Drogerie"): Promise<readonly Typed[]> {
   await openReview(page);
-  await openGroup(page, "Muster Drogerie");
-  return [{ field: await changeFirstRow(page, "Muster Drogerie"), text: "Old name" }];
+  await openGroup(page, name);
+  return [{ field: await changeFirstRow(page), text: "Old name" }];
 }
 
 /** As "a late accept doesn't take the keyboard" starts. The accept is held, and never sent. */
@@ -110,5 +114,5 @@ export async function labelDuringAccept(page: Page): Promise<readonly Typed[]> {
   await page.getByRole("button", { name: /^Accept \d+ Rows?$/ }).click();
   await save.sent;
   await openGroup(page, "Muster Tankstelle");
-  return [{ field: await changeFirstRow(page, "Muster Tankstelle"), text: "Half " }];
+  return [{ field: await changeFirstRow(page), text: "Half " }];
 }
