@@ -82,6 +82,11 @@ The rest, by topic:
 | --- | --- |
 | Budget | [Two country budgets share one set of categories](docs/adr/0002-two-country-budgets-shared-categories.md), and a row follows its account's country. |
 | Budget | [US Only hides Germany and never deletes it](docs/adr/0011-us-only-hides-germany-never-deletes.md), so switching back shows everything again. |
+| Budget | [Money paid back is linked to its payment](docs/adr/0019-money-paid-back-is-linked-to-its-payment.md), so a friend's half of a dinner comes off the dinner. |
+| Budget | [A split row keeps its parts in a table of their own](docs/adr/0020-a-split-row-keeps-its-parts-in-a-table.md), and the parts always add up to the bank's amount. |
+| Budget | [A trip is a label on rows](docs/adr/0021-a-trip-is-a-label-on-rows.md), so a row can't count in two trips and no budget changes. |
+| Budget | [Savings balances the owner enters have their own table](docs/adr/0022-entered-savings-balances-have-their-own-table.md), so no total counts one as money that moved. |
+| Budget | [Recurring charges are worked out on each load](docs/adr/0024-recurring-charges-are-worked-out-never-stored.md) and never stored, so the page is right after any edit. |
 | Import | [One adapter for each bank format](docs/adr/0004-statements-only-one-adapter-per-format.md), and an upload is stored whole or not at all. |
 | Import | [Euro and dollar rows never pair as a transfer](docs/adr/0005-eur-and-usd-rows-never-pair-as-transfers.md), because a check found no real pair to match. |
 | Import | [Rows with a removed number only get a suggestion](docs/adr/0010-redacted-merchant-key.md), because that number may have told two payees apart. |
@@ -89,6 +94,7 @@ The rest, by topic:
 | Privacy | [No transaction data goes to AI services or analytics](docs/adr/0007-no-transaction-data-to-ai-or-analytics.md), and tests use made-up rows. |
 | Data | [The owner takes backups from Settings](docs/adr/0014-the-owner-takes-backups-from-settings.md), and everything is read twice to catch an edit made in between. |
 | Data | [A restore only adds rows, to an empty project](docs/adr/0017-a-restore-only-adds-to-an-empty-project.md), so it can't change a row that's already stored. |
+| Data | [Delete All Data keeps what the next import needs](docs/adr/0023-delete-all-data-keeps-what-an-import-needs.md), such as accounts and categories, and runs as one step. |
 | Code | [Features by domain, with thin routes](docs/adr/0008-domain-features-thin-routes.md), so business logic can be tested without a page. |
 | Code | [Structure checks run inside the required check](docs/adr/0012-ci-gates-run-in-the-required-job.md), so a break blocks the merge. |
 | Code | [Size limits are lint rules](docs/adr/0013-size-limits-in-lint-with-recorded-offenders.md), and older breaks are on a list that only shrinks. |
@@ -104,7 +110,7 @@ AI agents write much of this code, under rules the owner sets:
 - **The owner decides what merges.** An agent can open a pull request but never approve one, and it merges only on the owner's word.
 - **Changes that are hard to undo need the owner's go first.** They include database migrations, access policies, login and deleting data.
 - **Claims need proof.** A pull request shows its test results, and one that changes a screen shows a picture of it. An agent merges only after a review has run on the change and every finding it verified is fixed.
-- **Agents never see real data.** They work with made-up rows in a local copy of the app, and GitHub Actions holds no secrets.
+- **Agents work with made-up rows.** They look at screens only in a local copy of the app that holds no real data, and GitHub Actions holds no secrets.
 
 [CLAUDE.md](CLAUDE.md) has the full rules.
 
