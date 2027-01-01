@@ -164,7 +164,7 @@ test("DEMO-05 in a frame of the site's page, a visitor can use the demo, and it 
 
 test("DEMO-05 each page refuses a script that isn't its own", async ({ page, blocked }) => {
   await serveDemo(page);
-  const paths = ["", "/budget", "/transactions", "/404"];
+  const paths = ["", "/budget", "/transactions", "/review", "/import", "/404"];
   for (const [index, path] of paths.entries()) {
     await page.goto(`${DEMO}${path}`);
     const ran = await page.evaluate(() => {
@@ -301,3 +301,55 @@ test("DEMO-02 a row can be split, and the split taken away again", async ({ page
   await expect(page.getByRole("button", { name: "Edit Split of PINE RIDGE OUTFITTERS" })).toHaveCount(0);
   expect(wrong).toEqual([]);
 });
+
+test("DEMO-03 the sample import adds the newest days once, and a group from the inbox lands in the totals", async ({ page }) => {
+  const wrong = await serveDemo(page);
+  await page.goto(DEMO);
+  await openScreen(page, "Import");
+  // The files come with the screen, so a visitor's own statement can't get in.
+  await expect(page.getByRole("group", { name: "Files to import" }).getByRole("listitem")).toHaveCount(4);
+  await expect(page.locator('input[type="file"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Choose Files" })).toHaveCount(0);
+
+  const result = page.getByRole("group", { name: "Import result" });
+  const count = (name: string) => result.getByText(name, { exact: true }).locator("xpath=following-sibling::*");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(count("New")).toHaveText(/^[1-9]\d$/);
+  await page.screenshot({ path: "sandbox/.shots/demo-import-result.png" });
+  const added = Number(await count("New").innerText());
+  const skipped = Number(await count("Skipped").innerText());
+  await page.getByRole("button", { name: "Import Again" }).click();
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(count("New")).toHaveText("0");
+  await expect(count("Skipped")).toHaveText(String(skipped + added));
+
+  await openScreen(page, "Overview");
+  const before = await spent(page).innerText();
+  await page.getByRole("link", { name: /rows need review/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Review Inbox" })).toBeVisible();
+  await expectBuiltLinks(page);
+  const merchants = page.getByRole("region", { name: "Merchants" });
+  // The largest group is open from the start.
+  await expect(merchants.getByRole("button", { name: /^HARBOR LANE BISTRO/ })).toHaveAttribute("aria-expanded", "true");
+  await merchants.getByLabel("Category").selectOption({ label: "Dining" });
+  await page.screenshot({ path: "sandbox/.shots/demo-review-inbox.png" });
+  await page.getByRole("button", { name: "Accept 5 Rows" }).click();
+  await expect(merchants.getByRole("button", { name: /^HARBOR LANE BISTRO/ })).toHaveCount(0);
+  await openScreen(page, "Overview");
+  await expect(spent(page)).not.toHaveText(before);
+  expect(wrong).toEqual([]);
+});
+
+for (const width of WIDTHS) {
+  test(`DEMO-03 Import and the Review Inbox open by their addresses, and fit on ${width.name}`, async ({ page }) => {
+    await page.setViewportSize(width.viewport);
+    const wrong = await serveDemo(page);
+    for (const [path, name] of [["import", "Import"], ["review?section=transfers", "Review Inbox"], ["review", "Review Inbox"]]) {
+      await page.goto(`${DEMO}/${path}`);
+      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+      await expectNoSidewaysScroll(page);
+      await page.screenshot({ path: join("sandbox/.shots", `${shotName(`demo-${path.split("?")[0]}`, width)}.png`) });
+    }
+    expect(wrong).toEqual([]);
+  });
+}

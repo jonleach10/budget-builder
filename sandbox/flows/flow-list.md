@@ -2996,7 +2996,7 @@ What the page says of a charge depends on the day, so these flows put rows of th
 
 ## Before public launch
 
-The demo's Overview (DEMO-05), Budget and Transactions (DEMO-02) are built, as a folder of files that the portfolio site serves. The other screens here aren't yet, and the addresses in the table are from before the demo moved there. Each ticket below writes or corrects its flows when it's built. Until then, these describe what its spec asks for.
+The demo's Overview (DEMO-05), Budget and Transactions (DEMO-02), Import and Review Inbox (DEMO-03) are built, as a folder of files that the portfolio site serves. The other screens here aren't yet, and the addresses in the table are from before the demo moved there. Each ticket below writes or corrects its flows when it's built. Until then, these describe what its spec asks for.
 
 When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-01, AUTH-03, AUTH-05, AUTH-08, NAV-01 and the route table change with it.
 
@@ -3009,7 +3009,7 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 | `/demo`, `/demo/login`, `/demo/login/mfa` | Demo log in and code | DEMO-01, DEMO-04 |
 | `/demo/overview` | Demo Overview | DEMO-01, PUB-03 |
 | `/demo/rules`, `/demo/settings` | Demo Rules and Settings | DEMO-02, second half |
-| `/demo/review`, `/demo/import` | Demo review and import | DEMO-03 |
+| The demo's `/review`, `/import` | Demo Review Inbox and Import | DEMO-03 |
 
 ### PUB-01 The public intro
 
@@ -3084,14 +3084,16 @@ When #80 lands, the Overview moves to `/overview`, and log in lands there. AUTH-
 
 - **Session**: None.
 - **Release**: Before public launch (#84).
-- **Changes**: Nothing stored.
-- **Start**: the demo Import, desktop width.
+- **Changes**: Nothing stored. The demo keeps its data in the page only.
+- **Start**: the demo's Overview, desktop width.
+- **Automated in**: `demo.spec.ts`.
 
-1. Run the sample import.
-2. Run it again.
-3. Open the demo Review Inbox and accept a group.
+1. Go to Import and click Import.
+2. Click Import Again, then Import.
+3. Go to Overview and click the line about rows that need review.
+4. In the group HARBOR LANE BISTRO, which is open, select Dining and click Accept 5 Rows. Go back to Overview.
 
-**Result**: step 1 reports new and skipped rows. Step 2 reports them all as skipped. There's no way to pick a file of one's own. In step 3, the group's rows move into category totals on the demo Budget. On a touch phone, Import shows the laptop-only notice, as IMP-05 does.
+**Result**: Import lists the household's four statements, and there's no way to add a file of one's own. Step 1 reports the newest days as new and the rest as skipped. Step 2 reports no new row. Step 3 opens the Review Inbox. In step 4 the group leaves the inbox and its rows are in Spent. Both screens also open by their own addresses, and fit a phone. On a touch phone, Import shows the laptop-only notice, as IMP-05 does.
 
 ### DEMO-04 Demo log out
 
