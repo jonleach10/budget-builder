@@ -1,8 +1,8 @@
 import { buildDemo, DEMO, serveDemo } from "./demoSite.ts";
-import { expect, test, type Locator, type Page } from "./test.ts";
+import { expect, test, type Locator } from "./test.ts";
 
 /**
- * DEMO-05. Every link of the demo opens its page, however a visitor reaches for it.
+ * DEMO-05. Every link on a screen when it opens leads to its page, however a visitor reaches for it.
  *
  * Next can fetch a page ahead, once somebody reaches for its link. In a static build that
  * fetch gets the web page instead of its data and never ends, and then the link is dead. So
@@ -37,33 +37,26 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 test.beforeAll(buildDemo);
 
-/** The addresses this screen links to, apart from its own. */
-const addressesFrom = (page: Page) =>
-  page.locator('a[href^="/"]:not([target="_blank"]):visible').evaluateAll((links) => {
-    const addresses = new Map<string, string>();
-    for (const link of links) {
-      const address = link.getAttribute("href") ?? "";
-      const { pathname } = new URL(address, location.href);
-      // The links on rows differ only in which row, so one stands for all of them.
-      const kind = link.closest("tr") === null ? address : `${pathname} from a row`;
-      if (link.getAttribute("aria-current") !== "page" && !addresses.has(kind)) addresses.set(kind, address);
-    }
-    return [...addresses.values()];
-  });
+const LINKS = 'a[href^="/"]:not([target="_blank"]):not([aria-current="page"]):visible';
 
 for (const [name, reach] of Object.entries(REACHES)) {
   test(`DEMO-05 every link opens its page after a rest on it, with ${name}`, async ({ page }) => {
     test.setTimeout(180_000);
     const wrong = await serveDemo(page);
     for (const screen of SCREENS) {
-      await page.goto(`${DEMO}${screen}`);
+      // Until the network is quiet, so a link that comes late is counted too.
+      await page.goto(`${DEMO}${screen}`, { waitUntil: "networkidle" });
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      const addresses = await addressesFrom(page);
+      // By place, because two links can share an address, as the menu's and the notice's do.
+      const addresses = await page.locator(LINKS).evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
+      if (screen === "") expect(addresses.filter((address) => address.endsWith("/review"))).toHaveLength(2);
       // The menu alone has the other four screens.
       expect(addresses.length, screen).toBeGreaterThanOrEqual(SCREENS.length - 1);
-      for (const address of addresses) {
+      for (const [place, address] of addresses.entries()) {
         await page.goto(`${DEMO}${screen}`);
-        await reach(page.locator(`a[href="${address}"]:visible`).first());
+        const link = page.locator(LINKS).nth(place);
+        await expect(link).toHaveAttribute("href", address);
+        await reach(link);
         await expect(page, `from ${screen || "the Overview"}`).toHaveURL(new URL(address, DEMO).href);
       }
     }
