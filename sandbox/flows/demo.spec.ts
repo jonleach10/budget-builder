@@ -80,8 +80,11 @@ test("DEMO-05 the built demo holds no trace of the app's server side", () => {
     /\.(js|html|txt|css)$/.test(file),
   );
   expect(files).toContain("index.html");
-  const found = files.filter((file) => SERVER_TRACES.test(readFileSync(join(BUILT, file), "utf8")));
-  expect(found).toEqual([]);
+  const withText = (isIn: (text: string) => boolean) =>
+    files.filter((file) => isIn(readFileSync(join(BUILT, file), "utf8")));
+  expect(withText((text) => SERVER_TRACES.test(text))).toEqual([]);
+  // The files go online, so they don't say where they were built.
+  expect(withText((text) => text.includes(process.cwd()))).toEqual([]);
 });
 
 for (const width of WIDTHS) {
@@ -113,6 +116,9 @@ for (const width of WIDTHS) {
     expect(wrong).toEqual([]);
     // The app keeps whether its sidebar is open. The demo keeps nothing.
     await page.keyboard.press("ControlOrMeta+b");
+    if (width.name === "desktop") {
+      await expect(page.locator('div[data-side="left"][data-state]')).toHaveAttribute("data-state", "collapsed");
+    }
     expect(await context.cookies()).toEqual([]);
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
   });
