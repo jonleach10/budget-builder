@@ -4,6 +4,8 @@ import { formatMoney, formatPlainAmount } from "@/lib/money";
 
 /** What the trip screens say. Every amount on them is in USD. */
 
+export const STILL_IN_BUDGET = "Rows still count in their monthly budgets.";
+
 export function dollars(minor: number): string {
   return formatMoney({ minor, currency: currencyFor("US") });
 }

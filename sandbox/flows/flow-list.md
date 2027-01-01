@@ -42,11 +42,11 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
-| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09, TRP-10 |
-| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-10, TRP-12, EMPTY-01, CTY-06, RMB-02, SPL-01 |
+| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09 to TRP-11 |
+| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-12, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10, TRP-12 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05, TRP-09, TRP-10 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05, TRP-09 to TRP-11 |
 | `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-11, SPL-08, SPL-12, TRP-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
@@ -998,7 +998,7 @@ These flows run as the second user, in this order, because each builds on the ac
 1. Look at the list.
 2. Click Previous month, then Next month.
 
-**Result**: the subtitle says how many rows are in the month. Rows are newest first, with Date, Description, Account, Type, Category and Amount, and an Edit button. A row that needs review shows Needs Review. A paired transfer shows Paired. A foreign purchase shows the amount charged with the original amount under it. On a phone, rows are cards with the same facts.
+**Result**: the subtitle says how many rows are in the month. Rows are newest first, with Date, Description, Account, Type, Category and Amount, and an Edit button. A row that needs review shows Needs Review. A paired transfer shows Paired. A foreign purchase shows the amount charged with the original amount under it. Beside Edit is a checkbox, which TRP-11 uses. On a phone, rows are cards with the same facts.
 
 ### TXN-02 Filter a month
 
@@ -2550,7 +2550,7 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 
 ## Trips
 
-TRP-01 makes its trip on the screens. The others put theirs straight into the sandbox's database, to check one thing at a time, and the rows that are in them too. TRP-09 chooses the trips of a split row's parts on the screen, and TRP-10 a whole row's.
+TRP-01 makes its trip on the screens. The others put theirs straight into the sandbox's database, to check one thing at a time, and the rows that are in them too. TRP-09 chooses the trips of a split row's parts on the screen, TRP-10 a whole row's, and TRP-11 several rows' at once.
 
 ### TRP-01 A trip across months and countries
 
@@ -2696,6 +2696,23 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 4. Open the first trip. Click Edit on the flight, select No Trip, and click Save Row. Look at Budget again.
 
 **Result**: in step 1 Trip Category can't be used until a trip is selected. In step 2 the form opens with the trip and Flights. It then says that saving moves the row out of the first trip, and that the second has no trip categories. The first trip is empty as soon as it's saved. In step 3 nothing is saved, and the form stays open and says that the row's trip has changed. The trips spent $600.00 and $0.00 after step 1, $0.00 and $600.00 after step 2, $600.00 and $0.00 after step 3, and $0.00 each after step 4. Budget shows $600.00 for the month before step 1 and after step 4. Nothing scrolls sideways.
+
+### TRP-11 Put several rows in a trip at once
+
+- **Session**: Fake owner, with four rows made for this check and taken out after it: $58.40, $41.20 and $52.00 of Spending, and $30.00 split into $20.00 of snacks and $10.00 that's Personal. Sample Coast Trip holds the $58.40. Sample City Trip has one trip category, Errands, and no rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/budget`, 45 months ago.
+- **Automated in**: `tripBulk.spec.ts`, at both widths.
+
+1. Look at the month's total on Budget and at the trips' totals. On Transactions, select the $52.00 row's checkbox, then click Clear. Select it again, click Previous month, then Next month.
+2. Select the checkboxes of the three rows that aren't split, and scroll to the end.
+3. Type part of one row's name in Search this month, then clear the search.
+4. Click Add to Trip... Select the second trip and its category Errands, and click Add to Trip. Look at the trips and at Budget again.
+5. On Transactions, select the $41.20 and the $52.00 row, and click Add to Trip... Take the $41.20 row out of its trip in the sandbox's database, as another tab would. Select the first trip and click Add to Trip. Look at the trips and at Budget again.
+6. With the keyboard, on Transactions, select the $52.00 row, and press Return on Add to Trip... Split the row in the sandbox's database, as another tab would. Select the second trip, click Add to Trip, then press Return on Cancel.
+
+**Result**: the split row's checkbox can't be used. In step 1 a bar at the foot of the screen says "1 row selected", and it goes both times. In step 2 it says "3 rows selected", and it's below the last row. In step 3 it says "1 row selected" while the search hides the other two, then 3 again. In step 4 the dialog lists the three rows, says that one is in the first trip now and that adding moves it, and counts $151.60. It can't be saved until a trip is selected. After it, Transactions says "3 rows added to Sample City Trip.", the keyboard is on that message, and nothing is selected. In step 5 one row is added, and the notice says that the other wasn't, because its trip has changed. In step 6 the dialog says that the row is split, and adds nothing. After Cancel nothing is selected, and the keyboard goes on from the foot of the list. The trips spent $58.40 and $0.00 before step 1, $0.00 and $151.60 after step 4, and $52.00 and $58.40 after step 5. Budget shows $171.60 for the month each time. Nothing scrolls sideways.
 
 ### TRP-12 A new trip whose reply was lost
 

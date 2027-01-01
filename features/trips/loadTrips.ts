@@ -35,17 +35,17 @@ const reportTrip = reportFrom("/trips/[id]");
 const TRIP_COLUMNS = `trip_id, trip_category_id, ${PART_TRIP_COLUMNS}`;
 
 /** What a trip's figures need, with none of a row's text. */
-const FIGURE_COLUMNS =
+export const FIGURE_COLUMNS =
   "id, account_id, posted_on, amount_minor, currency, base_amount_minor, " +
   `base_currency, type, category_id, hidden, ${TRIP_COLUMNS}`;
 
 const PAGE_COLUMNS = `${ROW_COLUMNS}, ${TRIP_COLUMNS}`;
 
-type FigureRow = Omit<StoredTripRow, "description" | "note">;
+export type FigureRow = Omit<StoredTripRow, "description" | "note">;
 type PageRow = ListRow & StoredTripRow;
 
-/** The list shows no row's text, so it's left empty. */
-function withoutText(row: FigureRow): StoredTripRow {
+/** For a read that shows no row's text, such as the list's, so it's left empty. */
+export function withoutText(row: FigureRow): StoredTripRow {
   return { ...row, description: "", note: null };
 }
 
