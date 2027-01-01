@@ -49,6 +49,8 @@ function fileFor(address: string): string | undefined {
  * error, a script that the page's policy refuses included. `around` is the page at AROUND.
  */
 async function serveDemo(page: Page, around?: string): Promise<string[]> {
+  // The sample data goes by the month, so a day of its own keeps every count the same. No zone: it's noon where the browser is.
+  await page.clock.setFixedTime(new Date("2027-01-15T12:00:00"));
   const wrong: string[] = [];
   page.on("pageerror", (error) => wrong.push(error.message));
   page.on("console", (message) => message.type() === "error" && wrong.push(message.text()));
@@ -96,6 +98,8 @@ for (const width of WIDTHS) {
   test(`DEMO-05 a visitor sees the Overview on sample data, on ${width.name}`, async ({ page, context }) => {
     await page.setViewportSize(width.viewport);
     const wrong = await serveDemo(page);
+    // This one opens on the day it runs, as a visitor does.
+    await page.clock.setFixedTime(new Date());
 
     await page.goto(DEMO);
     await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();

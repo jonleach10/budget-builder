@@ -28,10 +28,8 @@ type Reply = { data: unknown; error: { message: string } | null; count: number |
 
 type Conflict = { onConflict: string; ignoreDuplicates?: boolean };
 type Write =
-  | { kind: "insert"; rows: readonly Row[] }
   | ({ kind: "upsert"; rows: readonly Row[] } & Conflict)
-  | { kind: "update"; changes: Row }
-  | { kind: "delete" };
+  | { kind: "update"; changes: Row };
 type Order = { column: string; ascending: boolean };
 
 /** A filter on a joined row names it first, such as `account.is_savings`. */
@@ -44,7 +42,7 @@ class MemoryQuery implements PromiseLike<Reply> {
   private readonly orders: Order[] = [];
   private window: [from: number, to: number] = [0, Number.POSITIVE_INFINITY];
   private counts = false;
-  private one: "one" | "one-or-none" | null = null;
+  private oneAtMost = false;
   private write: Write | null = null;
 
   constructor(
@@ -110,18 +108,7 @@ class MemoryQuery implements PromiseLike<Reply> {
   limit = (count: number) => this.range(0, count - 1);
 
   maybeSingle(): this {
-    this.one = "one-or-none";
-    return this;
-  }
-
-  /** As Supabase's API does, an error unless exactly one row comes back. */
-  single(): this {
-    this.one = "one";
-    return this;
-  }
-
-  insert(rows: Row | readonly Row[]): this {
-    this.write = { kind: "insert", rows: [rows].flat() };
+    this.oneAtMost = true;
     return this;
   }
 
@@ -133,11 +120,6 @@ class MemoryQuery implements PromiseLike<Reply> {
   update(changes: Row): this {
     for (const column of Object.keys(changes)) checkColumn(this.table, column);
     this.write = { kind: "update", changes };
-    return this;
-  }
-
-  delete(): this {
-    this.write = { kind: "delete" };
     return this;
   }
 
@@ -179,14 +161,9 @@ class MemoryQuery implements PromiseLike<Reply> {
   /** Changes the tables, and gives back the rows it changed. */
   private written(write: Write): Row[] {
     const { tables, table } = this;
-    if (write.kind === "insert") return write.rows.map((row) => addRow(tables, table, row));
     if (write.kind === "upsert") return upsertRows(tables, table, write);
     const found = tables.rows[table].filter((row) => this.matches(row));
-    if (write.kind === "update") {
-      for (const row of found) changeRow(tables, table, row, write.changes);
-    } else {
-      tables.rows[table] = tables.rows[table].filter((row) => !found.includes(row));
-    }
+    for (const row of found) changeRow(tables, table, row, write.changes);
     return found;
   }
 
@@ -199,9 +176,9 @@ class MemoryQuery implements PromiseLike<Reply> {
     const [from, to] = this.window;
     const rows = found.slice(from, to + 1).map((row) => this.shown(row));
     const count = this.counts ? found.length : null;
-    if (this.one === null) return { data: rows, error: null, count };
-    if (rows.length > 1 || (this.one === "one" && rows.length === 0)) {
-      return { data: null, error: { message: "Expected one row" }, count };
+    if (!this.oneAtMost) return { data: rows, error: null, count };
+    if (rows.length > 1) {
+      return { data: null, error: { message: "Expected one row at most" }, count };
     }
     return { data: rows[0] ?? null, error: null, count };
   }
