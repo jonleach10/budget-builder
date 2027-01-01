@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requireSession } from "@/features/auth/requireSession";
+import { copyMonthAction, saveBudgetAction } from "@/features/budget/actions";
 import { loadBudgetViews } from "@/features/budget/loadScreens";
 import { currentMonth } from "@/features/budget/months";
 import { readMonth, readView } from "@/features/budget/screenParams";
@@ -26,6 +27,7 @@ export default async function BudgetPage({ searchParams }: PageProps) {
       view={readView(raw, views)}
       views={views}
       screens={screens}
+      actions={{ saveBudget: saveBudgetAction, copyMonth: copyMonthAction }}
     />
   );
 }

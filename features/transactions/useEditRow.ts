@@ -1,10 +1,8 @@
 import { useRef, useState } from "react";
-import { saveReimbursementAction } from "@/features/reimbursements/actions";
 import type { RowTrip } from "@/features/trips/rowTrip";
 import { useRowTrips } from "@/features/trips/useRowTrips";
 import { useSave } from "@/hooks/use-save";
 import { NO_REPLY } from "@/hooks/use-server-action";
-import { editRowAction } from "./actions";
 import type { RowEditChange } from "./optimisticRows";
 import {
   comparedWith,
@@ -17,6 +15,7 @@ import {
   sentAgain,
   shownRow,
 } from "./rowEditForm";
+import { useRowEditActions } from "./rowEditActions";
 import type { RowEdit } from "./rowEdits";
 import type { TransactionLine } from "./transactionsScreenData";
 
@@ -60,6 +59,7 @@ export function useEditRow(
   const lostReply = useRef(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const { saving, run } = useSave();
+  const { editRow, saveReimbursement } = useRowEditActions();
 
   function save() {
     setSaveError(null);
@@ -87,8 +87,8 @@ export function useEditRow(
           ...(reimbursement === null ? {} : { type: "reimbursement" as const }),
         };
         return reimbursement === null
-          ? editRowAction(line.id, edit, shown)
-          : saveReimbursementAction(line.id, { links: reimbursement.links, edit, shown });
+          ? editRow(line.id, edit, shown)
+          : saveReimbursement(line.id, { links: reimbursement.links, edit, shown });
       },
       (result) => {
         if (!result.ok) {

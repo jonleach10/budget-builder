@@ -16,9 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { glassField } from "@/components/ui/native-select";
 import { FieldError } from "@/components/ui/notice";
-import { LABEL_LIMIT } from "@/features/transactions/rowEdits";
+import { LABEL_LIMIT, type RowsResult } from "@/features/transactions/rowEdits";
 import { useSave } from "@/hooks/use-save";
-import { labelGroupAction } from "./actions";
 import { checkGroupLabel, groupLabelStart } from "./groupLabel";
 import type { MerchantGroup } from "./reviewInbox";
 
@@ -40,8 +39,11 @@ function Warning({ text }: { text: string | null }) {
   );
 }
 
+export type LabelGroup = (ids: string[], label: string) => Promise<RowsResult>;
+
 type ChangeAllProps = {
   group: MerchantGroup;
+  labelGroup: LabelGroup;
   onClose: () => void;
   /** Called with the notice once the label is saved, before the dialog closes. */
   onSaved: (notice: string) => void;
@@ -56,7 +58,7 @@ type ChangeAllProps = {
  * Change All's form: one label for every row of the group, as Edit Row's
  * Label field. The rows are the ones the inbox loaded, as Accept sends.
  */
-function ChangeAllForm({ group, onClose, onSaved, onSaving }: ChangeAllProps) {
+function ChangeAllForm({ group, labelGroup, onClose, onSaved, onSaving }: ChangeAllProps) {
   const [label, setLabel] = useState(() => groupLabelStart(group.rows));
   const [saveError, setSaveError] = useState<string | null>(null);
   const { saving, run } = useSave();
@@ -69,7 +71,7 @@ function ChangeAllForm({ group, onClose, onSaved, onSaving }: ChangeAllProps) {
     setSaveError(null);
 
     run(
-      () => labelGroupAction(group.rows.map(({ id }) => id), label),
+      () => labelGroup(group.rows.map(({ id }) => id), label),
       (result) => {
         if (!result.ok) {
           setSaveError(result.message);
@@ -153,6 +155,7 @@ function ChangeAllForm({ group, onClose, onSaved, onSaving }: ChangeAllProps) {
 /** Opens for one group at a time, and looks like Edit Row. */
 export function ChangeAllDialog({
   group,
+  labelGroup,
   onClose,
   onSaved,
   onSaving,
@@ -170,6 +173,7 @@ export function ChangeAllDialog({
           <ChangeAllForm
             key={group.key}
             group={group}
+            labelGroup={labelGroup}
             onClose={onClose}
             onSaved={onSaved}
             onSaving={onSaving}

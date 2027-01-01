@@ -12,11 +12,12 @@ import {
 } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/notice";
 import { useSave } from "@/hooks/use-save";
-import { deleteRuleAction } from "./actions";
+import type { ActionResult } from "@/lib/actionResult";
 
 type DeleteRuleDialogProps = {
   /** The rule to delete. The dialog is closed when this is null. */
   ruleId: string | null;
+  deleteRule: (id: string) => Promise<ActionResult>;
   onClose: () => void;
   /**
    * Called as the delete is sent, so the list behind can drop the rule at
@@ -27,6 +28,7 @@ type DeleteRuleDialogProps = {
 
 export function DeleteRuleDialog({
   ruleId,
+  deleteRule,
   onClose,
   onDeleting,
 }: DeleteRuleDialogProps) {
@@ -43,7 +45,7 @@ export function DeleteRuleDialog({
     setError(null);
 
     run(
-      () => deleteRuleAction(ruleId),
+      () => deleteRule(ruleId),
       (result) => {
         if (result.ok) close();
         else setError(result.message);

@@ -5,7 +5,8 @@ import { OutlineButton } from "@/components/ui/action-buttons";
 import { Button } from "@/components/ui/button";
 import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
 import { cn } from "@/lib/utils";
-import { AddToTripDialog } from "./AddToTripDialog";
+import { AddToTripDialog, type AddRowsToTrip } from "./AddToTripDialog";
+import type { RowsForTripResult } from "./loadBulkTrip";
 import { selectedText } from "./bulkTripTexts";
 import { useRowsForTrip } from "./useRowsForTrip";
 
@@ -73,18 +74,27 @@ export function SelectionBar({
   );
 }
 
+/** What adding rows to a trip asks for. */
+export type AddToTripActions = {
+  /** What the dialog shows for the selected rows. It changes nothing. */
+  loadRowsForTrip: (ids: readonly string[]) => Promise<RowsForTripResult>;
+  addRowsToTrip: AddRowsToTrip;
+};
+
 /** The bar for the selected rows, and the dialog it opens. */
 export function AddToTrip({
   selected,
+  actions,
   onClear,
   onAdded,
 }: {
   selected: readonly TransactionLine[];
+  actions: AddToTripActions;
   onClear: () => void;
   /** Called with what the page can say and the rows that were in the dialog, once it saved. */
   onAdded: (notice: string, rows: readonly TransactionLine[]) => void;
 }) {
-  const { open, openFor, close } = useRowsForTrip();
+  const { open, openFor, close } = useRowsForTrip(actions.loadRowsForTrip);
   const bar = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
   const hasRows = selected.length > 0;
@@ -117,6 +127,7 @@ export function AddToTrip({
       {open !== null && (
         <AddToTripDialog
           open={open}
+          addRows={actions.addRowsToTrip}
           onClose={close}
           onAdded={(notice) => {
             close();

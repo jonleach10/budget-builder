@@ -9,6 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Notice, useNotice } from "@/components/ui/notice";
 import { EmptyPanel, InfoNotice } from "@/features/budget/ScreenParts";
 import { EditRowDialog } from "@/features/transactions/EditRow";
+import {
+  RowEditActionsProvider,
+  type RowEditActions,
+} from "@/features/transactions/rowEditActions";
 import type { TransactionLine } from "@/features/transactions/transactionsScreenData";
 import { deleteTripAction, renameTripAction } from "./actions";
 import type { TripScreenData } from "./loadTrips";
@@ -153,8 +157,21 @@ function ReadyTrip({ trip: { page, lines, categories } }: { trip: TripScreenData
   );
 }
 
-export function TripScreen({ trip }: { trip: TripScreenData | null }) {
-  if (trip !== null) return <ReadyTrip trip={trip} />;
+export function TripScreen({
+  trip,
+  rowActions,
+}: {
+  trip: TripScreenData | null;
+  /** What the trip's rows and their dialogs ask for. */
+  rowActions: RowEditActions;
+}) {
+  if (trip !== null) {
+    return (
+      <RowEditActionsProvider actions={rowActions}>
+        <ReadyTrip trip={trip} />
+      </RowEditActionsProvider>
+    );
+  }
   return (
     <PageFrame title="Trip" subtitle="">
       <Notice

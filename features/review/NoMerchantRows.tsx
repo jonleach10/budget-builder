@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { glassField } from "@/components/ui/native-select";
 import { FieldError, Notice } from "@/components/ui/notice";
-import { editRowAction } from "@/features/transactions/actions";
+import { useRowEditActions } from "@/features/transactions/rowEditActions";
 import { LABEL_LIMIT } from "@/features/transactions/rowEdits";
 import { useServerAction } from "@/hooks/use-server-action";
 import { DecisionFields, SuggestionLine } from "./MerchantGroups";
@@ -54,6 +54,7 @@ function NoMerchantCard({
   const [form, setForm] = useState<NoMerchantForm>(() => noMerchantForm(line));
   const [saveError, setSaveError] = useState<string | null>(null);
   const { pending, run } = useServerAction();
+  const { editRow } = useRowEditActions();
   // A decided row leaves review, so its card goes as the save is sent. It's
   // hidden, not removed, so a refused save brings it back with the owner's
   // choices and the error. A label alone keeps the row, so nothing moves.
@@ -68,7 +69,7 @@ function NoMerchantCard({
     setSaveError(null);
     onRefused(null);
     run(
-      () => editRowAction(line.id, edit),
+      () => editRow(line.id, edit),
       (result) => {
         if (result.ok) return;
         setSaveError(result.message);
