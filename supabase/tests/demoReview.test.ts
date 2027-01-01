@@ -56,6 +56,7 @@ beforeAll(async () => {
     client: memoryClient(tables),
     today: TODAY,
     changed: async () => {},
+    stop: () => {},
   });
   const form = new FormData();
   for (const { name, text } of statementsUpTo(TODAY, TODAY)) form.append(FILES_FIELD, new File([text], name));
@@ -152,6 +153,10 @@ function sampleRows({ inbox }: Screens) {
     bistro: group("HARBOR LANE"),
     pets: group("SUNNY SIDE"),
     pair: transactions.filter((row) => row.transfer_pair_id === paired).map(({ id }) => id as string),
+    moved: inbox?.transfers[0]?.rows.map(({ id }) => id) ?? [],
+    twice: inbox?.duplicates[0]?.id ?? "",
+    paidBack: inbox?.waiting.rows[0]?.id ?? "",
+    dinner: transactions.find(({ description }) => description === "LUCKY FORK NOODLES")?.id as string,
     category: (name: string) => categories.find((row) => row.name === name)?.id as string,
   };
 }
@@ -167,7 +172,7 @@ async function addRuleOn(side: Side, form: RuleForm, sourceId: string, alsoSort:
 
 const ACCEPTED = "a group accepted with a category";
 
-function stepsOn({ outfitters, bistro, pets, pair, category }: ReturnType<typeof sampleRows>): Step[] {
+function stepsOn({ outfitters, bistro, pets, pair, moved, twice, paidBack, dinner, category }: ReturnType<typeof sampleRows>): Step[] {
   const petRule = { matchOn: "descriptionStartsWith", value: "SUNNY SIDE PET SUPPLY", type: "spending", categoryId: category("Shopping") };
   return [
     ["one label for a group", ({ actions }) => actions.groups.labelGroup(bistro, "Dinner out")],
@@ -191,6 +196,10 @@ function stepsOn({ outfitters, bistro, pets, pair, category }: ReturnType<typeof
       return accepted;
     }],
     ["the offered rule added", (side) => addRuleOn(side, (side.offer as RuleOffer).form, bistro[0], false)],
+    ["a possible transfer confirmed", ({ actions }) => actions.confirmTransfer(moved)],
+    ["a possible duplicate dismissed", ({ actions }) => actions.rows.editRow(twice, { possibleDuplicate: false })],
+    ["money back linked to a dinner", ({ actions }) =>
+      actions.rows.saveReimbursement(paidBack, { links: [{ paymentId: dinner, amountMinor: 2_000, countedMinor: 2_000 }] })],
     ["a pair taken apart", async ({ actions }) => [
       await actions.rows.editRow(pair[0], { type: "personal" }),
       await actions.rows.editRow(pair[0], { type: "transfer" }),
@@ -200,7 +209,7 @@ function stepsOn({ outfitters, bistro, pets, pair, category }: ReturnType<typeof
 }
 
 it("does from the inbox what the app does on the database, step by step", { timeout: 60_000 }, async () => {
-  const demo = reviewActions({ client: both.demo, today: TODAY, changed: async () => {} });
+  const demo = reviewActions({ client: both.demo, today: TODAY, changed: async () => {}, stop: () => {} });
   const sides = [sideOf(both.demo, demo), sideOf(both.real, APP_ACTIONS)] as const;
   const start = await screensOf(sides[0]);
   const rows = sampleRows(start);
@@ -222,6 +231,6 @@ it("does from the inbox what the app does on the database, step by step", { time
   const [before, then] = [start, after.get(ACCEPTED) as Screens].map((screens) => spentOn(screens, "Shopping"));
   expect(ofGroup.length).toBe(3);
   expect(then).toEqual({ all: before.all + total, category: before.category + total });
-  // A label, two accepts and a sort each change what the inbox shows. Undo brings an earlier one back.
-  expect(new Set([...after.values()].map(({ inbox }) => JSON.stringify(inbox))).size).toBe(5);
+  // A label, two accepts, a sort and the three other tabs' rows each change what the inbox shows. Undo brings an earlier one back.
+  expect(new Set([...after.values()].map(({ inbox }) => JSON.stringify(inbox))).size).toBe(8);
 });

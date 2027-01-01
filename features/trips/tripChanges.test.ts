@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { isStoredId } from "@/features/import/storedTransactions";
 import {
   addTripCategory,
@@ -14,7 +14,9 @@ import type { TripCategoryRecord } from "./tripsList";
 import type { TripStore } from "./tripStore";
 
 const id = (last: number) => `11111111-2222-4333-8444-0000000000${last}`;
-const [LAKE, MARKET, GONE, NEW] = [id(10), id(20), id(99), id(30)];
+const [LAKE, MARKET, GONE] = [id(10), id(20), id(99)];
+/** The tab's key, which goes with every new trip's name until one is made and answered. */
+const KEY = id(30);
 const [FLIGHTS, FOOD] = [id(11), id(12)];
 
 const category = (categoryId: string, name: string, position: number): TripCategoryRecord => ({
@@ -48,11 +50,50 @@ function fakeStore(changes: Partial<TripStore> = {}) {
 const refused = (message: string) => ({ ok: false, message: expect.stringContaining(message) });
 
 describe("creating a trip", () => {
+  /** The ID a name's trip gets with the key. */
+  async function idOf(name: string, key = KEY): Promise<string> {
+    const created = await createTrip(fakeStore({ trips: async () => [] }), key, name);
+    if (!created.ok) throw new Error(created.message);
+    return created.tripId;
+  }
+  let NEW: string;
+  beforeAll(async () => {
+    NEW = await idOf("Ski Week");
+  });
+
   it("stores the trimmed name, and gives the new trip's ID", async () => {
     const store = fakeStore();
 
-    expect(await createTrip(store, NEW, "  Ski Week ")).toEqual({ ok: true, tripId: NEW });
+    expect(await createTrip(store, KEY, "  Ski Week ")).toEqual({ ok: true, tripId: NEW });
     expect(store.addTrip).toHaveBeenCalledWith(NEW, "Ski Week");
+  });
+
+  it("gives each name and each tab an ID of its own, that a trip can have", async () => {
+    const ids = [NEW, await idOf("Beach Week"), await idOf("Ski Week", id(40))];
+
+    expect(new Set([KEY, ...ids]).size).toBe(4);
+    expect(ids.every(isStoredId)).toBe(true);
+  });
+
+  it("finds each of two trips whose replies were both lost", async () => {
+    const made = [
+      { id: NEW, name: "Ski Week" },
+      { id: await idOf("Beach Week"), name: "Beach Week" },
+    ];
+
+    for (const trip of made) {
+      const store = fakeStore({ trips: async () => made });
+      expect(await createTrip(store, KEY, trip.name)).toEqual({ ok: true, tripId: trip.id });
+      expect(store.addTrip).not.toHaveBeenCalled();
+    }
+  });
+
+  it("refuses the name of a trip another tab made", async () => {
+    const other = { id: await idOf("Ski Week", id(40)), name: "Ski Week" };
+    const store = fakeStore({ trips: async () => [other] });
+
+    expect(await createTrip(store, KEY, "Ski Week")).toEqual(refused("A trip with this name already exists."));
+    expect(store.addTrip).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -61,21 +102,21 @@ describe("creating a trip", () => {
   ])("refuses %s without writing", async (_name, name, message) => {
     const store = fakeStore();
 
-    expect(await createTrip(store, NEW, name)).toEqual({ ok: false, message });
+    expect(await createTrip(store, KEY, name)).toEqual({ ok: false, message });
     expect(store.addTrip).not.toHaveBeenCalled();
   });
 
   it("gives the same message when the database catches the name", async () => {
     const store = fakeStore({ addTrip: async () => "duplicate" });
 
-    expect(await createTrip(store, NEW, "Ski Week")).toEqual(refused("A trip with this name already exists."));
+    expect(await createTrip(store, KEY, "Ski Week")).toEqual(refused("A trip with this name already exists."));
   });
 
   it("gives the trip it made already when it's sent again after a lost reply", async () => {
     const made = [{ id: NEW, name: "Ski Week" }];
     const store = fakeStore({ trips: async () => made });
 
-    expect(await createTrip(store, NEW, "Ski Week")).toEqual({ ok: true, tripId: NEW });
+    expect(await createTrip(store, KEY, "Ski Week")).toEqual({ ok: true, tripId: NEW });
     expect(store.addTrip).not.toHaveBeenCalled();
   });
 
@@ -83,19 +124,19 @@ describe("creating a trip", () => {
     const reads = [[], [{ id: NEW, name: "Ski Week" }]];
     const store = fakeStore({ trips: async () => reads.shift() ?? null, addTrip: async () => "duplicate" });
 
-    expect(await createTrip(store, NEW, "Ski Week")).toEqual({ ok: true, tripId: NEW });
+    expect(await createTrip(store, KEY, "Ski Week")).toEqual({ ok: true, tripId: NEW });
   });
 
   it("gives it when only the case was changed before it was sent again", async () => {
     const store = fakeStore({ trips: async () => [{ id: NEW, name: "Ski Week" }] });
 
-    expect(await createTrip(store, NEW, "ski week")).toEqual({ ok: true, tripId: NEW });
+    expect(await createTrip(store, KEY, "ski week")).toEqual({ ok: true, tripId: NEW });
   });
 
   it("makes another trip when the one it made has been renamed since", async () => {
     const store = fakeStore({ trips: async () => [{ id: NEW, name: "Alps" }] });
 
-    const created = await createTrip(store, NEW, "Ski Week");
+    const created = await createTrip(store, KEY, "Ski Week");
 
     const [stored] = store.addTrip.mock.calls;
     expect(stored).toEqual([expect.not.stringContaining(NEW), "Ski Week"]);
@@ -104,17 +145,27 @@ describe("creating a trip", () => {
 
     // That reply can be lost too, and then the second one is there as well.
     const both = [{ id: NEW, name: "Alps" }, { id: stored[0], name: "Ski Week" }];
-    expect(await createTrip(fakeStore({ trips: async () => both }), NEW, "Ski Week")).toEqual(created);
+    expect(await createTrip(fakeStore({ trips: async () => both }), KEY, "Ski Week")).toEqual(created);
+  });
+
+  it("takes another ID when the first one is another user's trip", async () => {
+    const store = fakeStore({ trips: async () => [], addTrip: vi.fn(async (id) => (id === NEW ? "duplicate" : "done")) });
+
+    const created = await createTrip(store, KEY, "Ski Week");
+
+    const [, second] = store.addTrip.mock.calls;
+    expect(second).toEqual([expect.not.stringContaining(NEW), "Ski Week"]);
+    expect(created).toEqual({ ok: true, tripId: second[0] });
   });
 
   it("still refuses a name that another trip has", async () => {
     const store = fakeStore({ trips: async () => [{ id: LAKE, name: "Ski Week" }] });
 
-    expect(await createTrip(store, NEW, "Ski Week")).toEqual(refused("A trip with this name already exists."));
+    expect(await createTrip(store, KEY, "Ski Week")).toEqual(refused("A trip with this name already exists."));
     expect(store.addTrip).not.toHaveBeenCalled();
   });
 
-  it("refuses an ID that isn't one", async () => {
+  it("refuses a key that isn't an ID", async () => {
     const store = fakeStore();
 
     expect(await createTrip(store, "lake", "Ski Week")).toEqual(refused("The trip wasn't saved."));
@@ -124,8 +175,8 @@ describe("creating a trip", () => {
   it("says so when it fails, or the trips can't be read", async () => {
     const failure = { ok: false, message: "The trip wasn't saved. Try again." };
 
-    expect(await createTrip(fakeStore({ addTrip: async () => "failed" }), NEW, "Ski Week")).toEqual(failure);
-    expect(await createTrip(fakeStore({ trips: async () => null }), NEW, "Ski Week")).toEqual(failure);
+    expect(await createTrip(fakeStore({ addTrip: async () => "failed" }), KEY, "Ski Week")).toEqual(failure);
+    expect(await createTrip(fakeStore({ trips: async () => null }), KEY, "Ski Week")).toEqual(failure);
   });
 });
 
@@ -374,7 +425,7 @@ describe("saving planned amounts", () => {
 });
 
 it.each<[string, (store: TripStore) => Promise<{ ok: boolean }>]>([
-  ["a name that isn't text", (store) => createTrip(store, NEW, 5 as unknown as string)],
+  ["a name that isn't text", (store) => createTrip(store, KEY, 5 as unknown as string)],
   ["a trip ID that isn't one", (store) => renameTrip(store, "trip-1", "Ski Week")],
   ["a delete of anything", (store) => deleteTrip(store, "trip-1", 0)],
   ["a category that isn't one", (store) => addTripCategory(store, LAKE, { name: "Food", planned: 5 as unknown as string })],

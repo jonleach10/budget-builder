@@ -1,13 +1,13 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, fillIn, test, type Page } from "./test.ts";
-import { holdNextSave, letReplySettle, loseNextReply } from "./heldSaves.ts";
+import { holdNextSave, letReplySettle, loseNextReply, storeWithNoReply } from "./heldSaves.ts";
 import { pageNotice } from "./notice.ts";
 import { sql, USER } from "./ownerRows.ts";
 import { shotName, WIDTHS } from "./widths.ts";
 
 /**
- * LATE-06 to LATE-08, LATE-12 and TRP-12: what the owner can do after a save's reply is late or
+ * LATE-06 to LATE-08, LATE-12, TRP-12 and TRP-13: what the owner can do after a save's reply is late or
  * lost. Each flow saves what's already stored, or puts back what it changed.
  */
 
@@ -229,6 +229,49 @@ test("TRP-12 a new trip saved again after its reply is lost opens, and a name th
     await create.click();
     await expect(dialog.getByText("A trip with this name already exists.")).toBeVisible();
     await picture(page, "trp-12-taken");
+  } finally {
+    takeOut();
+  }
+});
+
+test("TRP-13 a new trip with no answer opens when it's created again after a reload", async ({ page }) => {
+  const [name, taken] = ["No Answer Trip", "Taken Trip"];
+  const mine = `from public.trips where user_id = ${USER} and name`;
+  const takeOut = () => sql(`delete ${mine} in ('${name}', '${taken}')`);
+  takeOut();
+  try {
+    sql(`insert into public.trips (user_id, name) values (${USER}, '${taken}')`);
+    await page.clock.install();
+    await page.goto("/trips", { waitUntil: "networkidle" });
+    const dialog = page.getByRole("dialog", { name: "New Trip" });
+    const create = dialog.getByRole("button", { name: "Create Trip" });
+    await page.getByRole("button", { name: "New Trip" }).click();
+    await fillIn(dialog.getByLabel("Name"), name);
+    const { stored } = await storeWithNoReply(page);
+    await create.click();
+    await stored;
+    await page.clock.runFor(35_000);
+    await expect(dialog.getByText(NO_ANSWER)).toBeVisible();
+    await picture(page, "trp-13-no-answer");
+
+    await dialog.getByRole("button", { name: "Reload" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("link", { name }).filter({ visible: true })).toBeVisible();
+    // A click does nothing until the reloaded page runs.
+    await expect(async () => {
+      await page.getByRole("button", { name: "New Trip" }).click();
+      await expect(dialog).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+    await fillIn(dialog.getByLabel("Name"), taken);
+    await create.click();
+    await expect(dialog.getByText("A trip with this name already exists.")).toBeVisible();
+    await picture(page, "trp-13-taken");
+
+    await fillIn(dialog.getByLabel("Name"), name);
+    await create.click();
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    await picture(page, "trp-13-opened");
+    expect(sql(`select count(*) ${mine} = '${name}'`)).toBe("1");
   } finally {
     takeOut();
   }

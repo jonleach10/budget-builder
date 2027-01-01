@@ -72,6 +72,7 @@ function ready(extra: Partial<ReadyOverview> = {}): ReadyOverview {
     incomeHint: null,
     netSaved: "$2,415.39",
     moneySaved: "$1,000.00",
+    moneySavedNote: null,
     savings: { value: "$8,009.36", hasBalance: true, hint: "As of Oct 27", enterHref: null },
     sinceLastMonth: null,
     trend: TREND,
@@ -135,6 +136,15 @@ describe("OverviewScreen", () => {
     expect(render(ready())).toMatch(
       /Money Saved<.*>\$1,000\.00<.*>Brokerage plus the change in savings accounts<.*>Savings Balance</,
     );
+  });
+
+  it("says under Money Saved how far an account's rows go, only when there's something to say", () => {
+    const moneySavedNote = "Chase Savings has no rows after Oct 27.";
+
+    expect(render(ready({ moneySavedNote }))).toMatch(
+      /Brokerage plus the change in savings accounts<.*>Chase Savings has no rows after Oct 27\.<.*>Savings Balance</,
+    );
+    expect(render(ready())).not.toContain("no rows after");
   });
 
   it("shows the savings chart when there is one", () => {
