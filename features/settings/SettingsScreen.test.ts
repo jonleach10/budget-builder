@@ -4,12 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { SavingsSectionData } from "@/features/savings/savingsLines";
 import type { CategoryRow } from "./categories";
 import type { Countries } from "./countries";
-import { SettingsScreen } from "./SettingsScreen";
-
-vi.mock("@/features/auth/requireSession", () => ({
-  requireSession: vi.fn(),
-  serverClient: vi.fn(),
-}));
+import { SettingsScreen, type SettingsActions } from "./SettingsScreen";
 
 const CATEGORIES: CategoryRow[] = [
   { id: "cat-groceries", name: "Groceries", position: 0 },
@@ -31,13 +26,22 @@ const SAVINGS: SavingsSectionData = {
   ],
 };
 
+const ACTIONS: SettingsActions = {
+  addCategory: vi.fn(),
+  moveCategory: vi.fn(),
+  renameCategory: vi.fn(),
+  deleteCategory: vi.fn(),
+  chooseCountries: vi.fn(),
+  balances: { enter: vi.fn(), correct: vi.fn(), remove: vi.fn() },
+};
+
 function render(
   categories: readonly CategoryRow[] | null,
   countries: Countries | null = "us-and-germany",
   savings: SavingsSectionData | null = SAVINGS,
 ): string {
   return renderToStaticMarkup(
-    createElement(SettingsScreen, { categories, savings, countries }),
+    createElement(SettingsScreen, { categories, savings, countries, actions: ACTIONS }),
   );
 }
 
