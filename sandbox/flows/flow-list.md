@@ -41,14 +41,17 @@ Months in the sandbox: the seed fills the 12 months up to the current one. "Last
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
-| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-04, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
-| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04 |
+| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-09, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
+| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09 to TRP-11 |
+| `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-12, EMPTY-01, CTY-06, RMB-02, SPL-01 |
+| `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10, TRP-12 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
-| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14 |
-| `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-11, SPL-08, SPL-12 |
+| `/recurring` | Recurring | NAV-01, NAV-03, REC-01 to REC-07, EMPTY-01, CTY-06, RMB-02, SPL-01 |
+| `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05, TRP-09 to TRP-11, REC-06 |
+| `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-11, SPL-08, SPL-12, TRP-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
-| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, SET-01 to SET-08, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09 to LATE-11, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13, SPL-07 |
+| `/settings` | Settings | AUTH-10, NAV-01, NAV-03, OVR-05, SET-01 to SET-12, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09 to LATE-11, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13, SPL-07 |
 | `/test-error` | Test Error, which no screen links to | ERR-03, ERR-05, ERR-09 |
 | Any other address | Page Not Found | NAV-02, ERR-09, SEC-01 |
 
@@ -216,7 +219,7 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Start**: `/`.
 - **Automated in**: `screens.spec.ts` (each screen loads at both widths).
 
-1. Click each sidebar item in turn: Overview, Budget, Accounts, Transactions, Review Inbox, Import, Rules and Settings.
+1. Click each sidebar item in turn: Overview, Budget, Trips, Accounts, Recurring, Transactions, Review Inbox, Import, Rules and Settings.
 2. On a phone, open the menu at the top left before each click.
 3. On a desktop, use Toggle Sidebar at the top of the sidebar to fold it to icons, then open it again.
 
@@ -297,7 +300,7 @@ A lost connection still says "The server can't be reached. Check your connection
 
 1. Look at the current month in the US view.
 
-**Result**: the Overview shows Budgeted, Spent and Remaining, a meter for how much is used, and Income, Net Saved and Money Saved. A line says how many rows need review and aren't in the budget totals, and it links to the Review Inbox. The 12-Month Trend shows a chart of Income and Spending ending at the current month. On a phone, Remaining comes first.
+**Result**: the Overview shows Budgeted, Spent and Remaining, a meter for how much is used, and Income, Net Saved, Money Saved and Savings Balance, four across on a desktop and two by two on a phone. A line says how many rows need review and aren't in the budget totals, and it links to the Review Inbox. The 12-Month Trend shows a chart of Income and Spending ending at the current month, and under it one of Savings, with Brokerage when the view has Saved rows, as OVR-07 checks. On a phone, Remaining comes first.
 
 ### OVR-02 Change the view and the month
 
@@ -310,7 +313,7 @@ A lost connection still says "The server can't be reached. Check your connection
 2. Click Previous month twice, then Next month once.
 3. Reload the page.
 
-**Result**: Germany shows EUR. Combined shows USD, and its subtitle says budgets use the first-of-month rate and spending uses each row's saved rate. The month name changes with each click, and the figures change with it. The address keeps the month and the view, so the reload shows the same month and view.
+**Result**: Germany shows EUR. Combined shows USD, and its subtitle says budgets use the first-of-month rate and spending uses each row's saved rate. Combined alone has Since Last Month, between the month's figures and the trend, as OVR-08 checks. The month name changes with each click, and the figures change with it. The address keeps the month and the view, so the reload shows the same month and view.
 
 ### OVR-03 The trend as a table
 
@@ -322,7 +325,7 @@ A lost connection still says "The server can't be reached. Check your connection
 1. In 12-Month Trend, click Show Table.
 2. Click Show Chart.
 
-**Result**: step 1 swaps the chart for a table of Income and Spending by month. Step 2 brings the chart back. The table fits a phone with no sideways scroll of the page.
+**Result**: step 1 swaps both charts for one table by month, with Income, Spending and Savings, and Brokerage when it has a line. The note about the savings lines is above it. Step 2 brings the charts back. The page fits a phone with no sideways scroll. There, with a savings line, each month is a card with its figures in place of a table row.
 
 ### OVR-04 Combined with no saved rate
 
@@ -334,6 +337,80 @@ A lost connection still says "The server can't be reached. Check your connection
 1. Open Combined for that month.
 
 **Result**: in place of the figures, a panel says Combined figures need a saved EUR rate for that month, and that rates are saved during import. US and Germany still show for that month.
+
+### OVR-05 Read the savings balance
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/`.
+- **Automated in**: `savingsBalance.spec.ts`.
+
+1. Read Savings Balance for the current month in the US view, then for last month.
+2. Click Previous month twice.
+3. Open last month in Combined.
+4. Open a month from before the savings account's first row, in the US view.
+5. Open last month in Germany, then click Enter a balance in Settings.
+
+**Result**: in step 1 the tile shows the newest balance the bank gave Sandbox Savings, then the one at last month's end, each with its own date, such as "As of Oct 27". The year is added when it isn't this year. In step 2 the figure and its date change with the month. The second month back has no rows, so it shows the balance from the month before it, with that date. In step 3 the tile shows the US balance and says "US only, as of Oct 27. Germany has no balance yet.", with the link Enter a balance in Settings. Steps 4 and 5 show "No balance yet" and the same link, which opens Settings. Nothing scrolls sideways.
+
+### OVR-06 A savings balance that was entered
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: rows and entered balances on Sandbox Commerzbank Savings, put straight into the database and taken out again.
+- **Start**: `/`, in Germany, for last month. The account holds €9,850.00 at the end of the 10th, as the owner entered it, with one row before that day in the month and two after. One of the two is hidden.
+- **Automated in**: `savingsEntries.spec.ts`.
+
+1. Read Savings Balance.
+2. Click Previous month.
+3. Open last month in Combined.
+
+**Result**: step 1 shows €9,662.40, which is the entry and both rows after it, dated by the newer one. Step 2 shows €9,750.00, which is the entry less the row before it, dated by that month's own row. Step 3 shows $18,444.75, both accounts in USD, and says "US as of Oct 27, Germany as of Oct 20" with last month's dates. No view has the link to Settings. Nothing scrolls sideways.
+
+### OVR-07 Savings and Brokerage over the year
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: two rows last month, put straight into the database and taken out again: $500.00 from Checking into brokerage, typed Saved, and €100.00 into Sandbox Commerzbank Savings.
+- **Start**: `/`, last month, US view.
+- **Automated in**: `savingsChart.spec.ts`.
+
+1. Read Money Saved, then the note under Savings and Brokerage, and point at last month in that chart.
+2. Click Show Table.
+3. Open last month in Germany.
+4. Open last month in Combined.
+
+**Result**: in step 1 Money Saved is $1,503.12: $500.00 into brokerage and the $1,003.12 the savings account gained. The $250.00 of that from Checking counts once. The note says that Savings shows month-end balances, with their first month and why when they start partway through the 12, and their last day when the current month has none, and that Brokerage shows money moved in, with the day the 12 months start, and not market value. The tooltip has $8,009.36 for Savings and +$500.00 for Brokerage, whose line is dashed. Step 2 shows one table with Income, Spending, Savings and Brokerage, and the same note. On a phone it's a card for each month, with all four figures in view. In step 3 Money Saved is €100.00, and there's no Brokerage line. Savings shows the change since the 12 months started, with a plus sign, and the note says it's because Sandbox Commerzbank Savings has no balance yet. In step 4 Money Saved is $1,611.12, with the €100.00 as $108.00, and the note says Savings shows the change because Germany has no balance yet. The page never scrolls sideways.
+
+### OVR-08 What changed since last month
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: rows and exchange rates in four months long before the seed's, put straight into the database and taken out again. The first month has $2,145.50 on Sandbox Card, €1,180.00 on Sandbox Girokonto at 1.11, and a €50.00 row that needs review. The second has $2,013.20, and €1,245.00 at 1.052. The third has $2,100.00 and the fourth $2,025.35, with no euros.
+- **Start**: `/`, in Combined, for the second month.
+- **Automated in**: `sinceLastMonth.spec.ts`.
+
+1. Read Since Last Month.
+2. Click Germany, then US, then Combined.
+3. Click Next month, and read it again.
+4. Click Next month once more.
+5. Open the first month in Combined.
+
+**Result**: step 1 shows -$132.36, and says Spent is lower than in the first month, when it was $3,455.30. Three lines add up to it: US spending -$132.30, Germany spending +$72.15 at the first month's average rate, and Currency effect -$72.21, with both months' average rates, $1.0520 and $1.1100. A sentence says that the euro cost fewer dollars and lowered Spent, and a last line that 1 row in the first month needs review and isn't counted. In step 2 the Germany and US views have no such card, and Combined has it again. Step 3 shows -$1,222.94, and Currency effect is a muted $0.00, because no euro spending is counted in the third month. Step 4 shows -$74.65 with no lines, and says all of it is US spending. Step 5 shows no figure, and says no spending is counted in the month before, so there's nothing to compare. Nothing scrolls sideways.
+
+### OVR-09 The month in progress, since last month
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: €100.00 on Sandbox Girokonto last month at 1.10, and €100.00 this month at 1.05, put straight into the database and taken out again. German rows that other flows typed as Spending in those months are hidden, and shown again after. Countries is switched to US Only for step 2, and back after it.
+- **Start**: `/`, in Combined, for the current month.
+- **Automated in**: `sinceLastMonth.spec.ts`.
+
+1. Read Since Last Month.
+2. Switch to US Only, and open the same address.
+
+**Result**: step 1 says, before the figure, that the month isn't over, so its spending so far is compared with all of last month, and the line under the figure starts "Spent so far". Germany spending is $0.00, because the euros are the same, and Currency effect is -$5.00. The last line says how many of last month's rows need review. In step 2 the page has no Since Last Month, and nothing on it names Germany, Combined or the euro. Nothing scrolls sideways.
 
 ## Budget
 
@@ -996,7 +1073,7 @@ These flows run as the second user, in this order, because each builds on the ac
 1. Look at the list.
 2. Click Previous month, then Next month.
 
-**Result**: the subtitle says how many rows are in the month. Rows are newest first, with Date, Description, Account, Type, Category and Amount, and an Edit button. A row that needs review shows Needs Review. A paired transfer shows Paired. A foreign purchase shows the amount charged with the original amount under it. On a phone, rows are cards with the same facts.
+**Result**: the subtitle says how many rows are in the month. Rows are newest first, with Date, Description, Account, Type, Category and Amount, and an Edit button. A row that needs review shows Needs Review. A paired transfer shows Paired. A foreign purchase shows the amount charged with the original amount under it. Beside Edit is a checkbox, which TRP-11 uses. On a phone, rows are cards with the same facts.
 
 ### TXN-02 Filter a month
 
@@ -1638,6 +1715,52 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 
 **Result**: step 1 says "The app is older than its database, so no file was made. Update the app, then try the backup again." at the top, scrolled into view. Step 2 says "The app is newer than its database, so no file was made. Run the new migrations, then try the backup again." Neither downloads anything. Step 3 downloads the file, as in SET-06.
 
+### SET-10 Read the savings balances
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: the rows and entered balances of OVR-06, and the owner's countries, all put back.
+- **Start**: `/settings`, with nothing entered.
+- **Automated in**: `savingsEntries.spec.ts`.
+
+1. Look at Savings Balances, after Base Currency and before Data.
+2. Put the balances and rows of OVR-06 into the database, and an entry from five months earlier, then reload the page.
+3. Change to US Only, then open Settings again.
+
+**Result**: in step 1 the section says that Commerzbank files have no balance, so enter one for a date. Sandbox Savings, "Ending 4444 · USD", shows the bank's newest balance and "From the bank" with its date. Sandbox Commerzbank Savings, "Ending 5555 · EUR", says "No balance yet" and "Enter the balance from your banking app for any recent date." In step 2 it shows €9,662.40, "From your entry on Oct 10, plus 2 rows" with last month's date, and both entries under Balances You Entered, newest first, each with Edit and Delete. Each account has Enter Balance. In step 3 only Sandbox Savings is listed, and nothing in the section names Germany, Commerzbank or euros. On a phone, the heading is above the card, and each entry's amount is under its date. Nothing scrolls sideways.
+
+### SET-11 Enter, replace, correct and delete a balance
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: the rows and entered balances of OVR-06 and SET-10, and one balance made on the screen. All of it is taken out again.
+- **Start**: `/settings`, with last month's entry on the 10th and an older one.
+- **Automated in**: `savingsEntries.spec.ts`.
+
+1. Click Enter Balance on Sandbox Commerzbank Savings. Pick a day after today, type an amount and click Save Balance.
+2. Pick the 20th of last month in its place, type 9,700.00 and click Save Balance.
+3. Click Enter Balance again, pick the same day, type 9710.5 and click Replace Balance.
+4. Click Edit on the new entry. Pick the 10th and click Save, then pick the 21st, type 9720 and click Save. Look at Correct Balance and click Save Correction.
+5. Open the Overview in Germany for last month.
+6. Back on Settings, click Delete on the entry, then Cancel. Tab to it, press Enter, and press Enter on Delete Balance.
+
+**Result**: the dialog in step 1 says to import the latest statement first, and that a balance for today counts as the one at the end of the day. On a phone, Amount opens the full keyboard, which has a minus sign. Step 1 says beside the date "That date is after today. Enter today or an earlier date." and stores nothing. In step 2 that goes as the date changes, and after it a message in the section says the balance is saved, and the account shows it as today's. In step 3 the dialog says the day already has a balance of €9,700.00 and that saving replaces it, before it does, and the message after names both amounts. In step 4 the keyboard is in Date, and the 10th is refused beside the date, because it has a balance. Correct Balance shows the old day and amount beside the new ones, and the message says what changed. Step 5 shows €9,720.00, dated the 21st. The question in step 6 names the balance and the entry that takes over, Cancel deletes nothing, and after the delete the account shows what it did before step 1, with the keyboard on the message. On a phone, Edit is a pencil. Nothing scrolls sideways.
+
+### SET-12 A balance that changed elsewhere
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: as SET-11, and the account's savings marker, which is put back.
+- **Start**: `/settings`, with last month's entry on the 10th and an older one.
+- **Automated in**: `savingsEntries.spec.ts`, at desktop width.
+
+1. Click Delete on the entry. Change its amount in another tab, then click Delete Balance.
+2. Enter a balance for the 20th, and lose the reply. Click Save Balance again.
+3. Click Edit on the older entry, type 9100 and click Save. Delete that entry in another tab, then click Save Correction.
+4. Fill in Enter Balance. Take the account's savings marker away in another tab, then click Save Balance.
+
+**Result**: step 1 says that nothing was deleted, because the balance has changed, and the question now holds the new amount. After step 2 the balance is stored once. In steps 3 and 4 nothing is stored. The dialog closes with the entry or the account it was about, and the section says that nothing was saved, and why.
+
 ## Countries
 
 An owner budgets in the US alone or in the US and Germany, and chooses once, at first log in. US Only hides every trace of Germany and deletes nothing. The fake owner has chosen US and Germany, so every flow above runs as before.
@@ -1669,7 +1792,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 1. Look at the current month.
 2. Go to `/?view=germany`, then `/?view=combined`.
 
-**Result**: the Overview shows the US figures in USD, as OVR-01 does, with the month control and no US, Germany and Combined switcher. Step 2 shows the US view, as an address with no view does. No screen text names Germany, Commerzbank, the Combined view or EUR. On a phone, the menu at the top left lists the same eight screens and names no country either, and nothing scrolls sideways.
+**Result**: the Overview shows the US figures in USD, as OVR-01 does, with the month control and no US, Germany and Combined switcher. Step 2 shows the US view, as an address with no view does. No screen text names Germany, Commerzbank, the Combined view or EUR. On a phone, the menu at the top left lists the same ten screens and names no country either, and nothing scrolls sideways.
 
 ### CTY-03 Budget with US Only
 
@@ -1710,7 +1833,7 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 
 **Result**: the list holds rows on the three Chase accounts alone, and the Account filter offers All Accounts and those three. The checking account's foreign purchase still shows the euro amount the bank recorded under its USD amount, as TXN-01 does: a Chase card used abroad isn't a German account. On a phone, the rows are cards with the same facts, the euro amount included, and nothing scrolls sideways.
 
-### CTY-06 The Review Inbox and Rules with US Only
+### CTY-06 The Review Inbox, Rules, Trips and Recurring with US Only
 
 - **Session**: US Only owner.
 - **Release**: Go-live.
@@ -1719,9 +1842,10 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 - **Automated in**: `countriesUsOnly.spec.ts`.
 
 1. Click each tab in turn.
-2. Open Rules.
+2. Open Rules, Trips, then Recurring.
+3. Go to `/recurring?view=germany`.
 
-**Result**: every tab and Rules show Chase rows alone, and no screen text names Germany. For an owner who switched to US Only with German rows still in review, those rows don't count in the rows left, and a rule added from the inbox never sorts them. On a phone, the same, and nothing scrolls sideways.
+**Result**: every tab, Rules, Trips and Recurring show Chase rows alone, and no screen text names Germany. Recurring has its charges in USD and no view switcher, in step 3 too, and nothing on it is in euros. For an owner who switched to US Only with German rows still in review, those rows don't count in the rows left, and a rule added from the inbox never sorts them. On a phone, the same, and nothing scrolls sideways.
 
 ### CTY-07 Import a Commerzbank file with US Only
 
@@ -1744,9 +1868,9 @@ An owner budgets in the US alone or in the US and Germany, and chooses once, at 
 - **Start**: `/settings`.
 - **Automated in**: `countriesUsOnly.spec.ts`.
 
-1. Look at the subtitle, Countries and Base Currency.
+1. Look at the subtitle, Countries, Base Currency and Savings Balances.
 
-**Result**: the subtitle says "Categories group spending in the US budget." Countries shows US Only, "Chase accounts and one budget in USD.", and a Switch to US and Germany... button, the one place the screen names Germany. Base Currency says "Every budget and amount uses this currency." With US and Germany, Countries shows US and Germany and a Switch to US Only... button, and the subtitle and Base Currency read as in SET-05. On a phone, Settings opens from the menu at the top left, the switch button fills the Countries card's width, and nothing scrolls sideways.
+**Result**: the subtitle says "Categories group spending in the US budget." Countries shows US Only, "Chase accounts and one budget in USD.", and a Switch to US and Germany... button, the one place the screen names Germany. Base Currency says "Every budget and amount uses this currency." Savings Balances says "Chase files have a balance, so enter one only to correct it. The newer of the two is used, and yours if they're from the same day.", and lists Sandbox Savings alone. With US and Germany, Countries shows US and Germany and a Switch to US Only... button, and the subtitle and Base Currency read as in SET-05. On a phone, Settings opens from the menu at the top left, the switch button fills the Countries card's width, and nothing scrolls sideways.
 
 ### CTY-09 Switch countries in Settings
 
@@ -2504,7 +2628,7 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 2. Rename its second part and lower its amount to 14.99. Click Add What's Left and type Musicbox Family. Click Save Split.
 3. Click Edit Split... on the row, then Remove Split... and Remove Split.
 
-**Result**: in step 1 the form opens with the stored parts and suggests none, with focus on Cancel. In step 2 the typed name brings its category from the other bill. Both dialogs close, and a notice says the split was saved. The renamed part is still in its trip, and no other part is in one. In step 3 a question says that the 4 parts go, with their labels and categories, and that the row goes back to the Review Inbox. The row is then Spending with no category.
+**Result**: in step 1 the form opens with the stored parts and suggests none, with focus on Cancel. The second part shows its trip, and the others show No Trip. In step 2 the typed name brings its category from the other bill. Both dialogs close, and a notice says the split was saved. The renamed part is still in its trip, and no other part is in one. In step 3 a question says that the 4 parts go, with their labels and categories, and that the row goes back to the Review Inbox. It also says that the row won't be in a trip, because the parts aren't all in the same one. The row is then Spending with no category.
 
 ### SPL-12 Split a row in the Review Inbox
 
@@ -2527,12 +2651,12 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 - **Start**: `/transactions`, 41 months ago.
 - **Automated in**: `splitForm.spec.ts`, at desktop width.
 
-1. Hold the read of the earlier bills. Click Split... on the third bill, type Musicbox Family, and let the read through. Click Cancel.
-2. Lose that read. Click Split... again, fill in two parts by hand, and click Save Split.
+1. Hold the read of the earlier bills. Click Split... on the third bill, type Musicbox Family, and let the read through. Click Cancel. Refuse the read of the trips in the sandbox's database, click Split... again, then Cancel, and allow it again.
+2. Lose the read of the earlier bills. Click Split... again, fill in two parts by hand, and click Save Split.
 3. With the row not split again, fill in the form, lose the reply to Save Split, and click it again.
 4. With the row not split again, fill in the form. Split the row in the sandbox's database, as another tab would, and click Save Split twice.
 
-**Result**: in step 1 the form can be used while it says it's looking at earlier bills. What was typed stays and gets its category, and the other purchases are only offered. In step 2 the form says that earlier bills can't be loaded and that the row can still be split by hand, and the split is saved. In step 3 the form stays open and says the server can't be reached. The second click closes it, and the parts are the ones stored the first time. In step 4 the save is refused both times, because the split has changed since the form opened. The other tab's parts are untouched, and opening the form again shows them.
+**Result**: in step 1 the form can be used while it says it's looking at earlier bills, and that every part gets the row's trip. What was typed stays and gets its category, and the other purchases are only offered. With only the trips missing, the parts are filled in from earlier bills, and the form says that trips can't be loaded and that every part gets the row's trip. In step 2 the form says that earlier bills and trips can't be loaded, that the row can still be split by hand, and that every part gets the row's trip. The split is saved. In step 3 the form stays open and says the server can't be reached. The second click closes it, and the parts are the ones stored the first time. In step 4 the save is refused both times, because the split has changed since the form opened. The other tab's parts are untouched, and opening the form again shows them.
 
 ### SPL-14 A payment that was paid back
 
@@ -2545,6 +2669,280 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 1. Look at the row, then click Edit on it.
 
 **Result**: neither the row nor Edit Row offers a split. Edit Row says a reimbursement is linked to this payment, so it can't be split, and what to do first.
+
+## Trips
+
+TRP-01 makes its trip on the screens. The others put theirs straight into the sandbox's database, to check one thing at a time, and the rows that are in them too. TRP-09 chooses the trips of a split row's parts on the screen, TRP-10 a whole row's, and TRP-11 several rows' at once.
+
+### TRP-01 A trip across months and countries
+
+- **Session**: Fake owner, with five rows made for this check and TRP-02 to TRP-10, and taken out after each: a $600.00 flight in one month, then a €500.00 hotel at 1.08, a $200.00 dinner and a €40.00 train at 1.10 in the next, and $100.00 a friend paid back for the dinner a month later.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `trips.spec.ts`, at both widths.
+
+1. Go to the address of a trip that doesn't exist.
+2. Open the list. Click New Trip, type Sample Coast Trip and click Create Trip.
+3. Add three trip categories with a planned amount: Flights 700, Lodging 600 and Food 200.
+4. With the four payments in the trip, open it again from the list.
+5. Click Trips in the sidebar.
+
+**Result**: step 1 shows "Page Not Found". The list first says "No Trips Yet". Step 2 opens the new trip, which has no transactions. After step 3 nothing is spent and $1,500.00 is left. In step 4 the trip shows $1,284.00 spent and $216.00 left. The train has no trip category, so its $44.00 is under No Trip Category, and a note says that the plan's Left includes it. The rows are under their two months, $684.00 and $600.00, with euros under the German ones. The dinner shows -$200.00, "Paid back $100.00 on ..." with the account, and counts $100.00. Step 5 lists the trip with the same total and what's left, its months, its newest row and 4 rows. Nothing scrolls sideways.
+
+### TRP-02 Rename, reorder and delete
+
+- **Session**: Fake owner, with TRP-01's trip and a second trip with nothing in it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `trips.spec.ts`, at both widths.
+
+1. Open the trip and click Rename Trip. Type the second trip's name in lower case, and click Save. Type a new name, one word of 40 letters, and click Save.
+2. Under Trip Categories, move Food up. Rename it to Meals.
+3. Delete Meals.
+4. Add a trip category called Extras, and delete it. Add it again with a planned amount of 50, and delete it.
+
+**Result**: in step 1 the taken name is refused in words, and the new one is the page's heading. It wraps, there and in step 3's question, so nothing scrolls sideways. In step 2 Food is second at once and stays there, and the dinner's row says Meals. Step 3 asks first: 1 transaction stays in the trip under No Trip Category, and the planned amount of $200.00 is deleted. After it, the dinner has no trip category, and the trip's total is the same with $200.00 less planned. In step 4 the empty Extras goes at once, and the one with a planned amount asks first.
+
+### TRP-03 Delete a trip
+
+- **Session**: Fake owner, with a trip that holds the flight.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `trips.spec.ts`, at desktop width.
+
+1. Open the trip. Put the dinner in it in the sandbox's database, as another tab would. Click Delete Trip, then Delete Trip in the question.
+2. Click it again, and lose the reply.
+3. Click it once more.
+
+**Result**: the question first says that 1 transaction leaves the trip and stays in the budget. In step 1 nothing is deleted, because the number has changed, and the question now says 2. In step 2 the trip is deleted, and the question says the server can't be reached. Step 3 opens Trips, which says "No Trips Yet". Both rows are still Spending, in no trip.
+
+### TRP-04 A trip with US Only
+
+- **Session**: Fake owner, with TRP-01's trip, and Countries on US Only. It's switched back after the check.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `trips.spec.ts`, at both widths.
+
+1. Look at the list, then open the trip.
+
+**Result**: the list says that rows on hidden accounts aren't in its totals. The trip shows $700.00 spent and $800.00 left, from 2 rows, and says that 2 rows on hidden accounts aren't in the total or in Left. Nothing names a German row or account, and in production mode nothing of one is in the page's data.
+
+### TRP-05 Rows that don't count, and edits elsewhere
+
+- **Session**: Fake owner, with TRP-01's trip. The train is Personal, and the flight is split into $450.00 of seats and a $150.00 Personal snack box.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `trips.spec.ts`, at both widths.
+
+1. Open the trip.
+2. Click Edit on the train, select Spending and a category, and click Save Row.
+3. Click Edit on the dinner, then Show in ... under Paid Back. Click Edit on the friend's row, select Hide this row from totals, and click Save Row.
+4. Click Trips in the sidebar, and open the trip.
+
+**Result**: in step 1 the total is $1,090.00. The page says that 1 row and 1 part aren't in it, and lists both as Personal. Each part shows under its own name, with the bank text under it. Step 2 makes the total $1,134.00 at once. After step 3 the list and the trip both show $1,234.00, without a reload.
+
+### TRP-06 Money back for a whole trip
+
+- **Session**: Fake owner, with a trip that holds the flight and the dinner. The friend's $100.00 waits for a payment.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/review`, the Reimbursements tab.
+- **Automated in**: `trips.spec.ts`, at both widths.
+
+1. Click Choose Payment... on the friend's row, then Select a Trip's Payments...
+2. Click Select Payments. Type SAMPLE in the search field.
+3. Click Save Payments, and open the trip.
+
+**Result**: step 1 opens a small dialog with the trip selected, and says what it does. Step 2 selects the flight and the dinner, and shares the $100.00 by what's left of each: $75.00 and $25.00. The line above the list says that 2 payments in the trip are selected, until the search. Nothing is saved before step 3. The trip then shows $700.00.
+
+### TRP-07 Planned amounts that can't be saved
+
+- **Session**: Fake owner, with TRP-01's trip and nothing in it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `trips.spec.ts`, at desktop width.
+
+1. Open the trip. Enter 750 for Flights and 2oo for Food, and click Save Planned Amounts.
+2. Clear Food. Click Save Planned Amounts, and lose the reply.
+3. Click it again.
+4. Add a trip category called Extras with a planned amount of 12,5. Then add one called flights with none.
+
+**Result**: step 1 saves neither amount, and says what's wrong under Food. In step 2 the page says the server can't be reached, and what was typed stays. Step 3 says "Planned amounts saved." Flights has $750.00, and Food has no plan, which isn't a plan of $0.00. Step 4 adds neither, and marks only the field that's wrong: first the amount, then the name.
+
+### TRP-08 A late reply after New Trip
+
+- **Session**: Fake owner, with no trips.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/budget`.
+- **Automated in**: `trips.spec.ts`, at desktop width.
+
+1. Click Trips in the sidebar, then New Trip. Type a name and click Create Trip.
+2. Go back before the reply comes, and let it come.
+3. Open Trips.
+
+**Result**: in step 2 Budget stays open, and the reply doesn't bring the new trip's page. Step 3 lists the trip once.
+
+### TRP-09 Put the parts of a split in trips
+
+- **Session**: Fake owner, with TRP-01's trip and a second trip, Sample City Trip, both with nothing in them.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/budget`, 48 months ago.
+- **Automated in**: `trips.spec.ts`, at both widths.
+
+1. Look at the month's total on Budget. On Transactions, click Edit on the $600.00 flight, then Split... Enter Seats and 450, and select a category, the trip and its category Flights. Click Add What's Left, select a category, and click Save Split.
+2. Open the trip. Click Edit on Seats, then Edit Split... Select the second trip for Seats, then the first one again. Select the first trip for the other part too, and click Save Split.
+3. In the same way, move the other part to the second trip.
+4. In the same way, select No Trip for the other part. Look at Budget again.
+
+**Result**: in step 1 the new part shows No Trip, because the row is in none, and it's saved in none. In step 2 the trip category goes when the trip changes, and is No Trip Category when the first trip is selected again. The trips spent $450.00 and $0.00 after step 1, $600.00 and $0.00 after step 2, $450.00 and $150.00 after step 3, and $450.00 and $0.00 after step 4. The trip's own page follows each save at once. Budget shows $600.00 for the month before step 1 and after step 4. Nothing scrolls sideways.
+
+### TRP-10 Put a whole row in a trip
+
+- **Session**: Fake owner, with TRP-01's trip and a second trip, Sample City Trip, which has no trip categories. Both have nothing in them.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/budget`, 48 months ago.
+- **Automated in**: `trips.spec.ts`, at both widths.
+
+1. Look at the month's total on Budget. On Transactions, click Edit on the $600.00 flight. Select the trip and its category Flights, and click Save Row.
+2. Open the trip. Click Edit on the flight, select the second trip, and click Save Row.
+3. Open the second trip and click Edit on the flight. Put it back in the first trip in the sandbox's database, as another tab would. Select No Trip and click Save Row, then Cancel.
+4. Open the first trip. Click Edit on the flight, select No Trip, and click Save Row. Look at Budget again.
+
+**Result**: in step 1 Trip Category can't be used until a trip is selected. In step 2 the form opens with the trip and Flights. It then says that saving moves the row out of the first trip, and that the second has no trip categories. The first trip is empty as soon as it's saved. In step 3 nothing is saved, and the form stays open and says that the row's trip has changed. The trips spent $600.00 and $0.00 after step 1, $0.00 and $600.00 after step 2, $600.00 and $0.00 after step 3, and $0.00 each after step 4. Budget shows $600.00 for the month before step 1 and after step 4. Nothing scrolls sideways.
+
+### TRP-11 Put several rows in a trip at once
+
+- **Session**: Fake owner, with four rows made for this check and taken out after it: $58.40, $41.20 and $52.00 of Spending, and $30.00 split into $20.00 of snacks and $10.00 that's Personal. Sample Coast Trip holds the $58.40. Sample City Trip has one trip category, Errands, and no rows.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/budget`, 45 months ago.
+- **Automated in**: `tripBulk.spec.ts`, at both widths.
+
+1. Look at the month's total on Budget and at the trips' totals. On Transactions, select the $52.00 row's checkbox, then click Clear. Select it again, click Previous month, then Next month.
+2. Select the checkboxes of the three rows that aren't split, and scroll to the end.
+3. Type part of one row's name in Search this month, then clear the search.
+4. Click Add to Trip... Select the second trip and its category Errands, and click Add to Trip. Look at the trips and at Budget again.
+5. On Transactions, select the $41.20 and the $52.00 row, and click Add to Trip... Take the $41.20 row out of its trip in the sandbox's database, as another tab would. Select the first trip and click Add to Trip. Look at the trips and at Budget again.
+6. With the keyboard, on Transactions, select the $52.00 row, and press Return on Add to Trip... Split the row in the sandbox's database, as another tab would. Select the second trip, click Add to Trip, then press Return on Cancel.
+
+**Result**: the split row's checkbox can't be used. In step 1 a bar at the foot of the screen says "1 row selected", and it goes both times. In step 2 it says "3 rows selected", and it's below the last row. In step 3 it says "1 row selected" while the search hides the other two, then 3 again. In step 4 the dialog lists the three rows, says that one is in the first trip now and that adding moves it, and counts $151.60. It can't be saved until a trip is selected. After it, Transactions says "3 rows added to Sample City Trip.", the keyboard is on that message, and nothing is selected. In step 5 one row is added, and the notice says that the other wasn't, because its trip has changed. In step 6 the dialog says that the row is split, and adds nothing. After Cancel nothing is selected, and the keyboard goes on from the foot of the list. The trips spent $58.40 and $0.00 before step 1, $0.00 and $151.60 after step 4, and $52.00 and $58.40 after step 5. Budget shows $171.60 for the month each time. Nothing scrolls sideways.
+
+### TRP-12 A new trip whose reply was lost
+
+- **Session**: Fake owner, with a trip called Taken Trip.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/trips`.
+- **Automated in**: `lostReplies.spec.ts`, at desktop width.
+
+1. Click New Trip, type Taken Trip and click Create Trip.
+2. Type another name, click Create Trip, and lose the reply after the trip is stored.
+3. Type Taken Trip and click Create Trip. Then type the name from step 2 in capitals, and click Create Trip.
+4. Open Trips, click New Trip, and type that name once more.
+
+**Result**: step 1 says "A trip with this name already exists." In step 2 the dialog says the server can't be reached. In step 3 Taken Trip is refused again, and the other name opens the trip made in step 2, which is stored once. Step 4 says again that the name exists.
+
+## Recurring
+
+What the page says of a charge depends on the day, so these flows put rows of their own straight into the sandbox's database, dated back from today, and take them out again. Each also has one payment on Sandbox Card from yesterday, so that account's rows reach that far. The seed's own charges are on the page too. Which ones changes with the day of the month, because a monthly charge needs three in a row.
+
+### REC-01 Open Recurring from the sidebar
+
+- **Session**: Fake owner, with a $40.00 phone bill 70, 40 and 10 days ago.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/`.
+- **Automated in**: `recurring.spec.ts`, at both widths.
+
+1. Click Recurring in the sidebar, between Accounts and Transactions. On a phone, open the menu at the top left first.
+
+**Result**: the page opens at `/recurring` with the US view, and lists the phone bill. The sidebar marks Recurring as the current item.
+
+### REC-02 Read what charges cost in a year
+
+- **Session**: Fake owner, with REC-01's phone bill, a power bill of $80.00, $100.00 and $90.00 a month apart, and $600.00 of insurance a year apart.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/recurring`.
+- **Automated in**: `recurring.spec.ts`, at both widths.
+
+1. Read the summary, then the list.
+
+**Result**: the phone bill is Monthly, on Sandbox Card, Ending 2222, at $480.00 a year. The power bill says "Amount varies" and "about $1,080.00". The insurance is Yearly, at $600.00. Together they add $2,160.00 and three charges to the summary, which says that the total is an estimate. Each charge has its last date and amount, its next expected date and its category. The grocer and the coffee shop aren't listed, because they come several times a month. On a phone, each charge is a card with the same facts, and nothing scrolls sideways.
+
+### REC-03 Germany, Combined and US Only
+
+- **Session**: Fake owner, with REC-01's phone bill, and two monthly charges on Sandbox Commerzbank Savings: €20.00 for a mobile contract, last charged 10 days ago, and €15.00 for a club, last charged 40 days ago. Countries is switched to US Only for step 4, and back after it.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/recurring`.
+- **Automated in**: `recurring.spec.ts`, at both widths.
+
+1. Click Germany.
+2. Click Combined.
+3. Use the browser's Back button.
+4. With Countries on US Only, go to `/recurring?view=germany`.
+
+**Result**: step 1 lists the German charges alone, in EUR: €240.00 a year for the mobile contract. The club says "Not imported yet" with the date it was due, because the account's rows don't reach that date. Step 2 lists both countries' charges with yearly costs in USD: $259.20 for the mobile contract, with €240.00 under it. The summary says that euro charges are added at the rate saved with each charge. Step 3 shows Germany again. Step 4 shows the US charges with no view switcher. Nothing names Germany, Commerzbank, Combined or EUR, and in production mode nothing of a German row is in the page's data.
+
+### REC-04 A price that changed
+
+- **Session**: Fake owner, with a streaming service at $11.99, $11.99, then $13.99, and a yearly charge that went from $17.00 to $15.00 55 days ago.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/recurring`.
+- **Automated in**: `recurring.spec.ts`, at both widths.
+
+1. Look at both.
+
+**Result**: the streaming service is under Needs a Look, with "Price went from $11.99 to $13.99, up $2.00", and costs $167.88 a year at the new price. The yearly charge says "Price went from $17.00 to $15.00, down $2.00", and is under Recurring, because a yearly change needs a look for about a month. Each has an arrow that points the way the price went.
+
+### REC-05 A missed charge, one that stopped, and one with no type
+
+- **Session**: Fake owner, with a $42.00 gym last charged 45 days ago, a $64.00 meal kit last charged 100 days ago, $3.00 of storage that has no type yet, and a $25.00 garage that missed one payment and came again 10 days ago, all monthly.
+- **Release**: Go-live.
+- **Changes**: Nothing, once it's done.
+- **Start**: `/recurring`.
+- **Automated in**: `recurring.spec.ts`, at both widths.
+
+1. Read the summary, then the list.
+
+**Result**: the gym is under Needs a Look, with "Expected ..., not charged" and the date. The meal kit is muted under Stopped at the end, with "No charge since ..." and no yearly cost. The storage is under Recurring, says "Needs Review", which opens the Review Inbox, and "Not in the total". The garage is under Recurring at $300.00 a year, as if it had missed nothing. Only the gym's $504.00 and the garage's $300.00 are added to the total. The summary says that a stopped charge, and one with no type yet, aren't counted.
+
+### REC-06 A charge's rows in Transactions
+
+- **Session**: Fake owner, with REC-01's phone bill.
+- **Release**: Go-live.
+- **Changes**: hides one of the flow's own rows. Nothing, once it's done.
+- **Start**: `/recurring`.
+- **Automated in**: `recurring.spec.ts`, at both widths.
+
+1. Click the phone bill's name.
+2. Click Edit on the row, select Hide this row from totals, and click Save Row.
+3. Click Recurring in the sidebar.
+
+**Result**: step 1 opens Transactions for Sandbox Card, in the month of the last charge, filtered to its category. After step 2 two charges are left, which is too few, so step 3 doesn't list the phone bill any more, without a reload.
+
+### REC-07 No recurring charges yet
+
+- **Session**: Second user.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/recurring`.
+- **Automated in**: `secondUser.spec.ts`, at desktop width.
+
+1. Look at the page.
+
+**Result**: it says "No Recurring Charges Yet", and that a monthly charge shows after its third charge and a yearly one after its second. Go to Import opens Import. None of the fake owner's charges show.
 
 ## A user with no rows
 
@@ -2561,12 +2959,14 @@ SPL-09 to SPL-14 use the Split form. The others put their splits straight into t
 
 - Overview says "No Statements Imported Yet".
 - Budget says "No categories yet. Add one in Settings to set a budget."
+- Trips says "No Trips Yet", with New Trip.
 - Accounts says "Add Your First Account", with the Add Account form and no Account picker. Run it before the ACT flows, which add the second user's accounts.
+- Recurring says "No Recurring Charges Yet", with Go to Import.
 - Transactions says there are no rows in the month, with Go to Import.
 - Review Inbox says "Nothing to review yet", with Go to Import.
 - Import shows the file picker, as for the owner.
 - Rules says "No Rules Yet", and Sorted Automatically says there's nothing to count yet.
-- Settings says "No categories yet.", shows US and Germany under Countries, shows USD, and still offers Back Up.
+- Settings says "No categories yet.", shows US and Germany under Countries, shows USD, says under Savings Balances "No accounts are marked as savings accounts, so there's no balance to show.", and still offers Back Up.
 
 ### EMPTY-02 A first budget
 
@@ -2693,4 +3093,3 @@ These go-live features aren't built yet. Each ticket adds its flows here when it
 | --- | --- | --- |
 | #64 | Last backup dates on Settings | When a backup was last tried, and when one last worked |
 | #66 | Delete All Data on Settings | Delete all with `DELETE` and a fresh code, a wrong code, and the empty screens after |
-| #92, #94 | Joint savings on the Overview and Settings | Savings balances, the chart, and entered balances |

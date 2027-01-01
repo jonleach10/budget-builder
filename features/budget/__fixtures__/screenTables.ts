@@ -10,12 +10,20 @@ export const CURRENT = "2026-12";
 export const TODAY = "2026-12-15";
 
 export const ACCOUNTS = [
-  { id: "acct-checking", name: "Sandbox Checking", last_four: "1111", country: "US", currency: "USD", format: "chase-bank" },
-  { id: "acct-savings", name: "Sandbox Savings", last_four: "4444", country: "US", currency: "USD", format: "chase-bank" },
-  { id: "acct-card", name: "Sandbox Card", last_four: "2222", country: "US", currency: "USD", format: "chase-card" },
-  { id: "acct-giro", name: "Sandbox Girokonto", last_four: "3333", country: "DE", currency: "EUR", format: "commerzbank" },
-  { id: "acct-de-empty", name: "Sandbox Commerzbank Savings", last_four: "5555", country: "DE", currency: "EUR", format: "commerzbank" },
+  { id: "acct-checking", name: "Sandbox Checking", last_four: "1111", country: "US", currency: "USD", format: "chase-bank", is_savings: false },
+  { id: "acct-savings", name: "Sandbox Savings", last_four: "4444", country: "US", currency: "USD", format: "chase-bank", is_savings: true },
+  { id: "acct-card", name: "Sandbox Card", last_four: "2222", country: "US", currency: "USD", format: "chase-card", is_savings: false },
+  { id: "acct-giro", name: "Sandbox Girokonto", last_four: "3333", country: "DE", currency: "EUR", format: "commerzbank", is_savings: false },
+  { id: "acct-de-empty", name: "Sandbox Commerzbank Savings", last_four: "5555", country: "DE", currency: "EUR", format: "commerzbank", is_savings: true },
 ] as const;
+
+/** A row's account as the savings read joins it, which `recordingClient` looks for on the row. */
+export function joinedAccount(accountId: string) {
+  const { id, format, is_savings } = ACCOUNTS.find((account) => account.id === accountId) ?? ACCOUNTS[0];
+  return { id, format, is_savings };
+}
+
+const SAVINGS_OPENING_BALANCE = 5_000_000;
 
 const CATEGORY_NAMES = [
   "Groceries",
@@ -100,6 +108,7 @@ export function screenTables({ months, emptyMonthsAgo, density = 1 }: ScreenTabl
   const budgetAmounts: Record<string, unknown>[] = [];
   const rates: Record<string, unknown>[] = [];
   let n = 0;
+  let savingsBalance = SAVINGS_OPENING_BALANCE;
 
   for (let ago = months - 1; ago >= 0; ago -= 1) {
     const month = addMonths(CURRENT, -ago);
@@ -139,9 +148,12 @@ export function screenTables({ months, emptyMonthsAgo, density = 1 }: ScreenTabl
         // A card purchase made in euros, which the bank records the original of.
         const abroad = accountId === "acct-card" && n % 11 === 4;
         const day = String((index % 27) + 1).padStart(2, "0");
+        const inSavings = accountId === "acct-savings";
+        if (inSavings) savingsBalance += amount;
         transactions.push({
           id: idFor(n),
           account_id: accountId,
+          account: joinedAccount(accountId),
           fingerprint: `fingerprint-${String(n).padStart(6, "0")}`.repeat(2),
           posted_on: `${month}-${day}`,
           purchased_on: null,
@@ -157,7 +169,7 @@ export function screenTables({ months, emptyMonthsAgo, density = 1 }: ScreenTabl
           ppd_id: n % 5 === 0 ? `PPD${n % 4}` : null,
           ordering_party_id: null,
           transfer_number: null,
-          balance_minor: null,
+          balance_minor: inSavings ? savingsBalance : null,
           base_amount_minor: german ? Math.round(amount * 1.08) : amount,
           base_currency: "USD",
           type,
@@ -168,6 +180,8 @@ export function screenTables({ months, emptyMonthsAgo, density = 1 }: ScreenTabl
           hidden: n % 13 === 0,
           possible_duplicate: false,
           transfer_pair_id: n % 20 < 2 ? `pair-${Math.floor(n / 20)}` : null,
+          trip_id: null,
+          trip_category_id: null,
           // No row here is split, so the figures are the ones from before splits.
           parts: [],
         });

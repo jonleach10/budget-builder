@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   addMonths,
   currentMonth,
+  firstDayName,
+  lastDayOf,
   lastMonths,
   monthName,
   nearestMonth,
@@ -30,6 +32,17 @@ describe("addMonths", () => {
   });
 });
 
+describe("lastDayOf", () => {
+  it.each([
+    ["2026-10", "2026-10-31"],
+    ["2026-12", "2026-12-31"],
+    ["2027-02", "2027-02-28"],
+    ["2028-02", "2028-02-29"],
+  ])("ends %s on %s", (month, day) => {
+    expect(lastDayOf(month)).toBe(day);
+  });
+});
+
 describe("lastMonths", () => {
   it("lists months in order, ending at the given month", () => {
     expect(lastMonths("2026-02", 4)).toEqual([
@@ -45,6 +58,7 @@ describe("month names", () => {
   it("gives the full and short names", () => {
     expect(monthName("2026-10")).toBe("October 2026");
     expect(shortMonthName("2026-01")).toBe("Jan");
+    expect(firstDayName("2025-12")).toBe("December 1, 2025");
   });
 });
 

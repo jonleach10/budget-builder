@@ -114,10 +114,29 @@ describe("Settings and setup", () => {
   it("reports Settings' failed categories read", async () => {
     clientFailing({ failingTable: "categories" });
 
-    expect((await loadSettingsScreen()).categories).toBeNull();
+    const { categories, savings } = await loadSettingsScreen(TODAY);
+
+    expect(categories).toBeNull();
+    expect(savings).not.toBeNull();
     const { routes, reported } = takeReports();
     expect(routes).toEqual(["/settings"]);
     expectReports(reported, ["read-categories"]);
+  });
+
+  it.each([
+    [{ failingTable: "accounts" }, "read-accounts"],
+    [{ failingTable: "transactions" }, "read-savings-rows"],
+    [{ failingTable: "savings_balances" }, "read-savings-balances"],
+  ])("reports Settings' failed savings read once, and keeps the categories, with %j", async (failing, code) => {
+    clientFailing(failing);
+
+    const { categories, savings } = await loadSettingsScreen(TODAY);
+
+    expect(savings).toBeNull();
+    expect(categories).not.toBeNull();
+    const { routes, reported } = takeReports();
+    expect(routes).toEqual(["/settings"]);
+    expectReports(reported, [code]);
   });
 
   it("reports the setup step's failed accounts read", async () => {
@@ -134,7 +153,7 @@ it("reports nothing when every read works", async () => {
   await loadAccountScreen("acct-card", { kind: "all" }, TODAY, BOTH);
   await loadTransactionsScreen(CURRENT, BOTH);
   await loadRulesScreen(client, CURRENT, BOTH);
-  await loadSettingsScreen();
+  await loadSettingsScreen(TODAY);
   await loadAccounts(client);
 
   expectReports(takeReports().reported, []);

@@ -1,4 +1,4 @@
-import { ignoreCase } from "@/features/categorize/text";
+import { checkName, duplicateName } from "./names";
 
 /** A row of the categories table. */
 export type CategoryRow = { id: string; name: string; position: number };
@@ -12,36 +12,17 @@ export type CategoryUsage = {
   budgetAmounts: number;
 };
 
-export type NameCheck =
-  | { ok: true; name: string }
-  | { ok: false; message: string };
+const NOUN = "category";
 
-export const DUPLICATE_NAME =
-  "A category with this name already exists. Enter a different name.";
+export const DUPLICATE_NAME = duplicateName(NOUN);
 
-/** Equal for names that a table would show as the same category. */
-function nameKey(name: string): string {
-  return ignoreCase(name.trim().replace(/\s+/g, " "));
-}
-
-/**
- * The schema only refuses an exact repeat, but two names that differ by case or
- * by a run of spaces would look like one category. ownId is the category being
- * renamed, which can keep its name or change only its case.
- */
+/** `ownId` is the category being renamed, if one is. */
 export function validateCategoryName(
   name: string,
   categories: readonly CategoryRow[],
   ownId?: string,
-): NameCheck {
-  const clean = name.trim();
-  if (clean === "") return { ok: false, message: "Enter a category name." };
-
-  const taken = categories.some(
-    (category) =>
-      category.id !== ownId && nameKey(category.name) === nameKey(clean),
-  );
-  return taken ? { ok: false, message: DUPLICATE_NAME } : { ok: true, name: clean };
+) {
+  return checkName(name, categories, { noun: NOUN, ownId });
 }
 
 function counted(count: number, noun: string): string {

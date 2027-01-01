@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { findRate } from "./findRate";
+import { findRate, newestRate } from "./findRate";
+
+describe("newestRate", () => {
+  const rates = { "2026-03-06": "1.09", "2025-12-01": "1.05", "2026-03-09": "1.10" };
+
+  it.each([
+    ["the rate for that date", "2026-03-06", "1.09"],
+    ["the latest one before it", "2026-03-08", "1.09"],
+    ["one from months before, when nothing is nearer", "2026-03-01", "1.05"],
+    ["none when every rate is later", "2025-11-30", undefined],
+  ])("gives %s", (_which, date, rate) => {
+    expect(newestRate(rates, date)).toBe(rate);
+  });
+
+  it("gives none with no rates", () => {
+    expect(newestRate({}, "2026-03-08")).toBeUndefined();
+  });
+});
 
 describe("findRate", () => {
   it("returns the rate for that date", () => {

@@ -9,6 +9,7 @@ import type {
 import {
   compareView,
   monthFlows,
+  monthSpent,
   trendPoints,
   usedPercent,
   type ViewData,
@@ -204,6 +205,97 @@ describe("compareView", () => {
   });
 });
 
+describe("monthSpent", () => {
+  /** What Combined's Spent tile adds up. */
+  function combinedSpent(ledger: LedgerRow[]): number {
+    const view = compareView("combined", "2026-03", viewData({ ledger }));
+    if (view.status !== "ready") throw new Error("Expected a rate.");
+    return view.comparison.categories.reduce((total, { spent }) => total + spent, 0);
+  }
+
+  const REFUND = germanRow({
+    id: "de-refund",
+    amount: { minor: 500, currency: "EUR" },
+    base: { minor: 560, currency: "USD" },
+  });
+
+  it("adds up to Combined's Spent, with refunds taken off what counts and not off the rate's rows", () => {
+    const ledger = [usRow(), germanRow(), REFUND];
+
+    const spent = monthSpent(ledger, "2026-03");
+
+    expect(spent).toEqual({
+      us: 4000,
+      germany: { counted: { eur: 4000, usd: 4440 }, bank: { eur: 5000, usd: 5560 } },
+    });
+    expect(spent.us! + spent.germany!.counted.usd).toBe(combinedSpent(ledger));
+  });
+
+  it("leaves out what Spent leaves out", () => {
+    const ledger = [
+      usRow(),
+      germanRow(),
+      germanRow({ id: "de-review", category: null }),
+      germanRow({ id: "de-no-type", type: null, category: null }),
+      germanRow({ id: "de-transfer", type: "transfer", category: null }),
+      usRow({ id: "us-income", type: "income", category: null }),
+      usRow({ id: "us-saved", type: "saved", category: null }),
+      usRow({ id: "us-april", postedOn: "2026-04-01" }),
+      germanRow({ id: "de-april", postedOn: "2026-04-01" }),
+    ];
+
+    expect(monthSpent(ledger, "2026-03")).toEqual(monthSpent([usRow(), germanRow()], "2026-03"));
+  });
+
+  it("counts what's left of a payment, and takes the rate from all of it", () => {
+    const paidBack = germanRow({
+      counted: { minor: -1000, currency: "EUR" },
+      countedBase: { minor: -1111, currency: "USD" },
+    });
+
+    expect(monthSpent([paidBack], "2026-03")).toEqual({
+      us: null,
+      germany: { counted: { eur: 1000, usd: 1111 }, bank: { eur: 4500, usd: 5000 } },
+    });
+    expect(combinedSpent([paidBack])).toBe(1111);
+  });
+
+  it("counts a split row's Spending parts, and takes the rate from the whole row", () => {
+    const part = (partId: string, eur: number, usd: number, extra: Partial<LedgerRow> = {}) =>
+      germanRow({
+        partId,
+        amount: { minor: eur, currency: "EUR" },
+        base: { minor: usd, currency: "USD" },
+        ...extra,
+      });
+    // A part of €0.01 can get a whole $0.02, or nothing, so its own rate says little.
+    const ledger = [
+      part("p1", -1, -2),
+      part("p2", -4499, -4998, { type: "personal", category: null }),
+    ];
+
+    expect(monthSpent(ledger, "2026-03")).toEqual({
+      us: null,
+      germany: { counted: { eur: 1, usd: 2 }, bank: { eur: 4500, usd: 5000 } },
+    });
+    expect(combinedSpent(ledger)).toBe(2);
+  });
+
+  it("tells a country with no row that counts from one that comes to $0", () => {
+    const ledger = [
+      usRow(),
+      usRow({
+        id: "us-refund",
+        amount: { minor: 4000, currency: "USD" },
+        base: { minor: 4000, currency: "USD" },
+      }),
+      germanRow({ category: null }),
+    ];
+
+    expect(monthSpent(ledger, "2026-03")).toEqual({ us: 0, germany: null });
+  });
+});
+
 describe("monthFlows", () => {
   const LEDGER: LedgerRow[] = [
     usRow({
@@ -310,8 +402,8 @@ describe("trendPoints", () => {
     const points = trendPoints(ledger, "us", "2026-10");
 
     expect(points.slice(-2)).toEqual([
-      { month: "2026-09", income: 900000, spending: 0 },
-      { month: "2026-10", income: 0, spending: 8000 },
+      { month: "2026-09", income: 900000, spending: 0, saved: 0 },
+      { month: "2026-10", income: 0, spending: 8000, saved: 0 },
     ]);
   });
 

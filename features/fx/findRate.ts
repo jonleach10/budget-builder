@@ -15,3 +15,12 @@ export function findRate(rates: RatesByDate, date: string): string | undefined {
   }
   return undefined;
 }
+
+/**
+ * The newest of these rates on or before a date, however old. For a balance,
+ * which holds until the next row, and can be from long after the last import.
+ */
+export function newestRate(rates: RatesByDate, date: string): string | undefined {
+  const dates = Object.keys(rates).filter((saved) => saved <= date);
+  return dates.length === 0 ? undefined : rates[dates.sort()[dates.length - 1]];
+}

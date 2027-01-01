@@ -15,8 +15,9 @@ export function PageFrame({ title, subtitle, action, children }: PageFrameProps)
   return (
     <div className="-mx-4 flex flex-col gap-4 md:mx-auto md:w-full md:max-w-[1040px] md:gap-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-2">
-          <h1 className="font-display text-heading font-medium text-ice-highlight">
+        {/* A trip's page has the owner's own name for it here, which can be one long word. */}
+        <div className="min-w-0 space-y-2">
+          <h1 className="font-display text-heading font-medium text-ice-highlight [overflow-wrap:anywhere]">
             {title}
           </h1>
           <p className="text-body-sm text-muted-foreground">{subtitle}</p>

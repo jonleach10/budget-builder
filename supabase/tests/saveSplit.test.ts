@@ -5,7 +5,14 @@ import { expectReports } from "@/features/monitoring/__fixtures__/expectReports"
 import { takeReports } from "@/features/monitoring/__fixtures__/reportsByRoute";
 import { removeSplitAction, saveSplitAction } from "@/features/splits/actions";
 import { loadShopBills } from "@/features/splits/loadBills";
-import type { PartToSave } from "@/features/splits/splitForm";
+import {
+  changeSplitForm,
+  openSplitForm,
+  partsToSave,
+  type PartToSave,
+  type SplitForm,
+} from "@/features/splits/splitForm";
+import { inPositionOrder } from "@/lib/ordering";
 import { databaseClient } from "./databaseClient";
 import { createTestDatabase, insertTransaction, insertTrip, OTHER, OWNER, tripIds } from "./harness";
 
@@ -25,6 +32,9 @@ const [BILL, FRIEND, NOT_MINE] = [id("c1"), id("d1"), id("f1")];
 const [GIRO, EDUCATION, NO_CATEGORY] = [id("aa"), id("ab"), id("ac")];
 const { trip: TRIP, category: LODGING } = tripIds(OWNER);
 const SECOND_TRIP = id("b1");
+/** Made by the tests that delete it, and taken out before each one. */
+const [SHORT_TRIP, SHORT_CATEGORY] = [id("b2"), id("b3")];
+const SHORT = { tripId: SHORT_TRIP, tripCategoryId: SHORT_CATEGORY };
 
 const IN_LODGING = { trip_id: TRIP, trip_category_id: LODGING };
 const IN_SECOND = { trip_id: SECOND_TRIP, trip_category_id: null };
@@ -39,6 +49,7 @@ beforeAll(async () => {
       values ('${GIRO}', '${OWNER.id}', 'Girokonto', '3333', 'commerzbank', 'EUR', 'DE');
     insert into public.categories (id, user_id, name) values ('${EDUCATION}', '${OWNER.id}', 'Education');
     ${insertTrip(OWNER)};
+    ${insertTrip(OTHER)};
     insert into public.trips (id, user_id, name) values ('${SECOND_TRIP}', '${OWNER.id}', 'Second Trip');
     ${insertTransaction(OTHER, "not-mine", { id: `'${NOT_MINE}'`, type: "'spending'" })}`);
   app.client = databaseClient(db);
@@ -49,6 +60,7 @@ beforeEach(async () => {
   takeReports();
   await db.exec(`
     delete from public.transactions where user_id = '${OWNER.id}';
+    delete from public.trips where id = '${SHORT_TRIP}';
     ${insertTransaction(OWNER, "bill", {
       id: `'${BILL}'`,
       posted_on: "'2026-12-16'",
@@ -96,6 +108,38 @@ const split = (parts: readonly PartToSave[] = TWO, shown: readonly string[] | nu
   saveSplitAction(BILL, { parts, shown });
 
 const idsOf = async () => (await partsOf()).map((stored) => stored.id);
+
+async function historyIn(countries: "us-only" | "us-and-germany" = "us-and-germany") {
+  const history = await loadShopBills(app.client, BILL, countries, () => undefined);
+  if (history === null || history === "missing") throw new Error("Expected the bills.");
+  return history;
+}
+
+/** The bill split in two, both parts in the short trip's one category. */
+async function splitInShortTrip(): Promise<void> {
+  await db.exec(`
+    insert into public.trips (id, user_id, name) values ('${SHORT_TRIP}', '${OWNER.id}', 'Short Trip');
+    insert into public.trip_categories (id, user_id, trip_id, name)
+      values ('${SHORT_CATEGORY}', '${OWNER.id}', '${SHORT_TRIP}', 'Food');
+    update public.transactions set trip_id = '${SHORT_TRIP}', trip_category_id = '${SHORT_CATEGORY}'
+      where id = '${BILL}'`);
+  expect(await split()).toEqual({ ok: true });
+}
+
+/** Edit Split as it opens on the stored parts, with $1.00 of the second put into a new one. */
+async function withNewPart(): Promise<SplitForm> {
+  const history = await historyIn();
+  const stored = inPositionOrder(history.parts.filter(({ transactionId }) => transactionId === BILL));
+  const opened = openSplitForm(
+    { id: BILL, postedOn: "2026-12-16", amount: { minor: -3796, currency: "USD" } },
+    stored.map((one) => ({ ...one, categoryId: one.category, minor: one.amount.minor })),
+    [EDUCATION],
+  );
+  const read = changeSplitForm(opened, { do: "learn", history, trips: history.trips });
+  const lowered = changeSplitForm(read, { do: "amount", key: read.parts[1].key, amount: "6.96" });
+  const added = changeSplitForm(lowered, { do: "addLeft" });
+  return changeSplitForm(added, { do: "choice", key: added.parts[2].key, choice: EDUCATION });
+}
 
 describe("a first split", () => {
   it("stores every part in order, and the row has no category of its own", async () => {
@@ -181,6 +225,43 @@ describe("a part's trip, when the split is edited", () => {
     expect(await add(await splitInTrips(IN_SECOND))).toMatchObject(NO_TRIP);
   });
 
+  it("changes for the part the owner chose one for, while the others keep theirs", async () => {
+    const shown = await splitInTrips(IN_SECOND);
+    const [first, second] = [part(-3000, "Book", shown[0]), part(-796, "", shown[1], null)];
+
+    const moved = [first, { ...second, trip: { tripId: TRIP, tripCategoryId: null } }];
+    expect(await split(moved, shown)).toEqual({ ok: true });
+    expect(await partsOf()).toEqual([
+      expect.objectContaining(IN_LODGING),
+      expect.objectContaining({ trip_id: TRIP, trip_category_id: null }),
+    ]);
+
+    // Sent again after a lost reply, then one is taken out of its trip.
+    const stored = await idsOf();
+    expect(await split(moved, shown)).toEqual({ ok: true });
+    expect(await idsOf()).toEqual(stored);
+    const out = [{ ...first, storedId: stored[0], trip: null }, { ...second, storedId: stored[1] }];
+    expect(await split(out, stored)).toEqual({ ok: true });
+    expect(await partsOf()).toEqual([
+      expect.objectContaining(NO_TRIP),
+      expect.objectContaining({ trip_id: TRIP, trip_category_id: null }),
+    ]);
+  });
+
+  it("is the one the form shows, on a new part too, and sending it again after a lost reply writes nothing", async () => {
+    await splitInShortTrip();
+    const shown = await idsOf();
+    const parts = partsToSave(await withNewPart()) ?? [];
+
+    expect(await split(parts, shown)).toEqual({ ok: true });
+    const stored = await partsOf();
+    expect(stored).toEqual(
+      Array(3).fill(expect.objectContaining({ trip_id: SHORT_TRIP, trip_category_id: SHORT_CATEGORY })),
+    );
+    expect(await split(parts, shown)).toEqual({ ok: true });
+    expect(await partsOf()).toEqual(stored);
+  });
+
   it("goes with a part that's removed, and the others keep theirs", async () => {
     await split([part(-3000, "A"), part(-700, "B"), part(-96, "C")]);
     const shown = await idsOf();
@@ -228,6 +309,40 @@ describe("a save that can't be made", () => {
     expectReports(takeReports().reported, []);
   });
 
+  it.each([
+    ["trip", { tripId: NO_CATEGORY, tripCategoryId: null }],
+    ["trip category", { tripId: TRIP, tripCategoryId: NO_CATEGORY }],
+    ["trip category of another trip", { tripId: SECOND_TRIP, tripCategoryId: LODGING }],
+    ["trip of another user", { tripId: tripIds(OTHER).trip, tripCategoryId: null }],
+  ])("says a %s is gone, and stores nothing", async (_name, trip) => {
+    expect(await split([{ ...part(-3000, "A"), trip }, part(-796, "B")])).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("the trip or trip category of a part no longer exists"),
+    });
+    expect(await partsOf()).toEqual([]);
+    expectReports(takeReports().reported, []);
+  });
+
+  it.each([
+    ["trip", `delete from public.trips where id = '${SHORT_TRIP}'`],
+    ["trip category", `delete from public.trip_categories where id = '${SHORT_CATEGORY}'`],
+  ])("says a %s deleted after the form opened is gone, though nobody touched it, and changes nothing", async (_name, deleteIt) => {
+    await splitInShortTrip();
+    const shown = await idsOf();
+    const parts = partsToSave(await withNewPart()) ?? [];
+    expect(parts.map(({ trip }) => trip)).toEqual(Array(3).fill(SHORT));
+
+    await db.exec(deleteIt);
+    const before = await partsOf();
+
+    expect(await split(parts, shown)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("the trip or trip category of a part no longer exists"),
+    });
+    expect(await partsOf()).toEqual(before);
+    expectReports(takeReports().reported, []);
+  });
+
   it.each([NOT_MINE, id("ff")])("says the row is gone, also for another user's: %s", async (row) => {
     expect(await saveSplitAction(row, { parts: TWO, shown: null })).toMatchObject({
       ok: false,
@@ -266,12 +381,6 @@ describe("Remove Split", () => {
 describe("the shop's bills", () => {
   const bill = (name: string, extra: Record<string, string>) =>
     insertTransaction(OWNER, name, { id: `'${id(name)}'`, description: "'SYNTHETIC BILL'", ...extra });
-
-  async function historyIn(countries: "us-only" | "us-and-germany" = "us-and-germany") {
-    const history = await loadShopBills(app.client, BILL, countries, () => undefined);
-    if (history === null || history === "missing") throw new Error("Expected the bills.");
-    return history;
-  }
 
   const idsIn = async (countries?: "us-only") =>
     (await historyIn(countries)).rows.map((row) => row.id.slice(-2)).sort();
@@ -331,6 +440,15 @@ describe("the shop's bills", () => {
       ${bill("02", other)}`);
 
     expect(await idsIn()).toEqual(["01", "c1"]);
+  });
+
+  it("come with the trip of each part, and the one they share for a new part", async () => {
+    await splitInShortTrip();
+    const [first, second] = await idsOf();
+
+    const { trips } = await historyIn();
+    expect(trips?.stored).toEqual({ [first]: SHORT, [second]: SHORT });
+    expect(trips?.forNew).toEqual(SHORT);
   });
 
   it("are none for text that names no merchant", async () => {

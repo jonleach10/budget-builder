@@ -105,7 +105,7 @@ test("with US Only, Sorted Automatically leaves out rows on German accounts", as
     .click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Type").selectOption({ label: "Spending" });
-  await dialog.getByLabel("Category").selectOption({ label: "Groceries" });
+  await dialog.getByLabel("Category", { exact: true }).selectOption({ label: "Groceries" });
   await dialog.getByRole("button", { name: "Save Row" }).click();
   await expect(dialog).toBeHidden();
   expect(await counted()).toBe(before + 1);

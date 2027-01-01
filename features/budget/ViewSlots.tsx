@@ -14,7 +14,7 @@ export function useChooseView(): ((view: BudgetView) => void) | null {
 }
 
 /**
- * Every view of the month arrives in one load, so the switcher shows another in
+ * Every view of the screen arrives in one load, so the switcher shows another in
  * place and pushes its address, with no request. Back, a reload or a shared link
  * shows the view the address names.
  */
@@ -26,7 +26,8 @@ export function ViewSlots({
   slots,
 }: {
   path: string;
-  month: string;
+  /** Null on a screen that covers no one month. */
+  month: string | null;
   /** The view the server read from the address. */
   view: BudgetView;
   views: readonly BudgetView[];

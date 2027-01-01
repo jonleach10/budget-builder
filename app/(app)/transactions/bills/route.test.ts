@@ -59,7 +59,7 @@ describe("the address of a shop's bills", () => {
 
     expect(reply.status).toBe(200);
     expect(reply.headers.get("cache-control")).toBe("no-store");
-    expect(await reply.json()).toEqual({ rows: [], parts: [] });
+    expect(await reply.json()).toMatchObject({ rows: [], parts: [], trips: { stored: {}, forNew: null } });
     expectReports(takeReports().reported, []);
   });
 
@@ -72,7 +72,8 @@ describe("the address of a shop's bills", () => {
     expect(await reply.json()).toBeNull();
     const { routes, reported } = takeReports();
     expect(routes).toEqual(["/transactions"]);
-    expectReports(reported, ["read-accounts"]);
+    // The trips are read on their own, so they say so too.
+    expectReports(reported, ["read-accounts", "read-trips"]);
   });
 
   it.each(["", "?row=1", `?row=${ROW}`])("says 404 for a row it can't find: %j", async (query) => {

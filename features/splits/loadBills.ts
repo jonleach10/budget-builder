@@ -9,6 +9,8 @@ import { addDays } from "@/features/fx/dates";
 import { isStoredId } from "@/features/import/storedTransactions";
 import type { Reporter } from "@/features/monitoring/reporter";
 import { shownAccounts } from "@/features/settings/shownCountries";
+import { tripChoices, type TripChoice } from "@/features/trips/rowTrip";
+import { readTripCategories, readTrips } from "@/features/trips/tripStore";
 import {
   LONG_READ,
   readAllRows,
@@ -16,8 +18,10 @@ import {
   type RowQuery,
 } from "@/lib/readAllRows";
 import { readByIds } from "@/lib/readByIds";
-import type { ShopHistory, ShopRow } from "./pastBills";
-import { PART_COLUMNS, partsOfRows, type StoredPart } from "./readParts";
+import type { SplitReads } from "./partTrips";
+import type { ShopRow } from "./pastBills";
+import { PART_COLUMNS, PART_TRIP_COLUMNS, partsOfRows, type StoredPart } from "./readParts";
+import { partTripsOf, type TripHolder } from "./storedTrips";
 
 /** 13 months, which holds the bill of a year ago with some days to spare. */
 const DAYS_BACK = 396;
@@ -33,8 +37,11 @@ type KeyRow = {
   ordering_party_id: string | null;
 };
 
-/** The charge being split, as the first read finds it. */
-type ChargeRow = KeyRow & { posted_on: string; currency: string };
+/** The charge being split, as the first read finds it, with its trip and its parts'. */
+type ChargeRow = KeyRow & TripHolder & { posted_on: string; currency: string };
+
+const CHARGE_COLUMNS =
+  `${KEY_COLUMNS}, posted_on, currency, type, trip_id, trip_category_id, ${PART_TRIP_COLUMNS}`;
 
 const BILL_COLUMNS =
   `id, posted_on, amount_minor, currency, note, type, category_id, hidden, ${PART_COLUMNS}`;
@@ -115,27 +122,43 @@ async function readShopRows(
   );
 }
 
+/** Null if they can't be read, which is reported. The bills don't need them. */
+async function readTripChoices(
+  client: SupabaseClient,
+  report: Reporter,
+): Promise<TripChoice[] | null> {
+  try {
+    const [trips, categories] = await Promise.all([readTrips(client), readTripCategories(client)]);
+    return tripChoices(trips, categories);
+  } catch (error) {
+    report(error);
+    return null;
+  }
+}
+
 /**
  * The bills the Split form suggests parts from: the same shop's rows and their
  * parts, from 13 months before this one on. Later ones are there because a name can
- * have been sorted on one, and because a purchase on one isn't due any more. Null if
- * a read fails, which is reported.
+ * have been sorted on one, and because a purchase on one isn't due any more. The
+ * trips a part can be in come with them, read beside the row, and are null alone if
+ * only they can't be read. Null if another read fails, which is reported.
  */
 export async function loadShopBills(
   client: SupabaseClient,
   id: string,
   countriesRead: CountriesRead,
   report: Reporter,
-): Promise<ShopHistory | "missing" | null> {
+): Promise<SplitReads | "missing" | null> {
   if (!isStoredId(id)) return "missing";
   try {
-    const [countries, accounts, [charge]] = await Promise.all([
+    const [countries, accounts, [charge], choices] = await Promise.all([
       countriesRead,
       readAccounts(client),
       readList<ChargeRow>(
-        client.from("transactions").select(`${KEY_COLUMNS}, posted_on, currency`).eq("id", id),
+        client.from("transactions").select(CHARGE_COLUMNS).eq("id", id),
         "read-row",
       ),
+      readTripChoices(client, report),
     ]);
     if (charge === undefined) return "missing";
 
@@ -144,6 +167,7 @@ export async function loadShopBills(
     return {
       rows: rows.map(toShopRow),
       parts: partsOfRows(rows, (category) => category),
+      trips: choices === null ? null : partTripsOf(charge, choices),
     };
   } catch (error) {
     report(error);

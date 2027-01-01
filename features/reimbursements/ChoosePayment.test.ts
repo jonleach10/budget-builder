@@ -47,6 +47,7 @@ function payments(
     },
     payments: list,
     suggested: list.length,
+    trips: [],
     start,
     unfit: 0,
   };
@@ -208,6 +209,14 @@ describe("Choose Payment", () => {
     expect(render(unfit)).toContain(text);
     expect(render(unfit, { submitText: "Done" })).toContain(text);
     expect(render({ payments: data })).not.toContain("Saving removes");
+  });
+
+  it("offers to select a trip's payments only when a trip has one", () => {
+    const button = "Select a Trip&#x27;s Payments...";
+    const trips = [{ id: "trip", name: "Lake Weekend", paymentIds: ["coffee"], notShown: 0, splits: 0 }];
+
+    expect(render({ payments: { ...payments([COFFEE]), trips } })).toContain(button);
+    expect(render({ payments: payments([COFFEE]) })).not.toContain(button);
   });
 
   it("waits for its payments, and can't be saved without them", () => {
