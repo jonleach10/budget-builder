@@ -343,6 +343,38 @@ test("BUD-13 an amount typed and left gives way to one saved on another device s
   await expect(dining).toHaveValue("66.00");
 });
 
+test("BUD-14 an amount typed earlier isn't saved over one saved on another device since", async ({
+  page,
+  context,
+}) => {
+  await open(page, budgetPage(-5, "germany"));
+  const [groceries, dining] = [amountFor(page, "Groceries"), amountFor(page, "Dining")];
+  await groceries.fill("77.5");
+  await dining.fill("66");
+  await view(page, "US").click();
+  await expect(groceries).not.toHaveValue("77.5");
+  await saveOnAnotherDevice(context, budgetPage(-5, "germany"), "700");
+  // A switch back within a minute doesn't ask the server, so the page can't know yet.
+  await view(page, "Germany").click();
+  await expect(groceries).toHaveValue("77.5");
+
+  await save(page);
+  await expect(groceries).toHaveValue("700.00");
+  await expect(dining).toHaveValue("66.00");
+  const newer = page.getByText("Groceries has a newer saved amount, so the one typed for it (77.5) isn't saved.");
+  await expect(newer).toBeVisible();
+  await expect(page.getByText(WAITING)).toHaveCount(0);
+  await picture(page, "budget-newer-at-save");
+
+  // Having seen the newer one, the owner can still change it.
+  await groceries.fill("80");
+  await save(page);
+  await expect(newer).toHaveCount(0);
+  await page.reload();
+  await expect(groceries).toHaveValue("80.00");
+  await expect(dining).toHaveValue("66.00");
+});
+
 test("amounts typed during a save stay in their fields, for the next save", async ({ page }) => {
   await open(page, usBudget(-1));
   await expect(amountFor(page, "Groceries")).toHaveValue("600.00");

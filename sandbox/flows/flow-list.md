@@ -42,7 +42,7 @@ Months in the sandbox: for the fake owner, the seed fills the 5 months up to the
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-09, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
-| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-13, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09 to TRP-11 |
+| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-14, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09 to TRP-11 |
 | `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-13, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10, TRP-12, TRP-13 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
@@ -605,6 +605,21 @@ A lost connection still says "The server can't be reached. Check your connection
 3. Click Next month, then Save Budget.
 
 **Result**: Groceries shows the other device's amount, and a message names it with what was typed here. Dining shows what was typed, with the message from BUD-11. The save stores Dining only.
+
+### BUD-14 Save an amount typed earlier, after another device changed it
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Two amounts.
+- **Start**: `/budget`, an earlier month, Germany view.
+- **Automated in**: `budgetSaves.spec.ts`, at desktop width.
+
+1. Change the amounts for Groceries and Dining and don't save. Click US.
+2. Change Groceries on another device and save.
+3. Within a minute, click Germany here, then Save Budget.
+4. Change Groceries again and click Save Budget.
+
+**Result**: in step 3 both fields first show what was typed. The save stores Dining only. Groceries then shows the other device's amount, and a message names it with what was typed here. Step 4 saves the new amount, and the message goes.
 
 ## Accounts
 
