@@ -1601,11 +1601,11 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 - **Release**: Go-live.
 - **Changes**: Nothing.
 - **Start**: `/rules`.
-- **Automated in**: `rulesShare.spec.ts`.
+- **Automated in**: `rulesShare.spec.ts`, and `textsApart.spec.ts` at twelve window widths.
 
 1. Scroll to the end of the screen.
 
-**Result**: Sorted Automatically is last, after Text Rules, and always open. It shows the current month's name, the share of its categorized Spending rows sorted automatically as a percentage, and "N of N rows so far". Until one of the month's rows has a category, as on the first day of a month, it says "Nothing to count yet" instead, and the flow adds a row of today to see the share. A bar splits the share into Rule, Past Category and Bank Type, and four keys give each part and Chosen by You a percentage. Last 12 Months lists the current month, tagged "so far", and the 11 before it, newest first, each with Sorted, its own bar, Rule, Past Category, Bank Type and Rows Counted. A month with no categorized Spending rows says "Nothing to count. No Spending rows have a category." and shows no percentage. The screen never says "history". On a phone, the keys are two by two, and the months are a list: each month with its row count and share, its bar, then its parts as text. Nothing scrolls sideways.
+**Result**: Sorted Automatically is last, after Text Rules, and always open. It shows the current month's name, the share of its categorized Spending rows sorted automatically as a percentage, and "N of N rows so far". Until one of the month's rows has a category, as on the first day of a month, it says "Nothing to count yet" instead, and the flow adds a row of today to see the share. A bar splits the share into Rule, Past Category and Bank Type, and four keys give each part and Chosen by You a percentage. Last 12 Months lists the current month, tagged "so far", and the 11 before it, newest first, each with Sorted, its own bar, Rule, Past Category, Bank Type and Rows Counted. A month with no categorized Spending rows says "Nothing to count. No Spending rows have a category." and shows no percentage. The screen never says "history". On a phone, the keys are two by two, and the months are a list: each month with its row count and share, its bar, then its parts as text. Nothing scrolls sideways, and no text covers another at any window width.
 
 ## Settings
 
@@ -2695,7 +2695,7 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 - **Release**: Go-live.
 - **Changes**: Nothing, once it's done.
 - **Start**: `/trips`.
-- **Automated in**: `trips.spec.ts`, at both widths.
+- **Automated in**: `trips.spec.ts`, at both widths, and the total in `textsApart.spec.ts` at twelve.
 
 1. Go to the address of a trip that doesn't exist.
 2. Open the list. Click New Trip, type Sample Coast Trip and click Create Trip.
@@ -2703,7 +2703,7 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 4. With the four payments in the trip, open it again from the list.
 5. Click Trips in the sidebar.
 
-**Result**: step 1 shows "Page Not Found". The list first says "No Trips Yet". Step 2 opens the new trip, which has no transactions. After step 3 nothing is spent and $1,500.00 is left. In step 4 the trip shows $1,284.00 spent and $216.00 left. The train has no trip category, so its $44.00 is under No Trip Category, and a note says that the plan's Left includes it. The rows are under their two months, $684.00 and $600.00, with euros under the German ones. The dinner shows -$200.00, "Paid back $100.00 on ..." with the account, and counts $100.00. Step 5 lists the trip with the same total and what's left, its months, its newest row and 4 rows. Nothing scrolls sideways.
+**Result**: step 1 shows "Page Not Found". The list first says "No Trips Yet". Step 2 opens the new trip, which has no transactions. After step 3 nothing is spent and $1,500.00 is left. In step 4 the trip shows $1,284.00 spent and $216.00 left. The train has no trip category, so its $44.00 is under No Trip Category, and a note says that the plan's Left includes it. The rows are under their two months, $684.00 and $600.00, with euros under the German ones. The dinner shows -$200.00, "Paid back $100.00 on ..." with the account, and counts $100.00. Step 5 lists the trip with the same total and what's left, its months, its newest row and 4 rows. Nothing scrolls sideways, and the trip's total and its plan don't cover each other at any window width, also with a total over $10,000.
 
 ### TRP-02 Rename, reorder and delete
 
