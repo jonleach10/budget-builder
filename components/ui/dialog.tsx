@@ -158,7 +158,9 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
       data-slot="dialog-footer"
       className={cn(
         "mt-2 flex justify-end gap-2",
-        "md:sticky md:-bottom-6 md:z-10 md:-mx-6 md:-mt-1 md:-mb-6 md:bg-popover md:px-6 md:pt-3 md:pb-6",
+        "md:sticky md:-bottom-6 md:z-10 md:-mx-6 md:-mt-1 md:-mb-6 md:overflow-hidden md:rounded-b-2xl md:bg-background md:px-6 md:pt-3 md:pb-6",
+        // It covers the dialog's own edge and glow, so it shows the lower end of the same ones.
+        "md:before:absolute md:before:inset-x-0 md:before:bottom-0 md:before:-z-10 md:before:h-dvh md:before:rounded-2xl md:before:shadow-modal",
         className,
       )}
       {...props} />
