@@ -26,34 +26,40 @@ export function TripSummary({
   return (
     <section
       aria-label="Trip total"
-      className="flex flex-col gap-4 rounded-2xl bg-card p-4 shadow-glass md:flex-row md:items-center md:justify-between md:gap-8 md:p-6">
-      <div className="min-w-0 md:flex-1">
-        <p className="font-display text-subheading font-medium text-moon-mist md:text-heading-sm">
-          <span className="text-ice-highlight">{spent}</span>
-          {plan === null ? " spent " : " spent, "}
-          <span className="text-ice-highlight">{beside}</span>.
-        </p>
-        {plan !== null && (
-          <div className="mt-3 max-w-[360px]">
-            <Meter {...plan.used} over={plan.left.over} />
-          </div>
-        )}
-        <p className="mt-2 text-caption text-muted-foreground">{hint}</p>
+      className="@container rounded-2xl bg-card p-4 shadow-glass md:p-6">
+      {/* Side by side where the card has room for both. The sidebar takes some of the window. */}
+      <div className="flex flex-col gap-4 @2xl:flex-row @2xl:items-center @2xl:justify-between @2xl:gap-8">
+        <div className="min-w-0 @2xl:flex-1">
+          <p className="font-display text-subheading font-medium text-moon-mist md:text-heading-sm">
+            <span className="text-ice-highlight">{spent}</span>
+            {plan === null ? " spent " : " spent, "}
+            <span className="text-ice-highlight">{beside}</span>.
+          </p>
+          {plan !== null && (
+            <div className="mt-3 max-w-[360px]">
+              <Meter {...plan.used} over={plan.left.over} />
+            </div>
+          )}
+          <p className="mt-2 text-caption text-muted-foreground">{hint}</p>
+        </div>
+        <dl
+          className={cn(
+            "grid shrink-0 divide-border rounded-xl bg-frost-wash shadow-hairline",
+            plan === null
+              ? "grid-cols-2 divide-x"
+              : // Three long amounts don't fit beside each other on the narrowest phones.
+                "divide-y @xs:grid-cols-[repeat(3,auto)] @xs:divide-x @xs:divide-y-0",
+          )}>
+          {stats.map(([name, value]) => (
+            <div key={name} className="min-w-0 px-2.5 py-2 md:px-3.5 md:py-2.5">
+              <dt className="text-caption text-muted-foreground">{name}</dt>
+              <dd className="text-body-sm font-medium text-foreground tabular-nums md:text-body">
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
-      <dl
-        className={cn(
-          "grid shrink-0 divide-x divide-border rounded-xl bg-frost-wash shadow-hairline",
-          plan === null ? "grid-cols-2" : "grid-cols-[repeat(3,auto)]",
-        )}>
-        {stats.map(([name, value]) => (
-          <div key={name} className="min-w-0 px-2.5 py-2 md:px-3.5 md:py-2.5">
-            <dt className="text-caption text-muted-foreground">{name}</dt>
-            <dd className="text-body-sm font-medium text-foreground tabular-nums md:text-body">
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
     </section>
   );
 }

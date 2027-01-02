@@ -88,15 +88,16 @@ function BudgetStatus({ screen }: { screen: ReadyOverview }) {
 
 function MonthSummary({ screen }: { screen: ReadyOverview }) {
   return (
-    <section aria-label="Month summary" className="grid gap-4">
-      <div className="grid grid-cols-2 gap-x-3 gap-y-3 rounded-2xl bg-card p-4 shadow-glass md:grid-cols-3 md:gap-x-6 md:gap-y-5 md:p-6">
-        <div className="order-3 md:order-1">
+    <section aria-label="Month summary" className="@container grid gap-4">
+      {/* Three across where the card is wide enough for a long amount. The sidebar takes some of the window. */}
+      <div className="grid grid-cols-2 gap-x-3 gap-y-3 rounded-2xl bg-card p-4 shadow-glass @3xl:grid-cols-3 @3xl:gap-x-6 @3xl:gap-y-5 md:p-6">
+        <div className="order-3 @3xl:order-1">
           <Figure label="Budgeted" value={screen.budgeted} />
         </div>
-        <div className="order-3 md:order-2">
+        <div className="order-3 @3xl:order-2">
           <Figure label="Spent" value={screen.spent} />
         </div>
-        <div className="order-1 col-span-2 md:order-3 md:col-span-1">
+        <div className="order-1 col-span-2 @3xl:order-3 @3xl:col-span-1">
           <div className="text-caption font-medium text-muted-foreground">
             Remaining
           </div>
@@ -104,7 +105,7 @@ function MonthSummary({ screen }: { screen: ReadyOverview }) {
             <RemainingAmount text={screen.remaining} over={screen.over} />
           </div>
         </div>
-        <div className="order-2 col-span-2 flex flex-col gap-2 md:order-4 md:col-span-3">
+        <div className="order-2 col-span-2 flex flex-col gap-2 @3xl:order-4 @3xl:col-span-3">
           <Meter
             percent={screen.used.percent}
             label={screen.used.label}

@@ -103,7 +103,7 @@ export function DecisionFields({
   onChange: (decision: Decision) => void;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-3 md:contents">
+    <div className="grid grid-cols-2 gap-3 @3xl:contents">
       <div className="min-w-0 space-y-1.5">
         <Label htmlFor={`${fieldId}-type`} className={FIELD_LABEL}>
           Type
@@ -306,7 +306,7 @@ function GroupButton({
       aria-expanded={open}
       aria-controls={panelId}
       onClick={onToggle}
-      className="grid min-h-16 w-full grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 text-left outline-none hover:bg-frost-wash focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:min-h-14 md:grid-cols-[20px_minmax(0,1fr)_80px_112px_176px] md:px-6">
+      className="grid min-h-16 w-full grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 text-left outline-none hover:bg-frost-wash focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:min-h-14 md:px-6 @2xl:grid-cols-[20px_minmax(0,1fr)_80px_112px_176px]">
       <ChevronRight
         className={cn(
           "size-4 text-moon-mist transition-transform motion-reduce:transition-none",
@@ -319,18 +319,18 @@ function GroupButton({
         <span className="block font-eyebrow text-body-sm text-foreground [overflow-wrap:anywhere]">
           {group.name}
         </span>
-        <span className="block text-caption text-muted-foreground md:hidden">
+        <span className="block text-caption text-muted-foreground @2xl:hidden">
           {group.phoneDetail}
         </span>
-        <span className="hidden text-caption text-muted-foreground md:block">
+        <span className="hidden text-caption text-muted-foreground @2xl:block">
           {group.detail}
         </span>
       </span>
-      <span className="hidden text-right text-caption text-muted-foreground md:block">
+      <span className="hidden text-right text-caption text-muted-foreground @2xl:block">
         {group.countText}
       </span>
       <span className="text-right text-body-sm tabular-nums">{group.total}</span>
-      <span className="hidden justify-self-end md:block">
+      <span className="hidden justify-self-end @2xl:block">
         {group.suggestion !== null && (
           <Badge quiet>{group.suggestion.name}</Badge>
         )}
@@ -363,8 +363,9 @@ function OpenGroup({
   return (
     <div
       id={panelId}
-      className="flex flex-col gap-4 border-t border-border bg-frost-wash px-4 pt-3 pb-4 md:px-6 md:pt-4 md:pb-5">
-      <div className="grid gap-3 md:grid-cols-[148px_220px_minmax(0,1fr)_auto] md:items-end">
+      className="@container flex flex-col gap-4 border-t border-border bg-frost-wash px-4 pt-3 pb-4 md:px-6 md:pt-4 md:pb-5">
+      {/* One row where the card has room for it. The sidebar takes some of the window. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 @3xl:grid-cols-[148px_220px_minmax(0,1fr)_auto] @3xl:items-end">
         <DecisionFields
           decision={decision}
           categories={categories}
@@ -373,7 +374,7 @@ function OpenGroup({
         />
         <SuggestionLine
           // Empty, it still holds its grid cell, so Accept stays at the end.
-          className="order-first md:order-none md:empty:flex"
+          className="order-first @3xl:order-none @3xl:empty:flex"
           suggestion={group.suggestion}
           shown={showsUse(decision, group.suggestion)}
           onUse={() =>
@@ -384,7 +385,7 @@ function OpenGroup({
             })
           }
         />
-        <div className="grid grid-cols-2 gap-3 md:flex md:gap-2">
+        <div className="grid grid-cols-2 gap-3 md:flex md:justify-end md:gap-2">
           <OutlineButton disabled={pending} onClick={onChangeAll}>
             Change All
           </OutlineButton>
@@ -620,7 +621,7 @@ export function MerchantGroups({
         aria-label="Merchants"
         // Busy while a save that already shows is still on its way to the server.
         aria-busy={pending || undefined}
-        className="overflow-hidden rounded-2xl bg-card shadow-glass">
+        className="@container overflow-hidden rounded-2xl bg-card shadow-glass">
         {shown.length === 0 && (
           <p className="px-6 py-12 text-center text-body-sm text-moon-mist">
             All merchants are reviewed.

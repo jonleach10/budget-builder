@@ -25,17 +25,17 @@ type RowProps = {
   actions: EntryActions;
 };
 
-/** On a phone the amount is under the date, and Edit is a pencil. */
+/** Where there's little room the amount is under the date. On a phone Edit is a pencil. */
 function EntryRow({ entry, actions }: Omit<RowProps, "account">) {
   const { dateText, amountText } = entry;
   const label = `Edit the ${dateText} balance`;
   return (
-    <li className="grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 text-body-sm md:grid-cols-[160px_140px_minmax(0,1fr)] md:px-4 md:py-1">
+    <li className="grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2 text-body-sm md:px-4 md:py-1 @lg:grid-cols-[160px_140px_minmax(0,1fr)]">
       <span className="text-foreground">{dateText}</span>
-      <span className="col-start-1 text-foreground tabular-nums md:col-start-auto md:text-right">
+      <span className="col-start-1 text-foreground tabular-nums @lg:col-start-auto @lg:text-right">
         {amountText}
       </span>
-      <div className="col-start-2 row-span-2 row-start-1 flex items-center gap-0.5 md:col-start-auto md:row-span-1 md:justify-self-end">
+      <div className="col-start-2 row-span-2 row-start-1 flex items-center gap-0.5 @lg:col-start-auto @lg:row-span-1 @lg:justify-self-end">
         <IconButton
           label={label}
           icon={Pencil}
@@ -88,7 +88,7 @@ function EditedRow({ account, entry, actions }: RowProps) {
         noValidate
         aria-label={`Edit the ${entry.dateText} balance`}
         onSubmit={handleSubmit}
-        className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        className="flex flex-col gap-3 @xl:flex-row @xl:items-end @xl:justify-between">
         <BalanceFields
           id={id}
           currency={currency}
@@ -96,7 +96,7 @@ function EditedRow({ account, entry, actions }: RowProps) {
           errors={errors}
           onChange={change}
           focusDate
-          className="md:grid-cols-[160px_140px]"
+          className="@xl:grid-cols-[160px_140px]"
         />
         <div className="flex gap-2 max-md:[&>*]:flex-1">
           <OutlineButton onClick={() => actions.edit(null)}>Cancel</OutlineButton>
@@ -121,7 +121,7 @@ export function EnteredBalances({
   actions: EntryActions;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl bg-frost-wash shadow-hairline md:col-span-full">
+    <div className="@container col-span-full overflow-hidden rounded-xl bg-frost-wash shadow-hairline">
       <h4 className="border-b border-border px-4 py-2 text-caption font-medium text-muted-foreground">
         Balances You Entered
       </h4>

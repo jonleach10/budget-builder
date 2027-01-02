@@ -38,25 +38,25 @@ function MatchRow({
   onType: (type: TransactionType) => void;
 }) {
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 py-3 md:grid-cols-[auto_64px_minmax(0,1fr)_128px_112px_148px] md:items-center md:py-2">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 py-3 @2xl:grid-cols-[auto_64px_minmax(0,1fr)_128px_112px_148px] @2xl:items-center @2xl:py-2">
       <input
         type="checkbox"
         aria-label={`Select ${rowName(line)}`}
         checked={checked}
         onChange={onToggle}
-        className="mt-0.5 size-[18px] accent-primary outline-none focus-visible:ring-2 focus-visible:ring-ring md:mt-0"
+        className="mt-0.5 size-[18px] accent-primary outline-none focus-visible:ring-2 focus-visible:ring-ring @2xl:mt-0"
       />
-      <span className="hidden text-muted-foreground md:block">{line.date}</span>
+      <span className="hidden text-muted-foreground @2xl:block">{line.date}</span>
       <div className="min-w-0 [overflow-wrap:anywhere]">
         <div className="font-eyebrow text-foreground">{line.title}</div>
         {line.bankText !== null && (
           <div className="text-caption text-muted-foreground">{line.bankText}</div>
         )}
-        <div className="text-caption text-muted-foreground md:hidden">
+        <div className="text-caption text-muted-foreground @2xl:hidden">
           {`${line.date} · ${line.account}`}
         </div>
       </div>
-      <span className="hidden text-moon-mist [overflow-wrap:anywhere] md:block">
+      <span className="hidden text-moon-mist [overflow-wrap:anywhere] @2xl:block">
         {line.account}
       </span>
       <div className="text-right">
@@ -64,7 +64,7 @@ function MatchRow({
       </div>
       <NativeSelect
         aria-label={`Set type for ${rowName(line)}`}
-        className="col-span-2 col-start-2 md:col-span-1 md:col-start-auto"
+        className="col-span-2 col-start-2 @2xl:col-span-1 @2xl:col-start-auto"
         value=""
         disabled={pending}
         onChange={(event) => onType(event.target.value as TransactionType)}>
@@ -117,7 +117,7 @@ function MatchCard({
     <section
       aria-label={match.title}
       hidden={shownRows.length < 2}
-      className="flex flex-col gap-3 rounded-2xl bg-card p-4 text-body-sm shadow-glass md:p-6">
+      className="@container flex flex-col gap-3 rounded-2xl bg-card p-4 text-body-sm shadow-glass md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-body font-medium text-ice-highlight">{match.title}</h2>

@@ -258,27 +258,29 @@ function Summary({
   return (
     <section
       aria-label="Recurring summary"
-      className="flex flex-col gap-4 rounded-2xl bg-card p-4 shadow-glass md:flex-row md:items-center md:justify-between md:gap-8 md:p-6">
-      <div className="min-w-0 md:flex-1">
-        <p className="font-display text-subheading font-medium text-moon-mist md:text-heading-sm">
-          <span className="text-ice-highlight">{charges}</span>
-          {isEstimate ? ", about " : ", "}
-          <span className="text-ice-highlight">{total}</span> a year.
-        </p>
-        {notes.length > 0 && (
-          <p className="mt-2 max-w-[56ch] text-caption text-muted-foreground">{notes.join(" ")}</p>
-        )}
+      className="@container rounded-2xl bg-card p-4 shadow-glass md:p-6">
+      <div className="flex flex-col gap-4 @2xl:flex-row @2xl:items-center @2xl:justify-between @2xl:gap-8">
+        <div className="min-w-0 @2xl:flex-1">
+          <p className="font-display text-subheading font-medium text-moon-mist md:text-heading-sm">
+            <span className="text-ice-highlight">{charges}</span>
+            {isEstimate ? ", about " : ", "}
+            <span className="text-ice-highlight">{total}</span> a year.
+          </p>
+          {notes.length > 0 && (
+            <p className="mt-2 max-w-[56ch] text-caption text-muted-foreground">{notes.join(" ")}</p>
+          )}
+        </div>
+        <dl className="grid shrink-0 grid-cols-3 divide-x divide-border rounded-xl bg-frost-wash shadow-hairline">
+          {stats.map(({ label, value }) => (
+            <div key={label} className="min-w-0 px-2.5 py-2 md:px-3.5 md:py-2.5">
+              <dt className="text-caption text-muted-foreground">{label}</dt>
+              <dd className="text-body-sm font-medium text-foreground tabular-nums md:text-body">
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </div>
-      <dl className="grid shrink-0 grid-cols-3 divide-x divide-border rounded-xl bg-frost-wash shadow-hairline">
-        {stats.map(({ label, value }) => (
-          <div key={label} className="min-w-0 px-2.5 py-2 md:px-3.5 md:py-2.5">
-            <dt className="text-caption text-muted-foreground">{label}</dt>
-            <dd className="text-body-sm font-medium text-foreground tabular-nums md:text-body">
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
     </section>
   );
 }

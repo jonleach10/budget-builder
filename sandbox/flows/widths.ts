@@ -84,3 +84,35 @@ export async function openFromMenu(page: Page, screen: string): Promise<void> {
   await expect(menu).toBeHidden();
   await expect(page.getByRole("heading", { level: 1, name: screen })).toBeVisible();
 }
+
+/**
+ * Every word in the section that's broken over two lines, which is what a column too narrow
+ * for it does. One of more than 12 letters may break, and so may any at a dash, dot or slash.
+ * A wide table that scrolls in its own box isn't looked at.
+ */
+export const brokenWords = (section: Locator): Promise<string[]> =>
+  section.evaluate((root) => {
+    const LONGEST = 12;
+    const scrolls = (from: Element): boolean => {
+      for (let box: Element | null = from; box !== null && box !== root; box = box.parentElement) {
+        if (["auto", "scroll"].includes(getComputedStyle(box).overflowX)) return true;
+      }
+      return false;
+    };
+    const broken: string[] = [];
+    const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const text = texts.currentNode;
+      const holder = text.parentElement;
+      if (holder === null || !holder.checkVisibility() || holder.closest(".sr-only") || scrolls(holder)) continue;
+      for (const { 0: word, index } of (text.textContent ?? "").matchAll(/[\p{L}\p{N}]+/gu)) {
+        if (word.length > LONGEST) continue;
+        const range = document.createRange();
+        range.setStart(text, index);
+        range.setEnd(text, index + word.length);
+        const lines = new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+        if (lines > 1) broken.push(`"${word}" on ${lines} lines`);
+      }
+    }
+    return broken;
+  });

@@ -69,7 +69,7 @@ function AccountRow({
   onEnter: () => void;
 }) {
   return (
-    <li className="grid gap-x-6 gap-y-2.5 p-4 md:grid-cols-[minmax(0,1fr)_240px_auto] md:items-start md:gap-y-3 md:px-6 md:py-5">
+    <li className="grid gap-x-6 gap-y-2.5 p-4 md:gap-y-3 md:px-6 md:py-5 @2xl:grid-cols-[minmax(0,1fr)_240px_auto] @2xl:items-start">
       <div className="min-w-0">
         <h3 className="text-body-sm font-medium text-ice-highlight [overflow-wrap:anywhere]">
           {account.name}
@@ -77,7 +77,10 @@ function AccountRow({
         <p className="mt-0.5 text-caption text-muted-foreground">{account.detail}</p>
       </div>
       <Balance balance={account.balance} />
-      <OutlineButton aria-label={`Enter Balance for ${account.name}`} onClick={onEnter}>
+      <OutlineButton
+        aria-label={`Enter Balance for ${account.name}`}
+        className="md:justify-self-start"
+        onClick={onEnter}>
         Enter Balance
       </OutlineButton>
       {account.entries.length > 0 && <EnteredBalances account={account} actions={actions} />}
@@ -153,7 +156,7 @@ function SavingsAccounts({
         <Notice message={message} region={region} />
       </div>
       {accounts.length > 0 && (
-        <ul className="divide-y divide-border rounded-2xl bg-card shadow-glass md:rounded-none md:border-t md:border-border md:bg-transparent md:shadow-none">
+        <ul className="@container divide-y divide-border rounded-2xl bg-card shadow-glass md:rounded-none md:border-t md:border-border md:bg-transparent md:shadow-none">
           {accounts.map((account) => (
             <AccountRow
               key={account.id}

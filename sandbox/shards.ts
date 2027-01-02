@@ -35,6 +35,7 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/quickAccountChoices.spec.ts": { tests: 29 },
     "flows/recurring.spec.ts": { tests: 12 },
     "flows/splitForm.spec.ts": { tests: 11 },
+    "flows/textsApart.spec.ts": { tests: 4 },
   },
   saves: {
     "flows/backup.spec.ts": { tests: 8 },
@@ -65,6 +66,7 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/demo.spec.ts": { tests: 21 },
     "flows/demoLinks.spec.ts": { tests: 5 },
     "flows/earlyTyping.spec.ts": { tests: 8 },
+    "flows/overviewFits.spec.ts": { tests: 3 },
     "flows/quickBack.spec.ts": { tests: 4 },
     "flows/ratesStandIn.spec.ts": { tests: 1 },
     "flows/review.spec.ts": { tests: 15 },
@@ -75,6 +77,7 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/savingsBalance.spec.ts": { tests: 2 },
     "flows/savingsChart.spec.ts": { tests: 2 },
     "flows/savingsEntries.spec.ts": { tests: 7 },
+    "flows/screenFits.spec.ts": { tests: 14 },
     "flows/screens.spec.ts": { tests: 28 },
     "flows/secondUser.spec.ts": { tests: 1 },
     "flows/securityHeaders.spec.ts": { tests: 4, skips: { development: 4 } },

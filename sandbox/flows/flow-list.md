@@ -230,13 +230,13 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Release**: Go-live.
 - **Changes**: Nothing.
 - **Start**: `/`.
-- **Automated in**: `screens.spec.ts` (each screen loads at both widths).
+- **Automated in**: `screens.spec.ts` (each screen loads at both widths) and `screenFits.spec.ts` (no screen scrolls sideways, has a control cut off or breaks a word).
 
 1. Click each sidebar item in turn: Overview, Budget, Trips, Accounts, Recurring, Transactions, Review Inbox, Import, Rules and Settings.
 2. On a phone, open the menu at the top left before each click.
 3. On a desktop, use Toggle Sidebar at the top of the sidebar to fold it to icons, then open it again.
 
-**Result**: each item opens its screen, with a heading that names it, and marks itself as the current item. On a phone, the menu closes after each click. No screen scrolls sideways.
+**Result**: each item opens its screen, with a heading that names it, and marks itself as the current item. On a phone, the menu closes after each click. No screen scrolls sideways at any window width, no button, link or field is cut off, and no word of up to 12 letters breaks over two lines. A wide table scrolls in its own box.
 
 ### NAV-02 An address that isn't a screen
 
@@ -310,10 +310,11 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Release**: Go-live.
 - **Changes**: Nothing.
 - **Start**: `/`.
+- **Automated in**: `overviewFits.spec.ts`, for the widths.
 
 1. Look at the current month in the US view.
 
-**Result**: the Overview shows Budgeted, Spent and Remaining, a meter for how much is used, and Income, Net Saved, Money Saved and Savings Balance, four across on a desktop and two by two on a phone. A line says how many rows need review and aren't in the budget totals, and it links to the Review Inbox. With none, as in the first days of a month, it says "No rows need review." and isn't a link. The 12-Month Trend shows a chart of Income and Spending ending at the current month, and under it one of Savings, with Brokerage when the view has Saved rows, as OVR-07 checks. On a phone, Remaining comes first.
+**Result**: the Overview shows Budgeted, Spent and Remaining, a meter for how much is used, and Income, Net Saved, Money Saved and Savings Balance, four across on a desktop and two by two on a phone. A line says how many rows need review and aren't in the budget totals, and it links to the Review Inbox. With none, as in the first days of a month, it says "No rows need review." and isn't a link. The 12-Month Trend shows a chart of Income and Spending ending at the current month, and under it one of Savings, with Brokerage when the view has Saved rows, as OVR-07 checks. On a phone, and wherever the first card is narrower than three long amounts need, Remaining comes first. At every window width, each amount stays inside its card.
 
 ### OVR-02 Change the view and the month
 
@@ -678,7 +679,7 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 
 1. Look at Spending by Category on Sandbox Card.
 
-**Result**: a donut sits to the left of the list, with "Spending" and the period's Spending in its middle, the same amount as the Total row. Its slices run clockwise from the top in the list's order, and each row in the list has a swatch in its slice's colour. Colours go by place in the list, not by category. Slices of 8% or more carry their share on the ring, except Other, which never does, and every share on the ring is in the list's Share column. With more than 7 categories, the top 6 get a slice each and the rest are grouped into Other, the only hatched slice, and the list shows Other's categories under it with their own Amount, Share and Change. With exactly 7 there's no Other, and the 7th slice is solid. A category at $0.00 or below, such as one that had Spending before and none now, is listed muted after the slices with an empty swatch, and has no slice. A screen reader reads the donut as one image named with its middle figure, such as "Spending by category, $829.14 in all. The list shows every figure.", and the list as usual. On a phone, the donut sits above the list, smaller, and nothing scrolls sideways. On Sandbox Card, Last 3 Months has 9 categories, so the donut has 6 slices and Other.
+**Result**: a donut sits to the left of the list, with "Spending" and the period's Spending in its middle, the same amount as the Total row. Its slices run clockwise from the top in the list's order, and each row in the list has a swatch in its slice's colour. Colours go by place in the list, not by category. Slices of 8% or more carry their share on the ring, except Other, which never does, and every share on the ring is in the list's Share column. With more than 7 categories, the top 6 get a slice each and the rest are grouped into Other, the only hatched slice, and the list shows Other's categories under it with their own Amount, Share and Change. With exactly 7 there's no Other, and the 7th slice is solid. A category at $0.00 or below, such as one that had Spending before and none now, is listed muted after the slices with an empty swatch, and has no slice. A screen reader reads the donut as one image named with its middle figure, such as "Spending by category, $829.14 in all. The list shows every figure.", and the list as usual. On a phone the donut sits above the list, smaller. Where the card has no room for both, it sits above the list too. Nothing scrolls sideways. On Sandbox Card, Last 3 Months has 9 categories, so the donut has 6 slices and Other.
 
 ### ACC-10 See Other and its categories
 
@@ -1600,11 +1601,11 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 - **Release**: Go-live.
 - **Changes**: Nothing.
 - **Start**: `/rules`.
-- **Automated in**: `rulesShare.spec.ts`.
+- **Automated in**: `rulesShare.spec.ts`, and `textsApart.spec.ts` at twelve window widths.
 
 1. Scroll to the end of the screen.
 
-**Result**: Sorted Automatically is last, after Text Rules, and always open. It shows the current month's name, the share of its categorized Spending rows sorted automatically as a percentage, and "N of N rows so far". Until one of the month's rows has a category, as on the first day of a month, it says "Nothing to count yet" instead, and the flow adds a row of today to see the share. A bar splits the share into Rule, Past Category and Bank Type, and four keys give each part and Chosen by You a percentage. Last 12 Months lists the current month, tagged "so far", and the 11 before it, newest first, each with Sorted, its own bar, Rule, Past Category, Bank Type and Rows Counted. A month with no categorized Spending rows says "Nothing to count. No Spending rows have a category." and shows no percentage. The screen never says "history". On a phone, the keys are two by two, and the months are a list: each month with its row count and share, its bar, then its parts as text. Nothing scrolls sideways.
+**Result**: Sorted Automatically is last, after Text Rules, and always open. It shows the current month's name, the share of its categorized Spending rows sorted automatically as a percentage, and "N of N rows so far". Until one of the month's rows has a category, as on the first day of a month, it says "Nothing to count yet" instead, and the flow adds a row of today to see the share. A bar splits the share into Rule, Past Category and Bank Type, and four keys give each part and Chosen by You a percentage. Last 12 Months lists the current month, tagged "so far", and the 11 before it, newest first, each with Sorted, its own bar, Rule, Past Category, Bank Type and Rows Counted. A month with no categorized Spending rows says "Nothing to count. No Spending rows have a category." and shows no percentage. The screen never says "history". On a phone, the keys are two by two, and the months are a list: each month with its row count and share, its bar, then its parts as text. Nothing scrolls sideways, and no text covers another at any window width.
 
 ## Settings
 
@@ -1735,7 +1736,7 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 - **Release**: Go-live.
 - **Changes**: the rows and entered balances of OVR-06, and the owner's countries, all put back.
 - **Start**: `/settings`, with nothing entered.
-- **Automated in**: `savingsEntries.spec.ts`.
+- **Automated in**: `savingsEntries.spec.ts`, and `textsApart.spec.ts` at twelve window widths.
 
 1. Look at Savings Balances, after Base Currency and before Data.
 2. Put the balances and rows of OVR-06 into the database, and an entry from five months earlier, then reload the page.
@@ -2694,7 +2695,7 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 - **Release**: Go-live.
 - **Changes**: Nothing, once it's done.
 - **Start**: `/trips`.
-- **Automated in**: `trips.spec.ts`, at both widths.
+- **Automated in**: `trips.spec.ts`, at both widths, and the total in `textsApart.spec.ts` at twelve.
 
 1. Go to the address of a trip that doesn't exist.
 2. Open the list. Click New Trip, type Sample Coast Trip and click Create Trip.
@@ -2702,7 +2703,7 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 4. With the four payments in the trip, open it again from the list.
 5. Click Trips in the sidebar.
 
-**Result**: step 1 shows "Page Not Found". The list first says "No Trips Yet". Step 2 opens the new trip, which has no transactions. After step 3 nothing is spent and $1,500.00 is left. In step 4 the trip shows $1,284.00 spent and $216.00 left. The train has no trip category, so its $44.00 is under No Trip Category, and a note says that the plan's Left includes it. The rows are under their two months, $684.00 and $600.00, with euros under the German ones. The dinner shows -$200.00, "Paid back $100.00 on ..." with the account, and counts $100.00. Step 5 lists the trip with the same total and what's left, its months, its newest row and 4 rows. Nothing scrolls sideways.
+**Result**: step 1 shows "Page Not Found". The list first says "No Trips Yet". Step 2 opens the new trip, which has no transactions. After step 3 nothing is spent and $1,500.00 is left. In step 4 the trip shows $1,284.00 spent and $216.00 left. The train has no trip category, so its $44.00 is under No Trip Category, and a note says that the plan's Left includes it. The rows are under their two months, $684.00 and $600.00, with euros under the German ones. The dinner shows -$200.00, "Paid back $100.00 on ..." with the account, and counts $100.00. Step 5 lists the trip with the same total and what's left, its months, its newest row and 4 rows. Nothing scrolls sideways, and the trip's total and its plan don't cover each other at any window width, also with a total over $10,000.
 
 ### TRP-02 Rename, reorder and delete
 
@@ -2890,7 +2891,7 @@ What the page says of a charge depends on the day, so these flows put rows of th
 - **Release**: Go-live.
 - **Changes**: Nothing, once it's done.
 - **Start**: `/`.
-- **Automated in**: `recurring.spec.ts`, at both widths.
+- **Automated in**: `recurring.spec.ts`, at both widths, and the yearly total in `textsApart.spec.ts` at twelve.
 
 1. Click Recurring in the sidebar, between Accounts and Transactions. On a phone, open the menu at the top left first.
 
