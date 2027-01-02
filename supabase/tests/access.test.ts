@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -9,13 +10,16 @@ import {
   insertSplitRow,
   insertTransaction,
   insertTrip,
+  insertUser,
   linkedIds,
   LOGGED_OUT,
   OTHER,
   OWNER,
   passwordOnly,
   runAs,
+  schemaOf,
   tripIds,
+  undoLinesIn,
   withMfa,
   type TestUser,
 } from "./harness";
@@ -379,5 +383,65 @@ describe("a stored account", () => {
     await expect(
       runAs(older, withMfa(OWNER), (tx) => tx.query("update public.accounts set currency = 'EUR'")),
     ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("a new transaction", () => {
+  const MIGRATION = "20270101130000_rows_need_a_visible_account.sql";
+  const inOwnersAccount = (fingerprint: string) =>
+    insertTransaction(OTHER, fingerprint, { account_id: `'${OWNER.accountId}'` });
+
+  it.each([
+    ["a new row", inOwnersAccount("new-row")],
+    ["a stored row", inOwnersAccount("seeded")],
+    ["a new row, skipping duplicates", `${inOwnersAccount("new-row")} on conflict do nothing`],
+    ["a stored row, skipping duplicates", `${inOwnersAccount("seeded")} on conflict do nothing`],
+    [
+      "a stored row, changing it instead",
+      `${inOwnersAccount("seeded")} on conflict (account_id, fingerprint) do update set note = 'x'`,
+    ],
+  ])("is refused by the same rule in another user's account: %s", async (_name, sql) => {
+    await expect(runAs(db, withMfa(OTHER), (tx) => tx.query(sql))).rejects.toThrow(
+      'new row violates row-level security policy "account_is_visible" for table "transactions"',
+    );
+  });
+
+  it("is refused in an account that doesn't exist", async () => {
+    const nowhere = insertTransaction(OWNER, "new-row", { account_id: "gen_random_uuid()" });
+    await expect(runAs(db, withMfa(OWNER), (tx) => tx.query(nowhere))).rejects.toThrow(/"account_is_visible"/);
+  });
+
+  it("goes in when its account was added just before, in the same transaction", async () => {
+    const { affectedRows } = await runAs(db, withMfa(OWNER), async (tx) => {
+      const { rows } = await tx.query<{ id: string }>(`insert into public.accounts
+        (name, last_four, format, currency, country)
+        values ('New', '3333', 'chase-bank', 'USD', 'US') returning id`);
+      return tx.query(insertTransaction(OWNER, "new-row", { account_id: `'${rows[0].id}'` }));
+    });
+    expect(affectedRows).toBe(1);
+  });
+
+  it("is all the migration changes, and its own line undoes it", { timeout: 30_000 }, async () => {
+    const older = await createDatabaseBefore(MIGRATION);
+    await older.exec(`${insertUser(OWNER)}; ${insertTransaction(OWNER, "stored")}`);
+    const stored = async () => (await older.query("select * from public.transactions")).rows;
+    const [schema, rows] = [await schemaOf(older), await stored()];
+    expect(rows).toHaveLength(1);
+
+    await applyMigration(older, MIGRATION);
+    const added = (await schemaOf(older)).filter((line) => !schema.some((old) => isDeepStrictEqual(old, line)));
+    expect(added).toEqual([
+      {
+        on_table: "transactions",
+        name: "account_is_visible",
+        what: expect.stringMatching(/^falsea\{authenticated\}\|\(account_id IN \( SELECT accounts\.id\s+FROM accounts\)/),
+      },
+    ]);
+    expect(await stored()).toEqual(rows);
+
+    await older.exec(undoLinesIn(MIGRATION));
+    expect(await schemaOf(older)).toEqual(schema);
+    expect(await stored()).toEqual(rows);
+    await older.close();
   });
 });
