@@ -27,8 +27,8 @@ export const IN_EVERY_SHARD: FlowFiles = {
 /** Balanced by how many tests each has. The names are the ones in ci.yml. */
 export const SHARDS: Readonly<Record<string, FlowFiles>> = {
   accounts: {
+    "flows/accessibility.spec.ts": { tests: 42 },
     "flows/accounts.spec.ts": { tests: 33 },
-    "flows/addAccount.spec.ts": { tests: 13 },
     "flows/authOutage.spec.ts": { tests: 7 },
     "flows/errorPages.spec.ts": { tests: 14 },
     "flows/lostPages.spec.ts": { tests: 14 },
@@ -37,11 +37,13 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/splitForm.spec.ts": { tests: 11 },
   },
   saves: {
+    "flows/addAccount.spec.ts": { tests: 13 },
     "flows/backup.spec.ts": { tests: 8 },
     "flows/behindTheMenu.spec.ts": { tests: 3 },
     "flows/budget.spec.ts": { tests: 7 },
     "flows/budgetSaves.spec.ts": { tests: 11 },
     "flows/categoryDelete.spec.ts": { tests: 6 },
+    "flows/chooseReimbursement.spec.ts": { tests: 9 },
     "flows/countriesSwitch.spec.ts": { tests: 2 },
     // Development has no report key and no built app. Production has both, so only
     // the test that nothing is sent without a key skips there, and it runs in development.
@@ -59,7 +61,6 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/trips.spec.ts": { tests: 17 },
   },
   screens: {
-    "flows/chooseReimbursement.spec.ts": { tests: 9 },
     "flows/countriesSetup.spec.ts": { tests: 1 },
     "flows/countriesUsOnly.spec.ts": { tests: 15 },
     "flows/demo.spec.ts": { tests: 21 },

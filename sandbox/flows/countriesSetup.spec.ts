@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, test, type Page } from "./test.ts";
 import { signInThroughPages } from "../signIn.ts";
 import { NEW_OWNER } from "../users.ts";
+import { expectAccessible } from "./accessibilityScan.ts";
 import {
   DESKTOP,
   expectFillsWidth,
@@ -37,6 +38,7 @@ test("a new owner chooses US Only once, before any screen", async ({
   await expect(page.getByRole("radio")).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await picture(page, "cty-01-setup-laptop");
+  await expectAccessible(page, "Choose Your Countries");
 
   // Every app screen waits for the choice.
   await page.goto("/budget");
@@ -52,6 +54,7 @@ test("a new owner chooses US Only once, before any screen", async ({
   await expectFillsWidth(continueButton);
   await expectNoSidewaysScroll(page);
   await picture(page, "cty-01-setup-chosen-phone");
+  await expectAccessible(page, "Choose Your Countries");
 
   await continueButton.click();
 
@@ -68,6 +71,7 @@ test("a new owner chooses US Only once, before any screen", async ({
     ]);
     await expect(page.locator("body")).not.toContainText(/Commerzbank|Germany|German/);
     await expectNoSidewaysScroll(page);
+    await expectAccessible(page, "Add Your Accounts");
     if (viewport === PHONE) {
       await expectFillsWidth(page.getByRole("button", { name: "Add Account" }));
       await expectFillsWidth(page.getByRole("link", { name: "Skip for Now" }));

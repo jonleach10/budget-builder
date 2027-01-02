@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { expectAccessible } from "./accessibilityScan.ts";
 import { addRows, sql, takeRowsOut, USER } from "./ownerRows.ts";
 import { expect, test, type Locator, type Page } from "./test.ts";
 import { expectNoSidewaysScroll, openFromMenu, shotName, WIDTHS, type Width } from "./widths.ts";
@@ -254,6 +255,7 @@ for (const width of WIDTHS) {
       expect(await readTotal(page)).toEqual({ charges: before.charges + 2, minor: before.minor + 80_400 });
       await expectNoSidewaysScroll(page);
       await picture(page, shotName("rec-05-missed", width));
+      await expectAccessible(page, "Recurring, With Charges");
     });
 
     test("REC-06 a charge opens its rows, and an edit there changes the page", async ({ page }) => {

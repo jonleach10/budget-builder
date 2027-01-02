@@ -1,6 +1,7 @@
 import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { BASE_PATH } from "../../features/demo/settings.ts";
+import { expectAccessible } from "./accessibilityScan.ts";
 import { AROUND, buildDemo, BUILT, DEMO, fileFor, serveDemo } from "./demoSite.ts";
 import { expect, fillIn, test, type Page } from "./test.ts";
 import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
@@ -58,6 +59,7 @@ for (const width of WIDTHS) {
     await expectBuiltLinks(page);
     mkdirSync("sandbox/.shots", { recursive: true });
     await page.screenshot({ path: join("sandbox/.shots", `${shotName("demo-overview", width)}.png`) });
+    await expectAccessible(page, "Demo Overview");
 
     await page.getByRole("link", { name: "Germany", exact: true }).click();
     await expect(spent(page)).toHaveText(/^€[1-9]/);
@@ -205,13 +207,14 @@ for (const width of WIDTHS) {
   test(`DEMO-02 Budget and Transactions open by their addresses, and fit on ${width.name}`, async ({ page }) => {
     await page.setViewportSize(width.viewport);
     const wrong = await serveDemo(page);
-    for (const name of ["Budget", "Transactions"]) {
+    for (const [name, screen] of [["Budget", "Demo Budget"], ["Transactions", "Demo Transactions"]] as const) {
       await page.goto(`${DEMO}/${name.toLowerCase()}`);
       await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
       await expect(page.getByRole("region", { name: "Demo" })).toContainText("sample data");
       await expectNoSidewaysScroll(page);
       mkdirSync("sandbox/.shots", { recursive: true });
       await page.screenshot({ path: join("sandbox/.shots", `${shotName(`demo-${name.toLowerCase()}`, width)}.png`) });
+      await expectAccessible(page, screen);
     }
     expect(wrong).toEqual([]);
   });
@@ -452,11 +455,16 @@ for (const width of WIDTHS) {
   test(`DEMO-03 Import and the Review Inbox open by their addresses, and fit on ${width.name}`, async ({ page }) => {
     await page.setViewportSize(width.viewport);
     const wrong = await serveDemo(page);
-    for (const [path, name] of [["import", "Import"], ["review?section=transfers", "Review Inbox"], ["review", "Review Inbox"]]) {
+    for (const [path, name, screen] of [
+      ["import", "Import", "Demo Import"],
+      ["review?section=transfers", "Review Inbox", "Demo Review Inbox, Possible Transfers"],
+      ["review", "Review Inbox", "Demo Review Inbox"],
+    ] as const) {
       await page.goto(`${DEMO}/${path}`);
       await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
       await expectNoSidewaysScroll(page);
       await page.screenshot({ path: join("sandbox/.shots", `${shotName(`demo-${path.split("?")[0]}`, width)}.png`) });
+      await expectAccessible(page, screen);
     }
     expect(wrong).toEqual([]);
   });

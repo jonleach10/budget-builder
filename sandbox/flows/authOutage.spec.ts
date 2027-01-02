@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { expectAccessible } from "./accessibilityScan.ts";
 import { expect, test, type Page } from "./test.ts";
 import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
 
@@ -99,6 +100,7 @@ for (const width of WIDTHS) {
       await expect(page).toHaveURL(/\/budget$/);
       await expectNoSidewaysScroll(page);
       await picture(page, shotName("login-unavailable", width));
+      await expectAccessible(page, "Login Unavailable");
 
       // Log In can't work now either, so it says the same.
       await page.goto("/login");

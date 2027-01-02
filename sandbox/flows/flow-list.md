@@ -12,6 +12,7 @@ The first two rules are also review criteria in `CLAUDE.md`, so a review checks 
 - A ticket that changes what a flow does or shows updates that flow.
 - A screen the features line reaches that isn't on this list is reported as a missing flow.
 - A ticket that adds a flow file, or adds or removes a test in one, updates `sandbox/shards.ts`, in the same PR. GitHub's check fails until it does.
+- A ticket that adds a screen gives it a line in `screenList.ts`, in the same PR, so it's loaded and scanned for accessibility. The unit tests fail until it does.
 
 ## How to read a flow
 
@@ -55,7 +56,7 @@ Months in the sandbox: for the fake owner, the seed fills the 5 months up to the
 | `/test-error` | Test Error, which no screen links to | ERR-03, ERR-05, ERR-09 |
 | Any other address | Page Not Found | NAV-02, ERR-09, SEC-01 |
 
-Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public launch](#before-public-launch).
+Every screen in the table is also in A11Y-01. Log out is AUTH-04 and AUTH-06. Routes the demo adds are under [Before public launch](#before-public-launch).
 
 ## Log in and log out
 
@@ -2310,6 +2311,54 @@ Every flow in this folder also fails if the security policy blocks something the
 4. Logged out, ask for `/login`.
 
 **Result**: every answer in steps 1 and 4, redirects to Log In or from it included, has `strict-transport-security`, `x-content-type-options`, `referrer-policy` and `content-security-policy` once each, and the policy says no other site may show the app in a frame. An address with a slash too many, such as `/budget/`, gets a redirect without them: Next answers it by itself, and there's no page in it. Each page load has a new nonce, and every script on the page carries it. In step 3 the script doesn't run and nothing is sent.
+
+## Accessibility
+
+Each screen is scanned with axe against WCAG 2.2 AA, for what a tool can find: contrast, names, roles and the size of targets. The keyboard and VoiceOver are checked by hand, in each screen's own ticket (#108 to #115). Faults from before the scan are listed by screen and rule in `knownFindings.ts`, and that list only gets shorter. Dialogs and a screen's other states aren't scanned yet.
+
+### A11Y-01 No screen has a new accessibility fault
+
+- **Session**: Fake owner. None for Log In. The second user, then the setup user, stopped before the code. New owner for the setup step.
+- **Release**: Go-live.
+- **Changes**: Nothing that stays. The trip it opens is added first and taken out after. CTY-01, which reaches the setup step, chooses the new owner's countries.
+- **Start**: each screen in `screenList.ts`, by its address.
+- **Automated in**: `accessibility.spec.ts`, at both widths. The setup step's two screens are in `countriesSetup.spec.ts`, Login Unavailable in `authOutage.spec.ts`, the two pages for a crash outside the screens in `errorPages.spec.ts`, the demo's pages in `demo.spec.ts`, and Recurring with charges in `recurring.spec.ts`. Overview, Budget, Accounts and Transactions are scanned on months that are over, so a scan finds the same on any day of the month.
+
+1. Open the screen, and wait until it has loaded.
+2. Scan it.
+3. Compare the serious and critical faults with the screen's known list. Do the same with the text whose contrast axe can't tell, such as text on a gradient.
+4. On Log In, take the name off the Log In button and scan again.
+
+**Result**: the two are the same. A fault that isn't listed fails the flow, and the message names the rule, the element and what's wrong with it. A listed fault that's gone fails it too, and the message says to take it off the list. Text that axe can't judge for a new reason fails as well, and every such text is in the run's output. In step 4 the scan names the rule and the screen, so it can be seen to work.
+
+### A11Y-02 Every text, icon and focus color stands out on the glass
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/`.
+- **Automated in**: `accessibility.spec.ts`, at desktop width. The colors don't depend on the width.
+
+1. Read every color the app has for text, icons and the focus ring. Lines between rows aren't measured, because nothing depends on seeing them.
+2. Draw a card and a dialog, each with a badge, on the app's background. Work out from their styles the darkest color, with no glow, and the lightest, with the glow at full strength. Take a picture, and check that it lies between the two.
+3. Work out how far each color stands out from both.
+
+**Result**: text is at least 4.5 to 1, and an icon or a focus ring at least 3 to 1. A color that isn't is on the known list, and the message says its ratio.
+
+### A11Y-03 The edge of each kind of control stands out
+
+- **Session**: Fake owner, then None.
+- **Release**: Go-live.
+- **Changes**: Nothing. The amount it types is refused.
+- **Start**: `/budget` on last month.
+- **Automated in**: `accessibility.spec.ts`, at desktop width.
+
+1. On Budget, look at the amount for Dining. Type "abc", click Save Budget, and look at it again.
+2. On Transactions, look at the Type filter. On the Overview, look at Show Table, and at Log Out in the sidebar.
+3. Logged out, look at Email on Log In.
+4. Work out how far each one's edge, as it's drawn, stands out from what's around it.
+
+**Result**: each edge is at least 3 to 1. A control whose edge isn't is on the known list, by kind, and the message says its ratio.
 
 ## Reimbursements
 
