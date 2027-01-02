@@ -13,7 +13,7 @@ async function openEdit(page: Page): Promise<Locator> {
   await page.goto(`/transactions?month=${monthsAgo(1)}`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /^Edit / }).first().click();
   const dialog = page.getByRole("dialog", { name: "Edit Row" });
-  await expect(dialog.getByLabel("Trip", { exact: true })).toBeEnabled();
+  await expect(dialog.getByRole("button", { name: "Save Row" })).toBeVisible();
   return dialog;
 }
 
