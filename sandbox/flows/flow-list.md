@@ -1600,7 +1600,7 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 - **Release**: Go-live.
 - **Changes**: Nothing.
 - **Start**: `/rules`.
-- **Automated in**: `rulesShare.spec.ts`.
+- **Automated in**: `rulesShare.spec.ts`, and `textsApart.spec.ts` at twelve window widths.
 
 1. Scroll to the end of the screen.
 
@@ -2694,7 +2694,7 @@ TRP-01 makes its trip on the screens. The others put theirs straight into the sa
 - **Release**: Go-live.
 - **Changes**: Nothing, once it's done.
 - **Start**: `/trips`.
-- **Automated in**: `trips.spec.ts`, at both widths.
+- **Automated in**: `trips.spec.ts`, at both widths, and the total in `textsApart.spec.ts` at twelve.
 
 1. Go to the address of a trip that doesn't exist.
 2. Open the list. Click New Trip, type Sample Coast Trip and click Create Trip.
