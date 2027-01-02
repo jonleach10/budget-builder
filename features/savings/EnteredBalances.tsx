@@ -96,7 +96,7 @@ function EditedRow({ account, entry, actions }: RowProps) {
           errors={errors}
           onChange={change}
           focusDate
-          className="md:grid-cols-[160px_140px]"
+          className="@xl:grid-cols-[160px_140px]"
         />
         <div className="flex gap-2 max-md:[&>*]:flex-1">
           <OutlineButton onClick={() => actions.edit(null)}>Cancel</OutlineButton>
@@ -121,7 +121,7 @@ export function EnteredBalances({
   actions: EntryActions;
 }) {
   return (
-    <div className="@container overflow-hidden rounded-xl bg-frost-wash shadow-hairline md:col-span-full">
+    <div className="@container col-span-full overflow-hidden rounded-xl bg-frost-wash shadow-hairline">
       <h4 className="border-b border-border px-4 py-2 text-caption font-medium text-muted-foreground">
         Balances You Entered
       </h4>
