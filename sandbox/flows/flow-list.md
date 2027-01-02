@@ -230,13 +230,13 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Release**: Go-live.
 - **Changes**: Nothing.
 - **Start**: `/`.
-- **Automated in**: `screens.spec.ts` (each screen loads at both widths) and `screenFits.spec.ts` (no screen scrolls sideways).
+- **Automated in**: `screens.spec.ts` (each screen loads at both widths) and `screenFits.spec.ts` (no screen scrolls sideways or has a control cut off).
 
 1. Click each sidebar item in turn: Overview, Budget, Trips, Accounts, Recurring, Transactions, Review Inbox, Import, Rules and Settings.
 2. On a phone, open the menu at the top left before each click.
 3. On a desktop, use Toggle Sidebar at the top of the sidebar to fold it to icons, then open it again.
 
-**Result**: each item opens its screen, with a heading that names it, and marks itself as the current item. On a phone, the menu closes after each click. No screen scrolls sideways at any window width. A wide table scrolls in its own box.
+**Result**: each item opens its screen, with a heading that names it, and marks itself as the current item. On a phone, the menu closes after each click. No screen scrolls sideways at any window width, and no button, link or field is cut off. A wide table scrolls in its own box.
 
 ### NAV-02 An address that isn't a screen
 
