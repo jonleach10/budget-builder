@@ -10,7 +10,8 @@ import { expect, test, type Locator } from "./test.ts";
  * doesn't, and passed while the links were dead for every visitor.
  */
 
-const SCREENS = ["", "/budget", "/transactions", "/review", "/import"];
+/** Each screen, and how many links it has beside the menu's when it opens. */
+const SCREENS = { "": 5, "/budget": 5, "/transactions": 2, "/review": 4, "/import": 0 };
 
 /** In milliseconds. The fetch ahead starts within a few. */
 const REST = 250;
@@ -37,21 +38,23 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 test.beforeAll(buildDemo);
 
-const LINKS = 'a[href^="/"]:not([target="_blank"]):not([aria-current="page"]):visible';
+/** The links that lead away from the page. The menu marks the page's own, and other links say so aloud. */
+const LINKS =
+  'a[href^="/"]:not([target="_blank"]):not([aria-current="page"]):not([data-active="true"]):visible';
 
 for (const [name, reach] of Object.entries(REACHES)) {
   test(`DEMO-05 every link opens its page after a rest on it, with ${name}`, async ({ page }) => {
     test.setTimeout(180_000);
     const wrong = await serveDemo(page);
-    for (const screen of SCREENS) {
+    for (const [screen, own] of Object.entries(SCREENS)) {
       // Until the network is quiet, so a link that comes late is counted too.
       await page.goto(`${DEMO}${screen}`, { waitUntil: "networkidle" });
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       // By place, because two links can share an address, as the menu's and the notice's do.
       const addresses = await page.locator(LINKS).evaluateAll((links) => links.map((link) => link.getAttribute("href") ?? ""));
       if (screen === "") expect(addresses.filter((address) => address.endsWith("/review"))).toHaveLength(2);
-      // The menu alone has the other four screens.
-      expect(addresses.length, screen).toBeGreaterThanOrEqual(SCREENS.length - 1);
+      // The menu has the other four. A link the screen lost, or gained, shows here.
+      expect(addresses, screen).toHaveLength(Object.keys(SCREENS).length - 1 + own);
       for (const [place, address] of addresses.entries()) {
         await page.goto(`${DEMO}${screen}`);
         const link = page.locator(LINKS).nth(place);
