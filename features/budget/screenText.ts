@@ -46,3 +46,15 @@ export function firstOfMonth(month: string): string {
 export function deletedCategoryText(name: string, typed: string): string {
   return `${name} was deleted, so the amount typed for it (${typed.trim()}) isn't saved.`;
 }
+
+/** For an amount typed on an earlier look at Budget, with another one saved since. */
+export function newerAmountText(name: string, typed: string): string {
+  return `${name} has a newer saved amount, so the one typed for it (${typed.trim()}) isn't saved.`;
+}
+
+/** For amounts typed on an earlier look at Budget, back in their fields. */
+export function waitingText(count: number): string {
+  return count === 1
+    ? "1 amount typed here earlier isn't saved yet."
+    : `${count.toLocaleString("en-US")} amounts typed here earlier aren't saved yet.`;
+}

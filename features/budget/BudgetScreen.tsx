@@ -8,19 +8,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { glassField } from "@/components/ui/native-select";
 import { FieldError, Notice, type NoticeMessage } from "@/components/ui/notice";
-import { textInFields, useTakingOver } from "@/hooks/use-early-text";
 import { useServerAction } from "@/hooks/use-server-action";
 import type { ActionResult } from "@/lib/actionResult";
 import { cn } from "@/lib/utils";
 import {
-  type AmountEdits,
   editAmount,
   editsToSend,
   goneEdits,
-  withoutSent,
-  withoutUnchanged,
 } from "./amountEdits";
 import { checkAmount } from "./amountInput";
+import type { SaveBudgetResult } from "./budgetChanges";
 import { withSavedAmounts } from "./optimisticBudget";
 import type {
   BudgetLine,
@@ -41,9 +38,12 @@ import type { BudgetView, ScreenParams } from "./screenParams";
 import {
   copyButtonText,
   deletedCategoryText,
+  newerAmountText,
   saveButtonText,
+  waitingText,
   type BudgetAction,
 } from "./screenText";
+import { useTypedAmounts } from "./useTypedAmounts";
 
 const FORM_ID = "budget-form";
 
@@ -53,7 +53,9 @@ export type BudgetActions = {
     month: string,
     country: string,
     amounts: Readonly<Record<string, string>>,
-  ) => Promise<ActionResult>;
+    /** What was stored when those typed on an earlier look were. */
+    before: Readonly<Record<string, string>>,
+  ) => Promise<SaveBudgetResult>;
   copyMonth: (from: string, month: string, country: string) => Promise<ActionResult>;
 };
 
@@ -466,18 +468,6 @@ function BudgetCards({
   );
 }
 
-/** Amounts typed before the page's code loaded. A line has two fields, one for each layout. */
-function earlyAmounts(lines: readonly BudgetLine[]): AmountEdits {
-  return Object.fromEntries(
-    lines.flatMap(({ categoryId, amountInput }) => {
-      const typed = textInFields(`[data-budget-for="${categoryId}"]`).find(
-        (text) => text.trim() !== amountInput,
-      );
-      return typed === undefined ? [] : [[categoryId, typed]];
-    }),
-  );
-}
-
 function ReadyBudget({
   params,
   views,
@@ -495,15 +485,11 @@ function ReadyBudget({
   const [screen, showSaved] = useOptimistic(confirmed, withSavedAmounts);
   const { country, currency, lines, setup } = screen;
 
-  // Only what's been typed, so saved amounts always come from the server.
-  const takingOver = useTakingOver();
-  const [edits, setEdits] = useState<AmountEdits>(() => (takingOver ? earlyAmounts(lines) : {}));
+  const typed = useTypedAmounts(month, confirmed);
+  const { stored, edits, setEdits } = typed;
   // Kept by ID, because a deleted category's line, and its name, are gone.
   const [typedNames, setTypedNames] = useState<Readonly<Record<string, string>>>(() =>
     Object.fromEntries(lines.map(({ categoryId, name }) => [categoryId, name])),
-  );
-  const stored = Object.fromEntries(
-    confirmed.lines.map((line) => [line.categoryId, line.amountInput]),
   );
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
   const [showErrors, setShowErrors] = useState(false);
@@ -539,11 +525,9 @@ function ReadyBudget({
   };
 
   function report(result: ActionResult) {
-    setNotice(
-      result.ok
-        ? { tone: "done", text: result.notice ?? "" }
-        : { tone: "error", text: result.message },
-    );
+    if (!result.ok) return setNotice({ tone: "error", text: result.message });
+    // Without one, nothing was saved, and the message about the newer amounts says so.
+    setNotice(result.notice === undefined ? null : { tone: "done", text: result.notice });
   }
 
   function handleSave(event: FormEvent<HTMLFormElement>) {
@@ -557,16 +541,11 @@ function ReadyBudget({
     setNotice(null);
     setAction("save");
     run(
-      () => actions.saveBudget(month, country, sent),
+      () => actions.saveBudget(month, country, sent, typed.before),
       (result) => {
         report(result);
-        if (!result.ok) {
-          setEdits((current) => withoutUnchanged(current, stored));
-          return;
-        }
-        // All the edits, not only the ones sent, so the message about a
-        // deleted category goes once the others are saved.
-        setEdits((current) => withoutSent(current, edits));
+        if (!result.ok) return typed.notSaved();
+        typed.saved(sent, result.newer);
         setShowErrors(false);
       },
       () => showSaved(sent),
@@ -608,6 +587,10 @@ function ReadyBudget({
         {Object.entries(goneEdits(edits, stored)).map(([id, text]) => (
           <InfoNotice key={id} text={deletedCategoryText(typedNames[id], text)} />
         ))}
+        {Object.entries(typed.replaced).map(([id, text]) => (
+          <InfoNotice key={id} text={newerAmountText(typedNames[id], text)} />
+        ))}
+        {typed.waiting > 0 && <InfoNotice text={waitingText(typed.waiting)} />}
       </div>
       <InfoNotice text={screen.review} href={screen.reviewHref} />
 

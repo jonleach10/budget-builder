@@ -42,7 +42,7 @@ Months in the sandbox: for the fake owner, the seed fills the 5 months up to the
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
 | `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-09, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
-| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09 to TRP-11 |
+| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-14, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09 to TRP-11 |
 | `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-13, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10, TRP-12, TRP-13 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
@@ -561,6 +561,65 @@ A lost connection still says "The server can't be reached. Check your connection
 2. Change it again without saving, and go to the previous month.
 
 **Result**: in step 1 the amount stays, the save sends it and no other, and the reload shows it saved. In step 2 the other month shows its own amount.
+
+### BUD-11 Look elsewhere before saving
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: One amount, and puts it back.
+- **Start**: `/budget`, US view.
+- **Automated in**: `budgetSaves.spec.ts`, at desktop width.
+
+1. Change the amount for Groceries and don't save. Click Germany, then US.
+2. Click Previous month, then Next month.
+3. Open Transactions from the sidebar, then Budget.
+4. Click Save Budget.
+
+**Result**: Germany and the other month show their own amounts. Each time the owner comes back, Groceries shows what was typed, and a message says "1 amount typed here earlier isn't saved yet." Step 4 saves it, and the message goes. It stays away when the field is typed in again. A reload, or a new tab, starts from the saved amounts.
+
+### BUD-12 Look elsewhere during a save
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Two amounts in one month, and one in another.
+- **Start**: `/budget`, an earlier month, Germany view.
+- **Automated in**: `budgetSaves.spec.ts`, at desktop width.
+
+1. Change the amount for Groceries and click Save Budget, with the connection held. Click US, let the answer arrive, then click Germany.
+2. Do the same again, but click Germany before the answer arrives.
+3. Change Groceries on another device. Here, change Dining and save.
+4. Do step 1 in another month, and let the save fail.
+
+**Result**: in step 1 Groceries shows the saved amount. In step 2 it shows what was typed and the message from BUD-11, then the saved amount and no message once the answer arrives. Step 3 keeps the other device's Groceries. In step 4 Groceries shows what was typed, with the message, and saves with the next click.
+
+### BUD-13 Come back to an amount another device has changed
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Two amounts.
+- **Start**: `/budget`, an earlier month, Germany view.
+- **Automated in**: `budgetSaves.spec.ts`, at desktop width.
+
+1. Change the amounts for Groceries and Dining and don't save.
+2. Change Groceries on another device and save. Here, click Previous month and wait a minute, which is how long the app keeps a visited month.
+3. Click Next month, then Save Budget.
+
+**Result**: Groceries shows the other device's amount, and a message names it with what was typed here. Dining shows what was typed, with the message from BUD-11. The save stores Dining only.
+
+### BUD-14 Save an amount typed earlier, after another device changed it
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Two amounts.
+- **Start**: `/budget`, an earlier month, Germany view.
+- **Automated in**: `budgetSaves.spec.ts`, at desktop width.
+
+1. Change the amounts for Groceries and Dining and don't save. Click US.
+2. Change Groceries on another device and save.
+3. Within a minute, click Germany here, then Save Budget.
+4. Change Groceries again and click Save Budget.
+
+**Result**: in step 3 both fields first show what was typed. The save stores Dining only. Groceries then shows the other device's amount, and a message names it with what was typed here. Step 4 saves the new amount, and the message goes.
 
 ## Accounts
 

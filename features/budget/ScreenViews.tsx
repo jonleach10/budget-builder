@@ -47,7 +47,7 @@ export function OverviewViews({
 /**
  * Budget in every view the owner has, one shown at a time. Each view and month
  * starts fresh, as it did when each was its own page, so amounts typed in one
- * view aren't carried into another.
+ * view aren't carried into another. They wait in `unsavedAmounts` for their own.
  */
 export function BudgetViews({
   month,

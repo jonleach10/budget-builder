@@ -66,7 +66,7 @@ type Case = [name: keyof typeof ACTIONS, act: () => Promise<unknown>, route: str
 const REFUSALS: Case[] = [
   ["addAccountAction", () => ACTIONS.addAccountAction(ACCOUNT), "/accounts", ["read-settings"]],
   ["renameAccountAction", () => ACTIONS.renameAccountAction("acct-1", "SAMPLE REWE"), "/accounts", ["read-accounts"]],
-  ["saveBudgetAction", () => ACTIONS.saveBudgetAction("2026-10", "US", { "cat-1": "12.50" }), "/budget", ["read-budget-amounts"]],
+  ["saveBudgetAction", () => ACTIONS.saveBudgetAction("2026-10", "US", { "cat-1": "12.50" }, {}), "/budget", ["read-budget-amounts"]],
   // It reads both months.
   [
     "copyMonthAction",
@@ -144,7 +144,7 @@ describe("what the owner can put right", () => {
   const STORED = [{ id: "cat-1", name: "Groceries", position: 0, last_four: "1111", format: "chase-bank" }];
 
   it.each<[string, () => Promise<unknown>, string]>([
-    ["an amount that isn't one", () => ACTIONS.saveBudgetAction("2026-10", "US", { "cat-1": "twelve" }), "Correct the highlighted amounts"],
+    ["an amount that isn't one", () => ACTIONS.saveBudgetAction("2026-10", "US", { "cat-1": "twelve" }, {}), "Correct the highlighted amounts"],
     ["a category with no name", () => ACTIONS.addCategoryAction(" "), "Enter a category name."],
     ["a category name that's taken", () => ACTIONS.addCategoryAction("Groceries"), "already"],
     ["an account with no name", () => ACTIONS.renameAccountAction("cat-1", " "), "Enter an account name."],

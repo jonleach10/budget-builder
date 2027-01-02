@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { copyButtonText, deletedCategoryText, reviewText, saveButtonText } from "./screenText";
+import {
+  copyButtonText,
+  deletedCategoryText,
+  newerAmountText,
+  reviewText,
+  saveButtonText,
+  waitingText,
+} from "./screenText";
 
 describe("reviewText", () => {
   it("says when nothing needs review", () => {
@@ -49,5 +56,22 @@ describe("deletedCategoryText", () => {
     expect(deletedCategoryText("Pets", " 1,200 ")).toBe(
       "Pets was deleted, so the amount typed for it (1,200) isn't saved.",
     );
+  });
+});
+
+describe("newerAmountText", () => {
+  it("names the category and what was typed for it", () => {
+    expect(newerAmountText("Gas", " 90 ")).toBe(
+      "Gas has a newer saved amount, so the one typed for it (90) isn't saved.",
+    );
+  });
+});
+
+describe("waitingText", () => {
+  it.each([
+    [1, "1 amount typed here earlier isn't saved yet."],
+    [2, "2 amounts typed here earlier aren't saved yet."],
+  ])("counts %i", (count, text) => {
+    expect(waitingText(count)).toBe(text);
   });
 });

@@ -149,6 +149,62 @@ describe("saveBudget", () => {
     expect(saved).toEqual([]);
   });
 
+  describe("with amounts typed on an earlier look", () => {
+    const stored = {
+      "2026-10:US": [
+        { category_id: "cat-a", amount_minor: 70000 },
+        { category_id: "cat-b", amount_minor: 20000 },
+      ],
+    };
+
+    it("leaves a newer amount as it's stored, saves the others, and says which", async () => {
+      const { store, saved } = fakeStore({ stored });
+
+      const result = await saveBudget(store, {
+        ...input,
+        amounts: { "cat-a": "77.5", "cat-b": "66", "cat-c": "5" },
+        before: { "cat-a": "500.00", "cat-b": "200.00", "cat-c": "" },
+      });
+
+      expect(result).toEqual({ ok: true, notice: "Budget saved.", newer: ["cat-a"] });
+      expect(saved[0].map((row) => row.category_id)).toEqual(["cat-b", "cat-c"]);
+    });
+
+    it("doesn't say it's saved when every amount sent has a newer one", async () => {
+      const { store, saved } = fakeStore({ stored });
+
+      const result = await saveBudget(store, {
+        ...input,
+        amounts: { "cat-a": "77.5", "cat-b": "" },
+        before: { "cat-a": "", "cat-b": "150.00" },
+      });
+
+      expect(result).toEqual({ ok: true, newer: ["cat-a", "cat-b"] });
+      expect(saved).toEqual([]);
+    });
+
+    it("has nothing to say when the newer amount is the one typed", async () => {
+      const { store, saved } = fakeStore({ stored });
+
+      const result = await saveBudget(store, {
+        ...input,
+        amounts: { "cat-a": "700" },
+        before: { "cat-a": "500.00" },
+      });
+
+      expect(result).toEqual({ ok: true, notice: "Budget saved." });
+      expect(saved).toEqual([]);
+    });
+
+    it("saves one typed just now over whatever is stored", async () => {
+      const { store, saved } = fakeStore({ stored });
+
+      await saveBudget(store, { ...input, amounts: { "cat-a": "77.5" }, before: {} });
+
+      expect(saved[0]).toMatchObject([{ category_id: "cat-a", amount_minor: 7750 }]);
+    });
+  });
+
   it("writes in the country's own currency rules for Germany", async () => {
     const { store, saved } = fakeStore();
 
