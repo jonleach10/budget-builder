@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useOptimistic, useState, type FormEvent } from "react";
+import { useOptimistic, useState, type FormEvent } from "react";
 import { ChevronRight, Link as ChainLink } from "lucide-react";
 import { PageFrame } from "@/components/page-frame";
 import { OutlineButton } from "@/components/ui/action-buttons";
@@ -8,17 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { glassField } from "@/components/ui/native-select";
 import { FieldError, Notice, type NoticeMessage } from "@/components/ui/notice";
-import { textInFields, useTakingOver } from "@/hooks/use-early-text";
 import { useServerAction } from "@/hooks/use-server-action";
 import type { ActionResult } from "@/lib/actionResult";
 import { cn } from "@/lib/utils";
 import {
-  type AmountEdits,
   editAmount,
   editsToSend,
   goneEdits,
-  withoutSent,
-  withoutUnchanged,
 } from "./amountEdits";
 import { checkAmount } from "./amountInput";
 import { withSavedAmounts } from "./optimisticBudget";
@@ -41,10 +37,12 @@ import type { BudgetView, ScreenParams } from "./screenParams";
 import {
   copyButtonText,
   deletedCategoryText,
+  newerAmountText,
   saveButtonText,
+  waitingText,
   type BudgetAction,
 } from "./screenText";
-import { forgetSaved, keepUnsaved, unsavedAmounts } from "./unsavedAmounts";
+import { useTypedAmounts } from "./useTypedAmounts";
 
 const FORM_ID = "budget-form";
 
@@ -467,18 +465,6 @@ function BudgetCards({
   );
 }
 
-/** Amounts typed before the page's code loaded. A line has two fields, one for each layout. */
-function earlyAmounts(lines: readonly BudgetLine[]): AmountEdits {
-  return Object.fromEntries(
-    lines.flatMap(({ categoryId, amountInput }) => {
-      const typed = textInFields(`[data-budget-for="${categoryId}"]`).find(
-        (text) => text.trim() !== amountInput,
-      );
-      return typed === undefined ? [] : [[categoryId, typed]];
-    }),
-  );
-}
-
 function ReadyBudget({
   params,
   views,
@@ -496,18 +482,8 @@ function ReadyBudget({
   const [screen, showSaved] = useOptimistic(confirmed, withSavedAmounts);
   const { country, currency, lines, setup } = screen;
 
-  const stored = Object.fromEntries(
-    confirmed.lines.map((line) => [line.categoryId, line.amountInput]),
-  );
-  // Only what's been typed, so saved amounts always come from the server.
-  const takingOver = useTakingOver();
-  const [edits, setEdits] = useState<AmountEdits>(() => {
-    if (country === null) return {};
-    return takingOver ? earlyAmounts(lines) : unsavedAmounts(month, country, stored);
-  });
-  useEffect(() => {
-    if (country !== null) keepUnsaved(month, country, edits);
-  }, [month, country, edits]);
+  const typed = useTypedAmounts(month, confirmed);
+  const { stored, edits, setEdits } = typed;
   // Kept by ID, because a deleted category's line, and its name, are gone.
   const [typedNames, setTypedNames] = useState<Readonly<Record<string, string>>>(() =>
     Object.fromEntries(lines.map(({ categoryId, name }) => [categoryId, name])),
@@ -567,14 +543,8 @@ function ReadyBudget({
       () => actions.saveBudget(month, country, sent),
       (result) => {
         report(result);
-        if (!result.ok) {
-          setEdits((current) => withoutUnchanged(current, stored));
-          return;
-        }
-        // All the edits, not only the ones sent, so the message about a
-        // deleted category goes once the others are saved.
-        setEdits((current) => withoutSent(current, edits));
-        forgetSaved(month, country, edits);
+        if (!result.ok) return typed.notSaved();
+        typed.saved(sent);
         setShowErrors(false);
       },
       () => showSaved(sent),
@@ -616,6 +586,10 @@ function ReadyBudget({
         {Object.entries(goneEdits(edits, stored)).map(([id, text]) => (
           <InfoNotice key={id} text={deletedCategoryText(typedNames[id], text)} />
         ))}
+        {Object.entries(typed.replaced).map(([id, text]) => (
+          <InfoNotice key={id} text={newerAmountText(typedNames[id], text)} />
+        ))}
+        {typed.waiting > 0 && <InfoNotice text={waitingText(typed.waiting)} />}
       </div>
       <InfoNotice text={screen.review} href={screen.reviewHref} />
 

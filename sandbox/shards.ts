@@ -40,7 +40,7 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/backup.spec.ts": { tests: 8 },
     "flows/behindTheMenu.spec.ts": { tests: 3 },
     "flows/budget.spec.ts": { tests: 7 },
-    "flows/budgetSaves.spec.ts": { tests: 12 },
+    "flows/budgetSaves.spec.ts": { tests: 15 },
     "flows/categoryDelete.spec.ts": { tests: 6 },
     "flows/countriesSwitch.spec.ts": { tests: 2 },
     // Development has no report key and no built app. Production has both, so only

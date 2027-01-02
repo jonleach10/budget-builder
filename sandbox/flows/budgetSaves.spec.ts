@@ -2,6 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { type BrowserContext, expect, type Page, test } from "./test.ts";
 import { sessionFile } from "../users.ts";
+import { letReplySettle } from "./heldSaves.ts";
 import { expectNoSidewaysScroll, PHONE } from "./widths.ts";
 
 /**
@@ -24,6 +25,11 @@ const usBudget = (offset: number) => budgetPage(offset, "us");
 
 const amountFor = (page: Page, category: string) =>
   page.getByRole("textbox", { name: `Budget for ${category}` });
+
+const view = (page: Page, name: "US" | "Germany") => page.getByRole("link", { name, exact: true });
+
+/** What Budget says while an amount from an earlier look isn't saved. */
+const WAITING = "1 amount typed here earlier isn't saved yet.";
 
 async function picture(page: Page, name: string): Promise<void> {
   const folder = process.env.SANDBOX_SHOT_DIR ?? "sandbox/.shots";
@@ -52,6 +58,14 @@ async function copyOnAnotherDevice(context: BrowserContext, address: string): Pr
   await other.getByRole("button", { name: /^Copy / }).click();
   await expect(other.getByText(/^Amounts copied from /)).toBeVisible();
   await expect(amountFor(other, "Groceries")).toHaveValue("600.00");
+  await other.close();
+}
+
+async function saveOnAnotherDevice(context: BrowserContext, address: string, groceries: string): Promise<void> {
+  const other = await context.newPage();
+  await open(other, address);
+  await amountFor(other, "Groceries").fill(groceries);
+  await save(other);
   await other.close();
 }
 
@@ -215,16 +229,114 @@ test("BUD-11 an amount typed and not saved waits in its field while the owner lo
   await expect(page.getByRole("heading", { level: 1, name: "Transactions" })).toBeVisible();
   await budget.click();
   await expect(groceries).toHaveValue("77.50");
+  await expect(page.getByText(WAITING)).toBeVisible();
   await picture(page, "budget-typed-and-back");
 
   // Once saved it's an amount like any other, so nothing typed is left to come back.
   await save(page);
+  await expect(page.getByText(WAITING)).toHaveCount(0);
   await groceries.fill(before);
   await save(page);
   await sidebar.click();
   await expect(page.getByRole("heading", { level: 1, name: "Transactions" })).toBeVisible();
   await budget.click();
   await expect(groceries).toHaveValue(before);
+});
+
+test("BUD-12 a save answered while the owner looks elsewhere is done, and isn't sent again", async ({
+  page,
+  context,
+}) => {
+  await open(page, budgetPage(-2, "germany"));
+  const groceries = amountFor(page, "Groceries");
+
+  // Away when the answer comes.
+  let held = await holdSave(page);
+  await groceries.fill("86.5");
+  await page.getByRole("button", { name: "Save Budget" }).click();
+  await held.sent;
+  await view(page, "US").click();
+  await expect(groceries).not.toHaveValue("86.5");
+  held.letGo();
+  await letReplySettle(page);
+  await view(page, "Germany").click();
+  // As it's stored, not as it was typed.
+  await expect(groceries).toHaveValue("86.50");
+  await expect(page.getByText(WAITING)).toHaveCount(0);
+
+  // Back before the answer comes.
+  held = await holdSave(page);
+  await groceries.fill("87.5");
+  await page.getByRole("button", { name: "Save Budget" }).click();
+  await held.sent;
+  await view(page, "US").click();
+  await expect(groceries).not.toHaveValue("87.5");
+  await view(page, "Germany").click();
+  await expect(groceries).toHaveValue("87.5");
+  await expect(page.getByText(WAITING)).toBeVisible();
+  held.letGo();
+  await expect(groceries).toHaveValue("87.50");
+  await expect(page.getByText(WAITING)).toHaveCount(0);
+
+  await saveOnAnotherDevice(context, budgetPage(-2, "germany"), "90");
+  await amountFor(page, "Dining").fill("101");
+  await save(page);
+  await page.reload();
+  await expect(amountFor(page, "Dining")).toHaveValue("101.00");
+  await expect(groceries).toHaveValue("90.00");
+});
+
+test("BUD-12 an amount still says it isn't saved after its save failed while the owner looked elsewhere", async ({
+  page,
+}) => {
+  await open(page, budgetPage(-4, "germany"));
+  const groceries = amountFor(page, "Groceries");
+  const { sent, letGo } = await holdSave(page, "fail");
+  await groceries.fill("84.5");
+  await page.getByRole("button", { name: "Save Budget" }).click();
+  await sent;
+  await view(page, "US").click();
+  await expect(groceries).not.toHaveValue("84.5");
+  letGo();
+  await letReplySettle(page);
+  await view(page, "Germany").click();
+  await expect(groceries).toHaveValue("84.5");
+  await expect(page.getByText(WAITING)).toBeVisible();
+  await page.unroute("**/budget?*");
+
+  await save(page);
+  await expect(groceries).toHaveValue("84.50");
+  await expect(page.getByText(WAITING)).toHaveCount(0);
+});
+
+test("BUD-13 an amount typed and left gives way to one saved on another device since", async ({
+  page,
+  context,
+}) => {
+  await open(page, budgetPage(-3, "germany"));
+  const [groceries, dining] = [amountFor(page, "Groceries"), amountFor(page, "Dining")];
+  await groceries.fill("77.5");
+  await dining.fill("66");
+  // Before the owner looks elsewhere, because the other month's page fetches this one ahead.
+  await saveOnAnotherDevice(context, budgetPage(-3, "germany"), "700");
+  await page.getByRole("link", { name: "Previous month" }).click();
+  await page.waitForURL(new RegExp(`month=${monthKey(-4)}`));
+  await expect(dining).not.toHaveValue("66");
+  await page.getByRole("link", { name: "Next month" }).click();
+  await page.waitForURL(new RegExp(`month=${monthKey(-3)}`));
+
+  await expect(groceries).toHaveValue("700.00");
+  await expect(dining).toHaveValue("66");
+  const newer = page.getByText("Groceries has a newer saved amount, so the one typed for it (77.5) isn't saved.");
+  await expect(newer).toBeVisible();
+  await expect(page.getByText(WAITING)).toBeVisible();
+  await picture(page, "budget-newer-amount");
+
+  await save(page);
+  await expect(newer).toHaveCount(0);
+  await page.reload();
+  await expect(groceries).toHaveValue("700.00");
+  await expect(dining).toHaveValue("66.00");
 });
 
 test("amounts typed during a save stay in their fields, for the next save", async ({ page }) => {
