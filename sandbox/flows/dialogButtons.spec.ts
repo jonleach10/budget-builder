@@ -11,8 +11,8 @@ const LOW = { width: 1280, height: 560 };
 /** On a Mac, Safari takes Tab alone to fields only, and Option with it to buttons too. */
 const TAB = process.platform === "darwin" ? "Alt+Tab" : "Tab";
 
-async function openEdit(page: Page): Promise<Locator> {
-  await page.setViewportSize(LOW);
+async function openEdit(page: Page, height = LOW.height): Promise<Locator> {
+  await page.setViewportSize({ ...LOW, height });
   await page.goto(`/transactions?month=${monthsAgo(1)}`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /^Edit / }).first().click();
   const dialog = page.getByRole("dialog", { name: "Edit Row" });
@@ -43,7 +43,8 @@ test("TXN-03 Edit Row shows its buttons in a low window, wherever it's scrolled 
 });
 
 test("TXN-03 Tab never leads to a control of Edit Row that's behind the buttons", async ({ page }) => {
-  const dialog = await openEdit(page);
+  // At 560 no control happens to end up there, also without the dialog's scroll margin.
+  const dialog = await openEdit(page, 660);
   const focused = dialog.locator(":focus");
   const reached = new Set<string>();
   for (let press = 1; press <= 12; press += 1) {
@@ -53,4 +54,15 @@ test("TXN-03 Tab never leads to a control of Edit Row that's behind the buttons"
     expect(await isOnTop(focused), `${id}, after ${press} presses`).toBe(true);
   }
   expect(reached.size, [...reached].join(", ")).toBeGreaterThan(4);
+});
+
+test("TXN-03 a failed save says why in a low window, without scrolling to it", async ({ page, context }) => {
+  const dialog = await openEdit(page);
+  await context.setOffline(true);
+  await dialog.getByRole("button", { name: "Save Row" }).click();
+  const why = dialog.getByText("can't be reached");
+  await expect(why).toBeVisible();
+  await context.setOffline(false);
+  await expect(why).toBeInViewport({ ratio: 1 });
+  expect(await isOnTop(why), "not behind the buttons").toBe(true);
 });

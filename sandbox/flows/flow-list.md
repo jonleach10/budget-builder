@@ -1119,7 +1119,7 @@ These flows run as the second user, in this order, because each builds on the ac
 3. Select Spending in Type and a category in Category, then click Save Row.
 4. Reload the page.
 
-**Result**: Edit Row closes. The row shows its category, not Needs Review, and the reload keeps it. Cancel in step 3 closes Edit Row and changes nothing. On a phone, Edit Row fills the screen. In a low window on a computer, its fields scroll, and Cancel and Save Row stay in view. So do the buttons of every other dialog.
+**Result**: Edit Row closes. The row shows its category, not Needs Review, and the reload keeps it. Cancel in step 3 closes Edit Row and changes nothing. On a phone, Edit Row fills the screen. In a low window on a computer, its fields scroll, and Cancel and Save Row stay in view. A save that fails says why, also there. The other dialogs do the same, except Add Account, which fits a window from about 490 high.
 
 ### TXN-04 Move a row away from Spending
 
