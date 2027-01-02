@@ -43,8 +43,9 @@ export const TOKENS: readonly string[] = Object.values(USES).flatMap(({ tokens }
 /**
  * The rest of the colors. `input` and `destructive` are for the edges of controls, and
  * most controls draw theirs with a shadow that has a color of its own. So A11Y-03
- * measures the controls themselves. Then come lines between things, which have
- * nothing to meet, what text is drawn on, and the charts' own colors.
+ * measures the controls themselves. Then come lines between things and the edge of
+ * Import's drop area, whose Choose Files button does the same job. They have nothing
+ * to meet. Last are what text is drawn on, and the charts' own colors.
  */
 export const NOT_MEASURED: readonly string[] = [
   "input",
