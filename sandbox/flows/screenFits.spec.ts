@@ -13,7 +13,8 @@ for (const [name, path] of SCREENS) {
     await page.goto(path, { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 
-    for (const width of WINDOWS) {
+    // Wider, then narrower again: a chart drawn in a wide window can hold its old width open.
+    for (const width of [...WINDOWS, ...WINDOWS.toReversed()]) {
       await page.setViewportSize({ width, height: 800 });
       const past = await page.evaluate(() => {
         const beyond = (box: Element) => box.scrollWidth - box.clientWidth;
