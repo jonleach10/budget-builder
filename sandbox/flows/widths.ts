@@ -86,9 +86,9 @@ export async function openFromMenu(page: Page, screen: string): Promise<void> {
 }
 
 /**
- * Every text in the section with a word broken over two lines, which is what a column too
- * narrow for it does. A word of more than 12 letters may break, and a wide table that
- * scrolls in its own box isn't looked at.
+ * Every word in the section that's broken over two lines, which is what a column too narrow
+ * for it does. One of more than 12 letters may break, and so may any at a dash, dot or slash.
+ * A wide table that scrolls in its own box isn't looked at.
  */
 export const brokenWords = (section: Locator): Promise<string[]> =>
   section.evaluate((root) => {
@@ -102,14 +102,17 @@ export const brokenWords = (section: Locator): Promise<string[]> =>
     const broken: string[] = [];
     const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (texts.nextNode()) {
-      const { parentElement: holder, textContent } = texts.currentNode;
-      const words = (textContent ?? "").split(/\s+/).filter((word) => word !== "");
-      if (words.length === 0 || holder === null || !holder.checkVisibility() || holder.closest(".sr-only") || scrolls(holder)) continue;
-      const range = document.createRange();
-      range.selectNodeContents(texts.currentNode);
-      const lines = new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
-      const most = words.reduce((sum, word) => sum + Math.ceil(word.length / LONGEST), 0);
-      if (lines > most) broken.push(`"${words.join(" ")}" on ${lines} lines`);
+      const text = texts.currentNode;
+      const holder = text.parentElement;
+      if (holder === null || !holder.checkVisibility() || holder.closest(".sr-only") || scrolls(holder)) continue;
+      for (const { 0: word, index } of (text.textContent ?? "").matchAll(/[\p{L}\p{N}]+/gu)) {
+        if (word.length > LONGEST) continue;
+        const range = document.createRange();
+        range.setStart(text, index);
+        range.setEnd(text, index + word.length);
+        const lines = new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+        if (lines > 1) broken.push(`"${word}" on ${lines} lines`);
+      }
     }
     return broken;
   });

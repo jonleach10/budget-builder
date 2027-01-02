@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { accountId, addRows, monthsAgo, sql, takeRowsOut, USER } from "./ownerRows.ts";
 import { expect, test, type Locator, type Page } from "./test.ts";
-import { brokenWords } from "./widths.ts";
+import { brokenWords, expectFillsWidth } from "./widths.ts";
 
 /** TRP-01, RUL-07, SET-10 and REC-01: where a card has little room, no text covers another or runs out of it. */
 
@@ -15,7 +15,7 @@ const RENTS = ["98", "99", "9a", "9b"].map(id);
  * Window widths to check a card at. The sidebar takes 256 pixels from 768 up, so a card has
  * its least room just there and on the narrowest phone.
  */
-const NARROW_WINDOWS = [320, 360, 390, 767, 768, 800, 850, 900, 1000, 1056, 1104, 1280] as const;
+const NARROW_WINDOWS = [320, 360, 390, 744, 767, 768, 800, 850, 900, 1000, 1056, 1104, 1280] as const;
 
 /** Every two texts in the section that lie over each other, and every text past its edge. */
 const crowded = (section: Locator): Promise<string[]> =>
@@ -127,6 +127,12 @@ test("SET-10 a savings account and its entered balance stay apart at every windo
   const savings = page.getByRole("region", { name: "Savings Balances" });
   await expect(savings.getByText("€9,850.00").first()).toBeVisible();
   await expectTextsApart(page, savings);
+  // 744 is a small tablet held upright, where the card is wide and there's no sidebar.
+  const entered = savings.getByRole("list", { name: /^Balances entered for/ }).locator("..");
+  for (const width of [390, 744, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectFillsWidth(entered);
+  }
   await picture(page, savings, "set-10-narrow");
 });
 
