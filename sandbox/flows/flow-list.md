@@ -230,13 +230,13 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Release**: Go-live.
 - **Changes**: Nothing.
 - **Start**: `/`.
-- **Automated in**: `screens.spec.ts` (each screen loads at both widths) and `screenFits.spec.ts` (no screen scrolls sideways or has a control cut off).
+- **Automated in**: `screens.spec.ts` (each screen loads at both widths) and `screenFits.spec.ts` (no screen scrolls sideways, has a control cut off or breaks a word).
 
 1. Click each sidebar item in turn: Overview, Budget, Trips, Accounts, Recurring, Transactions, Review Inbox, Import, Rules and Settings.
 2. On a phone, open the menu at the top left before each click.
 3. On a desktop, use Toggle Sidebar at the top of the sidebar to fold it to icons, then open it again.
 
-**Result**: each item opens its screen, with a heading that names it, and marks itself as the current item. On a phone, the menu closes after each click. No screen scrolls sideways at any window width, and no button, link or field is cut off. A wide table scrolls in its own box.
+**Result**: each item opens its screen, with a heading that names it, and marks itself as the current item. On a phone, the menu closes after each click. No screen scrolls sideways at any window width, no button, link or field is cut off, and no word of up to 12 letters breaks over two lines. A wide table scrolls in its own box.
 
 ### NAV-02 An address that isn't a screen
 
@@ -1736,7 +1736,7 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 - **Release**: Go-live.
 - **Changes**: the rows and entered balances of OVR-06, and the owner's countries, all put back.
 - **Start**: `/settings`, with nothing entered.
-- **Automated in**: `savingsEntries.spec.ts`.
+- **Automated in**: `savingsEntries.spec.ts`, and `textsApart.spec.ts` at twelve window widths.
 
 1. Look at Savings Balances, after Base Currency and before Data.
 2. Put the balances and rows of OVR-06 into the database, and an entry from five months earlier, then reload the page.
@@ -2891,7 +2891,7 @@ What the page says of a charge depends on the day, so these flows put rows of th
 - **Release**: Go-live.
 - **Changes**: Nothing, once it's done.
 - **Start**: `/`.
-- **Automated in**: `recurring.spec.ts`, at both widths.
+- **Automated in**: `recurring.spec.ts`, at both widths, and the yearly total in `textsApart.spec.ts` at twelve.
 
 1. Click Recurring in the sidebar, between Accounts and Transactions. On a phone, open the menu at the top left first.
 

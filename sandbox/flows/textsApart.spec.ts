@@ -1,12 +1,15 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { addRows, monthsAgo, sql, takeRowsOut, USER } from "./ownerRows.ts";
+import { accountId, addRows, monthsAgo, sql, takeRowsOut, USER } from "./ownerRows.ts";
 import { expect, test, type Locator, type Page } from "./test.ts";
+import { brokenWords } from "./widths.ts";
 
-/** TRP-01 and RUL-07: where a card has little room, no text covers another or runs out of it. */
+/** TRP-01, RUL-07, SET-10 and REC-01: where a card has little room, no text covers another or runs out of it. */
 
 const TRIP = "Sample Coast Trip";
-const [LONG_HAUL, TODAYS_ROW] = ["00000000-0000-4000-8000-00000000f096", "00000000-0000-4000-8000-00000000f097"];
+const id = (last: string) => `00000000-0000-4000-8000-00000000f0${last}`;
+const [LONG_HAUL, TODAYS_ROW] = [id("96"), id("97")];
+const RENTS = ["98", "99", "9a", "9b"].map(id);
 
 /**
  * Window widths to check a card at. The sidebar takes 256 pixels from 768 up, so a card has
@@ -53,11 +56,12 @@ const crowded = (section: Locator): Promise<string[]> =>
     return [...past, ...together];
   });
 
-/** At every width, no text in the section covers another or runs past its edge. */
+/** At every width, no text in the section covers another, runs past its edge or breaks a word. */
 async function expectTextsApart(page: Page, section: Locator): Promise<void> {
   for (const width of NARROW_WINDOWS) {
     await page.setViewportSize({ width, height: 800 });
     expect.soft(await crowded(section), `at ${width}`).toEqual([]);
+    expect.soft(await brokenWords(section), `at ${width}`).toEqual([]);
   }
 }
 
@@ -72,10 +76,11 @@ async function picture(page: Page, section: Locator, name: string): Promise<void
   await section.screenshot({ path: join(folder, `${name}.png`), animations: "disabled" });
 }
 
-/** The seed has no trips, so the only one is this file's. */
+/** The seed has no trips and no entered balances, so all of them are this file's. */
 function takeOut(): void {
-  takeRowsOut([LONG_HAUL, TODAYS_ROW]);
+  takeRowsOut([LONG_HAUL, TODAYS_ROW, ...RENTS]);
   sql(`delete from public.trips where user_id = ${USER}`);
+  sql(`delete from public.savings_balances where user_id = ${USER}`);
 }
 
 test.beforeEach(takeOut);
@@ -113,4 +118,33 @@ test("RUL-07 the parts of the share stay apart at every window width", async ({ 
   await expect(share.getByText("Chosen by You", { exact: true })).toBeVisible();
   await expectTextsApart(page, share);
   await picture(page, share, "rul-07-narrow");
+});
+
+test("SET-10 a savings account and its entered balance stay apart at every window width", async ({ page }) => {
+  sql(`insert into public.savings_balances (user_id, account_id, balance_on, amount_minor, currency)
+    values (${USER}, ${accountId("5555")}, '${monthsAgo(1)}-10', 985000, 'EUR')`);
+  await page.goto("/settings", { waitUntil: "networkidle" });
+  const savings = page.getByRole("region", { name: "Savings Balances" });
+  await expect(savings.getByText("€9,850.00").first()).toBeVisible();
+  await expectTextsApart(page, savings);
+  await picture(page, savings, "set-10-narrow");
+});
+
+test("REC-01 the yearly total and its figures stay apart at every window width", async ({ page }) => {
+  // A rent every 30 days, and one more row yesterday, so the account's rows reach that far.
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+  addRows(
+    RENTS.map((rent, index) => ({
+      id: rent,
+      lastFour: "2222",
+      postedOn: daysAgo([70, 40, 10, 1][index]),
+      minor: index === 3 ? -500 : -125_000,
+      description: index === 3 ? "SAMPLE FLOW KIOSK" : "SAMPLE FLOW LANDLORD",
+      category: "Housing",
+    })),
+  );
+  await page.goto("/recurring?view=combined", { waitUntil: "networkidle" });
+  const summary = page.getByRole("region", { name: "Recurring summary" });
+  await expect(summary).toContainText(/\$[\d,]+\.\d\d a year\./);
+  await expectTextsApart(page, summary);
 });

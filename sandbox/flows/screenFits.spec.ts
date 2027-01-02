@@ -1,10 +1,11 @@
 import { SCREENS } from "./sidebar.ts";
 import { expect, test, type Page } from "./test.ts";
+import { brokenWords } from "./widths.ts";
 
 /**
- * NAV-01: no screen scrolls sideways, and nothing to click or type in is cut off. A wide table
- * scrolls in its own box instead, so the screen's buttons stay in the window. The room is
- * smallest from 768 up, beside the sidebar.
+ * NAV-01: no screen scrolls sideways, nothing to click or type in is cut off, and no column is so
+ * narrow that it breaks a word. A wide table scrolls in its own box instead, so the screen's
+ * buttons stay in the window. The room is smallest from 768 up, beside the sidebar.
  */
 
 const WINDOWS = [320, 390, 767, 768, 900, 1024, 1200, 1280, 1366, 1440];
@@ -51,6 +52,7 @@ for (const [name, path] of [...SCREENS, ...REVIEW_SECTIONS]) {
     for (const width of [...WINDOWS, ...WINDOWS.toReversed()]) {
       await page.setViewportSize({ width, height: 800 });
       expect.soft(await pastTheEdge(page), `at ${width}`).toEqual({ page: 0, screen: 0, cutOff: [] });
+      expect.soft(await brokenWords(page.getByRole("main").last()), `at ${width}`).toEqual([]);
     }
   });
 }
