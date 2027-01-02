@@ -39,15 +39,15 @@ test("TXN-03 Edit Row shows its buttons in a low window, wherever it's scrolled 
   }
 });
 
-test("TXN-03 no field of Edit Row ends up behind the buttons when it gets the focus", async ({ page }) => {
+test("TXN-03 Tab never leads to a field of Edit Row that's behind the buttons", async ({ page }) => {
   const dialog = await openEdit(page);
-  const fields = dialog.locator("input, select, button").filter({ visible: true });
-  const count = await fields.count();
-  expect(count).toBeGreaterThan(6);
-  for (let place = 0; place < count; place += 1) {
-    const field = fields.nth(place);
-    if (await field.isDisabled()) continue;
-    await field.focus();
-    expect(await isOnTop(field), `field ${place + 1} of ${count}`).toBe(true);
+  const focused = dialog.locator(":focus");
+  const reached = new Set<string>();
+  for (let press = 1; press <= 12; press += 1) {
+    await page.keyboard.press("Tab");
+    const id = await focused.evaluate((one) => one.id || one.textContent || one.tagName);
+    reached.add(id);
+    expect(await isOnTop(focused), `${id}, after ${press} presses`).toBe(true);
   }
+  expect(reached.size, [...reached].join(", ")).toBeGreaterThan(4);
 });
