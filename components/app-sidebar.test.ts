@@ -62,6 +62,17 @@ describe("AppSidebar", () => {
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
   });
 
+  it("names each icon when the pointer rests on it, only while it's folded", () => {
+    const folded = renderToStaticMarkup(
+      createElement(SidebarProvider, { defaultOpen: false }, createElement(AppSidebar)),
+    );
+
+    for (const { title } of items) {
+      expect(folded).toContain(`title="${title}"`);
+      expect(html).not.toContain(`title="${title}"`);
+    }
+  });
+
   it.each([
     ["Overview", "/"],
     ["Budget", "/budget"],

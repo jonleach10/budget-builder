@@ -234,9 +234,9 @@ A lost connection still says "The server can't be reached. Check your connection
 
 1. Click each sidebar item in turn: Overview, Budget, Trips, Accounts, Recurring, Transactions, Review Inbox, Import, Rules and Settings.
 2. On a phone, open the menu at the top left before each click.
-3. On a desktop, use Toggle Sidebar at the top of the sidebar to fold it to icons, then open it again.
+3. On a desktop, use Toggle Sidebar at the top of the sidebar to fold it to icons. Rest the pointer on an icon, then open the sidebar again.
 
-**Result**: each item opens its screen, with a heading that names it, and marks itself as the current item. On a phone, the menu closes after each click. No screen scrolls sideways.
+**Result**: each item opens its screen, with a heading that names it, and marks itself as the current item. On a phone, the menu closes after each click. Folded, the sidebar shows an icon's name when the pointer rests on it. No screen scrolls sideways.
 
 ### NAV-02 An address that isn't a screen
 
