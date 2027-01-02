@@ -40,6 +40,10 @@ export function useTypedAmounts(month: string, screen: ReadyBudgetScreen) {
   // Only what's been typed, so saved amounts always come from the server.
   const [edits, setEdits] = useState<AmountEdits>(start.edits);
   const [replaced, setReplaced] = useState<AmountEdits>(start.replaced);
+  // One that's been saved isn't from earlier any more, also when its field is typed in again.
+  const [earlier, setEarlier] = useState(() => (start.cameBack ? Object.keys(start.edits) : []));
+  const waiting = earlier.filter((id) => Object.hasOwn(edits, id));
+  if (waiting.length < earlier.length) setEarlier(waiting);
 
   useEffect(() => {
     if (country !== null) keepUnsaved(month, country, edits, stored);
@@ -56,7 +60,7 @@ export function useTypedAmounts(month: string, screen: ReadyBudgetScreen) {
     /** Typed on an earlier look, and not saved because a newer amount was. */
     replaced,
     /** How many amounts from an earlier look still wait to be saved. */
-    waiting: start.cameBack ? Object.keys(start.edits).filter((id) => Object.hasOwn(edits, id)).length : 0,
+    waiting: waiting.length,
     /** Once a save has stored `sent`. */
     saved(sent: AmountEdits) {
       if (country === null) return;
