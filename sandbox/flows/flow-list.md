@@ -2327,8 +2327,9 @@ Each screen is scanned with axe against WCAG 2.2 AA, for what a tool can find: c
 1. Open the screen, and wait until it has loaded.
 2. Scan it.
 3. Compare the serious and critical faults with the screen's known list. Do the same with the text whose contrast axe can't tell, such as text on a gradient.
+4. On Log In, take the name off the Log In button and scan again.
 
-**Result**: the two are the same. A fault that isn't listed fails the flow, and the message names the rule, the element and what's wrong with it. A listed fault that's gone fails it too, and the message says to take it off the list. Text that axe can't judge for a new reason fails as well, and every such text is in the run's output.
+**Result**: the two are the same. A fault that isn't listed fails the flow, and the message names the rule, the element and what's wrong with it. A listed fault that's gone fails it too, and the message says to take it off the list. Text that axe can't judge for a new reason fails as well, and every such text is in the run's output. In step 4 the scan names the rule and the screen, so it can be seen to work.
 
 ### A11Y-02 Every text, icon and focus color stands out on the glass
 

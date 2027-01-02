@@ -23,11 +23,11 @@ async function settle(page: Page): Promise<void> {
 }
 
 /**
- * Scans the screen that's open, at the width it's open at, and compares what's
- * serious or critical with the screen's known list. The test fails, and goes on,
- * so a flow that scans a screen on its way still checks the rest.
+ * Scans the screen that's open, at the width it's open at, and compares what's serious or
+ * critical with the screen's known list. One message for each difference, and for each new
+ * reason axe can't tell the contrast of a text.
  */
-export async function expectAccessible(page: Page, screen: ScreenName): Promise<void> {
+export async function scan(page: Page, screen: ScreenName): Promise<{ problems: string[]; unchecked: string[] }> {
   const width = widthOf(page);
   await settle(page);
   // In development mode, Next's own badge and crash report sit on top of the app.
@@ -39,12 +39,19 @@ export async function expectAccessible(page: Page, screen: ScreenName): Promise<
   const where = `${screen} on a ${width}`;
   const undecided = undecidedText(incomplete);
   for (const { reason, element } of undecided) console.log(`${where}: axe can't tell the contrast (${reason}) of ${element}`);
-  const unchecked = newlyUndecided(where, undecided, KNOWN_UNDECIDED[screen] ?? []);
-  expect.soft(unchecked, unchecked.join("\n\n")).toEqual([]);
 
   const known = Object.entries(KNOWN_ON_SCREENS[screen] ?? {})
     .filter(([, widths]) => widths.includes(width))
     .map(([rule]) => rule);
-  const problems = problemsOn(where, seriousFindings(violations), known);
+  return {
+    problems: problemsOn(where, seriousFindings(violations), known),
+    unchecked: newlyUndecided(where, undecided, KNOWN_UNDECIDED[screen] ?? []),
+  };
+}
+
+/** The test fails, and goes on, so a flow that scans a screen on its way still checks the rest. */
+export async function expectAccessible(page: Page, screen: ScreenName): Promise<void> {
+  const { problems, unchecked } = await scan(page, screen);
+  expect.soft(unchecked, unchecked.join("\n\n")).toEqual([]);
   expect.soft(problems, problems.join("\n\n")).toEqual([]);
 }

@@ -2,7 +2,7 @@ import { type Finding, problemsOn } from "../accessibility.ts";
 import { faintTokens, TOKENS } from "../colorTokens.ts";
 import { faintEdge, isRoughlyBetween } from "../paint.ts";
 import { openLogIn } from "../signIn.ts";
-import { expectAccessible } from "./accessibilityScan.ts";
+import { expectAccessible, scan } from "./accessibilityScan.ts";
 import { colorsOf, glassOn, paintsOf } from "./glassColors.ts";
 import { KNOWN_FAINT_COLORS, KNOWN_FAINT_EDGES } from "./knownFindings.ts";
 import { addRows, monthsAgo, sql, takeRowsOut, USER } from "./ownerRows.ts";
@@ -102,6 +102,13 @@ for (const { name: width, viewport } of WIDTHS) {
           await expectAccessible(page, name);
         });
       }
+
+      test("A11Y-01 a button that loses its name is found, and named", async ({ page }) => {
+        await open(page, "/login");
+        await page.getByRole("button", { name: "Log In" }).evaluate((button) => button.replaceChildren());
+        const { problems } = await scan(page, "Log In");
+        expect(problems).toEqual([expect.stringContaining(`Log In on a ${width}: button-name is a new fault.`)]);
+      });
     });
   });
 }
