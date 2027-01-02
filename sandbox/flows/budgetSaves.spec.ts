@@ -313,11 +313,12 @@ test("BUD-13 an amount typed and left gives way to one saved on another device s
   page,
   context,
 }) => {
-  await open(page, budgetPage(-3, "germany"));
+  // The app keeps a visited address for a minute, as next.config.mjs says. The arrows
+  // write this month's the other way round, so coming back asks the server.
+  await open(page, `/budget?view=germany&month=${monthKey(-3)}`);
   const [groceries, dining] = [amountFor(page, "Groceries"), amountFor(page, "Dining")];
   await groceries.fill("77.5");
   await dining.fill("66");
-  // Before the owner looks elsewhere, because the other month's page fetches this one ahead.
   await saveOnAnotherDevice(context, budgetPage(-3, "germany"), "700");
   await page.getByRole("link", { name: "Previous month" }).click();
   await page.waitForURL(new RegExp(`month=${monthKey(-4)}`));

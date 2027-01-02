@@ -601,7 +601,7 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Automated in**: `budgetSaves.spec.ts`, at desktop width.
 
 1. Change the amounts for Groceries and Dining and don't save.
-2. Change Groceries on another device and save. Here, click Previous month.
+2. Change Groceries on another device and save. Here, click Previous month and wait a minute, which is how long the app keeps a visited month.
 3. Click Next month, then Save Budget.
 
 **Result**: Groceries shows the other device's amount, and a message names it with what was typed here. Dining shows what was typed, with the message from BUD-11. The save stores Dining only.
