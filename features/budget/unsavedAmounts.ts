@@ -12,10 +12,11 @@ import { checkAmount } from "./amountInput";
  */
 type Kept = { edits: AmountEdits; stored: AmountEdits };
 type Change = (edits: AmountEdits) => AmountEdits;
+type Apply = (change: Change, saved: AmountEdits) => void;
 
 const kept = new Map<string, Kept>();
 /** The screen that's showing a month and country, which holds its own edits meanwhile. */
-const shown = new Map<string, (change: Change) => void>();
+const shown = new Map<string, Apply>();
 
 const keyOf = (month: string, country: string) => `${month}:${country}`;
 
@@ -33,7 +34,7 @@ export function keepUnsaved(
 export function whileShown(
   month: string,
   country: string,
-  apply: (change: Change) => void,
+  apply: Apply,
 ): () => void {
   const key = keyOf(month, country);
   shown.set(key, apply);
@@ -55,7 +56,7 @@ export function afterAnswer(
 ): void {
   const key = keyOf(month, country);
   const apply = shown.get(key);
-  if (apply) return apply(change);
+  if (apply) return apply(change, saved);
   const last = kept.get(key);
   if (last) keepUnsaved(month, country, change(last.edits), { ...last.stored, ...saved });
 }

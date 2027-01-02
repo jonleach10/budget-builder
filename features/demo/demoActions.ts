@@ -67,8 +67,8 @@ const change =
 export function budgetActions(demo: Parts): BudgetActions {
   const store = budgetStore(demo.client, report);
   return {
-    saveBudget: change(demo, (month, country, amounts) =>
-      saveBudget(store, { month, country, amounts }),
+    saveBudget: change(demo, (month, country, amounts, before) =>
+      saveBudget(store, { month, country, amounts, before }),
     ),
     copyMonth: change(demo, (from, month, country) => copyMonth(store, { from, month, country })),
   };

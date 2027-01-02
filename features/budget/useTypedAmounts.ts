@@ -40,16 +40,24 @@ export function useTypedAmounts(month: string, screen: ReadyBudgetScreen) {
   // Only what's been typed, so saved amounts always come from the server.
   const [edits, setEdits] = useState<AmountEdits>(start.edits);
   const [replaced, setReplaced] = useState<AmountEdits>(start.replaced);
-  // One that's been saved isn't from earlier any more, also when its field is typed in again.
+  // What was stored when those from earlier were typed, and since, what this page saved.
+  const [before, setBefore] = useState(stored);
   const [earlier, setEarlier] = useState(() => (start.cameBack ? Object.keys(start.edits) : []));
   const waiting = earlier.filter((id) => Object.hasOwn(edits, id));
   if (waiting.length < earlier.length) setEarlier(waiting);
+  const waitingFrom = Object.fromEntries(waiting.map((id) => [id, before[id]]));
 
   useEffect(() => {
-    if (country !== null) keepUnsaved(month, country, edits, stored);
+    if (country !== null) keepUnsaved(month, country, edits, { ...stored, ...waitingFrom });
   });
   useEffect(
-    () => (country === null ? undefined : whileShown(month, country, setEdits)),
+    () =>
+      country === null
+        ? undefined
+        : whileShown(month, country, (change, saved) => {
+            setEdits(change);
+            setBefore((current) => ({ ...current, ...saved }));
+          }),
     [month, country],
   );
 
@@ -61,15 +69,23 @@ export function useTypedAmounts(month: string, screen: ReadyBudgetScreen) {
     replaced,
     /** How many amounts from an earlier look still wait to be saved. */
     waiting: waiting.length,
-    /** Once a save has stored `sent`. */
-    saved(sent: AmountEdits) {
+    /** What to send with a save, so an amount from an earlier look isn't put over a newer one. */
+    before: waitingFrom,
+    /** Once a save has stored `sent`, but for those in `newer`. */
+    saved(sent: AmountEdits, newer: readonly string[] = []) {
       if (country === null) return;
-      const after = storedAmounts(withSavedAmounts(screen, sent));
-      const amounts = Object.fromEntries(Object.keys(sent).map((id) => [id, after[id]]));
+      const late = Object.fromEntries(newer.map((id) => [id, sent[id]]));
+      const written = withoutSent(sent, late);
+      const after = storedAmounts(withSavedAmounts(screen, written));
+      const amounts = Object.fromEntries(Object.keys(written).map((id) => [id, after[id]]));
       // All the edits, not only the ones sent, so the message about a
       // deleted category goes once the others are saved.
-      afterAnswer(month, country, (current) => withoutSent(current, edits), amounts);
-      setReplaced({});
+      const done = withoutSent(edits, late);
+      afterAnswer(month, country, (current) => withoutSent(current, done), amounts);
+      // Here only. A later look at the month finds out by itself, as it opens or saves.
+      setEdits((current) => withoutSent(current, late));
+      // A cleared field has no text to name.
+      setReplaced(Object.fromEntries(Object.entries(late).filter(([, text]) => text.trim() !== "")));
     },
     /** Once a save has failed. */
     notSaved() {

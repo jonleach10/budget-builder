@@ -17,6 +17,7 @@ import {
   goneEdits,
 } from "./amountEdits";
 import { checkAmount } from "./amountInput";
+import type { SaveBudgetResult } from "./budgetChanges";
 import { withSavedAmounts } from "./optimisticBudget";
 import type {
   BudgetLine,
@@ -52,7 +53,9 @@ export type BudgetActions = {
     month: string,
     country: string,
     amounts: Readonly<Record<string, string>>,
-  ) => Promise<ActionResult>;
+    /** What was stored when those typed on an earlier look were. */
+    before: Readonly<Record<string, string>>,
+  ) => Promise<SaveBudgetResult>;
   copyMonth: (from: string, month: string, country: string) => Promise<ActionResult>;
 };
 
@@ -522,11 +525,9 @@ function ReadyBudget({
   };
 
   function report(result: ActionResult) {
-    setNotice(
-      result.ok
-        ? { tone: "done", text: result.notice ?? "" }
-        : { tone: "error", text: result.message },
-    );
+    if (!result.ok) return setNotice({ tone: "error", text: result.message });
+    // Without one, nothing was saved, and the message about the newer amounts says so.
+    setNotice(result.notice === undefined ? null : { tone: "done", text: result.notice });
   }
 
   function handleSave(event: FormEvent<HTMLFormElement>) {
@@ -540,11 +541,11 @@ function ReadyBudget({
     setNotice(null);
     setAction("save");
     run(
-      () => actions.saveBudget(month, country, sent),
+      () => actions.saveBudget(month, country, sent, typed.before),
       (result) => {
         report(result);
         if (!result.ok) return typed.notSaved();
-        typed.saved(sent);
+        typed.saved(sent, result.newer);
         setShowErrors(false);
       },
       () => showSaved(sent),

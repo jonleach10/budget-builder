@@ -94,8 +94,8 @@ describe("afterAnswer", () => {
     keep({ "cat-dining": "250" });
     const leave = whileShown("2026-10", "US", screen);
 
-    afterAnswer("2026-10", "US", empty);
-    expect(screen).toHaveBeenCalledExactlyOnceWith(empty);
+    afterAnswer("2026-10", "US", empty, { "cat-gas": "40.00" });
+    expect(screen).toHaveBeenCalledExactlyOnceWith(empty, { "cat-gas": "40.00" });
     expect(comingBack()).toEqual(back({ "cat-dining": "250" }));
 
     leave();
