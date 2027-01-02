@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic, useState, type FormEvent } from "react";
+import { useOptimistic, useState, type FormEvent, type ReactNode } from "react";
 import { ChevronRight, Link as ChainLink } from "lucide-react";
 import { PageFrame } from "@/components/page-frame";
 import { OutlineButton } from "@/components/ui/action-buttons";
@@ -589,19 +589,20 @@ function ReadyBudget({
     <PageFrame
       title="Budget"
       subtitle={screen.subtitle}
+      subtitleLast
       action={
-        <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row md:flex-wrap md:items-center">
-          <ScreenControls path="/budget" params={params} views={views} />
-          {editable && lines.length > 0 && (
-            <SaveButton
-              type="submit"
-              form={FORM_ID}
-              disabled={pending}
-              className="hidden h-9 md:inline-flex">
-              {saveLabel}
-            </SaveButton>
-          )}
-        </div>
+        <HeaderControls
+          params={params}
+          views={views}
+          save={
+            editable &&
+            lines.length > 0 && (
+              <SaveButton type="submit" form={FORM_ID} disabled={pending} className="h-9 w-full">
+                {saveLabel}
+              </SaveButton>
+            )
+          }
+        />
       }>
       <Notice message={notice} />
       <div role="status" className="flex flex-col gap-4 empty:absolute">
@@ -647,6 +648,27 @@ function ReadyBudget({
   );
 }
 
+/**
+ * The month, the switcher and Save Budget. Its place is kept when there's nothing to save, as
+ * in Combined, so the switcher stays under the pointer.
+ */
+function HeaderControls({
+  params,
+  views,
+  save,
+}: {
+  params: ScreenParams;
+  views: readonly BudgetView[];
+  save?: ReactNode;
+}) {
+  return (
+    <div className="flex w-full flex-col gap-3 md:w-auto md:flex-row md:flex-wrap md:items-center">
+      <ScreenControls path="/budget" params={params} views={views} />
+      <div className="hidden w-32 md:block">{save}</div>
+    </div>
+  );
+}
+
 export function BudgetScreen({
   params,
   views,
@@ -667,7 +689,8 @@ export function BudgetScreen({
     <PageFrame
       title="Budget"
       subtitle={screen?.subtitle ?? ""}
-      action={<ScreenControls path="/budget" params={params} views={views} />}>
+      subtitleLast
+      action={<HeaderControls params={params} views={views} />}>
       {screen === null ? (
         <Notice
           message={{
