@@ -42,7 +42,7 @@ test("TXN-03 Edit Row shows its buttons in a low window, wherever it's scrolled 
   }
 });
 
-test("TXN-03 Tab never leads to a field of Edit Row that's behind the buttons", async ({ page }) => {
+test("TXN-03 Tab never leads to a control of Edit Row that's behind the buttons", async ({ page }) => {
   const dialog = await openEdit(page);
   const focused = dialog.locator(":focus");
   const reached = new Set<string>();

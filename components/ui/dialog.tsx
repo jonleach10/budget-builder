@@ -110,12 +110,6 @@ function DialogContent({
           const next = takeUnseenError() ?? opener.current
           next?.focus()
         }}
-        onKeyUp={(event) => {
-          // Safari brings a focused field only as far as the dialog's edge, where the
-          // buttons lie over it. Only for Tab: a press must never move what it's on.
-          if (event.key !== "Tab" || !(event.target instanceof HTMLElement)) return
-          event.target.scrollIntoView({ block: "nearest" })
-        }}
         className={cn(
           "data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-2xl bg-popover p-6 md:scroll-pb-24 text-popover-foreground shadow-modal outline-none",
           className
