@@ -306,7 +306,7 @@ function GroupButton({
       aria-expanded={open}
       aria-controls={panelId}
       onClick={onToggle}
-      className="grid min-h-16 w-full grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 text-left outline-none hover:bg-frost-wash focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:min-h-14 md:grid-cols-[20px_minmax(0,1fr)_80px_112px_176px] md:px-6">
+      className="grid min-h-16 w-full grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 text-left outline-none hover:bg-frost-wash focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:min-h-14 md:px-6 @2xl:grid-cols-[20px_minmax(0,1fr)_80px_112px_176px]">
       <ChevronRight
         className={cn(
           "size-4 text-moon-mist transition-transform motion-reduce:transition-none",
@@ -319,18 +319,18 @@ function GroupButton({
         <span className="block font-eyebrow text-body-sm text-foreground [overflow-wrap:anywhere]">
           {group.name}
         </span>
-        <span className="block text-caption text-muted-foreground md:hidden">
+        <span className="block text-caption text-muted-foreground @2xl:hidden">
           {group.phoneDetail}
         </span>
-        <span className="hidden text-caption text-muted-foreground md:block">
+        <span className="hidden text-caption text-muted-foreground @2xl:block">
           {group.detail}
         </span>
       </span>
-      <span className="hidden text-right text-caption text-muted-foreground md:block">
+      <span className="hidden text-right text-caption text-muted-foreground @2xl:block">
         {group.countText}
       </span>
       <span className="text-right text-body-sm tabular-nums">{group.total}</span>
-      <span className="hidden justify-self-end md:block">
+      <span className="hidden justify-self-end @2xl:block">
         {group.suggestion !== null && (
           <Badge quiet>{group.suggestion.name}</Badge>
         )}
@@ -621,7 +621,7 @@ export function MerchantGroups({
         aria-label="Merchants"
         // Busy while a save that already shows is still on its way to the server.
         aria-busy={pending || undefined}
-        className="overflow-hidden rounded-2xl bg-card shadow-glass">
+        className="@container overflow-hidden rounded-2xl bg-card shadow-glass">
         {shown.length === 0 && (
           <p className="px-6 py-12 text-center text-body-sm text-moon-mist">
             All merchants are reviewed.

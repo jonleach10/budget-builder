@@ -98,7 +98,7 @@ function NoMerchantCard({
         </span>
       </div>
 
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <dl className="grid grid-cols-2 gap-3 @2xl:grid-cols-5">
         <Fact name="Date">{line.date}</Fact>
         <Fact name="Account">{line.account}</Fact>
         <Fact name="Bank Type">{line.bankType ?? "-"}</Fact>
