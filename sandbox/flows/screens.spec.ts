@@ -54,3 +54,19 @@ for (const [name, path] of SCREENS) {
     });
   }
 }
+
+test("NAV-01 the folded sidebar names each icon, and the open one doesn't repeat its names", async ({ page }) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  const link = page.getByRole("link", { name: "Budget", exact: true });
+  await expect(link).not.toHaveAttribute("title");
+
+  await page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
+  await expect(link).toHaveAttribute("title", "Budget");
+  await link.hover();
+  await page.waitForTimeout(700);
+  await link.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Budget" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
+  await expect(link).not.toHaveAttribute("title");
+});

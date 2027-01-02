@@ -87,7 +87,9 @@ export function AppSidebar({
   className?: string
 }) {
   const pathname = usePathname()
-  const { setOpenMobile } = useSidebar()
+  const { isMobile, setOpenMobile, state } = useSidebar()
+  // Folded, the sidebar shows icons alone. A phone's menu always shows the names.
+  const folded = state === "collapsed" && !isMobile
   // Accounts' link names the account shown last, so a page kept by address is
   // that account, never the one before (the bare address follows a cookie).
   const accountsHref = useAccountsHref()
@@ -109,7 +111,11 @@ export function AppSidebar({
                     <SidebarMenuButton asChild isActive={isCurrent(pathname, item.url)}>
                       {/* Keyed by address, so a new account waits for a new hover
                           before it's fetched, rather than as soon as it's picked. */}
-                      <IntentLink key={href} href={href} onClick={() => setOpenMobile(false)}>
+                      <IntentLink
+                        key={href}
+                        href={href}
+                        title={folded ? item.title : undefined}
+                        onClick={() => setOpenMobile(false)}>
                         <ItemContent title={item.title} icon={item.icon} />
                       </IntentLink>
                     </SidebarMenuButton>
