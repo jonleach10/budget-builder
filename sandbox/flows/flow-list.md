@@ -48,7 +48,7 @@ Months in the sandbox: for the fake owner, the seed fills the 5 months up to the
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
 | `/recurring` | Recurring | NAV-01, NAV-03, REC-01 to REC-07, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/transactions` | Transactions | NAV-01, NAV-03, TXN-01 to TXN-10, LATE-01, LATE-08, LATE-12, ACC-30, EMPTY-01, IMP-07, CTY-05, CTY-09, ERR-09, RMB-04, RMB-05, RMB-07, SPL-01, SPL-03, SPL-05, SPL-06, SPL-08 to SPL-11, SPL-13, SPL-14, TRP-05, TRP-09 to TRP-11, REC-06 |
-| `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-11, SPL-08, SPL-12, TRP-06 |
+| `/review` | Review Inbox | NAV-01, NAV-03, NAV-04, REV-01 to REV-14, LATE-01, LATE-03, LATE-10, LATE-13, EMPTY-01, CTY-06, RMB-06, RMB-08 to RMB-11, SPL-08, SPL-12, TRP-06 |
 | `/import` | Import | NAV-01, NAV-03, IMP-01 to IMP-07, ACT-05, EMPTY-01, CTY-07, ERR-03, ERR-10 |
 | `/rules` | Rules | NAV-01, NAV-03, RUL-01 to RUL-07, LATE-01, LATE-07, EMPTY-01, CTY-06, CTY-10, TXN-10, ERR-12 |
 | `/settings` | Settings | AUTH-10, NAV-01, NAV-03, OVR-05, SET-01 to SET-12, LATE-01, LATE-04, LATE-05, LATE-06, LATE-09 to LATE-11, EMPTY-01, EMPTY-02, CTY-08, CTY-09, ERR-03, ERR-11, ERR-13, SPL-07 |
@@ -1333,7 +1333,7 @@ These flows run as the second user, in this order, because each builds on the ac
 2. Reload.
 3. On a row, select a category and click Save Row.
 
-**Result**: each row shows its own bank facts and has its own Save Row. There's no Accept. After step 1, the row keeps its label and stays to be decided. After step 3, the row leaves the list and the rows-left count drops by one.
+**Result**: each row shows its own bank facts and has its own Save Row. There's no Accept. Each save says the row from that date was saved. After step 1, the row keeps its label and stays to be decided. After step 3, the row leaves the list and the rows-left count drops by one.
 
 ### REV-09 Mark possible transfers
 
@@ -1347,7 +1347,7 @@ These flows run as the second user, in this order, because each builds on the ac
 2. On a Card Payment match with three rows, it asks to select the two rows that belong together. Select two, then click Mark as Transfer.
 3. On another Card Payment match with three rows, use Set Type on one row and select Spending.
 
-**Result**: step 1 says "The rows are marked as a transfer." and the match leaves the tab. In step 2, Mark as Transfer stays unavailable until two rows are selected, and the row left over waits under Merchants. In step 3, that row leaves the match and the two left show as a pair, already selected. Nothing is stored for the pair until Mark as Transfer.
+**Result**: step 1 says "The rows are marked as a transfer." and the match leaves the tab. In step 2, Mark as Transfer stays unavailable until two rows are selected, and the row left over waits under Merchants. In step 3, a message says the row from that date was saved, it leaves the match, and the two left show as a pair, already selected. Nothing is stored for the pair until Mark as Transfer.
 
 ### REV-10 Possible duplicates
 
@@ -1357,11 +1357,11 @@ These flows run as the second user, in this order, because each builds on the ac
 - **Start**: `/review?section=duplicates`.
 - **Automated in**: `review.spec.ts`.
 
-1. On one row, click Hide Row.
+1. On one row, click Hide Row. Click Undo in the message, then click Hide Row on it again.
 2. On another row, click Dismiss.
 3. On Transactions, for that row's month, select Show Hidden.
 
-**Result**: each row leaves the tab, and a reload keeps them gone. In step 3, the hidden row shows, marked Hidden. The dismissed row stays in every total.
+**Result**: each row leaves the tab, a message says what was done with the row from that date, and a reload keeps them gone. Undo puts the hidden row back on the tab. Dismiss has no Undo, because only an import marks a row as a possible duplicate. In step 3, the hidden row shows, marked Hidden. The dismissed row stays in every total.
 
 ### REV-11 Move between tabs
 
@@ -1545,7 +1545,7 @@ A Commerzbank file dated inside the seeded months uses saved rates. One dated ou
 2. Leave Value empty and click Save Rule.
 3. Select Starts With in Match, type a value, select Spending in Type and a category, and click Save Rule.
 
-**Result**: step 2 says "Enter a value." and saves nothing. Step 3 closes the dialog and lists the rule last in Text Rules, with its type and category. Category shows only while Type is Spending.
+**Result**: step 2 says "Enter a value." and saves nothing. The error goes as soon as a value is typed. Step 3 closes the dialog and lists the rule last in Text Rules, with its type and category. Category shows only while Type is Spending.
 
 ### RUL-03 Edit a rule
 
@@ -2100,6 +2100,20 @@ What a save does to the form that sent it while it runs, and when its reply is l
 2. In the same dialog, empty the label, clear Hide this row from totals, and click Save Row. Reload the page.
 
 **Result**: in step 1 the dialog stays open and says the server can't be reached. After step 2 the row is in the list, with no label. Both fields look as they did when the dialog opened, so the form sends them again only because it can't know what was stored.
+
+### LATE-13 What the Review Inbox still has to say after a save that failed
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: adds three rows, then takes them out.
+- **Start**: `/review?section=no-merchant`, then `/review?section=duplicates`.
+- **Automated in**: `lateReplies.spec.ts`.
+
+1. Select a category on two rows. Split the first one in another tab. Click Save Row on it with the connection held, click Save Row on the other, then let both go.
+2. On Possible Duplicates, click Hide Row on a row. Click Undo with the connection held, and let it fail.
+3. Click Undo again.
+
+**Result**: after step 1 both rows leave the tab, and the message is still the first row's: it starts with that row's bank text and says why it wasn't saved. Step 2 says the server can't be reached, with Undo still beside it. Step 3 puts the row back on the tab.
 
 ## When something crashes
 

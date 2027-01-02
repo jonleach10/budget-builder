@@ -18,13 +18,17 @@ import { useServerAction } from "@/hooks/use-server-action";
 import { DecisionFields, SuggestionLine } from "./MerchantGroups";
 import { leavesReview } from "./optimisticInbox";
 import {
+  NO_RESULTS,
   noMerchantEdit,
   noMerchantForm,
-  noticeForGone,
   refusedSave,
+  resultNotices,
+  rowSavedNotice,
   showsUse,
+  withRefused,
+  withSaved,
   type NoMerchantForm,
-  type RefusedSave,
+  type SaveResults,
 } from "./reviewForm";
 import type { NoMerchantRow, ReviewInbox } from "./reviewInbox";
 
@@ -43,12 +47,12 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
 function NoMerchantCard({
   row,
   categories,
-  onRefused,
+  onResult,
 }: {
   row: NoMerchantRow;
   categories: ReviewInbox["categories"];
-  /** Called with a refused save, and with null as another one is sent. */
-  onRefused: (refused: RefusedSave | null) => void;
+  /** Called with what came of a save, and with no results as another one is sent. */
+  onResult: (next: SaveResults | ((results: SaveResults) => SaveResults)) => void;
 }) {
   const { line, suggestion, redacted } = row;
   const [form, setForm] = useState<NoMerchantForm>(() => noMerchantForm(line));
@@ -67,13 +71,16 @@ function NoMerchantCard({
     event.preventDefault();
     if (edit === null) return;
     setSaveError(null);
-    onRefused(null);
+    onResult(NO_RESULTS);
     run(
       () => editRow(line.id, edit),
       (result) => {
-        if (result.ok) return;
+        if (result.ok) {
+          onResult((results) => withSaved(results, rowSavedNotice(line)));
+          return;
+        }
         setSaveError(result.message);
-        onRefused(refusedSave(line, result.message));
+        onResult((results) => withRefused(results, refusedSave(line, result.message)));
       },
       () => leave(leavesReview(edit)),
     );
@@ -166,11 +173,15 @@ export function NoMerchantRows({
   categories: ReviewInbox["categories"];
 }) {
   // Kept here, because a refresh can take the card away with its own message.
-  const [refused, setRefused] = useState<RefusedSave | null>(null);
+  const [results, setResults] = useState(NO_RESULTS);
+  const [notice, ...others] = resultNotices(results, rows);
 
   return (
     <div className="flex flex-col gap-4">
-      <Notice message={noticeForGone(refused, rows)} />
+      <Notice message={notice} />
+      {others.map((message, index) => (
+        <Notice key={index} message={message} />
+      ))}
       {rows.length === 0 ? (
         <p className="rounded-2xl bg-card px-6 py-12 text-center text-body-sm text-moon-mist shadow-glass">
           No rows here.
@@ -186,7 +197,7 @@ export function NoMerchantRows({
           key={row.line.id}
           row={row}
           categories={categories}
-          onRefused={setRefused}
+          onResult={setResults}
         />
       ))}
     </div>

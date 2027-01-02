@@ -37,6 +37,8 @@ const groupButton = (page: Page, name: string) =>
     .getByRole("region", { name: "Merchants" })
     .getByRole("button", { name: new RegExp(`^${name}`) });
 
+const notice = (page: Page) => page.getByRole("main").getByRole("status");
+
 /**
  * A row or group leaves its list as the save is sent, and the list is busy
  * until the server answers. A reload or a new page before then can race it.
@@ -161,6 +163,7 @@ test("a No Merchant row takes a label on its own, and stays to be decided", asyn
   await label.fill("  Sample payee  ");
   await card.getByRole("button", { name: "Save Row" }).click();
   await expect(card.getByRole("button", { name: "Save Row" })).toBeDisabled();
+  await expect(notice(page)).toHaveText(/^The row from .+ was saved\.$/);
 
   await page.reload();
   await expect(
@@ -178,6 +181,7 @@ test("a No Merchant row is decided one at a time", async ({ page }) => {
   await card.getByRole("button", { name: "Save Row" }).click();
 
   await expect.poll(() => rowsLeft(page)).toBe(before - 1);
+  await expect(notice(page)).toHaveText(/^The row from .+ was saved\.$/);
   await page.reload();
   expect(await rowsLeft(page)).toBe(before - 1);
 });
@@ -258,6 +262,7 @@ test("giving a matched row a type takes it out, and the rest becomes a pair", as
   for (const box of await pair.getByRole("checkbox").all()) await expect(box).toBeChecked();
   await expect(pair).not.toContainText("Select the two rows that belong together.");
   await expect(markButton(pair)).toBeEnabled();
+  await expect(notice(page)).toHaveText(/^The row from .+ was saved\.$/);
   await page.reload();
   await expect(match(page, "Card Payment")).toHaveCount(cardsBefore);
 });
@@ -284,7 +289,15 @@ test("hiding a possible duplicate leaves it out, and Transactions can bring it b
   await picture(page, "review-duplicates-laptop");
   const row = duplicateRows(page).filter({ hasText: new RegExp(`^${month} \\d`) }).first();
   await row.getByRole("button", { name: "Hide Row" }).click();
+  await expect(duplicateRows(page)).toHaveCount(before - 1);
+  await expect(notice(page)).toContainText(/^The row from .+ was hidden\./);
+  await picture(page, "review-duplicate-hidden-laptop");
 
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(duplicateRows(page)).toHaveCount(before);
+  await expect(notice(page)).toHaveText(/^The row from .+ is no longer hidden\.$/);
+
+  await row.getByRole("button", { name: "Hide Row" }).click();
   await expect(duplicateRows(page)).toHaveCount(before - 1);
   await saved(page, "Possible duplicates");
   await page.reload();
@@ -304,6 +317,7 @@ test("dismissing a possible duplicate keeps the row and clears the flag", async 
   await duplicateRows(page).first().getByRole("button", { name: "Dismiss" }).click();
 
   await expect(duplicateRows(page)).toHaveCount(before - 1);
+  await expect(notice(page)).toHaveText(/^The row from .+ is no longer a possible duplicate\.$/);
   await saved(page, "Possible duplicates");
   await page.reload();
   await expect(duplicateRows(page)).toHaveCount(before - 1);

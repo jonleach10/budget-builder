@@ -12,6 +12,7 @@ import type { ShownLine, ShownMatch } from "./shownLines";
 import { useServerAction } from "@/hooks/use-server-action";
 import type { ActionResult } from "@/lib/actionResult";
 import { withLeaving } from "./optimisticInbox";
+import { rowSavedNotice } from "./reviewForm";
 
 /** Giving a row Transfer would keep it in the match, so it isn't offered here. */
 const TYPES_OUT_OF_A_MATCH = EDIT_TYPE_OPTIONS.filter(({ value }) => value !== "transfer");
@@ -147,7 +148,7 @@ function MatchCard({
             onType={(type) =>
               run(
                 () => editRow(line.id, { type }),
-                report,
+                (result) => report(result.ok ? { ...result, notice: rowSavedNotice(line).text } : result),
                 () => leave([line.id]),
               )
             }

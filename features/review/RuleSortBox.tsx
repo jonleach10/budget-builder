@@ -130,7 +130,7 @@ export function RuleSortBox({
     return (
       <div className={BOX}>
         <p className="text-body-sm text-muted-foreground">
-          No other rows in review match this rule.
+          This rule wouldn&apos;t sort any other rows in review.
         </p>
       </div>
     );
