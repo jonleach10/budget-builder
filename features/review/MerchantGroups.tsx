@@ -103,7 +103,7 @@ export function DecisionFields({
   onChange: (decision: Decision) => void;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-3 md:contents">
+    <div className="grid grid-cols-2 gap-3 @3xl:contents">
       <div className="min-w-0 space-y-1.5">
         <Label htmlFor={`${fieldId}-type`} className={FIELD_LABEL}>
           Type
@@ -363,8 +363,9 @@ function OpenGroup({
   return (
     <div
       id={panelId}
-      className="flex flex-col gap-4 border-t border-border bg-frost-wash px-4 pt-3 pb-4 md:px-6 md:pt-4 md:pb-5">
-      <div className="grid gap-3 md:grid-cols-[148px_220px_minmax(0,1fr)_auto] md:items-end">
+      className="@container flex flex-col gap-4 border-t border-border bg-frost-wash px-4 pt-3 pb-4 md:px-6 md:pt-4 md:pb-5">
+      {/* One row where the card has room for it. The sidebar takes some of the window. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 @3xl:grid-cols-[148px_220px_minmax(0,1fr)_auto] @3xl:items-end">
         <DecisionFields
           decision={decision}
           categories={categories}
@@ -373,7 +374,7 @@ function OpenGroup({
         />
         <SuggestionLine
           // Empty, it still holds its grid cell, so Accept stays at the end.
-          className="order-first md:order-none md:empty:flex"
+          className="order-first @3xl:order-none @3xl:empty:flex"
           suggestion={group.suggestion}
           shown={showsUse(decision, group.suggestion)}
           onUse={() =>
@@ -384,7 +385,7 @@ function OpenGroup({
             })
           }
         />
-        <div className="grid grid-cols-2 gap-3 md:flex md:gap-2">
+        <div className="grid grid-cols-2 gap-3 md:flex md:justify-end md:gap-2">
           <OutlineButton disabled={pending} onClick={onChangeAll}>
             Change All
           </OutlineButton>

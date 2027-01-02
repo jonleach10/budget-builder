@@ -230,13 +230,13 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Release**: Go-live.
 - **Changes**: Nothing.
 - **Start**: `/`.
-- **Automated in**: `screens.spec.ts` (each screen loads at both widths).
+- **Automated in**: `screens.spec.ts` (each screen loads at both widths) and `screenFits.spec.ts` (no screen scrolls sideways or has a control cut off).
 
 1. Click each sidebar item in turn: Overview, Budget, Trips, Accounts, Recurring, Transactions, Review Inbox, Import, Rules and Settings.
 2. On a phone, open the menu at the top left before each click.
 3. On a desktop, use Toggle Sidebar at the top of the sidebar to fold it to icons, then open it again.
 
-**Result**: each item opens its screen, with a heading that names it, and marks itself as the current item. On a phone, the menu closes after each click. No screen scrolls sideways.
+**Result**: each item opens its screen, with a heading that names it, and marks itself as the current item. On a phone, the menu closes after each click. No screen scrolls sideways at any window width, and no button, link or field is cut off. A wide table scrolls in its own box.
 
 ### NAV-02 An address that isn't a screen
 
@@ -310,10 +310,11 @@ A lost connection still says "The server can't be reached. Check your connection
 - **Release**: Go-live.
 - **Changes**: Nothing.
 - **Start**: `/`.
+- **Automated in**: `overviewFits.spec.ts`, for the widths.
 
 1. Look at the current month in the US view.
 
-**Result**: the Overview shows Budgeted, Spent and Remaining, a meter for how much is used, and Income, Net Saved, Money Saved and Savings Balance, four across on a desktop and two by two on a phone. A line says how many rows need review and aren't in the budget totals, and it links to the Review Inbox. With none, as in the first days of a month, it says "No rows need review." and isn't a link. The 12-Month Trend shows a chart of Income and Spending ending at the current month, and under it one of Savings, with Brokerage when the view has Saved rows, as OVR-07 checks. On a phone, Remaining comes first.
+**Result**: the Overview shows Budgeted, Spent and Remaining, a meter for how much is used, and Income, Net Saved, Money Saved and Savings Balance, four across on a desktop and two by two on a phone. A line says how many rows need review and aren't in the budget totals, and it links to the Review Inbox. With none, as in the first days of a month, it says "No rows need review." and isn't a link. The 12-Month Trend shows a chart of Income and Spending ending at the current month, and under it one of Savings, with Brokerage when the view has Saved rows, as OVR-07 checks. On a phone, and wherever the first card is narrower than three long amounts need, Remaining comes first. At every window width, each amount stays inside its card.
 
 ### OVR-02 Change the view and the month
 
@@ -678,7 +679,7 @@ The sandbox has five accounts: Sandbox Checking, Sandbox Savings, Sandbox Card a
 
 1. Look at Spending by Category on Sandbox Card.
 
-**Result**: a donut sits to the left of the list, with "Spending" and the period's Spending in its middle, the same amount as the Total row. Its slices run clockwise from the top in the list's order, and each row in the list has a swatch in its slice's colour. Colours go by place in the list, not by category. Slices of 8% or more carry their share on the ring, except Other, which never does, and every share on the ring is in the list's Share column. With more than 7 categories, the top 6 get a slice each and the rest are grouped into Other, the only hatched slice, and the list shows Other's categories under it with their own Amount, Share and Change. With exactly 7 there's no Other, and the 7th slice is solid. A category at $0.00 or below, such as one that had Spending before and none now, is listed muted after the slices with an empty swatch, and has no slice. A screen reader reads the donut as one image named with its middle figure, such as "Spending by category, $829.14 in all. The list shows every figure.", and the list as usual. On a phone, the donut sits above the list, smaller, and nothing scrolls sideways. On Sandbox Card, Last 3 Months has 9 categories, so the donut has 6 slices and Other.
+**Result**: a donut sits to the left of the list, with "Spending" and the period's Spending in its middle, the same amount as the Total row. Its slices run clockwise from the top in the list's order, and each row in the list has a swatch in its slice's colour. Colours go by place in the list, not by category. Slices of 8% or more carry their share on the ring, except Other, which never does, and every share on the ring is in the list's Share column. With more than 7 categories, the top 6 get a slice each and the rest are grouped into Other, the only hatched slice, and the list shows Other's categories under it with their own Amount, Share and Change. With exactly 7 there's no Other, and the 7th slice is solid. A category at $0.00 or below, such as one that had Spending before and none now, is listed muted after the slices with an empty swatch, and has no slice. A screen reader reads the donut as one image named with its middle figure, such as "Spending by category, $829.14 in all. The list shows every figure.", and the list as usual. On a phone the donut sits above the list, smaller. Where the card has no room for both, it sits above the list too. Nothing scrolls sideways. On Sandbox Card, Last 3 Months has 9 categories, so the donut has 6 slices and Other.
 
 ### ACC-10 See Other and its categories
 

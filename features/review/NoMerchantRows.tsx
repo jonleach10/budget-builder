@@ -83,7 +83,7 @@ function NoMerchantCard({
     <section
       hidden={leaving}
       aria-label={`Row from ${line.date}`}
-      className="flex flex-col gap-4 rounded-2xl bg-card p-4 text-body-sm shadow-glass md:p-6">
+      className="@container flex flex-col gap-4 rounded-2xl bg-card p-4 text-body-sm shadow-glass md:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <span className="min-w-0 font-eyebrow text-foreground [overflow-wrap:anywhere]">
           {bankText === "" ? "No description" : bankText}
@@ -122,7 +122,7 @@ function NoMerchantCard({
             setForm({ ...form, type: "spending", categoryId: suggestion.categoryId })
           }
         />
-        <div className="grid gap-3 md:grid-cols-[minmax(0,1.4fr)_148px_200px_auto] md:items-end">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 @3xl:grid-cols-[minmax(0,1.4fr)_148px_200px_auto] @3xl:items-end">
           <div className="min-w-0 space-y-1.5">
             <Label htmlFor={`${fieldId}-label`} className="text-caption text-moon-mist">
               Label
@@ -146,7 +146,7 @@ function NoMerchantCard({
           <Button
             type="submit"
             variant="ghost"
-            className={`${GHOST_PILL} w-full md:w-auto`}
+            className={`${GHOST_PILL} w-full md:w-auto md:justify-self-end`}
             disabled={edit === null || pending}>
             {pending ? "Saving..." : "Save Row"}
           </Button>
