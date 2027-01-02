@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptimistic, useState, type FormEvent } from "react";
+import { useEffect, useOptimistic, useState, type FormEvent } from "react";
 import { ChevronRight, Link as ChainLink } from "lucide-react";
 import { PageFrame } from "@/components/page-frame";
 import { OutlineButton } from "@/components/ui/action-buttons";
@@ -44,6 +44,7 @@ import {
   saveButtonText,
   type BudgetAction,
 } from "./screenText";
+import { forgetSaved, keepUnsaved, unsavedAmounts } from "./unsavedAmounts";
 
 const FORM_ID = "budget-form";
 
@@ -495,15 +496,21 @@ function ReadyBudget({
   const [screen, showSaved] = useOptimistic(confirmed, withSavedAmounts);
   const { country, currency, lines, setup } = screen;
 
+  const stored = Object.fromEntries(
+    confirmed.lines.map((line) => [line.categoryId, line.amountInput]),
+  );
   // Only what's been typed, so saved amounts always come from the server.
   const takingOver = useTakingOver();
-  const [edits, setEdits] = useState<AmountEdits>(() => (takingOver ? earlyAmounts(lines) : {}));
+  const [edits, setEdits] = useState<AmountEdits>(() => {
+    if (country === null) return {};
+    return takingOver ? earlyAmounts(lines) : unsavedAmounts(month, country, stored);
+  });
+  useEffect(() => {
+    if (country !== null) keepUnsaved(month, country, edits);
+  }, [month, country, edits]);
   // Kept by ID, because a deleted category's line, and its name, are gone.
   const [typedNames, setTypedNames] = useState<Readonly<Record<string, string>>>(() =>
     Object.fromEntries(lines.map(({ categoryId, name }) => [categoryId, name])),
-  );
-  const stored = Object.fromEntries(
-    confirmed.lines.map((line) => [line.categoryId, line.amountInput]),
   );
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
   const [showErrors, setShowErrors] = useState(false);
@@ -567,6 +574,7 @@ function ReadyBudget({
         // All the edits, not only the ones sent, so the message about a
         // deleted category goes once the others are saved.
         setEdits((current) => withoutSent(current, edits));
+        forgetSaved(month, country, edits);
         setShowErrors(false);
       },
       () => showSaved(sent),

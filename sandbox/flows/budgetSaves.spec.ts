@@ -192,6 +192,41 @@ test("a cleared amount is saved as 0", async ({ page }) => {
   await expect(amountFor(page, "Dining")).toHaveValue("200.00");
 });
 
+test("BUD-11 an amount typed and not saved waits in its field while the owner looks elsewhere", async ({ page }) => {
+  await open(page, usBudget(0));
+  const groceries = amountFor(page, "Groceries");
+  const before = await groceries.inputValue();
+  await groceries.fill("77.50");
+  const sidebar = page.getByRole("link", { name: "Transactions", exact: true });
+  const budget = page.getByRole("link", { name: "Budget", exact: true });
+
+  // Another view and another month show their own amounts.
+  await page.getByRole("link", { name: "Germany" }).click();
+  await expect(groceries).not.toHaveValue("77.50");
+  await page.getByRole("link", { name: "US", exact: true }).click();
+  await expect(groceries).toHaveValue("77.50");
+  await page.getByRole("link", { name: "Previous month" }).click();
+  await page.waitForURL(new RegExp(`month=${monthKey(-1)}`));
+  await expect(groceries).not.toHaveValue("77.50");
+  await page.getByRole("link", { name: "Next month" }).click();
+  await expect(groceries).toHaveValue("77.50");
+
+  await sidebar.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Transactions" })).toBeVisible();
+  await budget.click();
+  await expect(groceries).toHaveValue("77.50");
+  await picture(page, "budget-typed-and-back");
+
+  // Once saved it's an amount like any other, so nothing typed is left to come back.
+  await save(page);
+  await groceries.fill(before);
+  await save(page);
+  await sidebar.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Transactions" })).toBeVisible();
+  await budget.click();
+  await expect(groceries).toHaveValue(before);
+});
+
 test("amounts typed during a save stay in their fields, for the next save", async ({ page }) => {
   await open(page, usBudget(-1));
   await expect(amountFor(page, "Groceries")).toHaveValue("600.00");
