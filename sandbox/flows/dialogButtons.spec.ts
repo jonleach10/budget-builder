@@ -8,6 +8,9 @@ import { expect, test, type Locator, type Page } from "./test.ts";
 
 const LOW = { width: 1280, height: 560 };
 
+/** On a Mac, Safari takes Tab alone to fields only, and Option with it to buttons too. */
+const TAB = process.platform === "darwin" ? "Alt+Tab" : "Tab";
+
 async function openEdit(page: Page): Promise<Locator> {
   await page.setViewportSize(LOW);
   await page.goto(`/transactions?month=${monthsAgo(1)}`, { waitUntil: "networkidle" });
@@ -44,7 +47,7 @@ test("TXN-03 Tab never leads to a field of Edit Row that's behind the buttons", 
   const focused = dialog.locator(":focus");
   const reached = new Set<string>();
   for (let press = 1; press <= 12; press += 1) {
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(TAB);
     const id = await focused.evaluate((one) => one.id || one.textContent || one.tagName);
     reached.add(id);
     expect(await isOnTop(focused), `${id}, after ${press} presses`).toBe(true);
