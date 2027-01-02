@@ -41,8 +41,8 @@ Months in the sandbox: for the fake owner, the seed fills the 5 months up to the
 | Any address, with a saved session, while the login service is out | Login Unavailable | AUTH-09 |
 | `/setup` | Choose Your Countries | CTY-01, NAV-03 |
 | `/setup/accounts` | Add Your Accounts | ACT-02, CTY-01, CTY-09, NAV-03 |
-| `/` | Overview | AUTH-01, NAV-01, NAV-03, OVR-01 to OVR-09, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
-| `/budget` | Budget | NAV-01, NAV-03, NAV-04, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09 to TRP-11 |
+| `/` | Overview | AUTH-01, NAV-01, NAV-03, NAV-06, OVR-01 to OVR-09, EMPTY-01, CTY-02, ERR-08, ERR-09, SEC-01, RMB-03, RMB-04, SPL-04 to SPL-06 |
+| `/budget` | Budget | NAV-01, NAV-03, NAV-04, NAV-06, BUD-01 to BUD-10, ACT-07, EMPTY-01, EMPTY-02, CTY-03, CTY-09, ERR-01 to ERR-04, ERR-06, ERR-07, ERR-09, RMB-03 to RMB-06, SPL-04, TRP-08, TRP-09 to TRP-11 |
 | `/trips` | Trips | NAV-01, NAV-03, TRP-01 to TRP-13, EMPTY-01, CTY-06, RMB-02, SPL-01 |
 | `/trips/{trip}` | The trip's name | TRP-01 to TRP-07, TRP-09, TRP-10, TRP-12, TRP-13 |
 | `/accounts` | Accounts | NAV-01, NAV-03, NAV-04, ACC-01 to ACC-13, ACC-20 to ACC-28, ACC-30 to ACC-37, ACT-01, ACT-03 to ACT-07, LATE-01, LATE-02, LATE-06, EMPTY-01, CTY-04, CTY-09, RMB-03, SPL-04 |
@@ -301,6 +301,18 @@ A lost connection still says "The server can't be reached. Check your connection
 4. On the Review Inbox, click Possible Transfers, and go back at once.
 
 **Result**: step 1 shows Germany, with Germany lit in the switcher and amounts in EUR, as its address says. Step 2 shows Combined, Germany, then US. In step 3 the page shows Combined, Germany, then Combined, each as its address says, while the save still runs, and it stays there when the save is done. Step 4 shows No Merchant.
+
+### NAV-06 The view switcher stays in place
+
+- **Session**: Fake owner.
+- **Release**: Go-live.
+- **Changes**: Nothing.
+- **Start**: `/?view=us`, then `/budget?view=us`, last month.
+- **Automated in**: `switchStays.spec.ts`, at seven window widths from 390 to 1440.
+
+1. Click Combined, then Germany, then US.
+
+**Result**: the switcher doesn't move by a pixel. What's under it may: Combined's subtitle is longer, and it comes after the switcher on both screens. On Budget, the place of Save Budget stays empty in Combined.
 
 ## Overview
 
