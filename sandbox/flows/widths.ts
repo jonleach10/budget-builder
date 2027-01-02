@@ -84,3 +84,56 @@ export async function openFromMenu(page: Page, screen: string): Promise<void> {
   await expect(menu).toBeHidden();
   await expect(page.getByRole("heading", { level: 1, name: screen })).toBeVisible();
 }
+
+/**
+ * Window widths to check a card at. The sidebar takes 256 pixels from 768 up, so a card has
+ * its least room just there and on the narrowest phone.
+ */
+const NARROW_WINDOWS = [320, 360, 390, 767, 768, 800, 850, 900, 1000, 1056, 1104, 1280] as const;
+
+/** Every two texts in the section that lie over each other, and every text past its edge. */
+const crowded = (section: Locator): Promise<string[]> =>
+  section.evaluate((card) => {
+    // Lines of text overlap by a pixel or two when nothing is wrong.
+    const MOST = 3;
+    const scrolls = (from: Element): boolean => {
+      for (let box: Element | null = from; box !== null && box !== card; box = box.parentElement) {
+        if (["auto", "scroll"].includes(getComputedStyle(box).overflowX)) return true;
+      }
+      return false;
+    };
+
+    const texts: { says: string; lines: DOMRect[] }[] = [];
+    const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const { parentElement: holder, textContent } = walker.currentNode;
+      const says = (textContent ?? "").trim();
+      if (says === "" || holder === null || !holder.checkVisibility() || holder.closest(".sr-only") || scrolls(holder)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(walker.currentNode);
+      texts.push({ says, lines: [...range.getClientRects()] });
+    }
+
+    const edge = card.getBoundingClientRect().right;
+    const past = texts
+      .filter(({ lines }) => lines.some((line) => line.right > edge + 1))
+      .map(({ says }) => `"${says}" runs out`);
+    const over = (one: DOMRect, other: DOMRect) =>
+      Math.min(one.right, other.right) - Math.max(one.left, other.left) > MOST &&
+      Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) > MOST;
+    const together = texts.flatMap((one, index) =>
+      texts
+        .slice(index + 1)
+        .filter((other) => one.lines.some((line) => other.lines.some((next) => over(line, next))))
+        .map((other) => `"${one.says}" and "${other.says}"`),
+    );
+    return [...past, ...together];
+  });
+
+/** At every width, no text in the section covers another or runs past its edge. */
+export async function expectTextsApart(page: Page, section: Locator): Promise<void> {
+  for (const width of NARROW_WINDOWS) {
+    await page.setViewportSize({ width, height: 800 });
+    expect.soft(await crowded(section), `at ${width}`).toEqual([]);
+  }
+}

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { holdNextSave, letReplySettle, loseNextReply } from "./heldSaves.ts";
 import { addRows, choosePayments, monthsAgo, splitRow, sql, takeRowsOut, USER } from "./ownerRows.ts";
 import { expect, fillIn, test, type Locator, type Page } from "./test.ts";
-import { DESKTOP, expectNoSidewaysScroll, openFromMenu, shotName, WIDTHS, type Width } from "./widths.ts";
+import { DESKTOP, expectNoSidewaysScroll, expectTextsApart, openFromMenu, shotName, WIDTHS, type Width } from "./widths.ts";
 
 /**
  * TRP-01 to TRP-10: the trips list and a trip's page. The rows are this file's own,
@@ -14,8 +14,8 @@ import { DESKTOP, expectNoSidewaysScroll, openFromMenu, shotName, WIDTHS, type W
 const [FIRST, SECOND, BACK] = [monthsAgo(48), monthsAgo(47), monthsAgo(46)];
 
 const id = (last: number) => `00000000-0000-4000-8000-00000000f0${last}`;
-const [FLIGHTS, HOTEL, DINNER, TRAIN, FRIEND] = [id(91), id(92), id(93), id(94), id(95)];
-const ADDED = [FLIGHTS, HOTEL, DINNER, TRAIN, FRIEND];
+const [FLIGHTS, HOTEL, DINNER, TRAIN, FRIEND, LONG_HAUL] = [id(91), id(92), id(93), id(94), id(95), id(96)];
+const ADDED = [FLIGHTS, HOTEL, DINNER, TRAIN, FRIEND, LONG_HAUL];
 
 const TRIP = "Sample Coast Trip";
 /** One word of 40 letters, wider than a phone in the page's heading. */
@@ -605,5 +605,19 @@ test.describe("at desktop width", () => {
     // The save had been sent, so the trip is there.
     await open(page, "/trips", "Trips");
     await expect(page.getByRole("link", { name: TRIP })).toHaveCount(1);
+  });
+
+  test("TRP-01 a long total and its plan stay apart at every window width", async ({ page }) => {
+    addTrip();
+    putAllIn();
+    addRows([
+      { id: LONG_HAUL, lastFour: "2222", postedOn: `${FIRST}-15`, minor: -1_180_167, description: "SAMPLE LONG HAUL", category: "Entertainment" },
+    ]);
+    putIn(LONG_HAUL, "Flights");
+    await openTrip(page);
+    await expect(total(page)).toContainText("$13,085.67 spent, $11,585.67 over.");
+    await expectTextsApart(page, total(page));
+    await page.setViewportSize({ width: 768, height: 800 });
+    await picture(page, "trp-01-narrow");
   });
 });

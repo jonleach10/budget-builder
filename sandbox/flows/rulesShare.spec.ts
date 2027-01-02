@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { addRows, sql, takeRowsOut } from "./ownerRows.ts";
 import { expect, test, type Locator, type Page } from "./test.ts";
-import { expectNoSidewaysScroll, shotName, WIDTHS } from "./widths.ts";
+import { expectNoSidewaysScroll, expectTextsApart, shotName, WIDTHS } from "./widths.ts";
 
 const BY_MONTH = "Share sorted automatically, by month";
 
@@ -141,4 +141,19 @@ test("with US Only, Sorted Automatically leaves out rows on German accounts", as
     await switchTo(page, "US and Germany");
   }
   expect(await counted()).toBe(before + 1);
+});
+
+test("RUL-07 the parts of the share stay apart at every window width", async ({ page }) => {
+  takeRowsOut([TODAYS_ROW]);
+  addTodaysRow();
+  try {
+    await page.goto("/rules");
+    const section = page.getByRole("region", { name: "Sorted Automatically" });
+    await expect(section.getByText("Chosen by You", { exact: true })).toBeVisible();
+    await expectTextsApart(page, section);
+    await page.setViewportSize({ width: 768, height: 800 });
+    await picture(page, section, "rul-07-narrow");
+  } finally {
+    takeRowsOut([TODAYS_ROW]);
+  }
 });
