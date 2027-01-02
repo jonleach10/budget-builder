@@ -164,9 +164,19 @@ function takeUnseenError(): HTMLElement | null {
 
 /** A message beside the field or dialog it's about. */
 function FieldError({ id, message }: { id?: string; message: string | null }) {
+  const place = React.useRef<HTMLDivElement>(null)
+
+  React.useEffect(() => {
+    // A long dialog scrolls behind its buttons, so what's said just above them may be out of view.
+    const next = place.current?.nextElementSibling
+    if (message !== null && next?.matches("[data-slot=dialog-footer]")) {
+      place.current?.scrollIntoView({ block: "nearest" })
+    }
+  }, [message])
+
   // Always rendered, so a screen reader announces a message when it appears.
   return (
-    <div role="alert" id={id}>
+    <div ref={place} role="alert" id={id}>
       {message && (
         <p className="flex items-start gap-1.5 text-caption text-ember-glow">
           <CircleAlert className="size-3.5 shrink-0" aria-hidden="true" />

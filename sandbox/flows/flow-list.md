@@ -1112,14 +1112,14 @@ These flows run as the second user, in this order, because each builds on the ac
 - **Release**: Go-live.
 - **Changes**: one row's type and category.
 - **Start**: `/transactions`, last month.
-- **Automated in**: `rowEdits.spec.ts`.
+- **Automated in**: `rowEdits.spec.ts`, and `dialogButtons.spec.ts` for a low window.
 
 1. On a row that shows Needs Review, click Edit.
 2. Edit Row shows the row's bank facts: Bank Text, Amount, Date, Account, Purpose, Bank Type and Bank Category.
 3. Select Spending in Type and a category in Category, then click Save Row.
 4. Reload the page.
 
-**Result**: Edit Row closes. The row shows its category, not Needs Review, and the reload keeps it. Cancel in step 3 closes Edit Row and changes nothing. On a phone, Edit Row fills the screen.
+**Result**: Edit Row closes. The row shows its category, not Needs Review, and the reload keeps it. Cancel in step 3 closes Edit Row and changes nothing. On a phone, Edit Row fills the screen. In a low window on a computer, its fields scroll, and Cancel and Save Row stay in view. A save that fails says why, also there. The other dialogs do the same, except Add Account, which fits a window from about 490 high.
 
 ### TXN-04 Move a row away from Spending
 
