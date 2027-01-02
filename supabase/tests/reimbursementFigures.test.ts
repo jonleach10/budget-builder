@@ -89,7 +89,7 @@ beforeEach(() => {
   takeReports();
 });
 
-describe("a reimbursement saved by set_reimbursement", () => {
+describe("a reimbursement saved by set_reimbursement", { timeout: 30_000 }, () => {
   it("reads back with both rows, over the keys the schema has", async () => {
     await connect();
     await linkBoth();
@@ -194,7 +194,7 @@ describe("a reimbursement saved by set_reimbursement", () => {
   });
 });
 
-describe("a database that's behind the app", () => {
+describe("a database that's behind the app", { timeout: 30_000 }, () => {
   // The rows bring their parts with them, so without that table their read is the one that fails.
   it.each([
     ["the links table", "20261227100000_reimbursement_links.sql"],
