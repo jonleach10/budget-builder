@@ -83,7 +83,7 @@ function NothingToCount({ reason }: { reason: string }) {
 function ThisMonth({ share }: { share: MonthShare }) {
   const { month, percents } = share;
   return (
-    <div className="grid gap-x-8 gap-y-4 p-4 md:grid-cols-[220px_minmax(0,1fr)] md:px-6 md:pt-0 md:pb-6">
+    <div className="grid gap-x-8 gap-y-4 p-4 md:px-6 md:pt-0 md:pb-6 @3xl:grid-cols-[220px_minmax(0,1fr)]">
       <div>
         <p className="text-caption text-muted-foreground">{monthName(month)}</p>
         {percents === null ? (
@@ -104,9 +104,9 @@ function ThisMonth({ share }: { share: MonthShare }) {
         )}
       </div>
       {percents !== null && (
-        <div className="md:pt-5.5">
+        <div className="@3xl:pt-5.5">
           <SplitBar percents={percents} label={splitLabel(month, percents)} />
-          <div className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-4">
+          <div className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-3 @xl:grid-cols-4">
             {[
               ...SORTED_PARTS.map(({ key, label }) => ({
                 label,
@@ -279,7 +279,7 @@ export function AutoShareSection({ share }: { share: AutoShare | null }) {
           <NothingToCount reason="No Spending rows from the last 12 months have a category. The share shows here once they do." />
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl bg-card shadow-glass md:rounded-none md:bg-transparent md:shadow-none">
+        <div className="@container overflow-hidden rounded-2xl bg-card shadow-glass md:rounded-none md:bg-transparent md:shadow-none">
           <ThisMonth share={share.months[0]} />
           <h3 className="border-t border-border px-4 pt-3 pb-1 text-body-sm font-medium text-moon-mist md:px-6 md:pb-2.5">
             Last 12 Months
