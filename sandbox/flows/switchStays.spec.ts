@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { monthsAgo } from "./ownerRows.ts";
-import { expect, test, type Page } from "./test.ts";
+import { expect, test, type Locator, type Page } from "./test.ts";
 
 /**
  * NAV-06: the view switcher stays where it is when a view is clicked, so the next view is one
@@ -20,6 +20,18 @@ async function picture(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: join(folder, `${name}.png`), animations: "disabled" });
 }
 
+/** Where it stands once it's still. The sidebar slides for 0.2 seconds after a new width. */
+async function settledBox(part: Locator) {
+  let box = await part.boundingBox();
+  await expect(async () => {
+    const before = box;
+    await part.page().waitForTimeout(300);
+    box = await part.boundingBox();
+    expect(box).toEqual(before);
+  }).toPass();
+  return box;
+}
+
 for (const [name, path] of [["Overview", "/"], ["Budget", "/budget"]] as const) {
   test(`NAV-06 the view switcher on ${name} stays under the pointer`, async ({ page }) => {
     await page.goto(`${path}?month=${monthsAgo(1)}&view=us`, { waitUntil: "networkidle" });
@@ -28,7 +40,7 @@ for (const [name, path] of [["Overview", "/"], ["Budget", "/budget"]] as const) 
 
     for (const width of WINDOWS) {
       await page.setViewportSize({ width, height: 800 });
-      const before = await views.boundingBox();
+      const before = await settledBox(views);
       for (const view of ["Combined", "Germany", "US"]) {
         await views.getByRole("link", { name: view, exact: true }).click();
         await expect(views.locator("[aria-current=page]")).toHaveText(view);
