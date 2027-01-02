@@ -5,12 +5,15 @@ import {
   decisionEdit,
   noMerchantEdit,
   noMerchantForm,
-  noticeForGone,
+  NO_RESULTS,
   refusedSave,
+  resultNotices,
   rowSavedNotice,
   showsUse,
   START_DECISION,
   withDecisionType,
+  withRefused,
+  withSaved,
 } from "./reviewForm";
 
 const SUGGESTION = { categoryId: "cat-groceries", name: "Groceries" };
@@ -166,21 +169,35 @@ describe("a No Merchant row", () => {
   });
 });
 
-describe("a refused No Merchant save", () => {
+describe("what the page says after No Merchant saves", () => {
   const refused = refusedSave(line(), "This row wasn't saved.");
+  const other = refusedSave(line({ id: "t2", bankText: "TRANSFER" }), "No.");
+  const saved = { tone: "done", text: "The row from Oct 3 was saved." } as const;
+  const message = { tone: "error", lead: "[REDACTED]", text: "This row wasn't saved." };
 
-  it("is told on the page once the row's card is gone, by its bank text", () => {
-    expect(noticeForGone(refused, [])).toEqual({
-      tone: "error",
-      lead: "[REDACTED]",
-      text: "This row wasn't saved.",
-    });
-    expect(noticeForGone(refused, [{ line: line({ id: "t2" }) }])).not.toBeNull();
+  it("tells a refusal once the row's card is gone, by its bank text", () => {
+    const results = withRefused(NO_RESULTS, refused);
+
+    expect(resultNotices(results, [])).toEqual([message]);
+    expect(resultNotices(results, [{ line: line({ id: "t2" }) }])).toEqual([message]);
   });
 
-  it("is told by the card alone while it's there, and by nothing when no save was refused", () => {
-    expect(noticeForGone(refused, [{ line: line() }])).toBeNull();
-    expect(noticeForGone(null, [])).toBeNull();
+  it("leaves a refusal to the card while it's there, and says nothing when nothing was saved", () => {
+    expect(resultNotices(withRefused(NO_RESULTS, refused), [{ line: line() }])).toEqual([null]);
+    expect(resultNotices(NO_RESULTS, [])).toEqual([null]);
+  });
+
+  it("keeps a refusal when another row is saved after it", () => {
+    const results = withSaved(withRefused(NO_RESULTS, refused), saved);
+
+    expect(resultNotices(results, [])).toEqual([message]);
+    expect(resultNotices(results, [{ line: line() }])).toEqual([saved]);
+  });
+
+  it("tells both of two refusals", () => {
+    const results = withRefused(withRefused(NO_RESULTS, refused), other);
+
+    expect(resultNotices(results, [])).toEqual([message, other.message]);
   });
 
   it("leaves out the name of a row with no bank text", () => {

@@ -3,11 +3,11 @@ import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "./test.ts";
 import { holdNextSave, letReplySettle } from "./heldSaves.ts";
 import { pageNotice as notice } from "./notice.ts";
-import { monthsAgo } from "./ownerRows.ts";
+import { addRows, monthsAgo, splitRow, sql, takeRowsOut } from "./ownerRows.ts";
 import { PHONE, shotName, WIDTHS } from "./widths.ts";
 
 /**
- * LATE-01 to LATE-05, LATE-09 and LATE-11: what a slow or failed save does to its form,
+ * LATE-01 to LATE-05, LATE-09, LATE-11 and LATE-13: what a slow or failed save does to its form,
  * and to whatever is open by then. Each save is held in the browser. A flow
  * drops it, saves what's already stored, or puts back what it changed, except
  * the accepts, which use merchants no other flow does.
@@ -509,3 +509,68 @@ for (const width of WIDTHS) {
     });
   });
 }
+
+// LATE-13. Rows of its own, because no seeded row can be refused this way.
+test.describe("what the Review Inbox still has to say after a save that failed", () => {
+  const SPLIT_ELSEWHERE = "00000000-0000-4000-8000-00000000e401";
+  const SAVED_AFTER = "00000000-0000-4000-8000-00000000e402";
+  const DUPLICATE = "00000000-0000-4000-8000-00000000e403";
+  const ADDED = [SPLIT_ELSEWHERE, SAVED_AFTER, DUPLICATE];
+
+  test.beforeEach(() => {
+    const row = { lastFour: "1111", postedOn: `${monthsAgo(1)}-16` };
+    takeRowsOut(ADDED);
+    addRows([
+      { ...row, id: SPLIT_ELSEWHERE, minor: -1_234, description: "[REDACTED]" },
+      { ...row, id: SAVED_AFTER, minor: -4_321, description: "[REDACTED]" },
+      { ...row, id: DUPLICATE, minor: -1_777, description: "SAMPLE TWICE", category: "Dining" },
+    ]);
+    sql(`update public.transactions set possible_duplicate = true where id = '${DUPLICATE}'`);
+  });
+  test.afterEach(() => takeRowsOut(ADDED));
+
+  test("a row saved after a refused one doesn't take the refusal's place", async ({ page }) => {
+    await page.goto("/review?section=no-merchant", { waitUntil: "networkidle" });
+    const card = (amount: string) =>
+      page.getByRole("region", { name: /^Row from / }).filter({ hasText: amount });
+    for (const amount of ["-$12.34", "-$43.21"]) {
+      await card(amount).getByLabel("Category").selectOption({ label: "Housing" });
+    }
+    splitRow(SPLIT_ELSEWHERE, [["Sample part", -1_000, "Health"], [null, -234, null]]);
+
+    const held = await holdNextSave(page);
+    await card("-$12.34").getByRole("button", { name: "Save Row" }).click();
+    await held.sent;
+    await card("-$43.21").getByRole("button", { name: "Save Row" }).click();
+    await held.send();
+
+    await expect(card("-$43.21")).toHaveCount(0);
+    await expect(card("-$12.34")).toHaveCount(0);
+    await letReplySettle(page);
+    await expect(notice(page)).toContainText("[REDACTED]");
+    await expect(notice(page)).toContainText("split");
+    expect(sql(`select type from public.transactions where id = '${SAVED_AFTER}'`)).toBe("spending");
+  });
+
+  test("Undo that fails can be clicked again", async ({ page }) => {
+    await page.goto("/review?section=duplicates", { waitUntil: "networkidle" });
+    const row = page
+      .getByRole("region", { name: "Possible duplicates" })
+      .getByRole("row")
+      .filter({ hasText: "SAMPLE TWICE" });
+    await row.getByRole("button", { name: "Hide Row" }).click();
+    await expect(row).toHaveCount(0);
+    const undo = page.getByRole("button", { name: "Undo" });
+
+    const held = await holdNextSave(page);
+    await undo.click();
+    await held.sent;
+    await held.drop();
+    await expect(notice(page)).toContainText(NO_REPLY);
+    await expect(row).toHaveCount(0);
+
+    await undo.click();
+    await expect(row).toHaveCount(1);
+    await expect(notice(page)).toHaveText(/^The row from .+ is no longer hidden\.$/);
+  });
+});

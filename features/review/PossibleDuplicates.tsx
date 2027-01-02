@@ -23,7 +23,7 @@ type DecidedNotice = NoticeMessage & { hidden?: ShownLine };
 function decidedNotice(line: ShownLine, edit: RowEdit): DecidedNotice {
   return edit.hidden
     ? { tone: "done", text: `The row from ${line.date} was hidden.`, hidden: line }
-    : { tone: "done", text: `The row from ${line.date} was kept.` };
+    : { tone: "done", text: `The row from ${line.date} is no longer a possible duplicate.` };
 }
 
 function rowName(line: ShownLine): string {
@@ -185,7 +185,7 @@ export function PossibleDuplicates({ rows }: { rows: readonly ShownLine[] }) {
         setMessage(
           result.ok
             ? { tone: "done", text: `The row from ${line.date} is no longer hidden.` }
-            : { tone: "error", text: result.message },
+            : { tone: "error", text: result.message, hidden: line },
         ),
     );
   }

@@ -68,16 +68,31 @@ export function refusedSave(line: TransactionLine, text: string): RefusedSave {
   };
 }
 
+/** What came of the saves since the last one was sent, oldest refusal first. */
+export type SaveResults = { saved: NoticeMessage | null; refused: readonly RefusedSave[] };
+
+export const NO_RESULTS: SaveResults = { saved: null, refused: [] };
+
+/** Keeps the refusals beside it, because two rows can be saved at once. */
+export function withSaved(results: SaveResults, saved: NoticeMessage): SaveResults {
+  return { ...results, saved };
+}
+
+export function withRefused(results: SaveResults, refused: RefusedSave): SaveResults {
+  return { saved: null, refused: [...results.refused, refused] };
+}
+
 /**
- * What the page says about a refused save whose card has left the list, such as a
- * row that was split in another tab. While the card is there, it says so itself.
+ * What the page says. A refused save whose card has left the list, such as a row that
+ * was split in another tab, comes before a saved row, which shows by leaving. While a
+ * refused row's card is there, the card says so itself.
  */
-export function noticeForGone(
-  refused: RefusedSave | null,
+export function resultNotices(
+  { saved, refused }: SaveResults,
   rows: readonly { line: { id: string } }[],
-): NoticeMessage | null {
-  if (refused === null || rows.some(({ line }) => line.id === refused.id)) return null;
-  return refused.message;
+): readonly (NoticeMessage | null)[] {
+  const gone = refused.filter(({ id }) => !rows.some(({ line }) => line.id === id));
+  return gone.length > 0 ? gone.map(({ message }) => message) : [saved];
 }
 
 export type NoMerchantForm = Decision & { label: string };

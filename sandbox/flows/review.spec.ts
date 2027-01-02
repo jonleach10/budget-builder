@@ -317,7 +317,7 @@ test("dismissing a possible duplicate keeps the row and clears the flag", async 
   await duplicateRows(page).first().getByRole("button", { name: "Dismiss" }).click();
 
   await expect(duplicateRows(page)).toHaveCount(before - 1);
-  await expect(notice(page)).toHaveText(/^The row from .+ was kept\.$/);
+  await expect(notice(page)).toHaveText(/^The row from .+ is no longer a possible duplicate\.$/);
   await saved(page, "Possible duplicates");
   await page.reload();
   await expect(duplicateRows(page)).toHaveCount(before - 1);
