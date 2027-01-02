@@ -11,6 +11,7 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import { AppSidebar, items } from "@/components/app-sidebar";
+import { FetchesAhead } from "@/components/intent-link";
 import { Notice } from "@/components/ui/notice";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { ownersToday } from "@/features/savings/balanceInput";
@@ -83,7 +84,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
 
   const isReady = typeof start === "object";
   return (
-    <>
+    <FetchesAhead value={false}>
       <DemoBar embedded={isReady && start.embedded} />
       <SidebarProvider remembers={false}>
         <AppSidebar
@@ -106,7 +107,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
           </main>
         </SidebarInset>
       </SidebarProvider>
-    </>
+    </FetchesAhead>
   );
 }
 

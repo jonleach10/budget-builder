@@ -72,11 +72,15 @@ describe("prefetchFor", () => {
   it("fetches nothing until the owner reaches for the link", () => {
     // Screens have no loading shell, so Next's default (null) would fetch only
     // the route's shape, a request through the proxy for every link in view.
-    expect(prefetchFor(false)).toBe(false);
+    expect(prefetchFor(false, true)).toBe(false);
   });
 
   it("then fetches the whole page, data included, so the click is instant", () => {
-    expect(prefetchFor(true)).toBe(true);
+    expect(prefetchFor(true, true)).toBe(true);
+  });
+
+  it("never does where that's off, as in the demo", () => {
+    expect(prefetchFor(true, false)).toBe(false);
   });
 });
 
