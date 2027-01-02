@@ -35,6 +35,7 @@ export const SHARDS: Readonly<Record<string, FlowFiles>> = {
     "flows/quickAccountChoices.spec.ts": { tests: 29 },
     "flows/recurring.spec.ts": { tests: 12 },
     "flows/splitForm.spec.ts": { tests: 11 },
+    "flows/switchStays.spec.ts": { tests: 2 },
   },
   saves: {
     "flows/backup.spec.ts": { tests: 8 },
