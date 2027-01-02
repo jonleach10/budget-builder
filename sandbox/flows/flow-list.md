@@ -575,7 +575,7 @@ A lost connection still says "The server can't be reached. Check your connection
 3. Open Transactions from the sidebar, then Budget.
 4. Click Save Budget.
 
-**Result**: Germany and the other month show their own amounts. Each time the owner comes back, Groceries shows what was typed, and a message says "1 amount typed here earlier isn't saved yet." Step 4 saves it, and the message goes. A reload, or a new tab, starts from the saved amounts.
+**Result**: Germany and the other month show their own amounts. Each time the owner comes back, Groceries shows what was typed, and a message says "1 amount typed here earlier isn't saved yet." Step 4 saves it, and the message goes. It stays away when the field is typed in again. A reload, or a new tab, starts from the saved amounts.
 
 ### BUD-12 Look elsewhere during a save
 

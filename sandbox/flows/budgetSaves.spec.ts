@@ -236,6 +236,9 @@ test("BUD-11 an amount typed and not saved waits in its field while the owner lo
   await save(page);
   await expect(page.getByText(WAITING)).toHaveCount(0);
   await groceries.fill(before);
+  // Typed just now, so not "earlier".
+  await expect(groceries).toHaveValue(before);
+  await expect(page.getByText(WAITING)).toHaveCount(0);
   await save(page);
   await sidebar.click();
   await expect(page.getByRole("heading", { level: 1, name: "Transactions" })).toBeVisible();
